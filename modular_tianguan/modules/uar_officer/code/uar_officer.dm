@@ -5,7 +5,7 @@
 #define UAR_OBJ_ICON     'modular_tianguan/modules/uar_officer/icons/uar_clothing_obj.dmi'
 #define UAR_WORN_ICON    'modular_tianguan/modules/uar_officer/icons/uar_worn.dmi'
 #define UAR_CARD_ICON    'modular_tianguan/modules/uar_officer/icons/uar_card.dmi'
-/// secHUD 图标（职业列表 / 角色旁边那个小图标用的图集；缺了它会去默认 hud.dmi 找同名状态 ⇒ 显示成别的图标）
+/// 职业列表与角色 secHUD 使用的团结联盟图集。
 #define UAR_HUD_ICON     'modular_tianguan/modules/uar_officer/icons/uar_hud.dmi'
 #define UAR_FLAG_ICON    'modular_tianguan/modules/uar_officer/icons/uar_flags.dmi'
 
@@ -345,7 +345,6 @@
 #undef UAR_OBJ_ICON
 #undef UAR_WORN_ICON
 #undef UAR_CARD_ICON
-#undef UAR_HUD_ICON
 #undef UAR_HUD_ICON
 #undef UAR_FLAG_ICON
 #undef UAR_TIER3_ARMOR
