@@ -30,6 +30,12 @@
 #define SYNTH_JOULES_PER_NUTRITION (SYNTH_CHARGE_MAX / NUTRITION_LEVEL_FULL)
 #define SYNTH_CHARGE_ALMOST_FULL (NUTRITION_LEVEL_ALMOST_FULL * SYNTH_JOULES_PER_NUTRITION)
 #define SYNTH_CHARGE_RATE (STANDARD_CELL_RATE * 5)
+// TIANGUAN EDIT ADDITION - RFC #47：合成人充电提速
+// 接口工具：保留上游「每循环补剩余缺口 / SSmachines.wait（=1/20）」的收敛手感，
+// 只把这个收敛速度提升到 3 倍（原来的 1/20 → 3/20）。数值口径：约 70 循环 140 s → 约 22 循环 45 s。
+#define SYNTH_CORD_CHARGE_MULTIPLIER 3
+// 充电站：给合成人的充入量 ×3（borg 充电站本身速率不变，机械人/模组不受影响）
+#define SYNTH_STATION_CHARGE_MULTIPLIER 3
 #define SYNTH_APC_MINIMUM_PERCENT 20
 
 /// Mechfab defines

@@ -69,7 +69,9 @@
 		dummy_cell = new(null, SYNTH_CHARGE_MAX)
 
 	dummy_cell.charge = owner.nutrition * SYNTH_JOULES_PER_NUTRITION
-	charge_cell.Invoke(dummy_cell, seconds_per_tick)
+	// TIANGUAN EDIT CHANGE - RFC #47：充电站给合成人的充入量 ×3（charge_amount = recharge_speed × seconds_per_tick，
+	// 这里放大 seconds_per_tick 即可，充电站自身的耗电结算仍按实际充入量走）
+	charge_cell.Invoke(dummy_cell, seconds_per_tick * SYNTH_STATION_CHARGE_MULTIPLIER)
 	owner.nutrition = min(dummy_cell.charge() / SYNTH_JOULES_PER_NUTRITION, NUTRITION_LEVEL_FULL)
 	QDEL_NULL(dummy_cell)
 

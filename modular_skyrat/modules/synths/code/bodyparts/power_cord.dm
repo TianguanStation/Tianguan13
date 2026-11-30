@@ -152,7 +152,9 @@
 			break
 
 		// If charging was successful, then increase user nutrition and emit sparks.
-		var/nutrition_gained = (energy_delivered / SYNTH_JOULES_PER_NUTRITION) / SSmachines.wait
+		// TIANGUAN EDIT CHANGE - RFC #47：保留上游的「补剩余缺口 / SSmachines.wait(=1/20)」收敛手感，
+		// 只把除数缩到 wait / 3 ⇒ 每循环补剩余缺口的 3/20，收敛速度快 3 倍（约 140 s → 45 s）。
+		var/nutrition_gained = (energy_delivered / SYNTH_JOULES_PER_NUTRITION) / (SSmachines.wait / SYNTH_CORD_CHARGE_MULTIPLIER)
 		user.nutrition += nutrition_gained
 		do_sparks(1, FALSE, target_cell.loc)
 
