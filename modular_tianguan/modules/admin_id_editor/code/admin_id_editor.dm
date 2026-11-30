@@ -20,16 +20,19 @@
 /// 面板里展示的权限分区（站内 + 中央；辛迪加/外域不给，避免一勾就把家底全开）
 #define ID_EDITOR_ACCESS_REGIONS list(REGION_CENTCOM, REGION_COMMAND, REGION_GENERAL, REGION_SECURITY, REGION_MEDBAY, REGION_RESEARCH, REGION_ENGINEERING, REGION_SUPPLY)
 
+/proc/can_use_tianguan_id_card_editor(client/user)
+	return check_rights_for(user, R_ADMIN) && check_rights_for(user, R_SPAWN)
+
 /// 可选卡面：每条 = 一个「图标文件 + 状态」；天关自己的卡（团结联盟行政ID）用自己的 dmi
 /proc/tianguan_id_card_appearances()
 	var/static/list/appearances = list(
 		list("name" = "团结联盟行政ID", "icon" = 'modular_tianguan/modules/uar_officer/icons/uar_card.dmi',
 			"state" = "card_uar_admin", "assigned" = "assigned_uar_admin"),
-		list("name" = "中央", "icon" = ID_EDITOR_ICON, "state" = "card_centcom"),
+		list("name" = "中央", "icon" = ID_EDITOR_ICON, "state" = "card_centcom", "assigned" = "assigned_centcom"),
 		list("name" = "标准灰", "icon" = ID_EDITOR_ICON, "state" = "card_grey"),
-		list("name" = "银色", "icon" = ID_EDITOR_ICON, "state" = "card_silver"),
-		list("name" = "白金", "icon" = ID_EDITOR_ICON, "state" = "card_platinum"),
-		list("name" = "金色", "icon" = ID_EDITOR_ICON, "state" = "card_gold"),
+		list("name" = "银色", "icon" = ID_EDITOR_ICON, "state" = "card_silver", "assigned" = "assigned_silver"),
+		list("name" = "白金", "icon" = ID_EDITOR_ICON, "state" = "card_platinum", "assigned" = "assigned_silver"),
+		list("name" = "金色", "icon" = ID_EDITOR_ICON, "state" = "card_gold", "assigned" = "assigned_silver"),
 		list("name" = "黑色", "icon" = ID_EDITOR_ICON, "state" = "card_black"),
 		list("name" = "烈焰", "icon" = ID_EDITOR_ICON, "state" = "card_flame"),
 		list("name" = "彩虹", "icon" = ID_EDITOR_ICON, "state" = "card_rainbow"),
@@ -67,11 +70,11 @@
 	trim_path = ID_EDITOR_DEFAULT_TRIM
 	card_icon = ID_EDITOR_ICON
 	card_icon_state = "card_centcom"
-	assigned_icon_state_override = null
+	assigned_icon_state_override = "assigned_centcom"
 	registered_name = "ERT 特工"
 	assignment = ert?.assignment || "Emergency Response Team"
 	desc = "应急响应队身份卡。"
-	access = ert ? ert.access.Copy() : list()
+	access = ert ? (ert.access | ert.wildcard_access) : list()
 	invalidate_preview()
 
 /datum/id_card_editor/proc/invalidate_preview()
@@ -80,21 +83,24 @@
 /datum/id_card_editor/proc/trim_singleton()
 	return SSid_access.trim_singletons_by_path[trim_path]
 
-/// 预览与生成共用：把面板上的设置写进一张卡
+/// 将编辑器的印记和所选权限应用到新卡。
 /datum/id_card_editor/proc/apply_to_card(obj/item/card/id/advanced/card)
+	card.wildcard_slots = WILDCARD_LIMIT_ADMIN
+	if(trim_path && !SSid_access.apply_trim_to_card(card, trim_path, copy_access = FALSE))
+		return FALSE
+
+	card.set_access(access, mode = FORCE_ADD_ALL)
+	apply_appearance(card)
+	return TRUE
+
+/// 预览与实体卡共用外观设置。
+/datum/id_card_editor/proc/apply_appearance(obj/item/card/id/advanced/card)
 	card.icon = card_icon
 	card.icon_state = card_icon_state
-	if(assigned_icon_state_override)
-		card.assigned_icon_state = assigned_icon_state_override
-	// 先按 trim 铺徽记/部门色（顺带带出 trim 的默认权限），再覆盖成本面板里勾的权限
-	if(trim_path)
-		SSid_access.apply_trim_to_card(card, trim_path)
-	else
-		card.trim = null
-	card.access = access.Copy()
-	card.registered_name = registered_name
-	card.assignment = assignment
-	card.desc = desc
+	card.assigned_icon_state = assigned_icon_state_override || initial(card.assigned_icon_state)
+	card.registered_name = sanitize(registered_name)
+	card.assignment = sanitize(assignment)
+	card.desc = html_encode(desc)
 	card.update_label()
 	card.update_appearance()
 
@@ -103,12 +109,13 @@
 		return preview_cache
 	if(!preview_card)
 		preview_card = new /obj/item/card/id/advanced(null)
-	apply_to_card(preview_card)
+	preview_card.trim = trim_singleton()
+	apply_appearance(preview_card)
 	preview_cache = icon2base64(getFlatIcon(preview_card, no_anim = TRUE))
 	return preview_cache
 
 /datum/id_card_editor/ui_state(mob/user)
-	return ADMIN_STATE(R_ADMIN)
+	return ADMIN_STATE(R_SPAWN)
 
 /datum/id_card_editor/ui_close()
 	qdel(src)
@@ -117,9 +124,10 @@
 	ui = SStgui.try_update_ui(user, src, ui)
 	if(!ui)
 		ui = new(user, src, "TianGuanIdCardEditor")
+		ui.set_autoupdate(FALSE)
 		ui.open()
 
-/datum/id_card_editor/ui_data(mob/user)
+/datum/id_card_editor/ui_static_data(mob/user)
 	var/list/data = list()
 
 	var/list/appearances = list()
@@ -130,7 +138,6 @@
 			"index" = i,
 			"state" = entry["state"],
 			"name" = entry["name"],
-			"selected" = (entry["state"] == card_icon_state && entry["icon"] == card_icon),
 			"icon" = icon2base64(icon(entry["icon"], entry["state"])),
 		))
 	data["appearances"] = appearances
@@ -156,26 +163,29 @@
 			continue
 		access_groups += list(list("name" = region, "accesses" = region_data[1]["accesses"]))
 	data["access_groups"] = access_groups
+	return data
 
+/datum/id_card_editor/ui_data(mob/user)
+	var/list/data = list()
 	data["card_icon_state"] = card_icon_state
 	data["trim_path"] = trim_path ? "[trim_path]" : ""
 	data["trim_name"] = trim_singleton()?.assignment
 	data["registered_name"] = registered_name
 	data["assignment"] = assignment
-	data["desc"] = desc
+	data["card_description"] = desc
 	data["access"] = access
 	data["preview"] = get_preview()
 	return data
 
 /datum/id_card_editor/ui_act(action, list/params, datum/tgui/ui, datum/ui_state/state)
 	. = ..()
-	if(.)
+	if(. || !can_use_tianguan_id_card_editor(ui.user?.client))
 		return
 	switch(action)
 		if("set_appearance")
 			var/list/palette = tianguan_id_card_appearances()
-			var/index = text2num(params["index"])
-			if(!index || index > length(palette))
+			var/index = params["index"]
+			if(!isnum(index) || index < 1 || index > length(palette) || index != round(index))
 				return TRUE
 			var/list/entry = palette[index]
 			card_icon = entry["icon"]
@@ -183,28 +193,31 @@
 			assigned_icon_state_override = entry["assigned"]
 		if("clear_trim")
 			trim_path = null
-			return TRUE
 		if("set_trim")
+			if(!istext(params["path"]))
+				return TRUE
 			var/path = text2path(params["path"])
-			if(!path || !SSid_access.trim_singletons_by_path[path])
+			var/datum/id_trim/picked = SSid_access.trim_singletons_by_path[path]
+			if(!picked?.trim_state || !picked.assignment)
 				return TRUE
 			trim_path = path
-			var/datum/id_trim/picked = trim_singleton()
-			if(picked)
-				assignment = picked.assignment || assignment
-				access = picked.access.Copy()
+			assignment = picked.assignment
+			access = picked.access | picked.wildcard_access
 		if("set_field")
-			var/value = copytext_char(params["value"], 1, 128)
+			var/value = params["value"]
+			if(!istext(value))
+				return TRUE
 			switch(params["field"])
 				if("name")
-					registered_name = value
+					registered_name = copytext_char(value, 1, 43)
 				if("assignment")
-					assignment = value
+					assignment = copytext_char(value, 1, 43)
 				if("desc")
-					desc = copytext_char(params["value"], 1, 512)
+					desc = copytext_char(value, 1, 512)
 		if("toggle_access")
+			var/static/list/selectable_access = SSid_access.get_region_access_list(ID_EDITOR_ACCESS_REGIONS)
 			var/ref = params["ref"]
-			if(!ref)
+			if(!istext(ref) || !(ref in selectable_access))
 				return TRUE
 			if(ref in access)
 				access -= ref
@@ -223,22 +236,29 @@
 	return TRUE
 
 /datum/id_card_editor/proc/generate_card()
-	if(!holder?.mob)
+	if(!can_use_tianguan_id_card_editor(holder))
 		return TRUE
 	var/turf/target = get_turf(holder.mob)
-	var/obj/item/card/id/advanced/card = new(target)
-	apply_to_card(card)
-	log_admin("[key_name(holder)] 用 ID 卡编辑器生成了一张卡：[registered_name] / [assignment] / [length(access)] 项权限")
-	message_admins("[key_name_admin(holder)] 生成了一张自定义 ID 卡（[registered_name] / [assignment]，[length(access)] 项权限）")
+	if(!target)
+		return TRUE
+
+	var/obj/item/card/id/advanced/card = new(null)
+	if(!apply_to_card(card))
+		qdel(card)
+		to_chat(holder, span_warning("无法把所选印记应用到 ID 卡。"))
+		return TRUE
+
+	card.forceMove(target)
+	log_admin("[key_name(holder)] 用 ID 卡编辑器生成了一张卡：[card.registered_name] / [card.assignment] / [length(card.access)] 项权限")
+	message_admins("[key_name_admin(holder)] 生成了一张自定义 ID 卡（[card.registered_name] / [card.assignment]，[length(card.access)] 项权限）")
 	return TRUE
 
 /// 「秘密」面板的挂钩：面板里点按钮 → action = "id_card_editor"
 /proc/tianguan_id_editor_ui_act(action, list/params, client/holder)
 	if(action != "id_card_editor")
 		return FALSE
-	if(!check_rights(R_ADMIN, FALSE))
-		to_chat(holder, span_warning("ID 卡编辑器需要管理员权限（R_ADMIN）。"))
-		log_world("ADMIN_ID_EDITOR: [key_name(holder)] 请求打开面板但缺少 R_ADMIN")
+	if(!can_use_tianguan_id_card_editor(holder))
+		to_chat(holder, span_warning("ID 卡编辑器需要管理员权限与生成物品权限。"))
 		return TRUE
 	log_world("ADMIN_ID_EDITOR: [key_name(holder)] 打开面板")
 	var/datum/id_card_editor/editor = new(holder)

@@ -38,6 +38,7 @@ ADMIN_VERB(secrets, R_NONE, "秘密", "Abuse harder than you ever have before wi
 	var/list/data = list()
 	data["is_debugger"] = is_debugger
 	data["is_funmin"] = is_funmin
+	data["can_use_id_card_editor"] = can_use_tianguan_id_card_editor(holder) // TIANGUAN EDIT ADDITION - ADMIN_ID_EDITOR
 	return data
 
 #define THUNDERDOME_TEMPLATE_FILE "admin_thunderdome.dmm"

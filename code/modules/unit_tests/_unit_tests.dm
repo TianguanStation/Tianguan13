@@ -416,6 +416,7 @@
 #include "~zh\tts_controls.dm"
 // ZH EDIT END
 // TIANGUAN EDIT START
+#include "~tianguan\admin_id_editor.dm"
 #include "~tianguan\sponsor_loadout.dm"
 #include "~tianguan\lanhongqiu_pet.dm"
 // TIANGUAN EDIT END

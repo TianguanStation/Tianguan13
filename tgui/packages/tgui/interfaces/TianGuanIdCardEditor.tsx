@@ -24,7 +24,6 @@ type Appearance = {
   state: string;
   name: string;
   icon: string;
-  selected: boolean;
 };
 type Trim = { path: string; name: string };
 type TrimGroup = { name: string; trims: Trim[] };
@@ -40,7 +39,7 @@ type Data = {
   trim_name: string;
   registered_name: string;
   assignment: string;
-  desc: string;
+  card_description: string;
   access: string[];
   preview: string;
 };
@@ -150,7 +149,8 @@ const CardPreview = (props: {
         <TextArea
           fluid
           height="4rem"
-          value={data.desc}
+          maxLength={511}
+          value={data.card_description}
           onChange={(value) => act('set_field', { field: 'desc', value: value })}
         />
       </Stack.Item>
@@ -193,7 +193,7 @@ const AppearanceTab = (props: { data: Data; act: (action: string, payload?: obje
             <Button
               mb={1}
               mr={1}
-              selected={appearance.selected}
+              selected={appearance.state === data.card_icon_state}
               onClick={() => act('set_appearance', { index: appearance.index })}
               tooltip={appearance.name}
             >

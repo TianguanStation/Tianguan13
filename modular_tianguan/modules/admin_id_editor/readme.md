@@ -6,12 +6,12 @@ Module ID: `ADMIN_ID_EDITOR`
 
 ### Description:
 
-「秘密」面板（Secrets）里多一个 **ID 卡编辑器**，给管理员临时造身份卡用：
+「秘密」面板（Secrets）里多一个 **ID 卡编辑器**，供具备管理员权限与生成物品权限的工作人员临时制作身份卡：
 
 - **外观**：`icons/obj/card.dmi` 里现成的 `card_*` 状态（中央 / 银 / 白金 / 金 / 黑 / 烈焰 / 彩虹 / 鲤鱼 / 驴登 …）
 - **印记**：全部 `/datum/id_trim` 单例（中央·ERT 组 / 站点职业组 / 其它组），镜像在卡面上的部门色与职位徽记由 `apply_trim_to_card()` 现成逻辑铺
 - **姓名 / 职位 / 介绍**：自由填写
-- **权限**：与人事主管控制台同一份 `SSid_access.all_region_access_tgui`（中央 + 站内八个分区），可勾选/清空
+- **权限**：与人事主管控制台同一份 `SSid_access.all_region_access_tgui`（中央与站内各分区），可勾选/清空
 - **默认**：`/datum/id_trim/centcom/ert`（开面板即为 ERT 的卡面与权限），一键「恢复 ERT 默认」
 - **实时预览**：左侧 32×32 卡面放大 4 倍显示（服务端 `getFlatIcon` + `icon2base64` 合成，含 trim 徽记）
 - **一键生成**：在管理员脚下生成真正的 `/obj/item/card/id/advanced`（银行卡、安检 HUD、门禁全照常），并写入 admin log
