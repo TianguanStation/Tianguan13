@@ -80,11 +80,11 @@
 			. += span_warning(LANG("obj.8be8b3cddb3c8566", list(src)))
 			return . // This needs relocation to fix so we won't bother with the rest
 		if(mining_stat & BLUESPACE_MINER_TOO_HOT)
-			. += span_warning("[src] is in a suboptimal environment: " + span_boldwarning("TEMPERATURE TOO HIGH!"))
+			. += span_warning("[src] is in a suboptimal environment: " + span_boldwarning(LANG("manual.bluespace_miner_temperature_high", null)))
 		if(mining_stat & BLUESPACE_MINER_LOW_PRESSURE)
-			. += span_warning("[src] is in a suboptimal environment: " + span_boldwarning("PRESSURE TOO LOW!"))
+			. += span_warning("[src] is in a suboptimal environment: " + span_boldwarning(LANG("manual.bluespace_miner_pressure_low", null)))
 		else if(mining_stat & BLUESPACE_MINER_HIGH_PRESSURE)
-			. += span_warning("[src] is in a suboptimal environment: " + span_boldwarning("PRESSURE TOO HIGH!"))
+			. += span_warning("[src] is in a suboptimal environment: " + span_boldwarning(LANG("manual.bluespace_miner_pressure_high", null)))
 
 
 //we need to make sure we can actually print the ores out

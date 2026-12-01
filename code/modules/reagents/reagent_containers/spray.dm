@@ -137,7 +137,7 @@
 		current_range = stream_range
 	else
 		current_range = spray_range
-	to_chat(user, span_notice(LANG("obj.60df330b481b08c8", list(stream_mode ? "\"stream\"":"\"spray\""))))
+	to_chat(user, span_notice(LANG("obj.60df330b481b08c8", list(stream_mode ? LANG("manual.spray_nozzle_stream", null) : LANG("manual.spray_nozzle_spray", null)))))
 
 GAME_VERB_SRC(/obj/item/reagent_containers/spray, empty, usr, "清空喷雾瓶", null)
 

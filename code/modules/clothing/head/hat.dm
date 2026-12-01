@@ -244,7 +244,7 @@
 /obj/item/clothing/head/costume/rice_hat/click_alt(mob/user)
 	reversed = !reversed
 	worn_icon_state = "[base_icon_state][reversed ? "_kim" : ""]"
-	to_chat(user, span_notice(LANG("obj.e5e67234e334a36c", list(reversed ? "lower" : "raise"))))
+	to_chat(user, span_notice(LANG("obj.e5e67234e334a36c", list(reversed ? LANG("manual.hat_adjust_lower", null) : LANG("manual.hat_adjust_raise", null)))))
 	update_appearance()
 
 /obj/item/clothing/head/costume/lizard

@@ -250,7 +250,7 @@
 	notify_ghosts(
 		LANG("obj.c603f4977d1c534f", list(user.real_name)),
 		source = user,
-		header = "pAI Request!",
+		header = LANG("manual.pai_request_header", null),
 		alert_overlay = alert_overlay,
 		notify_flags = NOTIFY_CATEGORY_NOFLASH,
 		ignore_key = POLL_IGNORE_PAI,

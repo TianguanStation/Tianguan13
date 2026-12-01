@@ -661,7 +661,7 @@ GLOBAL_LIST_INIT(roleban_long_job_lists, list(
 			else
 				error_state += "No ban type was selected."
 	if(error_state.len)
-		to_chat(usr, span_danger(LANG("datum.d4b5f42a4a539f2d", list(edit_id ? "edited" : "created", error_state.Join("\n")))), confidential = TRUE)
+		to_chat(usr, span_danger(LANG("datum.d4b5f42a4a539f2d", list(edit_id ? LANG("manual.ban_action_edit", null) : LANG("manual.ban_action_create", null), error_state.Join("\n")))), confidential = TRUE)
 		return
 	if(edit_id)
 		edit_ban(edit_id, player_key, ip_check, player_ip, cid_check, player_cid, use_last_connection, applies_to_admins, duration, interval, reason, global_ban, mirror_edit, old_key, old_ip, old_cid, old_applies, page, admin_key, changes, roles_to_ban[1] == "Server") // SKYRAT EDIT CHANGE - MULTISERVER

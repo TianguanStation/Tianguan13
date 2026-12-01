@@ -211,6 +211,28 @@ const keepEnglish = fs.existsSync(keepEnglishPath)
   : {};
 /** en value -> { key, ns, translated, keep } */
 const enValues = new Map();
+
+// Catalog entries store BYOND source escapes. The logger records their visible spelling.
+function visibleCatalogText(text) {
+  return text
+    .replace(/^\\(?:improper|proper)\b\s*/, '')
+    .replaceAll('\\"', '"')
+    .replaceAll("\\'", "'")
+    .replaceAll('\\n', '\n')
+    .replaceAll('\\t', '\t')
+    .replaceAll('\\[', '[')
+    .replaceAll('\\]', ']');
+}
+
+const visibleEnValues = new Map();
+function addCatalogEntry(index, text, entry) {
+  const previous = index.get(text);
+  // 只在一处明确保留英文时，仍要报告别处的待译词条。
+  if (!previous || (previous.keep && !entry.keep) || (!entry.keep && !entry.translated && previous.translated)) {
+    index.set(text, entry);
+  }
+}
+
 const fragmentsHaystack = [];
 for (const file of fs.readdirSync(enDir).filter((f) => f.endsWith('.json'))) {
   const en = JSON.parse(fs.readFileSync(path.join(enDir, file), 'utf8'));
@@ -220,11 +242,10 @@ for (const file of fs.readdirSync(enDir).filter((f) => f.endsWith('.json'))) {
     if (typeof value !== 'string') continue;
     const translated = typeof zh[key] === 'string' && zh[key] !== '' && zh[key] !== value;
     const keep = !translated && Object.hasOwn(keepEnglish, key) && keepEnglish[key] === value;
-    const previous = enValues.get(value);
-    // 同一原文可能落在多个命名空间。只保留其中一处英文时，仍要报告别处的待译词条。
-    if (!previous || (previous.keep && !keep) || (!keep && !translated && previous.translated)) {
-      enValues.set(value, { key, ns: file, translated, keep });
-    }
+    const entry = { key, ns: file, translated, keep };
+    addCatalogEntry(enValues, value, entry);
+    const visible = visibleCatalogText(value);
+    if (visible !== value) addCatalogEntry(visibleEnValues, visible, entry);
     if (value.length >= 12) fragmentsHaystack.push(value);
   }
 }
@@ -305,7 +326,7 @@ for (const [text, { count, sources, hints }] of misses) {
     hints: [...(hints ?? [])],
     catalog: null,
   };
-  const hit = enValues.get(text);
+  const hit = enValues.get(text) ?? visibleEnValues.get(text);
   if (isFrontendCovered(text, row.sources)) {
     if (hit) row.catalog = `${hit.ns}#${hit.key}`;
     buckets['前端已覆盖'].push(row);

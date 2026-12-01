@@ -358,7 +358,7 @@
 ///This proc performs all the necessary conditional control statement to ensure that the object is allowed to be crafted by the crafter.
 /datum/component/personal_crafting/proc/perform_all_checks(atom/crafter, datum/crafting_recipe/recipe, list/contents, check_tools_last = FALSE)
 	if(!check_contents(crafter, recipe, contents))
-		return ", missing component."
+		return LANG("manual.craft_missing_component", null)
 
 	var/turf/dest_turf = get_turf(crafter)
 
@@ -370,7 +370,7 @@
 	// For any non-final perform_all_checks() call, just keep check_tools() here because it's
 	// the most imporant feedback after "missing component".
 	if(!check_tools_last && !check_tools(crafter, recipe, contents, FALSE))
-		return ", missing tool."
+		return LANG("manual.craft_missing_tool", null)
 
 	var/considered_flags = recipe.crafting_flags & ~(ignored_flags)
 
@@ -415,7 +415,7 @@
 			return ", must be made on a tram!"
 
 	if(check_tools_last && !check_tools(crafter, recipe, contents, TRUE))
-		return ", missing tool."
+		return LANG("manual.craft_missing_tool", null)
 
 /**
  * get_used_reqs works like this:

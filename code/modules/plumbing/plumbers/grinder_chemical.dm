@@ -70,7 +70,7 @@
 		return
 	else if(istype(tool, /obj/item/storage/bag))
 		if(!anchored)
-			to_chat(user, span_warning(LANG("obj.dd8a1c91d594d295", list(grinding ? "grind" : "juice"))))
+			to_chat(user, span_warning(LANG(grinding ? "manual.grinder_anchor_grind" : "manual.grinder_anchor_juice", null)))
 			return ITEM_INTERACT_BLOCKING
 
 		to_chat(user, span_notice(LANG("obj.db4815e24a037320", list(tool))))

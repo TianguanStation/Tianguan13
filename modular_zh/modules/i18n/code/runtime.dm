@@ -1442,6 +1442,11 @@ GLOBAL_LIST_EMPTY(i18n_reverse_norm)
 				return reverse_span_re.group[1] + lang_display_value(inner_hit) + reverse_span_re.group[3]
 	return text
 
+/// Localize keyboard and mouse shortcuts in examine hints.
+/proc/lang_examine_hint_text(text)
+	var/list/labels = lang_scoped_table("examine_key_hints.json")
+	return labels?[text] || lang_reverse_text(text)
+
 /// 显示用「物件名」本地化：先整串精确反查（命中堆叠/单词名/已译名幂等），miss 再走 AC 子串兜
 /// 复合名（如 "Robotics Lab APC" → 区域名子串 "Robotics Lab" 被换）。与 screentip（_atom.dm）同款
 /// 两步，抽成共用 proc 供「绕过 examine/AC 路径、只发 atom.name 的 UI」复用（如 LootPanel）。
@@ -1573,6 +1578,9 @@ GLOBAL_VAR_INIT(i18n_type_var_tables_loaded, FALSE)
 		if(typed_name)
 			return typed_name
 	else
+		var/list/override_labels = lang_scoped_table("map_override_labels.json")
+		if(override_labels?[display_name])
+			return override_labels[display_name]
 		// 运行期把**区域名**拼进 name 的那批（APC 的 `"\improper [区域名] APC"`、空气警报的
 		// `"[区域名] Air Alarm"`、火警器与防火门的 `"[区域名] [类型名] [id]"`）：整串既不是目录键、
 		// 又常以单词结尾，精确反查与字面 AC 双双够不着 → 实测里的「Courtroom APC」「Brig 空气警报」。

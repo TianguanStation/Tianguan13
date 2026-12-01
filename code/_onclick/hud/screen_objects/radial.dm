@@ -280,7 +280,8 @@ GLOBAL_LIST_EMPTY(radial_menus)
 			E.name = AM.name
 		// ZH EDIT ADDITION START - I18N: 径向菜单切片的 name 只当悬停 tooltip 标题用（标识符走 E.choice），
 		// 是纯显示。整串精确反查 + 复合名 AC；单词名（手术名、帽子名…）也能命中。locale==en no-op。
-		E.name = lang_localize_display_name(E.name)
+		var/list/localized_labels = lang_scoped_table("radial_menu_labels.json")
+		E.name = localized_labels?[E.name] || lang_localize_display_name(E.name)
 		// ZH EDIT ADDITION END
 		E.choice = choice_id
 		E.tooltip_theme = choice_datum?.tooltip_theme
