@@ -309,5 +309,6 @@
 	"manual.barricade_lower_self_other": "你升起了{0}。",
 	"manual.chemmaster_unanchor_hint": "可以用<b>扳手</b>解除固定。",
 	"manual.chemmaster_unanchor_hint_other": "可以用<b>扳手</b>将它固定在地面上。",
-	"manual.material_container_rejected": "{2}拒绝了{0}！"
+	"manual.material_container_rejected": "{2}拒绝了{0}！",
+	"manual.nanite_skin_shatter": "你感觉皮下有什么碎裂了，紧接着一阵剧痛！"
 }

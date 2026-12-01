@@ -66,44 +66,78 @@ for (let i = 0; i < args.length; i++) {
 if (updateBaseline && !baselinePath) baselinePath = DEFAULT_MISS_BASELINE;
 
 // ---- 读日志，跨文件聚合 ----
-// src 允许连字符：`tgui-ui` 用 `\w+` 匹配不到，整类会被静默丢掉（不是报 0 条，是**一行都不解析**）。
-const LINE_RE = /n=(\d+) src=([\w-]+) \| (.*)$/;
-/** text -> { count, sources:Set } */
+const LEGACY_LINE_RE = /^(?:\[[^\]]+\] )?n=(\d+) src=([\w-]+) \| (.*)$/;
+const STRUCTURED_LINE_RE = /^(?:\[[^\]]+\] )?i18n-miss-v2 (\{.*\})$/;
 const misses = new Map();
 
-function ingest(content) {
-  /** 本份日志内每串的最大 n（阈值行 1/10/100/1000 取最大） */
-  const perFile = new Map();
-  for (const line of content.split('\n')) {
-    const m = LINE_RE.exec(line);
-    if (!m) continue;
-    const [, n, src, rest] = m;
-    // **首次记录那行带着 ` || 整行: …` / ` || 来源: …` 上下文**（miss_log.dm 写的）。切掉再当键：
-    // 不切的话 n=1 那行的键带着上下文，与 en 目录永远对不上，整批首次记录会被误判成「没进目录」
-    // —— 而绝大多数串只出现一次，等于整份报告的分类全错。
-    const sep = rest.indexOf(' || ');
-    const text = sep < 0 ? rest : rest.slice(0, sep);
-    const hint = sep < 0 ? '' : rest.slice(sep + 4);
-    const hints = /^来源: .* \|\| 参数: \{\d+\}$/.test(hint) ? hint.split(' || ') : (hint ? [hint] : []);
-    const count = Number(n);
-    const prev = perFile.get(text);
-    if (!prev) {
-      perFile.set(text, {
-        count,
-        sources: new Set([src]),
-        hints: new Set(hints),
-      });
-    } else {
-      if (count > prev.count) prev.count = count;
-      prev.sources.add(src);
-      for (const sourceHint of hints) prev.hints.add(sourceHint);
+function parseMissLine(line) {
+  const structured = STRUCTURED_LINE_RE.exec(line);
+  if (structured) {
+    let event;
+    try {
+      event = JSON.parse(structured[1]);
+    } catch {
+      return null;
     }
+    if (!event || !Number.isSafeInteger(event.n) || event.n < 1 ||
+        typeof event.source !== 'string' || !/^[\w-]+$/.test(event.source) ||
+        typeof event.text !== 'string') return null;
+    const { n, source, text, origin, slot, field, context } = event;
+    return {
+      n, source, text,
+      context: typeof context === 'string' ? context : null,
+      location: typeof origin === 'string' && origin ? {
+        source, origin,
+        slot: Number.isInteger(slot) && slot >= 0 ? slot : null,
+        field: typeof field === 'string' ? field : null,
+      } : null,
+    };
   }
-  for (const [text, { count, sources, hints }] of perFile) {
-    const entry = misses.get(text) ?? { count: 0, sources: new Set(), hints: new Set() };
-    entry.count += count;
-    for (const s of sources) entry.sources.add(s);
-    for (const h of hints) entry.hints.add(h);
+  const legacy = LEGACY_LINE_RE.exec(line);
+  if (!legacy) return null;
+  const [, n, source, rest] = legacy;
+  const separator = rest.indexOf(' || ');
+  const text = separator < 0 ? rest : rest.slice(0, separator);
+  const hint = separator < 0 ? '' : rest.slice(separator + 4);
+  const originHint = /^来源: (.*?)(?: \|\| 参数: \{(\d+)\})?$/.exec(hint);
+  return {
+    n: Number(n), source, text,
+    context: hint.startsWith('整行: ') ? hint.slice('整行: '.length) : null,
+    location: originHint ? {
+      source, origin: originHint[1], slot: originHint[2] === undefined ? null : Number(originHint[2]), field: null,
+    } : null,
+  };
+}
+
+function emptyMiss() {
+  return { count: 0, sources: new Set(), hints: new Set(), locations: new Map() };
+}
+
+function ingest(content) {
+  // 同一个文本在单局内只取最大 n，额外的调用点日志不会重复计算频次。
+  const perFile = new Map();
+  for (const line of content.split(/\r?\n/)) {
+    const event = parseMissLine(line);
+    if (!event) continue;
+    const { n, source, text, context, location } = event;
+    const entry = perFile.get(text) ?? emptyMiss();
+    entry.count = Math.max(entry.count, n);
+    entry.sources.add(source);
+    if (context) entry.hints.add(`整行: ${context}`);
+    if (location) {
+      entry.locations.set(JSON.stringify(location), location);
+      entry.hints.add(`来源: ${location.origin}`);
+      if (location.slot !== null) entry.hints.add(`参数: {${location.slot}}`);
+      if (location.field) entry.hints.add(`字段: ${location.field}`);
+    }
+    perFile.set(text, entry);
+  }
+  for (const [text, observed] of perFile) {
+    const entry = misses.get(text) ?? emptyMiss();
+    entry.count += observed.count;
+    for (const source of observed.sources) entry.sources.add(source);
+    for (const hint of observed.hints) entry.hints.add(hint);
+    for (const [key, location] of observed.locations) entry.locations.set(key, location);
     misses.set(text, entry);
   }
 }
@@ -268,8 +302,22 @@ const frontendCatalog = (() => {
     ),
   );
 })();
-const isFrontendCovered = (text, sources) =>
-  frontendCatalog.has(text) && !sources.includes('tgui-ui');
+const policy = JSON.parse(fs.readFileSync(path.join(enDir, '..', 'policy.json'), 'utf8'));
+const proseFields = new Set(policy.payload_prose_keys);
+const isFrontendCovered = (text, sources, locations) =>
+  sources.size === 1 && sources.has('tgui') && frontendCatalog.has(text) &&
+  ![...locations.values()].some(({ field }) => field && proseFields.has(field.split('.')[1]));
+
+const scopes = JSON.parse(fs.readFileSync(path.join(enDir, '..', 'scopes.json'), 'utf8'));
+const typeVars = JSON.parse(fs.readFileSync(path.join(enDir, '..', 'type_vars.json'), 'utf8'));
+
+function resolveLocation(location) {
+  const { source, origin } = location;
+  if (origin.startsWith('TGUI ')) return location;
+  const key = origin.startsWith('/')
+    ? typeVars[source === 'desc' ? 'desc' : 'name']?.[origin] : origin;
+  return { ...location, ...(key ? { key } : {}), ...(scopes[key] ? { scopes: scopes[key] } : {}) };
+}
 
 // ---- 口音替换词池（有意保英文，不进目录）----
 // strings/*_replacement.json 是逐词/短语替换表（ork/鱼语/意式口音…），翻译会破坏替换机制，
@@ -318,17 +366,18 @@ const buckets = {
   词池保英文: [], // 口音替换词池 → 有意不译，纯降噪展示
   噪音: [], // CSS 声明/管理员日志印记 → 有意不译，纯降噪展示
 };
-for (const [text, { count, sources, hints }] of misses) {
+for (const [text, { count, sources, hints, locations }] of misses) {
   if (count < minCount) continue;
   const row = {
     text,
     count,
     sources: [...sources].join(','),
-    hints: [...(hints ?? [])],
+    hints: [...hints],
+    locations: [...locations.values()].map(resolveLocation),
     catalog: null,
   };
   const hit = enValues.get(text) ?? visibleEnValues.get(text);
-  if (isFrontendCovered(text, row.sources)) {
+  if (isFrontendCovered(text, sources, locations)) {
     if (hit) row.catalog = `${hit.ns}#${hit.key}`;
     buckets['前端已覆盖'].push(row);
   } else if (hit) {
@@ -355,7 +404,9 @@ if (emitPending) {
   // 「在目录未译」桶 → MT 优先清单 {"<ns>.json": [key...]}，供 I18N_ONLY_KEYS 消费。
   const pending = {};
   for (const row of buckets['在目录未译']) {
-    const [ns, key] = row.catalog.split('#');
+    const separator = row.catalog.indexOf('#');
+    const ns = row.catalog.slice(0, separator);
+    const key = row.catalog.slice(separator + 1);
     (pending[ns] ??= []).push(key);
   }
   const outDir = path.join(repoRoot, 'tools', 'i18n', 'mt', '.pending');
@@ -370,16 +421,22 @@ if (emitPending) {
   process.exit(0);
 }
 if (asJson) {
-  console.log(JSON.stringify(buckets, null, 2));
-  process.exit(applyBaselineGate());
+  const exitCode = applyBaselineGate();
+  // Piped stdout is asynchronous. Wait for the complete report before exiting.
+  await new Promise((resolve, reject) => {
+    process.stdout.write(`${JSON.stringify(buckets, null, 2)}\n`, (error) =>
+      error ? reject(error) : resolve(),
+    );
+  });
+  process.exit(exitCode);
 }
 const HINTS = {
-  前端已覆盖: 'DM 侧查不到但前端 bundle 有译文 → 渲染期由 TS 本地化，不是缺口，无需处理',
+  前端已覆盖: '仅 TGUI 负载层有记录且前端包含译文 → 在显示入口验证是否接通',
   已译未接通: '译文就绪但显示路径绕过翻译层 → 找到落地点补 lang_reverse_text/lang_fallback_apply/接 sink',
   在目录未译: '在 en 目录但 zh 未译 → bun tools/i18n/mt/i18n-mt.ts 跑 MT，或人工确认是否保留英文',
   有意保留英文: '目录键与原文均匹配 keep-english 的明确记录',
   目录片段: '是某条目录值的子串（AC 最短匹配拆碎/部分替换）→ 该文本落地点先整串反查再进 fallback',
-  没进目录: '抽取器没抽到（config 数据/new 构造参数/#define/运行期插值）→ 扩抽取源或手维护 _<feature>.json',
+  没进目录: '目录没有整串匹配 → 先核对调用点、动态数据和模板，再补抽取或作用域译文',
   词池保英文: '口音替换词池（strings/*_replacement.json），有意保英文 → 无需处理',
   噪音: 'CSS 声明（自定义 MOTD 样式）/管理员日志印记，有意保英文 → 无需处理',
 };

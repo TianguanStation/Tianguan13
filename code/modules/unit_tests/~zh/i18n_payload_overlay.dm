@@ -111,16 +111,31 @@
 	TEST_ASSERT_EQUAL(static_data["desc"], "兹克夫", "复用译文时仍应就地改写散文字段")
 
 	var/untranslated = "zxqvmv xrptvg qzvpsj"
+	var/captured = "qvxzpkt"
 	var/previous_log_misses = GLOB.i18n_log_misses
+	var/previous_site_count = GLOB.i18n_miss_site_count
 	GLOB.i18n_log_misses = TRUE
-	lang_reverse_tree(list(untranslated, untranslated), null, list(), translation_cache)
+	lang_log_miss_value(untranslated, "arg")
+	lang_reverse_tree(list("nested" = list(untranslated, untranslated)), null, list(), translation_cache, "TGUI I18nTest", "data")
+	lang_reverse_tree(list("desc" = untranslated), null, list(), translation_cache, "TGUI I18nTest", "static_data")
+	lang_tpl_match("The fixture selected qvxzpkt for display.", list("The fixture selected ", " for display."), list(0), "已选择{0}。", LANGUAGE_LOCALE_ZH_HANS, null, "manual.fixture_selected")
 	GLOB.i18n_log_misses = previous_log_misses
 	var/miss_count = GLOB.i18n_miss_counts[untranslated]
-	GLOB.i18n_miss_counts -= untranslated
+	var/list/sites = GLOB.i18n_miss_sites[untranslated]
+	var/capture_count = GLOB.i18n_miss_counts[captured]
+	var/list/capture_sites = GLOB.i18n_miss_sites[captured]
+	GLOB.i18n_miss_counts -= list(untranslated, captured)
+	GLOB.i18n_miss_sites -= list(untranslated, captured)
+	GLOB.i18n_miss_site_count = previous_site_count
 	var/list/tgui_miss_runs = GLOB.i18n_miss_runs["tgui"]
 	if(tgui_miss_runs)
 		tgui_miss_runs -= untranslated
-	TEST_ASSERT_EQUAL(miss_count, 2, "复用未翻译的值仍应记录每次出现")
+	TEST_ASSERT_EQUAL(miss_count, 4, "复用未翻译的值仍应记录每次出现")
+	TEST_ASSERT_EQUAL(length(sites), 2, "先出现无调用点的日志，也应保留随后出现的不同字段")
+	TEST_ASSERT(sites?["tgui|TGUI I18nTest||data.nested"], "缓存命中时也应记录顶层字段")
+	TEST_ASSERT(sites?["tgui|TGUI I18nTest||static_data.desc"], "应区分动态负载和静态负载")
+	TEST_ASSERT_EQUAL(capture_count, 1, "逆模板捕获应只记录一次")
+	TEST_ASSERT(capture_sites?["capture|manual.fixture_selected|0|"], "应记录逆模板的目录键和原始占位符")
 
 	// ② 扁平串列表元素。
 	var/list/zones = payload["zones"]

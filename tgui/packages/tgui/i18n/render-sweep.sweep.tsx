@@ -153,14 +153,14 @@ function synthesizeData(file: string): Record<string, unknown> {
   return result;
 }
 
-// 前端 miss 走 `Byond.sendMessage({type:'i18n/miss'})`（见 missLog.ts）。把 mock 换成收集器。
+// 前端 miss 走 `Byond.sendMessage('i18n/miss', payload)`（见 missLog.ts）。把 mock 换成收集器。
 type MissEntry = { text: string; where: string };
 const collected: MissEntry[] = [];
 let current = '';
 // @ts-expect-error 覆盖 __mocks__/byond.ts 装的那个 noop
-globalThis.Byond.sendMessage = (message: { type?: string; misses?: string[] }) => {
-  if (message?.type !== 'i18n/miss' || !Array.isArray(message.misses)) return;
-  for (const text of message.misses) collected.push({ text, where: current });
+globalThis.Byond.sendMessage = (type: string, payload?: { misses?: string[] }) => {
+  if (type !== 'i18n/miss' || !Array.isArray(payload?.misses)) return;
+  for (const text of payload.misses) collected.push({ text, where: current });
 };
 
 store.set(configAtom, {
@@ -178,6 +178,10 @@ const failed: string[] = [];
 for (const file of files) {
   const name = path.basename(file, '.tsx');
   current = name;
+  store.set(configAtom, {
+    ...store.get(configAtom),
+    interface: { name },
+  } as never);
   let module_: Record<string, unknown>;
   try {
     module_ = await import(file);
@@ -213,12 +217,21 @@ const SYNTHETIC_VALUE = /\b(null|undefined|NaN)\b/;
 const seen = new Set<string>();
 const lines: string[] = [];
 for (const { text, where } of collected) {
-  if (seen.has(text)) continue;
+  const key = JSON.stringify([where, text]);
+  if (seen.has(key)) continue;
   if (text.includes(SYNTH_TEXT) || ARTIFACTS.test(text)) continue;
   if (SYNTHETIC_VALUE.test(text)) continue;
-  seen.add(text);
+  seen.add(key);
   // 与 miss_log.dm 同格式，好让 tools/i18n/miss-scan.mjs 直接吃。
-  lines.push(`[sweep] n=1 src=tgui-ui | ${text} || 来源: ${where}`);
+  lines.push(
+    `[sweep] i18n-miss-v2 ${JSON.stringify({
+      n: 1,
+      source: 'tgui-ui',
+      text,
+      origin: `TGUI ${where}`,
+      field: 'render',
+    })}`,
+  );
 }
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, `${lines.join('\n')}\n`);

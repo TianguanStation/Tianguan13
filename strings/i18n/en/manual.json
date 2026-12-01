@@ -309,5 +309,6 @@
 	"manual.barricade_lower_self_other": "You raise {0}.",
 	"manual.chemmaster_unanchor_hint": "It can be <b>wrenched</b> loose.",
 	"manual.chemmaster_unanchor_hint_other": "It can be <b>wrenched</b> in place.",
-	"manual.material_container_rejected": "\\The {0}{1} rejected by {2}!"
+	"manual.material_container_rejected": "\\The {0}{1} rejected by {2}!",
+	"manual.nanite_skin_shatter": "Something shatters under your skin, and you feel a sharp pain!"
 }

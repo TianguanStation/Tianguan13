@@ -76,6 +76,8 @@
 	GLOB.i18n_unreverse -= I18N_DISPLAY_TEST_LOCALE
 
 	var/obj/item/i18n_display_boundary_test/test_item = allocate(/obj/item/i18n_display_boundary_test)
+	TEST_ASSERT_EQUAL(lang_tooltip_text(test_item, test_item.name), test_item.lang_localize_name_for_display(test_item.name), "Tooltip titles must use the same type-aware display name as examine.")
+	TEST_ASSERT_EQUAL(lang_tooltip_text(test_item, test_item.desc, description = TRUE), test_item.lang_localize_desc_for_display(test_item.desc), "Tooltip descriptions must use the same typed catalog as examine.")
 	TEST_ASSERT_EQUAL(test_item.name, I18N_DISPLAY_TEST_NAME, "obj Initialize 不应原地翻译 name")
 	TEST_ASSERT_EQUAL(test_item.desc, I18N_DISPLAY_TEST_DESC, "obj Initialize 不应原地翻译 desc")
 	// 从 appearance 读回而不是只读实例 var：`.appearance` 给的是不可变 /appearance，用 mutable_appearance

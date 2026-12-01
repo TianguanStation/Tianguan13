@@ -93,7 +93,7 @@
 	if(actual_damage >= nanites.nanite_volume)
 		playsound(host_mob, SFX_SHATTER)
 		host_mob.Knockdown(1 SECONDS)
-		to_chat(host_mob, span_warning(LANG("datum.9ede8a05bc6f7e82", null)))
+		to_chat(host_mob, span_warning(LANG("manual.nanite_skin_shatter", null)))
 		disable_passive_effect()
 		return
 

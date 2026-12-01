@@ -5,7 +5,7 @@
 //   1. lang_fallback_apply 出口（browse/状态栏/公告/maptext/聊天兜底）——模板引擎 + AC
 //      替换后残留的连续拉丁词 run；
 //   2. lang_reverse_phrase_tgui 的 miss 分支——整串反查 + 模板引擎都没命中的 TGUI 负载值。
-// 产出 [log_directory]/i18n_misses.log，去重计数（首次 + 10/100/1000 次时各写一行）；收满上限后停止扫描。
+// 产出 [log_directory]/i18n_misses.log，去重计数（首次、首次看到新调用点、10/100/1000 次时写入）。
 // 离线聚合与归类（在目录=路径没接通 / 不在目录=没进抽取）见 tools/i18n/miss-scan.mjs。
 //
 // **可以常开在生产服**：落地缓存照常工作，不为采集绕开。一句话第一次算出来带漏翻时，把它的漏翻
@@ -21,6 +21,10 @@ GLOBAL_VAR_INIT(i18n_log_misses, FALSE)
 
 /// 已记录串 -> 出现次数。运行期只增，round 结束随进程回收。
 GLOBAL_LIST_EMPTY(i18n_miss_counts)
+
+/// 按文本保存已记录的调用点。频次按文本计数，调用点独立去重。
+GLOBAL_LIST_EMPTY(i18n_miss_sites)
+GLOBAL_VAR_INIT(i18n_miss_site_count, 0)
 
 /// 来源 -> (句子键 -> 该句的漏翻 run 列表)。**只存有漏翻的句子**：缓存命中时一次查表就知道要不要补记，
 /// 没有漏翻的绝大多数命中查到 null 即返回。扫过且干净的句子记在 i18n_miss_clean。见 lang_log_miss_scan。
@@ -39,31 +43,57 @@ GLOBAL_LIST_EMPTY(i18n_miss_clean)
 #define I18N_MISS_SCAN_MEMO_MAX 16384
 /// 超过这个长度的句子在备忘表里用 md5 作键。
 #define I18N_MISS_KEY_MAX_LENGTH 512
+/// 仅限制额外定位信息，超过上限时文本和频次仍照常记录。
+#define I18N_MISS_SITES_PER_VALUE 8
+#define I18N_MISS_SITE_MAX 32768
 // token 分类（lang_i18n_token_kind 返回值）
 #define I18N_TOKEN_WORD 1
 #define I18N_TOKEN_NEUTRAL 2
 #define I18N_TOKEN_BREAK 3
 
-/// 记录一条 miss（去重计数；首次与 10/100/1000 次时写日志行）。
-/proc/lang_log_miss(text, source, context)
+/// 首次出现、到达频次档位、首次发现新调用点时，各记录一行。
+/proc/lang_log_miss(text, source, context, origin, slot, field)
 	if(!istext(text) || length(text) > I18N_MISS_MAX_LENGTH)
 		return
-	var/list/counts = GLOB.i18n_miss_counts
-	var/n = counts[text]
-	if(isnull(n))
-		counts[text] = 1
-		// **首次记录带上整行**：只记英文 run 的话，`The wolf` 这样的片段完全指不出调用点，
-		// 排查得靠在源码里 grep 猜（实测为了定位一条 `The mi-go` 翻遍了 emote/say/attack 三条链）。
-		// 整行里那些已经翻好的中文正是最强的线索——一眼就能认出是哪句话。
-		// 只在首次记，后续 10/100/1000 那几条仍只记 run：整行往往很长，全记会把日志撑爆。
-		// 上下文用 ` || ` 分隔，**离线端必须把它切掉再拿 text 去查目录** —— 否则 n=1 那行的键
-		// 带着上下文，与目录永远对不上，整批首次记录会被误判成「没进目录」（miss-scan.mjs 守这条）。
-		WRITE_LOG("[GLOB.log_directory]/i18n_misses.log", "n=1 src=[source] | [text][context ? " || [context]" : ""]")
+	var/n = GLOB.i18n_miss_counts[text] + 1
+	GLOB.i18n_miss_counts[text] = n
+	var/new_site = origin && lang_miss_register_site(text, source, origin, slot, field)
+	if(!new_site && n != 1 && n != 10 && n != 100 && n != 1000)
 		return
-	n++
-	counts[text] = n
-	if(n == 10 || n == 100 || n == 1000)
-		WRITE_LOG("[GLOB.log_directory]/i18n_misses.log", "n=[n] src=[source] | [text]")
+	var/list/event = list("n" = n, "source" = source, "text" = text)
+	if(new_site)
+		event["origin"] = origin
+		if(!isnull(slot))
+			event["slot"] = slot
+		if(field)
+			event["field"] = field
+	if(n == 1 && context)
+		event["context"] = context
+	// JSON 保留正文中的换行和分隔符。旧格式由离线工具继续读取。
+	WRITE_LOG("[GLOB.log_directory]/i18n_misses.log", "i18n-miss-v2 [json_encode(event)]")
+
+/// 顶层字段名只接受简短 schema 标识符，数组及自定义键使用占位标记。
+/proc/lang_miss_payload_field(section, field)
+	var/static/regex/schema_key = regex(@"^[A-Za-z_][A-Za-z0-9_]{0,47}$")
+	if(istext(field) && schema_key.Find(field))
+		return "[section].[field]"
+	return "[section]\[\]"
+
+/proc/lang_miss_register_site(text, source, origin, slot, field)
+	if(GLOB.i18n_miss_site_count >= I18N_MISS_SITE_MAX)
+		return FALSE
+	var/list/sites = GLOB.i18n_miss_sites[text]
+	if(length(sites) >= I18N_MISS_SITES_PER_VALUE)
+		return FALSE
+	var/site = "[source]|[origin]|[slot]|[field]"
+	if(sites?[site])
+		return FALSE
+	if(!sites)
+		sites = list()
+		GLOB.i18n_miss_sites[text] = sites
+	sites[site] = TRUE
+	GLOB.i18n_miss_site_count++
+	return TRUE
 
 /// 剥 HTML 标签/实体用（fallback 层文本常是 HTML 片段）。
 GLOBAL_VAR_INIT(i18n_miss_tag_regex, regex(@"<[^>]*>|&[#A-Za-z0-9]+;", "g"))
@@ -154,11 +184,11 @@ GLOBAL_VAR_INIT(i18n_miss_tag_regex, regex(@"<[^>]*>|&[#A-Za-z0-9]+;", "g"))
 ///
 /// 调用很频繁（聊天里每个人名实参都会走到），所以判定结果要记住：记过的值只计数，判为「不是文案」
 /// 的值进一张有上限的表，下次直接跳过，不再逐字符检查。
-/proc/lang_log_miss_value(text, source, origin, slot)
+/proc/lang_log_miss_value(text, source, origin, slot, field)
 	if(!GLOB.i18n_log_misses || !istext(text))
 		return
 	if(!isnull(GLOB.i18n_miss_counts[text]))
-		lang_log_miss(text, source)
+		lang_log_miss(text, source, null, origin, slot, field)
 		return
 	var/static/list/rejected = list()
 	if(rejected[text])
@@ -168,10 +198,7 @@ GLOBAL_VAR_INIT(i18n_miss_tag_regex, regex(@"<[^>]*>|&[#A-Za-z0-9]+;", "g"))
 		if(length(rejected) < I18N_MISS_SCAN_MEMO_MAX)
 			rejected[text] = TRUE
 		return
-	var/context = origin ? "来源: [origin]" : null
-	if(!isnull(slot) && context)
-		context += " || 参数: {[slot]}"
-	lang_log_miss(text, source, context)
+	lang_log_miss(text, source, null, origin, slot, field)
 
 /// 「这个值有没有可能是玩家可见文案」的形态判据。见 lang_log_miss_value。
 /proc/lang_miss_value_candidate(text)
@@ -215,7 +242,7 @@ GLOBAL_VAR_INIT(i18n_miss_tag_regex, regex(@"<[^>]*>|&[#A-Za-z0-9]+;", "g"))
 /// 时只查表计数。落地缓存放不下的输入（超长页面、缓存已满后的新句子）每次都会
 /// 重算翻译，若每次也重扫，采集就成了热路径上的固定开销。超长 key 存 md5，不存原文。备忘表满了就不再
 /// 扫新句子：宁可少采，也不拖慢。
-/proc/lang_log_miss_scan(text, source, key)
+/proc/lang_log_miss_scan(text, source, key, origin, field)
 	// 有效 run 至少有两个词；无任何分隔符时避免 regex.Replace + splittext 分配。
 	if(!istext(text) || (!findtext(text, " ") && !findtext(text, "\t") && !findtext(text, "\n")))
 		return
@@ -226,26 +253,26 @@ GLOBAL_VAR_INIT(i18n_miss_tag_regex, regex(@"<[^>]*>|&[#A-Za-z0-9]+;", "g"))
 		return
 	var/list/known_runs = by_key[key]
 	if(known_runs)
-		lang_log_miss_runs(known_runs, source)
+		lang_log_miss_runs(known_runs, source, origin, field)
 		return
 	if(length(by_key) + length(clean) >= I18N_MISS_SCAN_MEMO_MAX)
 		return
 	// 整行做上下文：剥掉标签与多余空白，截断到可读长度（日志一行装得下、又足够认出是哪句话）。
 	var/regex/tag_regex = GLOB.i18n_miss_tag_regex
 	var/context = trim(tag_regex.Replace(text, " "))
-	if(length(context) > I18N_MISS_CONTEXT_LENGTH)
-		context = copytext(context, 1, I18N_MISS_CONTEXT_LENGTH) + "…"
+	if(length_char(context) > I18N_MISS_CONTEXT_LENGTH)
+		context = copytext_char(context, 1, I18N_MISS_CONTEXT_LENGTH + 1) + "…"
 	var/list/runs = lang_i18n_extract_runs(text)
 	for(var/run in runs)
-		lang_log_miss(run, source, "整行: [context]")
+		lang_log_miss(run, source, context, origin, null, field)
 	if(length(runs))
 		by_key[key] = runs
 	else
 		clean[key] = TRUE
 
-/proc/lang_log_miss_runs(list/runs, source)
+/proc/lang_log_miss_runs(list/runs, source, origin, field)
 	for(var/run in runs)
-		lang_log_miss(run, source)
+		lang_log_miss(run, source, null, origin, null, field)
 
 /proc/lang_miss_table(list/root, source)
 	var/list/by_key = root[source]
@@ -265,3 +292,5 @@ GLOBAL_VAR_INIT(i18n_miss_tag_regex, regex(@"<[^>]*>|&[#A-Za-z0-9]+;", "g"))
 #undef I18N_MISS_CONTEXT_LENGTH
 #undef I18N_MISS_SCAN_MEMO_MAX
 #undef I18N_MISS_KEY_MAX_LENGTH
+#undef I18N_MISS_SITES_PER_VALUE
+#undef I18N_MISS_SITE_MAX

@@ -27,12 +27,13 @@
 #define I18N_TPL_MAX_REPEAT 4
 #define I18N_TPL_MAX_CAPTURE 300
 
-// 模板记录字段下标（GLOB.i18n_tpl_records[locale] 的每条 = list(segs, order, zh, lit_len, article_slots)）。
+// 模板记录字段下标（GLOB.i18n_tpl_records[locale] 的每条 = list(segs, order, zh, lit_len, article_slots, key)）。
 #define I18N_TPL_SEGS 1
 #define I18N_TPL_ORDER 2
 #define I18N_TPL_ZH 3
 #define I18N_TPL_LITLEN 4
 #define I18N_TPL_ARTICLES 5
+#define I18N_TPL_KEY 6
 
 /// locale -> "ready" | "none"。
 GLOBAL_LIST_EMPTY(i18n_tpl_state)
@@ -133,7 +134,7 @@ GLOBAL_VAR_INIT(i18n_tpl_etx, "⟧")
 	return TRUE
 
 /// 把一条逆模板登记进 records/anchors（相邻占位符、锚长门槛、半翻译自匹配、泛化短骨架五道校验在此）。
-/proc/lang_tpl_register(list/records, list/anchors, list/segs, list/order, zh_runtime, list/article_slots)
+/proc/lang_tpl_register(list/records, list/anchors, list/segs, list/order, zh_runtime, list/article_slots, key)
 	var/nsegs = length(segs)
 	var/lit_len = 0
 	var/has_bare_space_sep = FALSE
@@ -167,7 +168,7 @@ GLOBAL_VAR_INIT(i18n_tpl_etx, "⟧")
 		var/static/regex/has_punct = regex(@"[.!?:;]")
 		if(!has_punct.Find(trimmed_anchor))
 			return
-	records += list(list(segs, order, zh_runtime, lit_len, article_slots))
+	records += list(list(segs, order, zh_runtime, lit_len, article_slots, key))
 	var/id = length(records)
 	lang_tpl_add_anchor(anchors, anchor, id)
 	// **第二锚**：AC 自动机只给不重叠的匹配，别的模板的锚只要压住这条唯一锚的一个字符，这条就永远
@@ -220,7 +221,7 @@ GLOBAL_VAR_INIT(i18n_tpl_etx, "⟧")
 		var/zh_runtime = zh_t
 		if(findtext(zh_runtime, "\\"))
 			zh_runtime = lang_process_text_escapes(zh_runtime)
-		lang_tpl_register(records, anchors, segs, order, zh_runtime, article_slots)
+		lang_tpl_register(records, anchors, segs, order, zh_runtime, article_slots, key)
 		// **字面段里嵌着 HTML 标签的模板，在聊天路径上永远验证不过**：`lang_fallback_apply_html`
 		// 先按标签切块，送进来的是**纯文本块**，而模板要求逐段 findtext 命中带标签的字面段。
 		// 全仓 15906 条已译插值模板里有 859 条（5.4%）是这形状——高级健康扫描仪整页
@@ -235,7 +236,7 @@ GLOBAL_VAR_INIT(i18n_tpl_etx, "⟧")
 			var/list/stripped_segs = list()
 			for(var/seg in segs)
 				stripped_segs += lang_strip_html_tags_raw(seg)
-			lang_tpl_register(records, anchors, stripped_segs, order, lang_strip_html_tags_raw(zh_runtime), article_slots)
+			lang_tpl_register(records, anchors, stripped_segs, order, lang_strip_html_tags_raw(zh_runtime), article_slots, key)
 
 /// Builds one locale's reverse-template index. Bootstrap calls return without recording state.
 /proc/lang_tpl_setup(locale)
@@ -343,7 +344,7 @@ GLOBAL_VAR_INIT(i18n_tpl_etx, "⟧")
 		var/list/record = records[id]
 		var/guard = 0
 		while(guard++ < I18N_TPL_MAX_REPEAT)
-			var/list/m = lang_tpl_match(text, record[I18N_TPL_SEGS], record[I18N_TPL_ORDER], record[I18N_TPL_ZH], locale, record[I18N_TPL_ARTICLES])
+			var/list/m = lang_tpl_match(text, record[I18N_TPL_SEGS], record[I18N_TPL_ORDER], record[I18N_TPL_ZH], locale, record[I18N_TPL_ARTICLES], record[I18N_TPL_KEY])
 			if(!m)
 				break
 			text = copytext(text, 1, m[1]) + m[3] + copytext(text, m[2])
@@ -353,7 +354,7 @@ GLOBAL_VAR_INIT(i18n_tpl_etx, "⟧")
 	return text
 
 /// 在 text 上验证一条逆模板。命中返回 list(起点, 终点(开区间), 替换文本)；否则 null。
-/proc/lang_tpl_match(text, list/segs, list/order, zh_template, locale, list/article_slots)
+/proc/lang_tpl_match(text, list/segs, list/order, zh_template, locale, list/article_slots, key)
 	var/nsegs = length(segs)
 	var/leading_ph = (segs[1] == "")
 	var/trailing_ph = (segs[nsegs] == "")
@@ -423,7 +424,7 @@ GLOBAL_VAR_INIT(i18n_tpl_etx, "⟧")
 		if(!lang_tpl_quoted_slot(segs, i))
 			if(article_slots?[i] && !GLOB.i18n_identity_names?[capture_value])
 				capture_value = lang_strip_article(capture_value) || capture_value
-			capture_value = lang_tpl_localize_arg(capture_value, locale)
+			capture_value = lang_localize_arg(capture_value, key, order[i], "capture")
 		result = replacetext(result, "{[order[i]]}", capture_value)
 	if(findtext(result, "\\"))
 		result = lang_process_text_escapes(result)
@@ -497,17 +498,6 @@ GLOBAL_VAR_INIT(i18n_tpl_etx, "⟧")
 			return TRUE
 	return FALSE
 
-/proc/lang_tpl_localize_arg(capture, locale)
-	if(!istext(capture) || !length(capture))
-		return capture
-	var/zh = lang_localize_arg(capture)
-	if(zh != capture)
-		return zh
-	// 漏翻采集：模板命中了、捕获值却没翻 —— 表现为「中文句式里嵌着英文词」，和 LANG 实参漏出
-	// 同形，但成因在另一条链上（模板逆匹配捕获 vs 调用点实参），所以要分开记。
-	lang_log_miss_value(capture, "capture")
-	return capture
-
 #undef I18N_TPL_MIN_ANCHOR
 #undef I18N_TPL_MAX_REPLACE
 #undef I18N_TPL_MAX_REPEAT
@@ -517,3 +507,4 @@ GLOBAL_VAR_INIT(i18n_tpl_etx, "⟧")
 #undef I18N_TPL_ZH
 #undef I18N_TPL_LITLEN
 #undef I18N_TPL_ARTICLES
+#undef I18N_TPL_KEY

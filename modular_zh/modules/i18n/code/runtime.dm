@@ -676,14 +676,14 @@ GLOBAL_LIST_EMPTY(i18n_arg_cache)
 ///   · 不含 ASCII 字母的实参（数字、已是中文）直接返回、不进缓存：目录的英文键一定含字母，而动态数字会把缓存塞满。
 ///   · 含标签的实参不缓存：那条路经切块器、受递归深度守卫影响。
 ///   · 有上限、不淘汰，与其它落地缓存一致。
-/proc/lang_localize_arg(arg, origin, slot)
+/proc/lang_localize_arg(arg, origin, slot, miss_source = "arg")
 	if(!length(arg))
 		return arg
 	// 玩家角色名作文本实参（`"[registered_name]的ID卡"`、聊天里的人名）同样不翻，见 identity_names.dm。
 	if(GLOB.i18n_identity_names?[arg])
 		return arg
 	if(!istext(arg))
-		return lang_localize_arg_uncached(arg, origin, slot)
+		return lang_localize_arg_uncached(arg, origin, slot, miss_source)
 	var/static/regex/ascii_letter = regex(@"[A-Za-z]")
 	if(!ascii_letter.Find(arg))
 		return arg
@@ -695,7 +695,7 @@ GLOBAL_LIST_EMPTY(i18n_arg_cache)
 	var/locale = GLOB.i18n_server_locale
 	var/list/reverse = GLOB.i18n_reverse[locale]
 	if(!islist(reverse) || findtext(arg, "<"))
-		return lang_localize_arg_uncached(arg, origin, slot)
+		return lang_localize_arg_uncached(arg, origin, slot, miss_source)
 	var/list/entry = GLOB.i18n_arg_cache[locale]
 	if(!islist(entry) || entry[1] != reverse)
 		entry = list(reverse, list())
@@ -704,13 +704,13 @@ GLOBAL_LIST_EMPTY(i18n_arg_cache)
 	var/cached = cache[arg]
 	if(!isnull(cached))
 		if(cached == arg && GLOB.i18n_log_misses)
-			lang_log_miss_value(arg, "arg", origin, slot)
+			lang_log_miss_value(arg, miss_source, origin, slot)
 		return cached
-	. = lang_localize_arg_uncached(arg, origin, slot)
+	. = lang_localize_arg_uncached(arg, origin, slot, miss_source)
 	if(length(cache) < I18N_ARG_CACHE_MAX)
 		cache[arg] = .
 
-/proc/lang_localize_arg_uncached(arg, origin, slot)
+/proc/lang_localize_arg_uncached(arg, origin, slot, miss_source)
 	// span_*() 包裹的实参：改写后的调用形如
 	// `LANG(key, list(span_bold("[read_only ? "protected" : "unprotected"]")))`，
 	// 运行期传进来的是 `<b>unprotected</b>` —— 整串既不是状态词也不是目录键，下面每一步精确
@@ -721,7 +721,7 @@ GLOBAL_LIST_EMPTY(i18n_arg_cache)
 		var/static/regex/wrapped_arg = regex(@"^((?:<[^>]+>)+)([^<>]+)((?:</[^>]+>)+)$")
 		if(wrapped_arg.Find(arg))
 			var/inner = wrapped_arg.group[2]
-			var/inner_translated = lang_localize_arg(inner, origin, slot)
+			var/inner_translated = lang_localize_arg(inner, origin, slot, miss_source)
 			if(inner_translated != inner)
 				return wrapped_arg.group[1] + inner_translated + wrapped_arg.group[3]
 	var/list/state_words = lang_state_words()
@@ -803,7 +803,7 @@ GLOBAL_LIST_EMPTY(i18n_arg_cache)
 			return translated
 	// 漏翻采集：整条链都没命中的 LANG 实参。**模板译好了、实参漏出来**是「中文句子里嵌英文词」
 	// 的头号成因，而实参多半是单词（状态词、单词名），旧的 run 采集器按多词门槛结构性看不见。
-	lang_log_miss_value(arg, "arg", origin, slot)
+	lang_log_miss_value(arg, miss_source, origin, slot)
 	return arg
 
 /// **逆向**反查：把显示边界产生的译名还原成英文原文。用于 act 回传/按英文建键的查表场景——
@@ -1944,6 +1944,15 @@ GLOBAL_LIST_INIT(i18n_appended_suffixes, list(
 /proc/lang_localize_health_scan(text)
 	return lang_apply_label_map(text, lang_scoped_table("health_scan_labels.json"))
 
+/// 普通 tooltip 使用物件显示边界。调用方显式传入的标题或内容仍走原有整串反查。
+/proc/lang_tooltip_text(atom/target, text, description = FALSE)
+	if(target && istext(text))
+		if(description && text == target.desc)
+			return target.lang_localize_desc_for_display(text)
+		if(!description && text == target.name)
+			return target.lang_localize_name_for_display(text)
+	return lang_reverse_text(text)
+
 /// 验尸报告整体拼好后，一次性应用独立显式域中的结构性 label。
 /proc/lang_localize_autopsy(text)
 	return lang_apply_label_map(text, lang_scoped_table("autopsy_labels.json"))
@@ -1995,10 +2004,6 @@ GLOBAL_LIST_EMPTY(i18n_tgui_phrase_cache)
 	if(cache_ready)
 		var/cached = phrase_cache[text]
 		if(!isnull(cached))
-			if(GLOB.i18n_log_misses)
-				var/list/miss_runs = GLOB.i18n_miss_runs["tgui"] // 内联：缓存命中是热路径
-				if(miss_runs?[text])
-					lang_log_miss_runs(miss_runs[text], "tgui")
 			return cached
 	// lang_reverse_suffixed 而非裸 lang_reverse_text：TGUI 负载里同样有「基础句 + 运行期追加
 	// 后缀」的值（赏金 description 加高优先级说明、手术 desc 加「每器官一次」），整串不是目录键，
@@ -2009,9 +2014,6 @@ GLOBAL_LIST_EMPTY(i18n_tgui_phrase_cache)
 		// 开头完整跑一遍，是 profiler 里 lang_reverse_text_in/lang_collapse_ws 重复翻倍的来源。
 		// 单词值在上面就 return 了，走到这里必定是多词，所以模板照常开。
 		. = lang_localize_chain(text, locale, allow_template = TRUE, exact_already_checked = TRUE)
-	// 漏翻采集：反查与模板引擎都没命中的 TGUI 负载值（config I18N_LOG_MISSES 门控，见 miss_log.dm）。
-	if(GLOB.i18n_log_misses && . == text && locale != DEFAULT_UI_LOCALE)
-		lang_log_miss_scan(text, "tgui", text)
 	if(cache_ready && length(phrase_cache) < I18N_TGUI_PHRASE_CACHE_MAX)
 		phrase_cache[text] = .
 
@@ -2047,7 +2049,7 @@ GLOBAL_LIST_INIT(i18n_payload_prose_keys, build_i18n_policy_set("payload_prose_k
 
 /// 把一个负载字符串的译文「落地」：散文键（或无 overlay 的旧调用）就地改写；其余只登记进 overlay。
 /// `index` 对关联项是键、对 flat 元素是下标 —— 两者都能直接给 `data[index] = …` 用。
-/proc/lang_payload_localize(list/data, index, text, list/overlay, in_place, list/translation_cache)
+/proc/lang_payload_localize(list/data, index, text, list/overlay, in_place, list/translation_cache, miss_origin, miss_field)
 	// 玩家角色名不翻（见 identity_names.dm）。overlay 里登记成原样：前端 overlay 先于静态目录查表，
 	// 这样静态目录里的同形词条也翻不动它。
 	// `?[]`：早期 load_strings_file 走到这里时这张 GLOB 表可能还没建。
@@ -2059,10 +2061,13 @@ GLOBAL_LIST_INIT(i18n_payload_prose_keys, build_i18n_policy_set("payload_prose_k
 	if(isnull(localized))
 		localized = lang_reverse_phrase_tgui(text)
 		translation_cache?[text] = localized
-	else if(localized == text && GLOB.i18n_log_misses && findtext(text, " ") && GLOB.i18n_server_locale != DEFAULT_UI_LOCALE)
-		// The translation is cached for this payload. Count repeated misses using the existing scan memo.
-		lang_log_miss_scan(text, "tgui", text)
 	if(localized == text)
+		// 负载字段知道界面位置，短语缓存只负责翻译，不负责归因。
+		if(GLOB.i18n_log_misses && GLOB.i18n_server_locale != DEFAULT_UI_LOCALE)
+			if(findtext(text, " "))
+				lang_log_miss_scan(text, "tgui", text, miss_origin, miss_field)
+			else if(in_place)
+				lang_log_miss_value(text, "tgui", miss_origin, null, miss_field)
 		return
 	if(in_place || isnull(overlay))
 		data[index] = localized
@@ -2094,7 +2099,7 @@ GLOBAL_LIST_INIT(i18n_payload_prose_keys, build_i18n_policy_set("payload_prose_k
 /// 注意：本 proc 只是**不再自己崩**；环仍留在 data 里，后续 json_encode 依旧会碰到（tgui 管线对环
 /// 不安全，故 tgstation 送 tgui 前会 deep_copy_without_cycles 剥环）。根治须打断产生环的源头。
 /// translation_cache memoizes hits and misses across the data and static data of one payload.
-/proc/lang_reverse_tree(list/data, list/visited, list/overlay, list/translation_cache)
+/proc/lang_reverse_tree(list/data, list/visited, list/overlay, list/translation_cache, miss_origin, miss_field)
 	if(!islist(data))
 		return data
 	if(isnull(visited))
@@ -2105,6 +2110,10 @@ GLOBAL_LIST_INIT(i18n_payload_prose_keys, build_i18n_policy_set("payload_prose_k
 	for(var/i in 1 to length(data))
 		var/key = data[i]
 		var/value = (istext(key) || ispath(key)) ? data[key] : null
+		var/field = miss_field
+		if(miss_origin && (miss_field == "data" || miss_field == "static_data"))
+			// 只记录顶层 schema 字段，嵌套列表项可能是角色名或自定义数据。
+			field = lang_miss_payload_field(miss_field, isnull(value) ? null : key)
 		if(!isnull(value))
 			// 标识符字段/子树与 act 回传列表（id/ref/icon/buttons/items/…）保持原值，并跳过无效遍历。
 			// islist 守卫：早期 load_strings_file→lang_reverse_tree 调用时该 GLOBAL_LIST_INIT 可能未就绪。
@@ -2112,16 +2121,16 @@ GLOBAL_LIST_INIT(i18n_payload_prose_keys, build_i18n_policy_set("payload_prose_k
 				continue
 			// 关联项：key -> value，只本地化 value
 			if(islist(value))
-				lang_reverse_tree(value, visited, overlay, translation_cache)
+				lang_reverse_tree(value, visited, overlay, translation_cache, miss_origin, field)
 			else if(istext(value))
-				lang_payload_localize(data, key, value, overlay, istext(key) && GLOB.i18n_payload_prose_keys?[key], translation_cache)
+				lang_payload_localize(data, key, value, overlay, istext(key) && GLOB.i18n_payload_prose_keys?[key], translation_cache, miss_origin, field)
 		else
 			// flat 元素（无关联值）
 			if(islist(key))
-				lang_reverse_tree(key, visited, overlay, translation_cache)
+				lang_reverse_tree(key, visited, overlay, translation_cache, miss_origin, field)
 			else if(istext(key))
 				// flat 元素没有键语境 → 一律按「可能是标识符」处理（大气警报的区域名列表即此）。
-				lang_payload_localize(data, i, key, overlay, FALSE, translation_cache)
+				lang_payload_localize(data, i, key, overlay, FALSE, translation_cache, miss_origin, field)
 	return data
 
 #undef I18N_TGUI_PHRASE_CACHE_MAX

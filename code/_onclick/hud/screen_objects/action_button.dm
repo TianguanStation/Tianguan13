@@ -97,6 +97,12 @@
 	last_hovored_ref = WEAKREF(over_object)
 	over_object?.MouseEntered(over_location, over_control, params)
 
+/// The linked action identifies the label producer. The screen button type is shared by all actions.
+/atom/movable/screen/movable/action_button/lang_localize_name_for_display(display_name)
+	if(linked_action)
+		return lang_localize_display_name(display_name, "[linked_action.type]")
+	return ..()
+
 /atom/movable/screen/movable/action_button/MouseEntered(location, control, params)
 	. = ..()
 	if(!QDELETED(src))

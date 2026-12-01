@@ -23,14 +23,14 @@ import { configAtom, store } from '../events/store';
 const MAX_LENGTH = 240;
 /** 攒批窗口（毫秒）。 */
 const FLUSH_DELAY = 2000;
+/** Reserve space for the serialized payload envelope and the BYOND topic headers. */
+const MAX_ENCODED_MISSES_LENGTH = 1600;
 
 const seen = new Set<string>();
 let pending: string[] = [];
+let pendingSize = 0;
+let pendingUiId: number | undefined;
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
-
-function enabled(): boolean {
-  return Boolean(store.get(configAtom)?.i18nLogMisses);
-}
 
 /** 形态判据：能不能是玩家可见的英文文案。与 DM 侧 lang_miss_value_candidate 同一套规则。 */
 export function isMissCandidate(text: string): boolean {
@@ -67,20 +67,35 @@ function flush(): void {
     return;
   }
   const misses = pending;
+  const uiId = pendingUiId;
   pending = [];
-  Byond.sendMessage({ type: 'i18n/miss', misses });
+  pendingSize = 0;
+  pendingUiId = undefined;
+  Byond.sendMessage('i18n/miss', { misses, uiId });
 }
 
 /** 记录一条前端 miss。关闭时（默认）立即返回。 */
 export function recordMiss(text: string): void {
-  if (!enabled()) {
+  const config = store.get(configAtom);
+  if (!config?.i18nLogMisses) {
     return;
   }
   const trimmed = text.trim();
-  if (seen.has(trimmed) || !isMissCandidate(trimmed)) {
+  const key = JSON.stringify([config.interface?.name, trimmed]);
+  if (seen.has(key) || !isMissCandidate(trimmed)) {
     return;
   }
-  seen.add(trimmed);
+  const entrySize = encodeURIComponent(JSON.stringify(trimmed)).length + 3;
+  if (
+    pending.length &&
+    (pendingUiId !== config.uiId ||
+      pendingSize + entrySize > MAX_ENCODED_MISSES_LENGTH)
+  ) {
+    flushMisses();
+  }
+  seen.add(key);
+  pendingUiId = config.uiId;
+  pendingSize += entrySize;
   pending.push(trimmed);
   if (flushTimer === null) {
     flushTimer = setTimeout(flush, FLUSH_DELAY);

@@ -330,10 +330,11 @@ GLOBAL_VAR_INIT(nova_tgui_serial, 0)
 	if(GLOB.i18n_server_locale != DEFAULT_UI_LOCALE && (islist(data) || islist(static_data)))
 		var/list/i18n_overlay = list()
 		var/list/translation_cache = list()
+		var/miss_origin = GLOB.i18n_log_misses ? "TGUI [interface]" : null
 		if(islist(data))
-			lang_reverse_tree(data, null, i18n_overlay, translation_cache)
+			lang_reverse_tree(data, null, i18n_overlay, translation_cache, miss_origin, "data")
 		if(islist(static_data))
-			lang_reverse_tree(static_data, null, i18n_overlay, translation_cache)
+			lang_reverse_tree(static_data, null, i18n_overlay, translation_cache, miss_origin, "static_data")
 		if(length(i18n_overlay))
 			json_data["i18n"] = i18n_overlay
 	// ZH EDIT ADDITION END
@@ -428,12 +429,16 @@ GLOBAL_VAR_INIT(nova_tgui_serial, 0)
 		if("i18n/miss")
 			if(!GLOB.i18n_log_misses)
 				return
+			// A delayed batch must not be attributed to a different UI in a reused window.
+			var/observed_ui_id = payload?["uiId"]
+			if(!isnull(observed_ui_id) && observed_ui_id != nova_ui_id)
+				return
 			var/list/entries = payload?["misses"]
 			if(!islist(entries))
 				return
 			for(var/entry in entries)
 				if(istext(entry))
-					lang_log_miss_value(entry, "tgui-ui", "[src_object?.type]")
+					lang_log_miss_value(entry, "tgui-ui", "TGUI [interface]", null, "render")
 			return
 		// ZH EDIT ADDITION END
 		if("setSharedState")
