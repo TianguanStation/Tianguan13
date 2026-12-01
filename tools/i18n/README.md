@@ -487,9 +487,10 @@ node tools/i18n/consistency.mjs --baseline tools/i18n/consistency-baseline.txt -
 > **一大批 key 整体变更**，等于丢掉对应译文。真要做请走 `migrate.rs` 的迁移路径，
 > 并且先用本工具量清楚受影响范围。
 
-六个分类桶直接对应 `AGENTS.md` 排查规律的处理动作：
+分类直接对应 `AGENTS.md` 排查规律的处理动作：
 **已译未接通**（在目录且 zh 已译 → 显示路径绕过翻译层，落地点补反查/接 sink）、
-**在目录未译**（zh==en → 跑 MT 或确认 keep-english 白名单）、
+**在目录未译**（中文值缺失或与英文相同 → 跑 MT 或确认是否保留英文）、
+**有意保留英文**（目录键和英文值都匹配 `mt/keep-english.zh-Hans.json` → 从待译列表中排除）、
 **目录片段**（是某目录值的子串 → AC 最短匹配拆碎，落地点先整串反查）、
 **没进目录**（抽取器漏抽 → 扩抽取源或手维护 `_<feature>.json`）、
 **词池保英文**（`strings/*_replacement.json` 口音替换词池——奥克/鱼语/意式等逐词变换表，

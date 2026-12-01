@@ -5,7 +5,8 @@
 // 行格式 `[ts] n=N src=SRC | text`）。跨回合聚合出现次数（同一串取每份日志内最大 n 再求和），
 // 按 AGENTS.md「目录已译却显英文」排查规律自动归类：
 //   [已译未接通]  串在 en 目录且 zh 已译 → 显示路径绕过了翻译层，去落地点补反查/接 sink
-//   [在目录未译]  串在 en 目录但 zh==en → 待译或 keep-english 白名单，跑 MT / 人工判断
+//   [在目录未译]  串在 en 目录但 zh 缺译，且未明确保留英文 → 跑 MT / 人工判断
+//   [有意保留英文]  keep-english 中的目录键与英文值完全一致 → 保留原样
 //   [目录片段]    串是某条 en 目录值的子串 → AC 最短匹配拆碎/部分替换，落地点先整串反查
 //   [没进目录]    en 目录里找不到 → 抽取器漏抽（config 数据/构造参数/插值句），补抽取源
 //
@@ -204,7 +205,11 @@ function applyBaselineGate() {
 // ---- 加载目录 ----
 const enDir = path.join(repoRoot, 'strings', 'i18n', 'en');
 const zhDir = path.join(repoRoot, 'strings', 'i18n', 'zh-Hans');
-/** en value -> { key, ns, translated } （同值多 key 时任取一，够定位） */
+const keepEnglishPath = path.join(repoRoot, 'tools', 'i18n', 'mt', 'keep-english.zh-Hans.json');
+const keepEnglish = fs.existsSync(keepEnglishPath)
+  ? JSON.parse(fs.readFileSync(keepEnglishPath, 'utf8'))
+  : {};
+/** en value -> { key, ns, translated, keep } */
 const enValues = new Map();
 const fragmentsHaystack = [];
 for (const file of fs.readdirSync(enDir).filter((f) => f.endsWith('.json'))) {
@@ -213,8 +218,12 @@ for (const file of fs.readdirSync(enDir).filter((f) => f.endsWith('.json'))) {
   const zh = fs.existsSync(zhPath) ? JSON.parse(fs.readFileSync(zhPath, 'utf8')) : {};
   for (const [key, value] of Object.entries(en)) {
     if (typeof value !== 'string') continue;
-    if (!enValues.has(value)) {
-      enValues.set(value, { key, ns: file, translated: zh[key] !== undefined && zh[key] !== value });
+    const translated = typeof zh[key] === 'string' && zh[key] !== '' && zh[key] !== value;
+    const keep = !translated && Object.hasOwn(keepEnglish, key) && keepEnglish[key] === value;
+    const previous = enValues.get(value);
+    // 同一原文可能落在多个命名空间。只保留其中一处英文时，仍要报告别处的待译词条。
+    if (!previous || (previous.keep && !keep) || (!keep && !translated && previous.translated)) {
+      enValues.set(value, { key, ns: file, translated, keep });
     }
     if (value.length >= 12) fragmentsHaystack.push(value);
   }
@@ -280,7 +289,8 @@ const isNoise = (text) =>
 const buckets = {
   前端已覆盖: [], // DM 侧查不到，但 TGUI bundle 有译文 → 渲染期由 TS 翻，不是缺口
   已译未接通: [], // 在目录且已译 → 路径绕过，落地点补反查
-  在目录未译: [], // 在目录但 zh==en → MT/白名单判断
+  在目录未译: [], // 在目录但缺译，又未明确保留英文
+  有意保留英文: [], // keep-english 精确批准的键和值
   目录片段: [], // 是某目录值的子串 → AC 拆碎，整串反查
   没进目录: [], // 抽取器漏抽 → 补抽取源/手维护文件
   词池保英文: [], // 口音替换词池 → 有意不译，纯降噪展示
@@ -301,7 +311,11 @@ for (const [text, { count, sources, hints }] of misses) {
     buckets['前端已覆盖'].push(row);
   } else if (hit) {
     row.catalog = `${hit.ns}#${hit.key}`;
-    buckets[hit.translated ? '已译未接通' : '在目录未译'].push(row);
+    if (hit.keep) {
+      buckets['有意保留英文'].push(row);
+    } else {
+      buckets[hit.translated ? '已译未接通' : '在目录未译'].push(row);
+    }
   } else if (poolWords.has(text.toLowerCase())) {
     buckets['词池保英文'].push(row);
   } else if (isNoise(text)) {
@@ -340,7 +354,8 @@ if (asJson) {
 const HINTS = {
   前端已覆盖: 'DM 侧查不到但前端 bundle 有译文 → 渲染期由 TS 本地化，不是缺口，无需处理',
   已译未接通: '译文就绪但显示路径绕过翻译层 → 找到落地点补 lang_reverse_text/lang_fallback_apply/接 sink',
-  在目录未译: '在 en 目录但 zh 未译 → bun tools/i18n/mt/i18n-mt.ts 跑 MT，或确认属 keep-english 白名单',
+  在目录未译: '在 en 目录但 zh 未译 → bun tools/i18n/mt/i18n-mt.ts 跑 MT，或人工确认是否保留英文',
+  有意保留英文: '目录键与原文均匹配 keep-english 的明确记录',
   目录片段: '是某条目录值的子串（AC 最短匹配拆碎/部分替换）→ 该文本落地点先整串反查再进 fallback',
   没进目录: '抽取器没抽到（config 数据/new 构造参数/#define/运行期插值）→ 扩抽取源或手维护 _<feature>.json',
   词池保英文: '口音替换词池（strings/*_replacement.json），有意保英文 → 无需处理',

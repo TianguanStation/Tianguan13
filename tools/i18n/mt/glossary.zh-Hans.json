@@ -263,7 +263,7 @@
     "note": "大小写/连字符变体已并入本条（原有 2 条：Bitrunner, bitrunner）"
   },
   "Bitrunning QS": "Bitrunning QS",
-  "Bitrunning Technology": "Bitrunning Technology",
+  "Bitrunning Technology": "比特奔跑技术",
   "Black Mesa": "黑山基地",
   "Blackrust Salvage": "黑锈打捞",
   "Blacksteel": "黑钢",
@@ -328,7 +328,7 @@
   "Borg Fancy": "Borg Fancy",
   "Boris": "鲍里斯",
   "Boritos": "波瑞托",
-  "Boss Killer": "Boss Killer",
+  "Boss Killer": "首领杀手",
   "Botanist": "植物学家",
   "Bottalk": "机谈",
   "Bottalk 2": "机谈2",
@@ -353,7 +353,7 @@
   "Bridge Officer": "舰桥军官",
   "Bright Cosmos": "辉耀宇宙",
   "Brutus": "布鲁图斯",
-  "Bubblegum Crusher": "Bubblegum Crusher",
+  "Bubblegum Crusher": "泡泡糖粉碎者",
   "Bulldog": "斗牛犬",
   "Bungo Juice": {
     "zh": "邦戈果汁",
@@ -890,7 +890,7 @@
     "note": "原为「保持英文」条目，但目录里早已有稳定中文译法——保留英文只会制造假违规"
   },
   "Ensigns Outfit": "少尉服装",
-  "Entropic Plume": "Entropic Plume",
+  "Entropic Plume": "熵蚀波",
   "Epok-epok": "Epok-epok",
   "Erika Surprise": "艾瑞卡惊喜",
   "EroStim": "EroStim",
@@ -1847,7 +1847,10 @@
   "NanoTraSoft": "NanoTraSoft",
   "Nanotrasen": {
     "zh": "纳米传讯",
-    "sourceAliases": ["Nano-Trasen", "Nano Trasen"]
+    "sourceAliases": [
+      "Nano-Trasen",
+      "Nano Trasen"
+    ]
   },
   "Nanotrasen Corporation": "纳米传讯公司",
   "Nanotrasen Incorporated": "纳米传讯公司",
@@ -1907,7 +1910,7 @@
   "NtOS": "NtOS",
   "Nuka Cola": "核子可乐",
   "Nuke Disk": "核弹磁盘",
-  "Nullwave Vibrato": "Nullwave Vibrato",
+  "Nullwave Vibrato": "零波颤音",
   "Nutimov": "努蒂莫夫",
   "NutriMax": "沃土宝",
   "ODST": "ODST",
@@ -2115,7 +2118,7 @@
   "Psicodine": "赛可定",
   "PsychoRot": "PsychoRot",
   "Psychosiphoning": "精神虹吸",
-  "Psyker Headset": "Psyker Headset",
+  "Psyker Headset": "灵能者耳机",
   "Psyker-Shikari": "灵能者-猎手",
   "Psyker-gang": "灵能帮派",
   "PubbyStation": {
@@ -2997,7 +3000,7 @@
   "Veldjen-Kuiper": "Veldjen-Kuiper",
   "Vendomat": "万能贩售机",
   "Vermouth": "味美思",
-  "Very Important Piscis": "Very Important Piscis",
+  "Very Important Piscis": "贵宾鱼",
   "Vey-Med": "Vey-Med",
   "Vey-Med CWM-479": "维医 CWM-479",
   "Vey-Medical": "维医疗",
@@ -3010,7 +3013,7 @@
   "Void Cloak": "虚空斗篷",
   "Void Conduit": "虚空导流",
   "Void Gate": "虚空之门",
-  "Void Phase": "Void Phase",
+  "Void Phase": "虚空相移",
   "Void Raptor": "虚空猛禽",
   "Volcano Blast": "火山爆裂术",
   "Voskhod-P": "东方-P",
