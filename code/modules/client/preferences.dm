@@ -609,6 +609,14 @@ GLOBAL_LIST_EMPTY(preferences_datums)
 	for(var/quirk_name in all_quirks)
 		var/quirk_path = SSquirks.quirks[quirk_name]
 		var/datum/quirk/quirk_prototype = SSquirks.quirk_prototypes[quirk_path]
+		// TIANGUAN EDIT ADDITION START - QUIRK_REMOVED_MIGRATION
+		// 已删除的特质（例：平衡性 RFC #30 删掉的「不死」）在旧存档里仍留着名字，
+		// quirks[name] 取不到类型 ⇒ 原型为 null，下面的 is_species_appropriate() 会踩空报错。
+		// 这里直接丢掉该条（AssignQuirks 也会顺带清理并保存）。
+		if(!quirk_prototype)
+			all_quirks -= quirk_name
+			continue
+		// TIANGUAN EDIT ADDITION END
 		if(!quirk_prototype.is_species_appropriate(species_type))
 			all_quirks -= quirk_name
 			LAZYADD(quirks_removed, quirk_name)

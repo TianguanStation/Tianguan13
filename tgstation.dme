@@ -10787,7 +10787,6 @@
 #include "modular_zzplurt\code\datums\quirks\neutral_quirks\storage_concealment.dm"
 #include "modular_zzplurt\code\datums\quirks\neutral_quirks\tail_sweep.dm"
 #include "modular_zzplurt\code\datums\quirks\neutral_quirks\trashcan.dm"
-#include "modular_zzplurt\code\datums\quirks\neutral_quirks\undead.dm"
 #include "modular_zzplurt\code\datums\quirks\positive_quirks\arachnid.dm"
 #include "modular_zzplurt\code\datums\quirks\positive_quirks\ash_resistance.dm"
 #include "modular_zzplurt\code\datums\quirks\positive_quirks\bloodfledge.dm"
