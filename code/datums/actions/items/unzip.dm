@@ -21,4 +21,5 @@
 
 /datum/action/item_action/zipper/update_button_name(atom/movable/screen/movable/action_button/button, force)
 	. = ..()
-	button.name = LANG(name == "Unzip" ? "manual.duffel_unzip" : "manual.duffel_zip", null)
+	var/button_label = LANG(name == "Unzip" ? "manual.duffel_unzip" : "manual.duffel_zip", null)
+	button.name = button_label

@@ -341,13 +341,13 @@
 		return FALSE
 
 	if(diff == FORWARD && steps[index]["forward_message"])
-		user.balloon_alert_to_viewers(steps[index]["forward_message"])
+		user.balloon_alert_to_viewers(lang_reverse_text(steps[index]["forward_message"]))
 		var/list/next_step = index == steps.len ? null : steps[index + 1]
 		if(next_step?["desc"])
 			to_chat(user, span_smallnoticeital(next_step["desc"]))
 
 	else if(steps[index]["backward_message"])
-		user.balloon_alert_to_viewers(steps[index]["backward_message"])
+		user.balloon_alert_to_viewers(lang_reverse_text(steps[index]["backward_message"]))
 		var/list/last_step = index <= 1 ? null : steps[index - 1]
 		if(last_step?["desc"])
 			to_chat(user, span_smallnoticeital(last_step["desc"]))
