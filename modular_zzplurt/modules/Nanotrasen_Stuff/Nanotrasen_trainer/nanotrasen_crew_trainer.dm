@@ -24,6 +24,7 @@
 	liver_traits = list(TRAIT_PRETENDER_ROYAL_METABOLISM)
 
 	display_order = JOB_DISPLAY_ORDER_NANOTRASEN_CREW_TRAINER
+	tgui_icon = FA_ICON_CHALKBOARD_USER
 
 	family_heirlooms = list(/obj/item/banner/command/mundane)
 
