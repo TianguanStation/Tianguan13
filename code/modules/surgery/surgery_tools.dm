@@ -512,7 +512,7 @@
 	SIGNAL_HANDLER
 
 	tool_behaviour = (active ? TOOL_HEMOSTAT : TOOL_RETRACTOR)
-	balloon_alert(user, LANG("obj.a7e19bc34a558dd1", list(active ? "clamp" : "retract")))
+	balloon_alert(user, LANG(active ? "manual.surgery_gear_clamp" : "manual.surgery_gear_retract", null))
 	playsound(user ? user : src, 'sound/items/tools/change_drill.ogg', 50, TRUE)
 	return COMPONENT_NO_DEFAULT_MESSAGE
 

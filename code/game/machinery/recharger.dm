@@ -113,7 +113,7 @@
 		return ITEM_INTERACT_BLOCKING
 	set_anchored(!anchored)
 	power_change()
-	to_chat(user, span_notice(LANG("obj.d6171b714b8cf981", list(anchored ? "attached" : "detached", src))))
+	to_chat(user, span_notice(LANG(anchored ? "manual.recharger_attached" : "manual.recharger_detached", list(src))))
 	tool.play_tool_sound(src)
 	return ITEM_INTERACT_SUCCESS
 

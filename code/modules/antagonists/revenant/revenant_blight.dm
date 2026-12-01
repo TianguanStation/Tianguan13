@@ -38,7 +38,15 @@
 			cure()
 			return FALSE
 		if(SPT_PROB(1.5 * stage, seconds_per_tick))
-			to_chat(affected_mob, span_revennotice(LANG("datum.f626680645b01b33", list(pick("sick and tired", "disoriented", "tired and confused", "nauseated", "faint", "dizzy")))))
+			var/feeling = pick(
+				"manual.revenant_feels_unwell",
+				"manual.revenant_feels_disoriented",
+				"manual.revenant_feels_confused",
+				"manual.revenant_feels_nauseated",
+				"manual.revenant_feels_faint",
+				"manual.revenant_feels_dizzy",
+			)
+			to_chat(affected_mob, span_revennotice(LANG(feeling, null)))
 			affected_mob.adjust_confusion(8 SECONDS)
 			need_mob_update += affected_mob.adjust_stamina_loss(20, updating_stamina = FALSE)
 			new /obj/effect/temp_visual/revenant(affected_mob.loc)

@@ -41,7 +41,7 @@
 		COMBAT_MESSAGE_RANGE,
 		list(src),
 	)
-	to_chat(src, span_userdanger(LANG("mob.c61afe56230b45a4", list(moved ? "pushed" : "shoved", shover.name))))
+	to_chat(src, span_userdanger(LANG(moved ? "manual.mob_pushed" : "manual.mob_shoved", list(shover.name))))
 
 /mob/living/simple_animal/attack_hulk(mob/living/carbon/human/user)
 	. = ..()

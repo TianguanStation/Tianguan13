@@ -101,7 +101,10 @@
 	is_portable = new_mode
 	density = !is_portable
 	if(user)
-		user.visible_message(span_notice(LANG("obj.750a51d2b3820ded", list(user, is_portable ? "retracts" : "extends", src))), span_notice(LANG("obj.544de3644b9caf92", list(is_portable ? "retract" : "extend", src))))
+		user.visible_message(
+			span_notice(LANG(is_portable ? "manual.surgery_tray_retract_other" : "manual.surgery_tray_extend_other", list(user, src))),
+			span_notice(LANG(is_portable ? "manual.surgery_tray_retract" : "manual.surgery_tray_extend", list(src))),
+		)
 
 	if(is_portable)
 		interaction_flags_item |= INTERACT_ITEM_ATTACK_HAND_PICKUP

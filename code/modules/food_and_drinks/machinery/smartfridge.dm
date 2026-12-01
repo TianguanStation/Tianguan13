@@ -316,7 +316,7 @@
 		var/filled = loaded_count >= max_n_of_items
 		user.visible_message(
 			span_notice(LANG("obj.d8b0a4ddafdd080b", list(user, src, tool))),
-			span_notice(LANG("obj.4cf04b7a606377fb", list(filled ? "fill" : "load", src, tool))),
+			span_notice(LANG(filled ? "manual.smartfridge_filled" : "manual.smartfridge_loaded", list(src, tool))),
 		)
 		if(length(tool.contents))
 			to_chat(user, span_warning(LANG("obj.94d8d5939d74917b", null)))
