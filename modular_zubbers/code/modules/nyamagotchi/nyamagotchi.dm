@@ -147,7 +147,7 @@
 		if(NO_ANIMAL)
 			return span_notice("[src] is ready to be started!")
 		if(ANIMAL_ALIVE)
-			return span_notice(LANG("manual.nyamagotchi_alive_status", list(src, age)))
+			return span_notice(LANG("obj.82cf5c0db2e8210c", list(src, age)))
 		if(ANIMAL_DEAD)
 			return span_purple("[src] is DEAD. You're a terrible person.")
 
