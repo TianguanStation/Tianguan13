@@ -89,7 +89,7 @@
 		. += span_notice(LANG("obj.92f61f8af3334654", list(EXAMINE_HINT("Right Click"))))
 
 	. += span_info(LANG("obj.80870b1a49881ec9", list(boulder_count, boulders_held_max)))
-	. += span_info(LANG("obj.236dccea18025022", list(EXAMINE_HINT("[boulders_processing_count] boulders"))))
+	. += span_info(LANG("obj.236dccea18025022", list(EXAMINE_HINT(LANG("manual.boulder_total", list(boulders_processing_count))))))
 
 	if(anchored)
 		. += span_notice(LANG("obj.7641f909d43c346d", list(EXAMINE_HINT("anchored"))))

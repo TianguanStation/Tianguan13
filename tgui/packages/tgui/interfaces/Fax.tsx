@@ -2,6 +2,7 @@ import { sortBy } from 'es-toolkit';
 import { Box, Button, LabeledList, Section, Table } from 'tgui-core/components';
 
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { Window } from '../layouts';
 
 type FaxData = {
@@ -62,7 +63,9 @@ export const Fax = (props) => {
           </LabeledList.Item>
           <LabeledList.Item label="Network ID">{data.fax_id}</LabeledList.Item>
           <LabeledList.Item label="Visible to Network">
-            {data.visible ? 'true' : 'false'}
+            {data.visible
+              ? translateMessageCurrent(defineMessage('fax.visible', 'true'))
+              : translateMessageCurrent(defineMessage('fax.hidden', 'false'))}
           </LabeledList.Item>
         </Section>
         <Section

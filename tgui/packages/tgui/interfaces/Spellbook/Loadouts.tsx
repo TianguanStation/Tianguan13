@@ -1,5 +1,6 @@
 import { Box, Button, Divider, Section, Stack } from 'tgui-core/components';
 import { useBackend } from '../../backend';
+import { defineMessage, useTranslator } from '../../i18n';
 import { PointLocked } from './Locked';
 import type { SpellbookData } from './types';
 
@@ -84,12 +85,13 @@ type Props = {
 
 function SingleLoadout(props: Props) {
   const { act } = useBackend();
+  const t = useTranslator();
   const { author, name, blurb, icon, loadoutId, loadoutColor } = props;
 
   return (
     <Stack.Item grow>
       <Section width={19.17} title={name}>
-        {blurb}
+        <Box>{blurb}</Box>
         <Divider />
         <Button.Confirm
           confirmContent="Confirm Purchase?"
@@ -106,7 +108,11 @@ function SingleLoadout(props: Props) {
           Purchase Loadout
         </Button.Confirm>
         <Divider />
-        <Box color={loadoutColor}>Added by {author}.</Box>
+        <Box color={loadoutColor}>
+          {t.text(defineMessage('spellbook.loadout-author', 'Added by {0}.'), [
+            author,
+          ])}
+        </Box>
       </Section>
     </Stack.Item>
   );

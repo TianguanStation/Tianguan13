@@ -675,15 +675,33 @@
  * Return a string, to be concatenated with other organ / limb status strings. Include spans and punctuation.
  */
 /datum/wound/proc/get_self_check_description(self_aware)
+	var/wound_name = get_self_check_wound_name()
 	switch(severity)
 		if(WOUND_SEVERITY_TRIVIAL)
-			return span_danger("It's suffering [a_or_from] [LOWER_TEXT(undiagnosed_name || name)].")
+			return span_danger(LANG("manual.self_wound_report_mild", list(a_or_from, wound_name)))
 		if(WOUND_SEVERITY_MODERATE)
-			return span_warning("It's suffering [a_or_from] [LOWER_TEXT(undiagnosed_name || name)].")
+			return span_warning(LANG("manual.self_wound_report_mild", list(a_or_from, wound_name)))
 		if(WOUND_SEVERITY_SEVERE)
-			return span_boldwarning("It's suffering [a_or_from] [LOWER_TEXT(undiagnosed_name || name)]!")
+			return span_boldwarning(LANG("manual.self_wound_report_severe", list(a_or_from, wound_name)))
 		if(WOUND_SEVERITY_CRITICAL)
-			return span_boldwarning("It's suffering [a_or_from] [LOWER_TEXT(undiagnosed_name || name)]!!")
+			return span_boldwarning(LANG("manual.self_wound_report_critical", list(a_or_from, wound_name)))
+
+
+/// Resolve undiagnosed wound names where their clinical meaning is unambiguous.
+/datum/wound/proc/get_self_check_wound_name()
+	var/wound_name = undiagnosed_name || name
+	if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE)
+		return LOWER_TEXT(wound_name)
+	switch(wound_name)
+		if("Burns")
+			return LANG("manual.self_wound_burns", null)
+		if("Painful Bruising")
+			return LANG("manual.self_wound_bruise", null)
+		if("Puncture")
+			return LANG("manual.self_wound_puncture", null)
+		if("Cut")
+			return LANG("manual.self_wound_cut", null)
+	return lang_localize_arg(wound_name)
 
 /// A hook proc used to modify desc before it is spanned via [get_desc_intensity]. Useful for inserting spans yourself.
 /datum/wound/proc/modify_desc_before_span(desc, mob/user)

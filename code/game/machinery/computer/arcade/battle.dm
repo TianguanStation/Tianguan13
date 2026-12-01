@@ -228,7 +228,18 @@
 				var/current_world = all_worlds.Find(latest_unlocked_world)
 				latest_unlocked_world = all_worlds[current_world + 1]
 				ui_panel = UI_PANEL_WORLD_MAP
-				say(LANG("obj.a5cdbf64696f0709", list(latest_unlocked_world)))
+				var/static/list/world_display_keys = list(
+					BATTLE_WORLD_ONE = "manual.arcade_world_plains",
+					BATTLE_WORLD_TWO = "manual.arcade_world_forest",
+					BATTLE_WORLD_THREE = "manual.arcade_world_mountains",
+					BATTLE_WORLD_FOUR = "manual.arcade_world_desert",
+					BATTLE_WORLD_FIVE = "manual.arcade_world_swamp",
+					BATTLE_WORLD_SIX = "manual.arcade_world_ocean",
+					BATTLE_WORLD_SEVEN = "manual.arcade_world_sky",
+					BATTLE_WORLD_EIGHT = "manual.arcade_world_moon",
+					BATTLE_WORLD_NINE = "manual.arcade_world_void",
+				)
+				say(LANG("obj.a5cdbf64696f0709", list(LANG(world_display_keys[latest_unlocked_world], null))))
 		enemies_defeated++
 	if(obj_flags & EMAGGED)
 		obj_flags &= ~EMAGGED

@@ -1,4 +1,53 @@
 {
+	"abandoned-crate.attempts-left\u0004Anti-Tamper Bomb will activate after {0} failed access attempts.": {
+		"context": "abandoned-crate.attempts-left",
+		"source": "Anti-Tamper Bomb will activate after {0} failed access attempts.",
+		"scopes": [
+			"tgui:interfaces/AbandonedCrate"
+		]
+	},
+	"abandoned-crate.next-failure\u0004Anti-Tamper Bomb will activate on next failed access attempt.": {
+		"context": "abandoned-crate.next-failure",
+		"source": "Anti-Tamper Bomb will activate on next failed access attempt.",
+		"scopes": [
+			"tgui:interfaces/AbandonedCrate"
+		]
+	},
+	"admin-pda.required-fields\u0004Fill in the following lines: {0}": {
+		"context": "admin-pda.required-fields",
+		"source": "Fill in the following lines: {0}",
+		"scopes": [
+			"tgui:interfaces/AdminPDA"
+		]
+	},
+	"admin-pda.required-job\u0004job": {
+		"context": "admin-pda.required-job",
+		"source": "job",
+		"scopes": [
+			"tgui:interfaces/AdminPDA"
+		]
+	},
+	"admin-pda.required-message\u0004message text": {
+		"context": "admin-pda.required-message",
+		"source": "message text",
+		"scopes": [
+			"tgui:interfaces/AdminPDA"
+		]
+	},
+	"admin-pda.required-name\u0004name": {
+		"context": "admin-pda.required-name",
+		"source": "name",
+		"scopes": [
+			"tgui:interfaces/AdminPDA"
+		]
+	},
+	"admin-pda.required-target\u0004target": {
+		"context": "admin-pda.required-target",
+		"source": "target",
+		"scopes": [
+			"tgui:interfaces/AdminPDA"
+		]
+	},
 	"antag.opfor.candidate_description\u0004You are encouraged to OPFOR to perform an antagonistic action in some form.": {
 		"context": "antag.opfor.candidate_description",
 		"source": "You are encouraged to OPFOR to perform an antagonistic action in some form.",
@@ -39,6 +88,321 @@
 		"source": "Remove Status",
 		"scopes": [
 			"tgui:interfaces/AntagInfoOpfor"
+		]
+	},
+	"bot-announcement.cooldown\u0004Play ({0}s)": {
+		"context": "bot-announcement.cooldown",
+		"source": "Play ({0}s)",
+		"scopes": [
+			"tgui:interfaces/BotAnnouncement"
+		]
+	},
+	"character.delete-confirm\u0004You're about to delete {0} forever. Are you sure you want to do this?": {
+		"context": "character.delete-confirm",
+		"source": "You're about to delete {0} forever. Are you sure you want to do this?",
+		"scopes": [
+			"tgui:interfaces/PreferencesMenu/CharacterPreferences/DeleteCharacterPopup"
+		]
+	},
+	"character.delete-countdown\u0004Delete ({0})": {
+		"context": "character.delete-countdown",
+		"source": "Delete ({0})",
+		"scopes": [
+			"tgui:interfaces/PreferencesMenu/CharacterPreferences/DeleteCharacterPopup"
+		]
+	},
+	"civilian-cargo.payout\u0004Payout: {0} cr": {
+		"context": "civilian-cargo.payout",
+		"source": "Payout: {0} cr",
+		"scopes": [
+			"tgui:interfaces/CivCargoHoldTerminal"
+		]
+	},
+	"deathmatch-lobby.duration\u0004{0}min": {
+		"context": "deathmatch-lobby.duration",
+		"source": "{0}min",
+		"scopes": [
+			"tgui:interfaces/DeathmatchLobby"
+		]
+	},
+	"dynamic-admin.config\u0004Config": {
+		"context": "dynamic-admin.config",
+		"source": "Config",
+		"scopes": [
+			"tgui:interfaces/DynamicAdmin"
+		]
+	},
+	"dynamic-admin.rulesets\u0004Rulesets": {
+		"context": "dynamic-admin.rulesets",
+		"source": "Rulesets",
+		"scopes": [
+			"tgui:interfaces/DynamicAdmin"
+		]
+	},
+	"dynamic-admin.status\u0004Status": {
+		"context": "dynamic-admin.status",
+		"source": "Status",
+		"scopes": [
+			"tgui:interfaces/DynamicAdmin"
+		]
+	},
+	"dynamic-tester.heavy-midrounds\u0004HeavyMidrounds": {
+		"context": "dynamic-tester.heavy-midrounds",
+		"source": "HeavyMidrounds",
+		"scopes": [
+			"tgui:interfaces/DynamicTester"
+		]
+	},
+	"dynamic-tester.light-midrounds\u0004LightMidrounds": {
+		"context": "dynamic-tester.light-midrounds",
+		"source": "LightMidrounds",
+		"scopes": [
+			"tgui:interfaces/DynamicTester"
+		]
+	},
+	"dynamic-tester.roundstart\u0004Roundstart": {
+		"context": "dynamic-tester.roundstart",
+		"source": "Roundstart",
+		"scopes": [
+			"tgui:interfaces/DynamicTester"
+		]
+	},
+	"event-logger.zoom\u0004Zoom: {0}x": {
+		"context": "event-logger.zoom",
+		"source": "Zoom: {0}x",
+		"scopes": [
+			"tgui:interfaces/EventLogger/ControlBar"
+		]
+	},
+	"fax.hidden\u0004false": {
+		"context": "fax.hidden",
+		"source": "false",
+		"scopes": [
+			"tgui:interfaces/Fax"
+		]
+	},
+	"fax.visible\u0004true": {
+		"context": "fax.visible",
+		"source": "true",
+		"scopes": [
+			"tgui:interfaces/Fax"
+		]
+	},
+	"fish-analyzer.inheritance\u0004Inheritance: {0}%": {
+		"context": "fish-analyzer.inheritance",
+		"source": "Inheritance: {0}%",
+		"scopes": [
+			"tgui:interfaces/FishAnalyzer"
+		]
+	},
+	"fishing-rod.hook\u0004Hook": {
+		"context": "fishing-rod.hook",
+		"source": "Hook",
+		"scopes": [
+			"tgui:interfaces/FishingRod"
+		]
+	},
+	"mafia.votes\u0004Votes: {0}": {
+		"context": "mafia.votes",
+		"source": "Votes: {0}",
+		"scopes": [
+			"tgui:interfaces/MafiaPanel"
+		]
+	},
+	"mat-market.price-range\u0004This material can be bought and sold between {0} - {1} cr.": {
+		"context": "mat-market.price-range",
+		"source": "This material can be bought and sold between {0} - {1} cr.",
+		"scopes": [
+			"tgui:interfaces/MatMarket"
+		]
+	},
+	"maturity.month-april\u0004April": {
+		"context": "maturity.month-april",
+		"source": "April",
+		"scopes": [
+			"tgui:interfaces/MaturityPrompt"
+		]
+	},
+	"maturity.month-august\u0004August": {
+		"context": "maturity.month-august",
+		"source": "August",
+		"scopes": [
+			"tgui:interfaces/MaturityPrompt"
+		]
+	},
+	"maturity.month-december\u0004December": {
+		"context": "maturity.month-december",
+		"source": "December",
+		"scopes": [
+			"tgui:interfaces/MaturityPrompt"
+		]
+	},
+	"maturity.month-february\u0004February": {
+		"context": "maturity.month-february",
+		"source": "February",
+		"scopes": [
+			"tgui:interfaces/MaturityPrompt"
+		]
+	},
+	"maturity.month-january\u0004January": {
+		"context": "maturity.month-january",
+		"source": "January",
+		"scopes": [
+			"tgui:interfaces/MaturityPrompt"
+		]
+	},
+	"maturity.month-july\u0004July": {
+		"context": "maturity.month-july",
+		"source": "July",
+		"scopes": [
+			"tgui:interfaces/MaturityPrompt"
+		]
+	},
+	"maturity.month-june\u0004June": {
+		"context": "maturity.month-june",
+		"source": "June",
+		"scopes": [
+			"tgui:interfaces/MaturityPrompt"
+		]
+	},
+	"maturity.month-march\u0004March": {
+		"context": "maturity.month-march",
+		"source": "March",
+		"scopes": [
+			"tgui:interfaces/MaturityPrompt"
+		]
+	},
+	"maturity.month-may\u0004May": {
+		"context": "maturity.month-may",
+		"source": "May",
+		"scopes": [
+			"tgui:interfaces/MaturityPrompt"
+		]
+	},
+	"maturity.month-november\u0004November": {
+		"context": "maturity.month-november",
+		"source": "November",
+		"scopes": [
+			"tgui:interfaces/MaturityPrompt"
+		]
+	},
+	"maturity.month-october\u0004October": {
+		"context": "maturity.month-october",
+		"source": "October",
+		"scopes": [
+			"tgui:interfaces/MaturityPrompt"
+		]
+	},
+	"maturity.month-september\u0004September": {
+		"context": "maturity.month-september",
+		"source": "September",
+		"scopes": [
+			"tgui:interfaces/MaturityPrompt"
+		]
+	},
+	"maturity.selected-date\u0004Selected: {0} {1}, {2}": {
+		"context": "maturity.selected-date",
+		"source": "Selected: {0} {1}, {2}",
+		"scopes": [
+			"tgui:interfaces/MaturityPrompt"
+		]
+	},
+	"mkultra.phase\u0004Phase: {0}": {
+		"context": "mkultra.phase",
+		"source": "Phase: {0}",
+		"scopes": [
+			"tgui:interfaces/MKUltraUI"
+		]
+	},
+	"nif.power-usage\u0004{0}% ({1}% Usage)": {
+		"context": "nif.power-usage",
+		"source": "{0}% ({1}% Usage)",
+		"scopes": [
+			"tgui:interfaces/NifPanel/NifStats"
+		]
+	},
+	"ntos-civilian-cargo.payout\u0004Payout: {0} cr": {
+		"context": "ntos-civilian-cargo.payout",
+		"source": "Payout: {0} cr",
+		"scopes": [
+			"tgui:interfaces/NtosCivCargoHoldTerminal"
+		]
+	},
+	"portagrav.cell-gravity\u0004{0}% - {1}G": {
+		"context": "portagrav.cell-gravity",
+		"source": "{0}% - {1}G",
+		"scopes": [
+			"tgui:interfaces/Portagrav"
+		]
+	},
+	"portagrav.no-cell-gravity\u0004NO CELL - {0}G": {
+		"context": "portagrav.no-cell-gravity",
+		"source": "NO CELL - {0}G",
+		"scopes": [
+			"tgui:interfaces/Portagrav"
+		]
+	},
+	"portagrav.wire-gravity\u0004WIRE POWERED - {0}G": {
+		"context": "portagrav.wire-gravity",
+		"source": "WIRE POWERED - {0}G",
+		"scopes": [
+			"tgui:interfaces/Portagrav"
+		]
+	},
+	"processing-console.sheet\u0004{0} sheet": {
+		"context": "processing-console.sheet",
+		"source": "{0} sheet",
+		"scopes": [
+			"tgui:interfaces/ProcessingConsole"
+		]
+	},
+	"processing-console.sheets\u0004{0} sheets": {
+		"context": "processing-console.sheets",
+		"source": "{0} sheets",
+		"scopes": [
+			"tgui:interfaces/ProcessingConsole"
+		]
+	},
+	"requests.unread-extreme\u0004You have new unread EXTREME PRIORITY messages": {
+		"context": "requests.unread-extreme",
+		"source": "You have new unread EXTREME PRIORITY messages",
+		"scopes": [
+			"tgui:interfaces/RequestsConsole/RequestsConsoleHeader"
+		]
+	},
+	"requests.unread-high\u0004You have new unread PRIORITY messages": {
+		"context": "requests.unread-high",
+		"source": "You have new unread PRIORITY messages",
+		"scopes": [
+			"tgui:interfaces/RequestsConsole/RequestsConsoleHeader"
+		]
+	},
+	"requests.unread\u0004You have new unread messages": {
+		"context": "requests.unread",
+		"source": "You have new unread messages",
+		"scopes": [
+			"tgui:interfaces/RequestsConsole/RequestsConsoleHeader"
+		]
+	},
+	"revolution.objective-example\u0004Ex: {0}": {
+		"context": "revolution.objective-example",
+		"source": "Ex: {0}",
+		"scopes": [
+			"tgui:interfaces/AntagInfoRevolution"
+		]
+	},
+	"spellbook.loadout-author\u0004Added by {0}.": {
+		"context": "spellbook.loadout-author",
+		"source": "Added by {0}.",
+		"scopes": [
+			"tgui:interfaces/Spellbook/Loadouts"
+		]
+	},
+	"spy-uplink.refresh-countdown\u0004Time until refresh: {0}": {
+		"context": "spy-uplink.refresh-countdown",
+		"source": "Time until refresh: {0}",
+		"scopes": [
+			"tgui:interfaces/SpyUplink"
 		]
 	},
 	"surgery.operating_computer.all_tools\u0004All tools": {

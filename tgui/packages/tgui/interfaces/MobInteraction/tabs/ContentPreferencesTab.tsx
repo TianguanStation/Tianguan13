@@ -1,6 +1,7 @@
 import { Button, Stack } from 'tgui-core/components';
 
 import { useBackend } from '../../../backend';
+import { translateCurrent } from '../../../i18n';
 
 type ContentPrefsInfo = {
   // Master ERP pref
@@ -92,12 +93,13 @@ export const ContentPreferencesTab = ({
     label: string,
     tooltip?: string,
   ) => {
-    // Filter based on search text
-    if (
-      searchText &&
-      !label.toLowerCase().includes(searchText.toLowerCase()) &&
-      (!tooltip || !tooltip.toLowerCase().includes(searchText.toLowerCase()))
-    ) {
+    const displayLabel = translateCurrent(label);
+    const displayTooltip = tooltip ? translateCurrent(tooltip) : undefined;
+    const query = searchText?.toLowerCase() ?? '';
+    const matchesSearch = [label, displayLabel, tooltip, displayTooltip].some(
+      (text) => text?.toLowerCase().includes(query),
+    );
+    if (query && !matchesSearch) {
       return null;
     }
 
@@ -113,9 +115,9 @@ export const ContentPreferencesTab = ({
               pref: key,
             })
           }
-          tooltip={tooltip}
+          tooltip={displayTooltip}
         >
-          {label}
+          {displayLabel}
         </Button>
       </Stack.Item>
     );

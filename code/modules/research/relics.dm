@@ -34,6 +34,21 @@
 	SIGNAL_HANDLER
 	reveal()
 
+/obj/item/assembly/relic/lang_localize_name_for_display(display_name)
+	if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE || HAS_TRAIT(src, TRAIT_WAS_RENAMED) || display_name != name)
+		return ..()
+	var/gap = findtextEx(display_name, " ")
+	if(!gap)
+		return ..()
+	var/list/labels = lang_scoped_table("item_variant_labels.json")
+	var/list/adjectives = labels?["relic_adjectives"]
+	var/list/nouns = labels?["relic_nouns"]
+	var/adjective = adjectives?[copytext(display_name, 1, gap)]
+	var/thing = nouns?[copytext(display_name, gap + 1)]
+	if(adjective && thing)
+		return "[adjective][thing]"
+	return ..()
+
 /obj/item/assembly/relic/proc/random_themed_appearance()
 	var/themed_name_prefix
 	var/themed_name_suffix

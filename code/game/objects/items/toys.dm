@@ -236,6 +236,19 @@
 	. = ..()
 	name = "[current_color ? "[current_color] ":null][initial(name)]"
 
+/obj/item/toy/balloon/lang_localize_name_for_display(display_name)
+	if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE || HAS_TRAIT(src, TRAIT_WAS_RENAMED) || !current_color)
+		return ..()
+	var/base_name = initial(name)
+	if(display_name != "[current_color] [base_name]")
+		return ..()
+	var/list/colors = lang_scoped_table("item_variant_labels.json")?["balloon_colors"]
+	var/color_label = colors?[current_color]
+	if(!color_label)
+		return ..()
+	var/base_label = lang_type_display_text(src, lang_type_name_keys()) || lang_localize_display_name(base_name, "[type]")
+	return "[color_label][base_label]"
+
 /obj/item/toy/balloon/vv_edit_var(vname, vval)
 	. = ..()
 	if(vname == NAMEOF(src, current_color))

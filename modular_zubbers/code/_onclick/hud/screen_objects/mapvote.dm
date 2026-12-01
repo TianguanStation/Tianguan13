@@ -80,14 +80,7 @@
 	var/color_preference = theme_colors[user_preference] || "cyan"
 	var/datum/vote/vote = SSvote.current_vote
 	if(vote)
-		var/text = "[vote.override_question ? vote.override_question : vote.name]"
-		var/vote_type = "Multiple"
-		if(latest_vote_count == VOTE_COUNT_METHOD_SINGLE)
-			vote_type = "Single"
-		else if(latest_vote_count == VOTE_COUNT_METHOD_RANKED)
-			vote_type = "Ranked"
-		text = "[text]\n[vote_type] choice"
-		maptext = MAPTEXT("<div align='center' valign='top' style='position:relative;'><font color=[color_preference]>[text]</font></div>")
+		update_vote_header(vote, color_preference)
 	for(var/atom/movable/screen/mapvote_button/button as anything in buttons)
 		if(istype(button, /atom/movable/screen/mapvote_button/exit))
 			button.icon_state = "[user_preference]_exit"
@@ -97,6 +90,18 @@
 			button.icon_state = "[user_preference]_button"
 		button.update_theme_color(color_preference)
 	update_appearance(UPDATE_OVERLAYS)
+
+/// Localizes the header at both render sites without changing the vote datum.
+/atom/movable/screen/mapvote_hud/proc/update_vote_header(datum/vote/vote, color_preference)
+	var/list/labels = lang_scoped_table("map_vote_hud_labels.json")
+	var/question = vote.override_question || labels?[vote.name] || vote.name
+	var/count_label = "Multiple choice"
+	if(latest_vote_count == VOTE_COUNT_METHOD_SINGLE)
+		count_label = "Single choice"
+	else if(latest_vote_count == VOTE_COUNT_METHOD_RANKED)
+		count_label = "Ranked choice"
+	count_label = labels?[count_label] || count_label
+	maptext = MAPTEXT("<div align='center' valign='top' style='position:relative;'><font color=[color_preference]>[question]\n[count_label]</font></div>")
 
 /atom/movable/screen/mapvote_hud/proc/fade_in(time = 0.3 SECONDS)
 	if(fade_timer)
@@ -180,22 +185,20 @@
 				selected_ranks[choice] = rank
 
 	var/color_preference = theme_colors[user_preference] ? theme_colors[user_preference] : "cyan"
-	var/text = "[vote.override_question ? vote.override_question : vote.name]"
-	var/vote_type = "Multiple"
-	if(latest_vote_count == VOTE_COUNT_METHOD_SINGLE)
-		vote_type = "Single"
-	else if(latest_vote_count == VOTE_COUNT_METHOD_RANKED)
-		vote_type = "Ranked"
-	text = "[text]\n[vote_type] choice"
-	maptext = MAPTEXT("<div align='center' valign='top' style='position:relative;'><font color=[color_preference]>[text]</font></div>")
+	update_vote_header(vote, color_preference)
 	maptext_y = -4
 
-	// Find out if we need to use wide buttons or not. If any choice is longer than 16 characters, we use wide buttons.
+	// Measure the labels that will actually be displayed. Keep the original choices for selections.
+	var/list/labels = lang_scoped_table("map_vote_hud_labels.json")
+	var/list/display_choices = list()
 	var/use_wide_buttons = FALSE
 	for(var/choice in choices)
-		if(length(choice) >= 16)
+		var/display_choice = choice
+		if(!istype(vote, /datum/vote/custom_vote))
+			display_choice = labels?[choice] || lang_reverse_text(choice)
+		display_choices[choice] = display_choice
+		if(length(display_choice) >= 16)
 			use_wide_buttons = TRUE
-			break
 
 	// The spacing between buttons. If we're using wide buttons, we use the game's world.icon_size. Otherwise, we use a smaller value. 16(small) is half of 32 (wide), so it is safe.
 	// Adjust '16' to whatever pixel height looks best for your small buttons
@@ -205,7 +208,7 @@
 
 	for(var/index in 1 to latest_vote_length)
 		var/choice = choices[index]
-		var/atom/movable/screen/mapvote_button/button = new(src, hud, choice, color_preference)
+		var/atom/movable/screen/mapvote_button/button = new(src, hud, choice, color_preference, display_choices[choice])
 		if(vote.has_desc)
 			button.desc = vote.return_desc(choice)
 
@@ -343,16 +346,18 @@
 	maptext_width = 86
 	maptext_x = 6
 	var/choice
+	var/choice_label
 	var/theme_color
 	var/selected
 
-/atom/movable/screen/mapvote_button/Initialize(mapload, datum/hud/hud_owner, wanted_choice = null, color_preference = "cyan")
+/atom/movable/screen/mapvote_button/Initialize(mapload, datum/hud/hud_owner, wanted_choice = null, color_preference = "cyan", display_choice = null)
 	. = ..()
 	if(isnull(wanted_choice))
 		return
 	choice = wanted_choice
+	choice_label = display_choice || choice
 	theme_color = color_preference
-	maptext = MAPTEXT("<div align='center' valign='middle' style='position:relative;'><font color='[color_preference]'>[choice]</font></div>")
+	update_choice_maptext()
 
 /atom/movable/screen/mapvote_button/proc/set_selected(selected)
 	src.selected = selected
@@ -362,9 +367,12 @@
 
 /atom/movable/screen/mapvote_button/proc/update_theme_color(new_theme_color)
 	theme_color = new_theme_color
-	if(choice)
-		maptext = MAPTEXT("<div align='center' valign='middle' style='position:relative;'><font color='[theme_color]'>[choice]</font></div>")
+	update_choice_maptext()
 	set_selected(selected)
+
+/atom/movable/screen/mapvote_button/proc/update_choice_maptext()
+	if(choice)
+		maptext = MAPTEXT("<div align='center' valign='middle' style='position:relative;'><font color='[theme_color]'>[choice_label]</font></div>")
 
 /atom/movable/screen/mapvote_button/Click(location, control, params)
 	if(usr != hud?.mymob)

@@ -1,4 +1,5 @@
 import { Box, Button, Stack } from 'tgui-core/components';
+import { defineMessage, translateMessageCurrent } from '../../i18n';
 
 export type ControlBarProps = {
   running: boolean;
@@ -55,7 +56,10 @@ export function ControlBar(props: ControlBarProps) {
       </Stack.Item>
       <Stack.Item>
         <Box inline color="label">
-          Zoom: {zoom < 1 ? zoom.toFixed(1) : zoom}x
+          {translateMessageCurrent(
+            defineMessage('event-logger.zoom', 'Zoom: {0}x'),
+            [zoom < 1 ? zoom.toFixed(1) : zoom],
+          )}
         </Box>
       </Stack.Item>
     </Stack>

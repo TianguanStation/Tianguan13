@@ -126,7 +126,7 @@
 				. += LANG("obj.a63118960e5a9731", list(icon2html(sign_obj, user), convert_integer_to_words(length(held_signs)), sign_obj.name))
 			else
 				. += LANG("obj.6dcfac0e64a4f0d7", list(icon2html(sign_obj, user), sign_obj))
-		. += span_notice(LANG("obj.0c5f484d095e358e", list(contents.len > 1 ? "search [src]" : "remove [contents[1]]")))
+		. += span_notice(LANG("obj.0c5f484d095e358e", list(contents.len > 1 ? LANG("manual.janitor_cart_search", list(src)) : LANG("manual.janitor_cart_remove", list(contents[1])))))
 		if(mybag)
 			. += span_notice(LANG("obj.cae1c29878689240", list(weight_class_to_text(mybag.atom_storage.max_specific_storage), mybag)))
 		if(mymop)

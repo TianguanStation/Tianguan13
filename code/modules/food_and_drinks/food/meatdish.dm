@@ -827,7 +827,10 @@
 /obj/item/food/nugget/Initialize(mapload)
 	. = ..()
 	var/shape = pick("lump", "star", "lizard", "corgi")
-	desc = LANG("obj.b431662cd59a592d", list(meat_source, shape))
+	var/list/variant_labels = lang_scoped_table("item_variant_labels.json")
+	var/list/meat_labels = variant_labels?["nugget_sources"]
+	var/list/shape_labels = variant_labels?["nugget_shapes"]
+	desc = LANG("obj.b431662cd59a592d", list(meat_labels?[meat_source] || meat_source, shape_labels?[shape] || shape))
 	icon_state = "nugget_[shape]"
 
 ///subtype harvested from fish caught from, you guess it, the deepfryer

@@ -876,10 +876,20 @@ SUBSYSTEM_DEF(job)
 	)
 	var/where = new_captain.equip_in_one_of_slots(paper, slots, FALSE, indirect_action = TRUE) || "at your feet"
 
+	var/static/list/placement_keys = list(
+		LOCATION_LPOCKET = "manual.captain_code_location_left_pocket",
+		LOCATION_RPOCKET = "manual.captain_code_location_right_pocket",
+		LOCATION_BACKPACK = "manual.captain_code_location_backpack",
+		LOCATION_HANDS = "manual.captain_code_location_hands",
+		"at your feet" = "manual.captain_code_location_feet",
+	)
+	var/location_key = placement_keys[where]
+	var/display_location = location_key ? LANG(location_key, null) : where
+
 	if(acting_captain)
-		to_chat(new_captain, span_notice(LANG("datum.3c051050c566ddec", list(where))))
+		to_chat(new_captain, span_notice(LANG("datum.3c051050c566ddec", list(display_location))))
 	else
-		to_chat(new_captain, span_notice(LANG("datum.afec813a73100647", list(where))))
+		to_chat(new_captain, span_notice(LANG("datum.afec813a73100647", list(display_location))))
 		new_captain.add_mob_memory(/datum/memory/key/captains_spare_code, safe_code = SSid_access.spare_id_safe_code)
 
 	// Force-give their ID card bridge access.

@@ -35,7 +35,7 @@
 
 /obj/item/assembly/timer/examine(mob/user)
 	. = ..()
-	. += span_notice(LANG("obj.c297a44ebe3fb2d7", list(timing ? "counting down from [time]":"set for [time] seconds")))
+	. += span_notice(LANG("obj.c297a44ebe3fb2d7", list(LANG(timing ? "manual.timer_counting_down" : "manual.timer_set_for", list(time)))))
 
 /obj/item/assembly/timer/activate()
 	if(!..())

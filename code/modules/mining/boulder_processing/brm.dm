@@ -59,7 +59,7 @@
 
 /obj/machinery/brm/examine(mob/user)
 	. = ..()
-	. += span_notice(LANG("obj.64f54f22a2317900", list(span_boldnotice("[SSore_generation.available_boulders.len] boulders"))))
+	. += span_notice(LANG("obj.64f54f22a2317900", list(span_boldnotice(LANG("manual.boulder_total", list(SSore_generation.available_boulders.len))))))
 	. += span_notice(LANG("obj.42f554ba1aca1cc8", list(boulders_processing_max)))
 	. += span_notice(LANG("obj.975cb95d9ac91c9e", list(EXAMINE_HINT("[toggled_on ? "Off" : "On"]"), EXAMINE_HINT("Right Click"))))
 

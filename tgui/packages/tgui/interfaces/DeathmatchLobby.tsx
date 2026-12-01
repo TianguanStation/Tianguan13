@@ -15,6 +15,7 @@ import {
 import type { BooleanLike } from 'tgui-core/react';
 
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { Window } from '../layouts';
 
 type Player = {
@@ -382,7 +383,10 @@ function MapInfo(props) {
       <Divider />
       <LabeledList>
         <LabeledList.Item label="Max Play Time">
-          {`${map.time / 600}min`}
+          {translateMessageCurrent(
+            defineMessage('deathmatch-lobby.duration', '{0}min'),
+            [map.time / 600],
+          )}
         </LabeledList.Item>
         <LabeledList.Item label="Min Players">
           {map.min_players}

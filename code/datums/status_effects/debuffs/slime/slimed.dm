@@ -106,11 +106,11 @@
 
 	if(SPT_PROB(10, seconds_between_ticks))
 		var/feedback_text = pick(list(
-			"Your entire body screams with pain",
-			"Your skin feels like it's coming off",
-			"Your body feels like it's melting together"
+			"manual.slimed_pain",
+			"manual.slimed_skin",
+			"manual.slimed_melting"
 		))
-		to_chat(owner, span_userdanger(LANG("datum.7417afe641341fd7", list(feedback_text))))
+		to_chat(owner, span_userdanger(LANG("datum.7417afe641341fd7", list(LANG(feedback_text, null)))))
 
 /datum/status_effect/slimed/get_examine_text(mob/examiner)
 	return span_warning("[owner.p_They()] [owner.p_are()] covered in bubbling slime!")

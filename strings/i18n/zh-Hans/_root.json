@@ -792,5 +792,8 @@
 	"_root.fe00538d3bacfe96": "你自豪地支持斯库布。",
 	"_root.feba8f8e0072b313": "在站点附近检测到身份不明的武装舰船。",
 	"_root.feccb3a091ab6c61": "输入要强制触发的表情动作（例如：bow）。",
-	"_root.ff530e42569f4422": "{0} 播放了一个声音。"
+	"_root.ff530e42569f4422": "{0} 播放了一个声音。",
+	"_root.7fd15502a8b6d401": "<font color='red' size='2'>嘟！</font>",
+	"_root.e96ea543797c7f59": "<font color='red' size='8'>嘟！</font>",
+	"_root.fa169faa9a58e5e6": "<font color='red' size='5'>嘟！</font>"
 }

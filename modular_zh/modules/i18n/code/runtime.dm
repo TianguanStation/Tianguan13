@@ -853,6 +853,10 @@ GLOBAL_LIST_EMPTY(i18n_unreverse)
 			return copytext(text, alen + 1)
 	return null
 
+/// Taste labels are only meaningful in sensory messages. Exact reverse lookup still handles existing flavor entries.
+/proc/lang_taste_label(text)
+	return lang_scoped_table("taste_labels.json")?[text] || lang_reverse_text(text)
+
 /// `_state_words.json` is a named scoped domain. It is preloaded with the active locale but never
 /// contributes to global reverse lookup.
 /proc/lang_state_words()
@@ -1451,7 +1455,7 @@ GLOBAL_LIST_EMPTY(i18n_reverse_norm)
 /// 复合名（如 "Robotics Lab APC" → 区域名子串 "Robotics Lab" 被换）。与 screentip（_atom.dm）同款
 /// 两步，抽成共用 proc 供「绕过 examine/AC 路径、只发 atom.name 的 UI」复用（如 LootPanel）。
 /// 仅用于**纯显示**的名字（act/回传用 ref/path、不用 name 处），翻名不破标识符。locale==en no-op。
-/proc/lang_localize_display_name(text, origin)
+/proc/lang_localize_display_name(text, origin, exact_already_checked = FALSE)
 	if(!istext(text) || GLOB.i18n_server_locale == DEFAULT_UI_LOCALE)
 		return text
 	if(GLOB.i18n_identity_names?[text])
@@ -1459,7 +1463,7 @@ GLOBAL_LIST_EMPTY(i18n_reverse_norm)
 	// 显示边界**不过字面 AC**：名字要么整串命中、要么是「区域名 + 类型名」那种可拆的合成名
 	// （lang_localize_area_prefixed_name 分段精确翻）。AC 是无词边界的子串替换，在这么短的串上
 	// 只会带来误伤（「You can」咬进「You can't」那一类的名字版）。
-	. = lang_localize_chain(text, GLOB.i18n_server_locale || DEFAULT_UI_LOCALE, allow_template = TRUE)
+	. = lang_localize_chain(text, GLOB.i18n_server_locale || DEFAULT_UI_LOCALE, allow_template = TRUE, exact_already_checked = exact_already_checked)
 	// 漏翻采集：显示边界（examine 名/描述、悬停 screentip、径向菜单、tgui_input_list 选项）整条
 	// miss。这一面的缺口几乎全是**单词名**，run 采集器看不到；而它又最容易行动 —— 拿 origin 里的
 	// 类型路径直接对着 labels.rs TYPE_VAR_RULES / type_vars.json 补一条即可。
@@ -1573,7 +1577,8 @@ GLOBAL_VAR_INIT(i18n_type_var_tables_loaded, FALSE)
 		return display_name
 	// 仍等于类型初值 = 类型标签 → 按类型取键（精确、含单词名）。其余形态（地图实例覆盖 desc/name、
 	// 运行期拼接名）表里没有，回落既有反查链，行为与从前一致。
-	if(display_name == initial(name))
+	var/is_type_name = display_name == initial(name)
+	if(is_type_name)
 		var/typed_name = lang_type_display_text(src, lang_type_name_keys())
 		if(typed_name)
 			return typed_name
@@ -1581,6 +1586,11 @@ GLOBAL_VAR_INIT(i18n_type_var_tables_loaded, FALSE)
 		var/list/override_labels = lang_scoped_table("map_override_labels.json")
 		if(override_labels?[display_name])
 			return override_labels[display_name]
+		// 名称恰好以区域名开头时，优先使用目录里的完整译名。
+		if(istext(display_name) && !GLOB.i18n_identity_names?[display_name])
+			var/translated_name = lang_reverse_text_in(display_name, GLOB.i18n_server_locale || DEFAULT_UI_LOCALE)
+			if(translated_name != display_name)
+				return translated_name
 		// 运行期把**区域名**拼进 name 的那批（APC 的 `"\improper [区域名] APC"`、空气警报的
 		// `"[区域名] Air Alarm"`、火警器与防火门的 `"[区域名] [类型名] [id]"`）：整串既不是目录键、
 		// 又常以单词结尾，精确反查与字面 AC 双双够不着 → 实测里的「Courtroom APC」「Brig 空气警报」。
@@ -1594,7 +1604,7 @@ GLOBAL_VAR_INIT(i18n_type_var_tables_loaded, FALSE)
 		var/material_name = lang_localize_material_prefixed_name(display_name)
 		if(material_name)
 			return material_name
-	return lang_localize_display_name(display_name, "[type]")
+	return lang_localize_display_name(display_name, "[type]", exact_already_checked = !is_type_name)
 
 /// 血迹类污渍的运行期拼名（见 master_files 的 /obj/effect/decal/cleanable/blood 覆写）。
 ///

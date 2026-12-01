@@ -1,6 +1,7 @@
 import { Button, NoticeBox, Stack } from 'tgui-core/components';
 
 import { useBackend } from '../../backend';
+import { defineMessage, useTranslator } from '../../i18n';
 import { RequestPriority, type RequestsData } from './types';
 
 export const RequestsConsoleHeader = (props) => {
@@ -81,12 +82,18 @@ const ErrorNoticeBox = (props) => {
 const MessageNoticeBox = (props) => {
   const { data } = useBackend<RequestsData>();
   const { new_message_priority } = data;
-  return (
-    <NoticeBox>
-      {'You have new unread '}
-      {new_message_priority === RequestPriority.HIGH && 'PRIORITY '}
-      {new_message_priority === RequestPriority.EXTREME && 'EXTREME PRIORITY '}
-      {'messages'}
-    </NoticeBox>
-  );
+  const t = useTranslator();
+  const message =
+    new_message_priority === RequestPriority.EXTREME
+      ? defineMessage(
+          'requests.unread-extreme',
+          'You have new unread EXTREME PRIORITY messages',
+        )
+      : new_message_priority === RequestPriority.HIGH
+        ? defineMessage(
+            'requests.unread-high',
+            'You have new unread PRIORITY messages',
+          )
+        : defineMessage('requests.unread', 'You have new unread messages');
+  return <NoticeBox>{t.text(message)}</NoticeBox>;
 };

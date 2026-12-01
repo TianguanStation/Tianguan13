@@ -1,4 +1,5 @@
 import { useBackend } from 'tgui/backend';
+import { defineMessage, translateMessageCurrent } from 'tgui/i18n';
 import { Window } from 'tgui/layouts';
 import { Button, Divider, Section, Stack, Table } from 'tgui-core/components';
 import { round } from 'tgui-core/math';
@@ -68,7 +69,10 @@ export const MKUltraUI = () => {
                           fontSize="10px"
                           color="label"
                         >
-                          Phase: {commands.phase.toString()}
+                          {translateMessageCurrent(
+                            defineMessage('mkultra.phase', 'Phase: {0}'),
+                            [commands.phase],
+                          )}
                           <br />
                           <Button
                             iconSize={1.5}

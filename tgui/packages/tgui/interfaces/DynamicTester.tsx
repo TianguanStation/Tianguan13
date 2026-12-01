@@ -10,6 +10,7 @@ import {
 } from 'tgui-core/components';
 
 import { useBackend } from '../backend';
+import { defineMessage, useTranslator } from '../i18n';
 import { Window } from '../layouts';
 
 type RulesetReport = {
@@ -35,6 +36,18 @@ enum TABS {
 }
 
 export const DynamicTester = () => {
+  const t = useTranslator();
+  const tabLabels = {
+    [TABS.Roundstart]: defineMessage('dynamic-tester.roundstart', 'Roundstart'),
+    [TABS.LightMidrounds]: defineMessage(
+      'dynamic-tester.light-midrounds',
+      'LightMidrounds',
+    ),
+    [TABS.HeavyMidrounds]: defineMessage(
+      'dynamic-tester.heavy-midrounds',
+      'HeavyMidrounds',
+    ),
+  };
   const { data, act } = useBackend<Data>();
   const {
     tier,
@@ -102,7 +115,7 @@ export const DynamicTester = () => {
                     selected={tab === tabName}
                     onClick={() => setTab(tabName)}
                   >
-                    {TABS[tabName]}
+                    {t.text(tabLabels[tabName as TABS])}
                   </Tabs.Tab>
                 ))}
               </Tabs>

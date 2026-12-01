@@ -216,12 +216,32 @@
 	switch(pick(1,2))
 		if(1)
 			if(SPT_PROB(7.5, seconds_per_tick))
-				var/list/dancetypes = list("swinging", "fancy", "stylish", "20'th century", "jivin'", "rock and roller", "cool", "salacious", "bashing", "smashing")
-				var/dancemoves = pick(dancetypes)
+				var/static/list/dancetypes = list(
+					"manual.elvis_style_1",
+					"manual.elvis_style_2",
+					"manual.elvis_style_3",
+					"manual.elvis_style_4",
+					"manual.elvis_style_5",
+					"manual.elvis_style_6",
+					"manual.elvis_style_7",
+					"manual.elvis_style_8",
+					"manual.elvis_style_9",
+					"manual.elvis_style_10",
+				)
+				var/dancemoves = LANG(pick(dancetypes), null)
 				owner.visible_message(LANG("datum.38eb57b6b06912fc", list(owner, dancemoves)))
 		if(2)
 			if(SPT_PROB(7.5, seconds_per_tick))
-				owner.visible_message("<b>[owner]</b> [pick("jiggles their hips", "rotates their hips", "gyrates their hips", "taps their foot", "dances to an imaginary song", "jiggles their legs", "snaps their fingers")]!")
+				var/static/list/dance_actions = list(
+					"manual.elvis_action_1",
+					"manual.elvis_action_2",
+					"manual.elvis_action_3",
+					"manual.elvis_action_4",
+					"manual.elvis_action_5",
+					"manual.elvis_action_6",
+					"manual.elvis_action_7",
+				)
+				owner.visible_message(LANG(pick(dance_actions), list(owner)))
 
 /datum/mutation/stoner
 	name = "Stoner"

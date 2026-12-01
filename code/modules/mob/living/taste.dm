@@ -77,7 +77,7 @@
 	if(tastes_text == last_taste_text && last_taste_time + 100 >= world.time)
 		return
 
-	to_chat(src, span_notice(LANG("mob.c5883c1fab73d395", list(lang_scoped_table("taste_labels.json")?[tastes_text] || tastes_text))))
+	to_chat(src, span_notice(LANG("mob.c5883c1fab73d395", list(lang_taste_label(tastes_text)))))
 	// "something indescribable" -> too many tastes, not enough flavor.
 
 	last_taste_time = world.time

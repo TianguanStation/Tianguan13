@@ -8,6 +8,7 @@ import {
 } from 'tgui-core/components';
 
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { NtosWindow } from '../layouts';
 
 export const NtosCivCargoHoldTerminal = (props) => {
@@ -132,7 +133,12 @@ const BountyPickButton = (props) => {
       >
         {props.bounty_info}
       </Box>
-      <Box>Payout: {props.bounty_value} cr</Box>
+      <Box>
+        {translateMessageCurrent(
+          defineMessage('ntos-civilian-cargo.payout', 'Payout: {0} cr'),
+          [props.bounty_value ?? ''],
+        )}
+      </Box>
     </Button>
   );
 };

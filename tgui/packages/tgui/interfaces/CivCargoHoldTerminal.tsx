@@ -15,6 +15,7 @@ import type { BooleanLike } from 'tgui-core/react';
 
 import { useState } from 'react';
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { localizeHtml } from '../i18n'; // ZH EDIT - I18N
 import { Window } from '../layouts';
 
@@ -236,9 +237,16 @@ const BountyPickButton = (props) => {
         p={1}
       >
         {/* ZH EDIT CHANGE - I18N overlay HTML. ORIGINAL: dangerouslySetInnerHTML={{ __html: props.bounty_info }} */}
-        <Box dangerouslySetInnerHTML={{ __html: localizeHtml(props.bounty_info) }} />
+        <Box
+          dangerouslySetInnerHTML={{ __html: localizeHtml(props.bounty_info) }}
+        />
       </Box>
-      <Box>Payout: {props.bounty_value} cr</Box>
+      <Box>
+        {translateMessageCurrent(
+          defineMessage('civilian-cargo.payout', 'Payout: {0} cr'),
+          [props.bounty_value ?? ''],
+        )}
+      </Box>
     </Button>
   );
 };

@@ -184,6 +184,18 @@
 
 	name = "[initial(loaded_nifsoft.name)] datadisk"
 
+/obj/item/disk/nifsoft_uploader/lang_localize_name_for_display(display_name)
+	var/locale = GLOB.i18n_server_locale || DEFAULT_UI_LOCALE
+	if(locale == DEFAULT_UI_LOCALE || HAS_TRAIT(src, TRAIT_WAS_RENAMED) || !ispath(loaded_nifsoft, /datum/nifsoft))
+		return ..()
+	var/software_name = initial(loaded_nifsoft.name)
+	if(display_name != "[software_name] datadisk")
+		return ..()
+	var/translated_name = lang_reverse_text_in(display_name, locale)
+	if(translated_name != display_name)
+		return translated_name
+	return lang_template_text("_root.nif_datadisk_name", list(lang_reverse_text_in(software_name, locale)), locale) || display_name
+
 /// Datadisks use their own icon file, so the coloured skins inherited from /obj/item/disk do not
 /// exist for them. Applying one blanks the sprite, so don't offer them at all.
 /obj/item/disk/nifsoft_uploader/setup_reskins()

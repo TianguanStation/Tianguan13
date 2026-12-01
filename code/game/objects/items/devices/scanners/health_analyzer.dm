@@ -275,14 +275,18 @@
 					dmgreport += "</tr>"
 					if(has_any_embeds)
 						var/list/embedded_names = list()
+						var/list/embedded_labels = list()
 						for(var/obj/item/embed as anything in limb.embedded_objects)
-							embedded_names[capitalize(embed.name)] += 1
+							var/embedded_name = capitalize(embed.name)
+							if(!embedded_names[embedded_name])
+								embedded_labels[embedded_name] = capitalize(lang_atom_text(embed, embedded_name))
+							embedded_names[embedded_name] += 1
 						for(var/embedded_name in embedded_names)
-							var/displayed = embedded_name
+							var/displayed = embedded_labels[embedded_name]
 							var/embedded_amt = embedded_names[embedded_name]
 							if(embedded_amt > 1)
-								displayed = "[embedded_amt]x [embedded_name]"
-							dmgreport += LANG("_root.d8311121e0377dde", list(conditional_tooltip(displayed, "Use a hemostat to remove.", tochat)))
+								displayed = LANG("manual.health_scan_embedded_count", list(embedded_amt, displayed))
+							dmgreport += LANG("_root.d8311121e0377dde", list(conditional_tooltip(displayed, LANG("_root.f7bbdccf802bdb7e", null), tochat)))
 					if(has_any_wounds)
 						for(var/datum/wound/wound as anything in limb.wounds)
 							// ZH EDIT CHANGE - i18n: reverse-localize the treat-text tooltip (whole-string; bypasses sink/AC) - ORIGINAL: wound.treat_text_short
@@ -359,9 +363,11 @@
 		//body temperature
 		var/datum/species/targetspecies = humantarget.dna.species
 		var/disguised = !ishumanbasic(humantarget) && HAS_TRAIT(humantarget, TRAIT_HUMAN_DISGUISE)
-		var/species_name = "[disguised ? "\"[/datum/species/human::name]\"" : targetspecies.name][mutant ? "-derived mutant" : ""]"
+		var/species_name = disguised ? "\"[lang_reverse_text(/datum/species/human::name)]\"" : lang_reverse_text(targetspecies.name)
+		if(mutant)
+			species_name = LANG("manual.health_scan_species_mutant", list(species_name))
 
-		render_list += LANG("_root.472c41ad879d688a", list(lang_reverse_text(species_name))) // Bubber Edit: Bold species name; ZH EDIT - display only
+		render_list += LANG("_root.472c41ad879d688a", list(species_name)) // Bubber Edit: Bold species name; ZH EDIT - display only
 		var/core_temperature_message = "Core temperature: [round(humantarget.coretemperature-T0C, 0.1)] &deg;C ([round(humantarget.coretemperature*1.8-459.67,0.1)] &deg;F)"
 		if(humantarget.coretemperature >= humantarget.get_body_temp_heat_damage_limit())
 			render_list += "<span class='alert ml-1'>☼ [core_temperature_message] ☼</span><br>"
@@ -462,7 +468,7 @@
 					cure_count = INFINITY
 			cure_text = advanced_disease.generate_cure_text(cure_count)
 		else
-			cure_text = disease.cure_text
+			cure_text = disease.get_cure_text_for_display()
 		// ZH EDIT CHANGE START - I18N: 整块改 LANG。原为逐行拼插值，整串非目录键、AC 只会在半句
 		// 处替换。ORIGINAL: 见 git 历史（"<b>Warning: [disease.form] detected</b>" 起的续行块）。
 		render_list += "<span class='alert ml-1'>\
@@ -692,8 +698,8 @@
 	/// The analyzer's current emotion. Affects the sprite overlays and if it's going to prick you for being greedy or not.
 	var/emotion = AID_EMOTION_NEUTRAL
 	/// Encouragements to play when attack_selfing
-	var/list/encouragements = list("briefly displays a happy face, gazing emptily at you", "briefly displays a spinning cartoon heart", "displays an encouraging message about eating healthy and exercising", \
-			"reminds you that everyone is doing their best", "displays a message wishing you well", "displays a sincere thank-you for your interest in first-aid", "formally absolves you of all your sins")
+	var/list/encouragements = list("manual.analyzer_smile", "manual.analyzer_heart", "manual.analyzer_healthy", \
+			"manual.analyzer_best", "manual.analyzer_good_wishes", "manual.analyzer_thanks", "manual.analyzer_absolves")
 	/// How often one can ask for encouragement
 	var/patience = 10 SECONDS
 	/// What do we scan for, only used in descriptions
@@ -702,7 +708,7 @@
 /obj/item/healthanalyzer/simple/attack_self(mob/user)
 	if(next_encouragement < world.time)
 		playsound(src, 'sound/machines/ping.ogg', 50, FALSE)
-		to_chat(user, span_notice(LANG("obj.2d52a7f174abd03c", list(src, pick(encouragements)))))
+		to_chat(user, span_notice(LANG("obj.2d52a7f174abd03c", list(src, LANG(pick(encouragements), null)))))
 		next_encouragement = world.time + 10 SECONDS
 		show_emotion(AID_EMOTION_HAPPY)
 	else if(emotion != AID_EMOTION_ANGRY)
@@ -787,8 +793,8 @@
 	desc = "Another of MeLo-Tech's dubiously useful medsci scanners, the disease analyzer is a pretty rare find these days - NT found out that giving their hospitals the lowest-common-denominator pandemic equipment resulted in too much financial loss of life to be profitable. There are rumours that the inbuilt AI is jealous of the first aid analyzer's success."
 	icon_state = "disease_aid"
 	mode = SCANNER_NO_MODE
-	encouragements = list("encourages you to take your medication", "briefly displays a spinning cartoon heart", "reasures you about your condition", \
-			"reminds you that everyone is doing their best", "displays a message wishing you well", "displays a message saying how proud it is that you're taking care of yourself", "formally absolves you of all your sins")
+	encouragements = list("manual.analyzer_medicine", "manual.analyzer_heart", "manual.analyzer_reassures", \
+			"manual.analyzer_best", "manual.analyzer_good_wishes", "manual.analyzer_proud", "manual.analyzer_absolves")
 	patience = 20 SECONDS
 	scan_for_what = "diseases"
 
@@ -821,7 +827,7 @@
 	var/list/render = list()
 	for(var/datum/disease/disease as anything in patient.diseases)
 		if(!(disease.visibility_flags & HIDDEN_SCANNER))
-			var/disease_cure = disease.cure_text
+			var/disease_cure = disease.get_cure_text_for_display()
 			if(istype(disease, /datum/disease/advance))
 				var/datum/disease/advance/advanced_disease = disease
 				disease_cure = advanced_disease.generate_cure_text(1)

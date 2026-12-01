@@ -149,6 +149,22 @@
 
 	return ..()
 
+/obj/structure/simple_farm/lang_localize_name_for_display(display_name)
+	if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE || HAS_TRAIT(src, TRAIT_WAS_RENAMED) || !planted_seed)
+		return ..()
+	var/plant_name = LOWER_TEXT(planted_seed.plantname)
+	var/harvested = display_name == "harvested [plant_name]"
+	if(!harvested && display_name != plant_name)
+		return ..()
+	var/list/crop_labels = lang_scoped_table("item_variant_labels.json")?["crops"]
+	var/localized_name = crop_labels?[plant_name] || lang_reverse_text(plant_name)
+	if(localized_name == plant_name)
+		return ..()
+	if(harvested)
+		var/harvest_prefix = crop_labels?["harvested_prefix"]
+		return harvest_prefix ? "[harvest_prefix][localized_name]" : ..()
+	return localized_name
+
 /obj/structure/simple_farm/attack_hand(mob/living/user, list/modifiers)
 	if(!COOLDOWN_FINISHED(src, harvest_timer))
 		balloon_alert(user, LANG("obj.789d9fb4fd49e550", null))

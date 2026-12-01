@@ -22,6 +22,9 @@
 	bypasses_immunity = TRUE
 	var/being_stealthy = TRUE // BUBBER EDIT ADD
 
+/datum/disease/chronic_illness/get_cure_text_for_display()
+	return LANG("manual.disease_cure_abated_by", list(lang_reverse_text(/datum/reagent/medicine/sansufentanyl::name)))
+
 /datum/disease/chronic_illness/stage_act(seconds_per_tick)
 	. = ..()
 	if(!.)

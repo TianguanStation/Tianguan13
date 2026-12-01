@@ -294,7 +294,13 @@
 // Interactions
 /obj/item/toy/nyamagotchi/proc/action_check()
 	if(!isnull(last_task))
-		usr.balloon_alert(usr, LANG("obj.23e35d314bd49d24", list(last_task)))
+		var/static/list/task_names = list(
+			"eating" = "manual.nyamagotchi_task_eat",
+			"playing" = "manual.nyamagotchi_task_play",
+			"resting" = "manual.nyamagotchi_task_rest",
+		)
+		var/task_key = task_names[last_task]
+		usr.balloon_alert(usr, LANG("obj.23e35d314bd49d24", list(task_key ? LANG(task_key, null) : last_task)))
 		be_known(sfx = MEOW_SAD)
 		return FALSE
 	return TRUE

@@ -1,7 +1,7 @@
 // THIS IS A NOVA SECTOR UI FILE
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { mergeCatalogOverlay, resetCatalogOverlay } from './catalog';
+import { mergeCatalogOverlay, resetCatalogOverlay, translate } from './catalog';
 import { localizeProps } from './localize';
 import {
   defineMessage,
@@ -68,6 +68,17 @@ describe('contextual messages', () => {
     });
 
     expect(String(translateMessage('en', OPEN_MENU))).toBe('Open');
+  });
+
+  test('fax visibility uses contextual labels without translating global boolean literals', () => {
+    expect(translate('zh-Hans', 'true')).toBe('true');
+    expect(translate('zh-Hans', 'false')).toBe('false');
+    expect(
+      String(translateMessage('zh-Hans', defineMessage('fax.visible', 'true'))),
+    ).toBe('是');
+    expect(
+      String(translateMessage('zh-Hans', defineMessage('fax.hidden', 'false'))),
+    ).toBe('否');
   });
 });
 

@@ -14,6 +14,7 @@ import type { BooleanLike } from 'tgui-core/react';
 import { createSearch } from 'tgui-core/string';
 
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { Window } from '../layouts';
 
 type FishData = {
@@ -179,7 +180,13 @@ const FishItem = (props) => {
                           tooltip={
                             <Stack vertical>
                               <Stack.Item>
-                                Inheritance: {trait.trait_inherit}%
+                                {translateMessageCurrent(
+                                  defineMessage(
+                                    'fish-analyzer.inheritance',
+                                    'Inheritance: {0}%',
+                                  ),
+                                  [trait.trait_inherit],
+                                )}
                               </Stack.Item>
                               <Stack.Item>{trait.trait_desc}</Stack.Item>
                             </Stack>

@@ -171,6 +171,21 @@
 
 	AddElement(/datum/element/beauty, 300)
 
+/obj/structure/sign/poster/lang_localize_name_for_display(display_name)
+	if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE || HAS_TRAIT(src, TRAIT_WAS_RENAMED) || !original_name || display_name != "poster - [original_name]")
+		return ..()
+	// The title of a random poster belongs to its selected type and can end with punctuation.
+	var/obj/structure/sign/poster/poster_type = cutdown_type
+	var/title
+	if(poster_type && original_name == initial(poster_type.name))
+		title = lang_type_display_text(poster_type, lang_type_name_keys())
+	if(!title)
+		title = lang_reverse_text(original_name)
+	if(title == original_name)
+		return ..()
+	var/label = lang_reverse_text("poster")
+	return "[label] - [title]"
+
 /// Adds contextual screentips
 /obj/structure/sign/poster/add_context(atom/source, list/context, obj/item/held_item, mob/user)
 	if (!held_item)

@@ -313,6 +313,9 @@
 		return FALSE
 	return TRUE
 
+/datum/disease/proc/get_cure_text_for_display()
+	return lang_reverse_text(cure_text)
+
 /datum/disease/proc/has_cure()
 	if(!(disease_flags & (CURABLE | CHRONIC)))
 		return FALSE

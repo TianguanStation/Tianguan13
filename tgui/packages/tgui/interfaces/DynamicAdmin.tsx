@@ -17,6 +17,7 @@ import type { BooleanLike } from 'tgui-core/react';
 import { createSearch } from 'tgui-core/string';
 
 import { useBackend } from '../backend';
+import { defineMessage, useTranslator } from '../i18n';
 import { Window } from '../layouts';
 
 type RulesetCount = Record<string, number>;
@@ -664,6 +665,12 @@ enum TABS {
 }
 
 export const DynamicAdmin = () => {
+  const t = useTranslator();
+  const tabLabels = {
+    [TABS.Status]: defineMessage('dynamic-admin.status', 'Status'),
+    [TABS.Rulesets]: defineMessage('dynamic-admin.rulesets', 'Rulesets'),
+    [TABS.Config]: defineMessage('dynamic-admin.config', 'Config'),
+  };
   const { act, data } = useBackend<Data>();
   const { config_even_enabled, antag_events_enabled } = data;
 
@@ -727,7 +734,7 @@ export const DynamicAdmin = () => {
                 selected={currentTab === tab}
                 onClick={() => setCurrentTab(tab)}
               >
-                {tab}
+                {t.text(tabLabels[tab as TABS])}
               </Tabs.Tab>
             ))}
           </Tabs>

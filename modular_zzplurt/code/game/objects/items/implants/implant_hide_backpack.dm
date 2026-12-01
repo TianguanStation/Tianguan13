@@ -95,7 +95,7 @@
 	//do_fake_sparks(2, FALSE, action_owner)
 
 	// Set toggle text based on active state
-	var/implant_toggle_text = (!ability_active ? "discernible" : "imperceptible")
+	var/implant_toggle_text = LANG(ability_active ? "manual.concealment_pack_invisible" : "manual.concealment_pack_visible", null)
 	var/implant_toggle_text_2 = (!ability_active ? "dis" : "") // Engage or Disengage
 
 	// Display a chat message

@@ -59,6 +59,10 @@
 	/// Used to determine the 2nd name of the slot machine. Name = "[adjective] [noun]"
 	var/list/slot_nouns = list("Bankroll", "Cashout", "Fortune", "Jackpot", "Luck", "Money", "Payday", "Reels", "Riches", "Spinner", "Spins", "Strike", "Treasure", "Spess")
 
+	/// The two labels used to generate the canonical name.
+	var/slot_name_adjective
+	var/slot_name_noun
+
 	/// The symbol typepath that pays out the jackpot when it lines up five wide
 	var/jackpot_path = /obj/item/food/grown/cherry_bomb
 
@@ -109,9 +113,23 @@
 /// Generates a randomised slot name by pulling an adjective and a noun
 /// Produces things like "Lucky Sevens", "Robust Payday", "Honking Bonanza", etc.
 /obj/machinery/computer/slot_machine/proc/make_machine_name()
-	var/adjective = pick(slot_adjectives)
-	var/noun = pick(slot_nouns)
-	return "[adjective] [noun]"
+	slot_name_adjective = pick(slot_adjectives)
+	slot_name_noun = pick(slot_nouns)
+	return "[slot_name_adjective] [slot_name_noun]"
+
+/obj/machinery/computer/slot_machine/lang_localize_name_for_display(display_name)
+	if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE || HAS_TRAIT(src, TRAIT_WAS_RENAMED) || !slot_name_adjective || !slot_name_noun)
+		return ..()
+	if(display_name != "[slot_name_adjective] [slot_name_noun]")
+		return ..()
+	var/list/labels = lang_scoped_table("item_variant_labels.json")
+	var/list/adjective_labels = labels?["slot_adjectives"]
+	var/list/noun_labels = labels?["slot_nouns"]
+	var/adjective_label = adjective_labels?[slot_name_adjective]
+	var/noun_label = noun_labels?[slot_name_noun]
+	if(adjective_label && noun_label)
+		return "[adjective_label][noun_label]"
+	return ..()
 
 /// Builds symbol_data from symbol_paths to be used for DmIcon in TGUI
 /obj/machinery/computer/slot_machine/proc/build_symbol_data()

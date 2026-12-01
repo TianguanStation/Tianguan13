@@ -34,7 +34,9 @@
 ///Here we generate the extremely insightful description.
 /obj/item/grenade/smokebomb/Initialize(mapload)
 	. = ..()
-	desc = LANG("obj.6b9871b7278081f3", list(pick(bruh_moment)))
+	var/scribble = pick(bruh_moment)
+	var/list/word_labels = lang_scoped_table("item_variant_labels.json")?["smoke_crayon_words"]
+	desc = LANG("obj.6b9871b7278081f3", list(word_labels?[scribble] || scribble))
 
 ///Here we generate some smoke and also damage blobs??? for some reason. Honestly not sure why we do that.
 /obj/item/grenade/smokebomb/detonate(mob/living/lanced_by)

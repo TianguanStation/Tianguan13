@@ -12,6 +12,7 @@ import { formatSiUnit } from 'tgui-core/format';
 import { toTitleCase } from 'tgui-core/string';
 
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { Window } from '../layouts';
 import type { Material } from './Fabrication/Types';
 
@@ -154,7 +155,15 @@ const DisplayRow = (props: DisplayRowProps) => {
       </Table.Cell>
       {amount !== undefined ? (
         <Box color="label">
-          {`${formatSiUnit(amount, 0)} ${amount === 1 ? 'sheet' : 'sheets'}`}
+          {amount === 1
+            ? translateMessageCurrent(
+                defineMessage('processing-console.sheet', '{0} sheet'),
+                [formatSiUnit(amount, 0)],
+              )
+            : translateMessageCurrent(
+                defineMessage('processing-console.sheets', '{0} sheets'),
+                [formatSiUnit(amount, 0)],
+              )}
         </Box>
       ) : null}
       <Table.Cell collapsing pr={1} textAlign="right">

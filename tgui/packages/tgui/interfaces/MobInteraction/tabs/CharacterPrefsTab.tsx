@@ -1,6 +1,7 @@
 import { Button, Dropdown, Flex, LabeledList } from 'tgui-core/components';
 
 import { useBackend } from '../../../backend';
+import { translateCurrent } from '../../../i18n';
 
 type CharacterPrefsInfo = {
   erp_pref: string;
@@ -62,7 +63,7 @@ export const CharacterPrefsTab = () => {
   ) => {
     return (
       <LabeledList.Item
-        label={label}
+        label={translateCurrent(label)}
         color={getPrefColor(current_value)}
         buttons={
           <Button

@@ -1,6 +1,7 @@
 import { Box, Button, NoticeBox, Section, Table } from 'tgui-core/components';
 
 import { useBackend } from '../backend';
+import { defineMessage, useTranslator } from '../i18n';
 import { Window } from '../layouts';
 
 type Data = {
@@ -14,18 +15,13 @@ type Attempts = {
   cows: number;
 };
 
-const check_attempts = (attempts_to_check: number) => {
-  return attempts_to_check === 1
-    ? 'on next failed access attempt.'
-    : `after ${attempts_to_check} failed access attempts.`;
-};
-
 const BULLS_COWS_INFO = `Codes are made of a series of non-repeating digits.
 Each wrong guess will return the number of correct digits in correct locations,
 and the number of correct digits in incorrect locations.`;
 
 export const AbandonedCrate = (props) => {
   const { data } = useBackend<Data>();
+  const t = useTranslator();
   const { previous_attempts, attempts_left } = data;
 
   return (
@@ -42,7 +38,20 @@ export const AbandonedCrate = (props) => {
           }
         >
           <NoticeBox color="bad">
-            Anti-Tamper Bomb will activate {check_attempts(attempts_left)}
+            {attempts_left === 1
+              ? t.text(
+                  defineMessage(
+                    'abandoned-crate.next-failure',
+                    'Anti-Tamper Bomb will activate on next failed access attempt.',
+                  ),
+                )
+              : t.text(
+                  defineMessage(
+                    'abandoned-crate.attempts-left',
+                    'Anti-Tamper Bomb will activate after {0} failed access attempts.',
+                  ),
+                  [attempts_left],
+                )}
           </NoticeBox>
           <Table>
             {!!previous_attempts.length && (

@@ -44,7 +44,7 @@
 
 	// If we have exactly one taste, don't bother with relative strengths
 	if(length(tastes) == 1)
-		return GLOB.i18n_server_locale != DEFAULT_UI_LOCALE ? lang_reverse_text(tastes[1]) : tastes[1] // ZH EDIT - I18N - localize single taste component
+		return GLOB.i18n_server_locale != DEFAULT_UI_LOCALE ? lang_taste_label(tastes[1]) : tastes[1] // ZH EDIT - I18N - localize single taste component
 
 	// Sort tastes descending by strength, so strong flavours come first
 	sortTim(tastes, cmp = GLOBAL_PROC_REF(cmp_numeric_dsc), associative = TRUE)
@@ -59,7 +59,7 @@
 	// ZH EDIT END
 	for(var/taste_desc in tastes)
 		var/relative_taste_percent = (tastes[taste_desc] / total_taste_strength) * 100
-		var/taste_disp = i18n_zh ? lang_reverse_text(taste_desc) : taste_desc // ZH EDIT - I18N - localized component
+		var/taste_disp = i18n_zh ? lang_taste_label(taste_desc) : taste_desc // ZH EDIT - I18N - localized component
 
 		// From weakest to strongest
 		if(relative_taste_percent < detection_threshold_percent)

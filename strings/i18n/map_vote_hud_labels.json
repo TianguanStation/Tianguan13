@@ -1,0 +1,13 @@
+{
+	"zh-Hans": {
+		"Custom": "自定义投票",
+		"Map": "地图投票",
+		"Multiple choice": "多选",
+		"Ranked choice": "排序选择",
+		"Restart": "重启投票",
+		"Restart Round": "重启本轮",
+		"Single choice": "单选",
+		"Storyteller": "叙事者投票",
+		"Transfer": "转移投票"
+	}
+}

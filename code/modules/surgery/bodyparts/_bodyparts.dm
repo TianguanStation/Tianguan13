@@ -498,17 +498,16 @@
 		var/bleed_text = ""
 		switch(cached_bleed_rate)
 			if(0.2 to 1)
-				bleed_text = span_warning("It's lightly bleeding.")
+				bleed_text = span_warning(LANG("manual.self_check_bleeding_light", null))
 			if(1 to 2)
-				bleed_text = span_warning("It's bleeding.")
+				bleed_text = span_warning(LANG("manual.self_check_bleeding_moderate", null))
 			if(3 to 4)
-				bleed_text = span_warning("It's bleeding heavily!")
+				bleed_text = span_warning(LANG("manual.self_check_bleeding_heavy", null))
 			if(4 to INFINITY)
-				bleed_text = span_warning("It's bleeding profusely!")
+				bleed_text = span_warning(LANG("manual.self_check_bleeding_profuse", null))
 
 		if(bleed_text)
-			check_list += LANG("obj.294efb1fdb8925bb", list(span_tooltip("You are loosing blood. You should wrap your limb in gauze \
-				or apply pressure to it by grabbing yourself (while targeting the limb) to stem the flow.", bleed_text)))
+			check_list += LANG("obj.294efb1fdb8925bb", list(span_tooltip(LANG("manual.self_check_bleed_tooltip", null), bleed_text)))
 
 	return jointext(check_list, "<br>")
 
@@ -535,79 +534,78 @@
 	var/reported_state = get_reported_surgery_state()
 
 	if(HAS_SURGERY_STATE(reported_state, SURGERY_SKIN_CUT))
-		surgery_message += "skin has been incised"
+		surgery_message += LANG("manual.surgery_state_skin_incised", null)
 	if(HAS_SURGERY_STATE(reported_state, SURGERY_SKIN_OPEN))
-		surgery_message += "skin is opened"
+		surgery_message += LANG("manual.surgery_state_skin_open", null)
 
 	// We can only see these if the skin is open
 	// And we check the real state rather than reported_state
 	if(LIMB_HAS_ANY_SURGERY_STATE(src, ALL_SURGERY_SKIN_STATES))
 		if(HAS_SURGERY_STATE(reported_state, SURGERY_VESSELS_UNCLAMPED))
-			surgery_message += "blood vessels are unclamped and bleeding"
+			surgery_message += LANG("manual.surgery_state_vessels_bleeding", null)
 		if(HAS_SURGERY_STATE(reported_state, SURGERY_VESSELS_CLAMPED))
-			surgery_message += "blood vessels are clamped shut"
+			surgery_message += LANG("manual.surgery_state_vessels_closed", null)
 		if(HAS_SURGERY_STATE(reported_state, SURGERY_ORGANS_CUT))
-			surgery_message += "organs have been incised"
+			surgery_message += LANG("manual.surgery_state_organs_incised", null)
 		if(HAS_SURGERY_STATE(reported_state, SURGERY_BONE_SAWED))
-			surgery_message += "bones have been sawed apart"
+			surgery_message += LANG("manual.surgery_state_bones_sawed", null)
 		if(HAS_SURGERY_STATE(reported_state, SURGERY_BONE_DRILLED))
-			surgery_message += "bones have been drilled through"
+			surgery_message += LANG("manual.surgery_state_bones_drilled", null)
 
 	if(HAS_SURGERY_STATE(reported_state, SURGERY_PROSTHETIC_UNSECURED))
-		surgery_message += "prosthetic item is unsecured"
+		surgery_message += LANG("manual.surgery_state_prosthetic_loose", null)
 	if(HAS_SURGERY_STATE(reported_state, SURGERY_PLASTIC_APPLIED))
-		surgery_message += "got a layer of plastic applied to it"
+		surgery_message += LANG("manual.surgery_state_plastic_applied", null)
 	if(HAS_SURGERY_STATE(reported_state, SURGERY_CAVITY_WIDENED))
-		surgery_message += "chest cavity is wide open"
+		surgery_message += LANG("manual.surgery_state_cavity_open", null)
 
 	if(length(surgery_message))
-		return span_tooltip("Your limb is undergoing surgery. If no doctors are around, \
-			you could suture or cauterize yourself to cancel it.", span_smalldanger(LANG("_root.surgery_self_check", list(lang_english_list(surgery_message)))))
+		return span_tooltip(LANG("manual.surgery_self_check_tooltip", null), span_smalldanger(LANG("_root.surgery_self_check", list(lang_english_list(surgery_message)))))
 	return ""
 
 /// Returns surgery examine information for this bodypart
 /obj/item/bodypart/proc/get_surgery_examine()
-	var/lowercase_zone = owner ? "[owner.p_their()] [plaintext_zone]" : "[src]"
-	var/capital_zone = owner ? "[owner.p_Their()] [plaintext_zone]" : capitalize("[src]")
+	var/lowercase_zone = owner ? LANG("manual.surgery_possessed_zone", list(owner.p_their(), lang_zone(plaintext_zone))) : lang_atom_text(src, "[src]")
+	var/capital_zone = capitalize(lowercase_zone)
 	var/single_message = ""
 	var/list/sub_messages = list()
 	var/reported_state = get_reported_surgery_state()
 
 	if(HAS_SURGERY_STATE(reported_state, SURGERY_SKIN_CUT))
-		sub_messages += "skin has been incised"
-		single_message = "The skin on [lowercase_zone] has been incised."
+		sub_messages += LANG("manual.surgery_state_skin_incised", null)
+		single_message = LANG("manual.surgery_observer_skin_incised", list(lowercase_zone))
 	if(HAS_SURGERY_STATE(reported_state, SURGERY_SKIN_OPEN))
-		sub_messages += "skin is opened"
-		single_message = "The skin on [lowercase_zone] is opened."
+		sub_messages += LANG("manual.surgery_state_skin_open", null)
+		single_message = LANG("manual.surgery_observer_skin_open", list(lowercase_zone))
 
 	// We can only see these if the skin is open
 	// And we check the real state rather than reported_state
 	if(LIMB_HAS_ANY_SURGERY_STATE(src, ALL_SURGERY_SKIN_STATES))
 		if(HAS_SURGERY_STATE(reported_state, SURGERY_VESSELS_UNCLAMPED))
-			sub_messages += "blood vessels are unclamped[cached_bleed_rate ? " and bleeding" : ""]"
-			single_message = "The blood vessels in [lowercase_zone] are unclamped[cached_bleed_rate ? " and bleeding!" : "."]"
+			sub_messages += (cached_bleed_rate ? LANG("manual.surgery_state_vessels_bleeding", null) : LANG("manual.surgery_state_vessels_loose", null))
+			single_message = LANG(cached_bleed_rate ? "manual.surgery_observer_vessels_bleeding" : "manual.surgery_observer_vessels_loose", list(lowercase_zone))
 		if(HAS_SURGERY_STATE(reported_state, SURGERY_VESSELS_CLAMPED))
-			sub_messages += "blood vessels are clamped shut"
-			single_message = "The blood vessels in [lowercase_zone] are clamped shut."
+			sub_messages += LANG("manual.surgery_state_vessels_closed", null)
+			single_message = LANG("manual.surgery_observer_vessels_closed", list(lowercase_zone))
 		if(HAS_SURGERY_STATE(reported_state, SURGERY_ORGANS_CUT))
-			sub_messages += "the organs within have been incised"
-			single_message = "The organs in [lowercase_zone] have been incised."
+			sub_messages += LANG("manual.surgery_state_organs_within_incised", null)
+			single_message = LANG("manual.surgery_observer_organs_incised", list(lowercase_zone))
 		if(HAS_SURGERY_STATE(reported_state, SURGERY_BONE_SAWED))
-			sub_messages += "the bones within have been sawed apart"
-			single_message = "The bones in [lowercase_zone] have been sawed apart."
+			sub_messages += LANG("manual.surgery_state_bones_within_sawed", null)
+			single_message = LANG("manual.surgery_observer_bones_sawed", list(lowercase_zone))
 		if(HAS_SURGERY_STATE(reported_state, SURGERY_BONE_DRILLED))
-			sub_messages += "the bones within have been drilled through"
-			single_message = "The bones in [lowercase_zone] have been drilled through."
+			sub_messages += LANG("manual.surgery_state_bones_within_drilled", null)
+			single_message = LANG("manual.surgery_observer_bones_drilled", list(lowercase_zone))
 
 	if(HAS_SURGERY_STATE(reported_state, SURGERY_PROSTHETIC_UNSECURED))
-		sub_messages += "prosthetic item is unsecured"
-		single_message = "[capital_zone] is unsecured and loose!"
+		sub_messages += LANG("manual.surgery_state_prosthetic_loose", null)
+		single_message = LANG("manual.surgery_observer_prosthetic_loose", list(capital_zone))
 	if(HAS_SURGERY_STATE(reported_state, SURGERY_PLASTIC_APPLIED))
-		sub_messages += "got a layer of plastic applied to it"
-		single_message = "A layer of plastic has been applied to [lowercase_zone]."
+		sub_messages += LANG("manual.surgery_state_plastic_applied", null)
+		single_message = LANG("manual.surgery_observer_plastic_applied", list(lowercase_zone))
 	if(HAS_SURGERY_STATE(reported_state, SURGERY_CAVITY_WIDENED))
-		sub_messages += "the chest cavity is wide open"
-		single_message = "[owner?.p_Their() || "The"] chest cavity is wide open!"
+		sub_messages += LANG("manual.surgery_state_observer_cavity_open", null)
+		single_message = owner ? LANG("manual.surgery_observer_owner_cavity_open", list(lang_pronoun(owner.p_Their()))) : LANG("manual.surgery_observer_cavity_open", null)
 
 	if(length(sub_messages) >= 2)
 		return span_smalldanger(LANG("_root.surgery_examine_list", list(capital_zone, lang_english_list(sub_messages))))

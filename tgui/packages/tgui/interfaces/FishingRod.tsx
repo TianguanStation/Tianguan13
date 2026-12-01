@@ -1,6 +1,7 @@
 import { Box, Button, Flex, Image, Section, Stack } from 'tgui-core/components';
 
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { Window } from '../layouts';
 
 type Data = {
@@ -81,7 +82,9 @@ export const FishingRod = (props) => {
             current_item_icon={line_icon}
           />
           <FishingRodSlot
-            name="Hook"
+            name={translateMessageCurrent(
+              defineMessage('fishing-rod.hook', 'Hook'),
+            )}
             slot="hook"
             current_item_name={hook_name}
             current_item_icon={hook_icon}

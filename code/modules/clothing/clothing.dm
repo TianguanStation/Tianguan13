@@ -491,7 +491,7 @@
 			. += LANG("obj.5a1b8f0ece7a6765", list(src, heat_protection, max_heat_protection_temperature))
 
 		if(min_cold_protection_temperature)
-			readout += LANG("obj.5300c2784ab5f612", list(min_cold_protection_temperature <= SPACE_SUIT_MIN_TEMP_PROTECT ? span_tooltip("While not as dangerous as the lack of pressure, the extremely low temperature of space is also a hazard.", "the cold of space, down to [min_cold_protection_temperature] kelvin") : "cold, down to [min_cold_protection_temperature] kelvin"))
+			readout += LANG("obj.5300c2784ab5f612", list(min_cold_protection_temperature <= SPACE_SUIT_MIN_TEMP_PROTECT ? span_tooltip(LANG("manual.clothing_protect_space_cold_tip", null), LANG("manual.clothing_protect_space_cold", list(min_cold_protection_temperature))) : LANG("manual.clothing_protect_cold", list(min_cold_protection_temperature))))
 
 		if(!length(readout))
 			readout += LANG("obj.baca72d2efae6e8e", null)
@@ -661,7 +661,7 @@ BLIND     // can't see anything
 	if(!istype(L))
 		return
 	if(prob(0.2))
-		to_chat(L, span_warning(LANG("obj.c859ac16f06e6841", list(src.name))))
+		to_chat(L, span_warning(LANG("obj.c859ac16f06e6841", list(src))))
 
 /obj/item/clothing/apply_fantasy_bonuses(bonus)
 	. = ..()

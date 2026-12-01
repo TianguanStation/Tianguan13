@@ -243,7 +243,7 @@
 		var/datum/disease/disease = thing
 		if(!(disease.visibility_flags & HIDDEN_SCANNER))
 			sickness = "Warning: Patient is harboring some form of viral disease. Seek further medical attention."
-			var/cure_text = disease.cure_text
+			var/cure_text = disease.get_cure_text_for_display()
 			if(istype(disease, /datum/disease/advance))
 				var/datum/disease/advance/advanced_disease = disease
 				cure_text = advanced_disease.generate_cure_text(2)

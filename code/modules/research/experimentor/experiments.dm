@@ -359,6 +359,6 @@
 	is_special = TRUE
 
 /datum/experimentor_result_handler/fail/execute(obj/machinery/rnd/experimentor/machine, obj/item/exp_on)
-	var/a = pick("rumbles", "shakes", "vibrates", "shudders", "honks")
-	var/b = pick("crushes", "spins", "viscerates", "smashes", "insults")
+	var/a = LANG(pick("manual.experimentor_rumbles", "manual.experimentor_shakes", "manual.experimentor_vibrates", "manual.experimentor_shudders", "manual.experimentor_honks"), null)
+	var/b = LANG(pick("manual.experimentor_crushes", "manual.experimentor_spins", "manual.experimentor_viscerates", "manual.experimentor_smashes", "manual.experimentor_insults"), null)
 	machine.visible_message(span_warning(LANG("datum.48522ec95d7cabeb", list(exp_on, a, b))))

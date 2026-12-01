@@ -1,5 +1,6 @@
 // THIS IS A BUBBER UI FILE
 import { useBackend } from 'tgui/backend';
+import { defineMessage, translateMessageCurrent } from 'tgui/i18n';
 import { Box, LabeledList, ProgressBar } from 'tgui-core/components';
 import type { NifPanelData } from './data';
 
@@ -62,11 +63,13 @@ export function NifPowerBar() {
         bad: [0, max_power * 0.33],
       }}
     >
-      {Math.trunc((power_level / max_power) * 100) +
-        '%' +
-        ' (' +
-        (power_usage / max_power) * 100 +
-        '% Usage)'}
+      {translateMessageCurrent(
+        defineMessage('nif.power-usage', '{0}% ({1}% Usage)'),
+        [
+          Math.trunc((power_level / max_power) * 100),
+          (power_usage / max_power) * 100,
+        ],
+      )}
     </ProgressBar>
   );
 }

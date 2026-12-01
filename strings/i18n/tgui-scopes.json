@@ -1039,9 +1039,6 @@
   "Add:": [
     "tgui:PlayerPanel"
   ],
-  "Added by {0}.": [
-    "tgui:Loadouts"
-  ],
   "Added by: {0}": [
     "tgui:Content"
   ],
@@ -1936,9 +1933,6 @@
   ],
   "Anti-Skub": [
     "dm:labels"
-  ],
-  "Anti-Tamper Bomb will activate {0}": [
-    "tgui:AbandonedCrate"
   ],
   "Anti-freeze": [
     "dm:labels"
@@ -11228,8 +11222,7 @@
     "tgui:NtosNetDos"
   ],
   "EXTREME PRIORITY": [
-    "tgui:MessageWriteTab",
-    "tgui:RequestsConsoleHeader"
+    "tgui:MessageWriteTab"
   ],
   "Each department (nation) has an objective. It's a freeform objective, so try your best to follow it as you would a freeform abductor objective. From experience, eventually nations conflict and devolve into war. As long as both departments know what and why conflict is starting, that's a green light to attack opposing nations.": [
     "tgui:AntagInfoSeparatist"
@@ -13161,9 +13154,6 @@
   ],
   "Filing Cabinet": [
     "tgui:FilingCabinet"
-  ],
-  "Fill in the following lines: {0}": [
-    "tgui:AdminPDA"
   ],
   "Filling": [
     "tgui:ChemMixingChamber",
@@ -17218,9 +17208,6 @@
   ],
   "Inherit Modifiers": [
     "tgui:RaptorDex"
-  ],
-  "Inheritance: {0}%": [
-    "tgui:FishAnalyzer"
   ],
   "Inherited Traits": [
     "tgui:RaptorDex"
@@ -22058,9 +22045,6 @@
   "NIFSoft Programs ({0} slot{1} available)": [
     "tgui:NifProgramList"
   ],
-  "NO CELL": [
-    "tgui:Portagrav"
-  ],
   "NONE": [
     "tgui:AppearanceInfo"
   ],
@@ -25169,9 +25153,6 @@
   "PRINT": [
     "tgui:RequestManager"
   ],
-  "PRIORITY": [
-    "tgui:RequestsConsoleHeader"
-  ],
   "PTN": [
     "tgui:SeedTable"
   ],
@@ -25544,10 +25525,6 @@
   "Payload Status": [
     "tgui:NtosRevelation"
   ],
-  "Payout: {0} cr": [
-    "tgui:CivCargoHoldTerminal",
-    "tgui:NtosCivCargoHoldTerminal"
-  ],
   "Pays to the account of {0}.": [
     "tgui:Vendatray"
   ],
@@ -25802,9 +25779,6 @@
   ],
   "Phase emitter is damaged!": [
     "tgui:MicrofusionGunControl"
-  ],
-  "Phase: {0}{1}{2}": [
-    "tgui:MKUltraUI"
   ],
   "Phazon": [
     "dm:labels"
@@ -26196,15 +26170,13 @@
   ],
   "Play": [
     "tgui:AdventureBrowser",
+    "tgui:BotAnnouncement",
     "tgui:ChemRecipeDebug",
     "tgui:InteractionsTab",
     "tgui:Jukebox"
   ],
   "Play Sound To": [
     "tgui:PlayerPanel"
-  ],
-  "Play {0}": [
-    "tgui:BotAnnouncement"
   ],
   "Playback Settings:{0}{1}{2}": [
     "tgui:InstrumentEditor"
@@ -37147,9 +37119,6 @@
   "Time until pod gets to station": [
     "tgui:constants"
   ],
-  "Time until refresh: {0}": [
-    "tgui:SpyUplink"
-  ],
   "Time:": [
     "tgui:Minesweeper"
   ],
@@ -39587,9 +39556,6 @@
   "WIPE": [
     "tgui:System"
   ],
-  "WIRE POWERED": [
-    "tgui:Portagrav"
-  ],
   "WITHDRAW": [
     "tgui:PaiSubmit"
   ],
@@ -41068,12 +41034,6 @@
   "You have memorized the codewords, allowing you to recognise them when heard.": [
     "tgui:AntagInfoTraitor"
   ],
-  "You have new unread": [
-    "tgui:RequestsConsoleHeader"
-  ],
-  "You have new unread {0}{1}messages": [
-    "tgui:RequestsConsoleHeader"
-  ],
   "You have night vision and no territory, meaning you can thrive anywhere. Hatchlings can ventcrawl, while juveniles and adults can break doors and other obstacles with their bare teeth. Nowhere is safe from you!": [
     "tgui:AntagInfoBloodWorm"
   ],
@@ -41453,9 +41413,6 @@
     "tgui:Canvas",
     "tgui:index"
   ],
-  "Zoom: {0}x": [
-    "tgui:ControlBar"
-  ],
   "Zorgoia tail": [
     "dm:labels"
   ],
@@ -41500,6 +41457,12 @@
   "a fuck ass rabbit plushie": [
     "dm:labels"
   ],
+  "abandoned-crate.attempts-left\u0004Anti-Tamper Bomb will activate after {0} failed access attempts.": [
+    "tgui:interfaces/AbandonedCrate"
+  ],
+  "abandoned-crate.next-failure\u0004Anti-Tamper Bomb will activate on next failed access attempt.": [
+    "tgui:interfaces/AbandonedCrate"
+  ],
   "absorbing": [
     "tgui:AntagInfoChangeling"
   ],
@@ -41508,6 +41471,21 @@
   ],
   "adamantine": [
     "dm:labels"
+  ],
+  "admin-pda.required-fields\u0004Fill in the following lines: {0}": [
+    "tgui:interfaces/AdminPDA"
+  ],
+  "admin-pda.required-job\u0004job": [
+    "tgui:interfaces/AdminPDA"
+  ],
+  "admin-pda.required-message\u0004message text": [
+    "tgui:interfaces/AdminPDA"
+  ],
+  "admin-pda.required-name\u0004name": [
+    "tgui:interfaces/AdminPDA"
+  ],
+  "admin-pda.required-target\u0004target": [
+    "tgui:interfaces/AdminPDA"
   ],
   "akula chest": [
     "dm:labels"
@@ -41709,6 +41687,9 @@
   "borg waddle module": [
     "dm:labels"
   ],
+  "bot-announcement.cooldown\u0004Play ({0}s)": [
+    "tgui:interfaces/BotAnnouncement"
+  ],
   "box": [
     "tgui:Tutorial"
   ],
@@ -41742,6 +41723,12 @@
   "changes the color of the current room overlay": [
     "tgui:Soulcatcher"
   ],
+  "character.delete-confirm\u0004You're about to delete {0} forever. Are you sure you want to do this?": [
+    "tgui:interfaces/PreferencesMenu/CharacterPreferences/DeleteCharacterPopup"
+  ],
+  "character.delete-countdown\u0004Delete ({0})": [
+    "tgui:interfaces/PreferencesMenu/CharacterPreferences/DeleteCharacterPopup"
+  ],
   "chemicals": [
     "tgui:AntagInfoChangeling"
   ],
@@ -41754,6 +41741,9 @@
   ],
   "citations": [
     "tgui:CrimeWatcher"
+  ],
+  "civilian-cargo.payout\u0004Payout: {0} cr": [
+    "tgui:interfaces/CivCargoHoldTerminal"
   ],
   "clicker": [
     "dm:labels"
@@ -41852,6 +41842,9 @@
   "darkteal": [
     "dm:labels"
   ],
+  "deathmatch-lobby.duration\u0004{0}min": [
+    "tgui:interfaces/DeathmatchLobby"
+  ],
   "debug_finder": [
     "dm:labels"
   ],
@@ -41906,6 +41899,24 @@
   "dullahan relay": [
     "dm:labels"
   ],
+  "dynamic-admin.config\u0004Config": [
+    "tgui:interfaces/DynamicAdmin"
+  ],
+  "dynamic-admin.rulesets\u0004Rulesets": [
+    "tgui:interfaces/DynamicAdmin"
+  ],
+  "dynamic-admin.status\u0004Status": [
+    "tgui:interfaces/DynamicAdmin"
+  ],
+  "dynamic-tester.heavy-midrounds\u0004HeavyMidrounds": [
+    "tgui:interfaces/DynamicTester"
+  ],
+  "dynamic-tester.light-midrounds\u0004LightMidrounds": [
+    "tgui:interfaces/DynamicTester"
+  ],
+  "dynamic-tester.roundstart\u0004Roundstart": [
+    "tgui:interfaces/DynamicTester"
+  ],
   "engineering advanced materials processor": [
     "dm:labels"
   ],
@@ -41927,6 +41938,9 @@
   "ethereal right leg": [
     "dm:labels"
   ],
+  "event-logger.zoom\u0004Zoom: {0}x": [
+    "tgui:interfaces/EventLogger/ControlBar"
+  ],
   "evolution point{0}": [
     "tgui:BorerEvolution"
   ],
@@ -41936,17 +41950,26 @@
   "exterior door": [
     "tgui:AirlockButtonController"
   ],
-  "false": [
-    "tgui:Fax"
-  ],
   "fashionable sheer miniskirt": [
     "dm:labels"
+  ],
+  "fax.hidden\u0004false": [
+    "tgui:interfaces/Fax"
+  ],
+  "fax.visible\u0004true": [
+    "tgui:interfaces/Fax"
   ],
   "femcum": [
     "dm:labels"
   ],
   "filters": [
     "tgui:AppearanceInfo"
+  ],
+  "fish-analyzer.inheritance\u0004Inheritance: {0}%": [
+    "tgui:interfaces/FishAnalyzer"
+  ],
+  "fishing-rod.hook\u0004Hook": [
+    "tgui:interfaces/FishingRod"
   ],
   "fly chest": [
     "dm:labels"
@@ -42390,6 +42413,9 @@
   "m.": [
     "tgui:ZubbersStoryteller"
   ],
+  "mafia.votes\u0004Votes: {0}": [
+    "tgui:interfaces/MafiaPanel"
+  ],
   "maptext": [
     "tgui:AppearanceInfo"
   ],
@@ -42402,8 +42428,50 @@
   "martial arts": [
     "tgui:AntagInfoGlitch"
   ],
+  "mat-market.price-range\u0004This material can be bought and sold between {0} - {1} cr.": [
+    "tgui:interfaces/MatMarket"
+  ],
   "material": [
     "dm:labels"
+  ],
+  "maturity.month-april\u0004April": [
+    "tgui:interfaces/MaturityPrompt"
+  ],
+  "maturity.month-august\u0004August": [
+    "tgui:interfaces/MaturityPrompt"
+  ],
+  "maturity.month-december\u0004December": [
+    "tgui:interfaces/MaturityPrompt"
+  ],
+  "maturity.month-february\u0004February": [
+    "tgui:interfaces/MaturityPrompt"
+  ],
+  "maturity.month-january\u0004January": [
+    "tgui:interfaces/MaturityPrompt"
+  ],
+  "maturity.month-july\u0004July": [
+    "tgui:interfaces/MaturityPrompt"
+  ],
+  "maturity.month-june\u0004June": [
+    "tgui:interfaces/MaturityPrompt"
+  ],
+  "maturity.month-march\u0004March": [
+    "tgui:interfaces/MaturityPrompt"
+  ],
+  "maturity.month-may\u0004May": [
+    "tgui:interfaces/MaturityPrompt"
+  ],
+  "maturity.month-november\u0004November": [
+    "tgui:interfaces/MaturityPrompt"
+  ],
+  "maturity.month-october\u0004October": [
+    "tgui:interfaces/MaturityPrompt"
+  ],
+  "maturity.month-september\u0004September": [
+    "tgui:interfaces/MaturityPrompt"
+  ],
+  "maturity.selected-date\u0004Selected: {0} {1}, {2}": [
+    "tgui:interfaces/MaturityPrompt"
   ],
   "md5": [
     "tgui:PaintingAdminPanel"
@@ -42426,9 +42494,6 @@
   "medium": [
     "tgui:PaintingAdminPanel"
   ],
-  "messages": [
-    "tgui:RequestsConsoleHeader"
-  ],
   "metal coffin": [
     "dm:labels"
   ],
@@ -42440,6 +42505,9 @@
   ],
   "mining cyborg welder upgrade": [
     "dm:labels"
+  ],
+  "mkultra.phase\u0004Phase: {0}": [
+    "tgui:interfaces/MKUltraUI"
   ],
   "moderate": [
     "tgui:constants"
@@ -42501,6 +42569,9 @@
   "never": [
     "tgui:constants"
   ],
+  "nif.power-usage\u0004{0}% ({1}% Usage)": [
+    "tgui:interfaces/NifPanel/NifStats"
+  ],
   "nil": [
     "tgui:ListMapper"
   ],
@@ -42518,11 +42589,11 @@
     "tgui:ScannerGate",
     "tgui:Soulcatcher"
   ],
+  "ntos-civilian-cargo.payout\u0004Payout: {0} cr": [
+    "tgui:interfaces/NtosCivCargoHoldTerminal"
+  ],
   "num": [
     "tgui:Tutorial"
-  ],
-  "on next failed access attempt.": [
-    "tgui:constants"
   ],
   "only.": [
     "tgui:BubberChangelog",
@@ -42642,8 +42713,23 @@
   "pod right leg": [
     "dm:labels"
   ],
+  "portagrav.cell-gravity\u0004{0}% - {1}G": [
+    "tgui:interfaces/Portagrav"
+  ],
+  "portagrav.no-cell-gravity\u0004NO CELL - {0}G": [
+    "tgui:interfaces/Portagrav"
+  ],
+  "portagrav.wire-gravity\u0004WIRE POWERED - {0}G": [
+    "tgui:interfaces/Portagrav"
+  ],
   "position = average velocity * time": [
     "tgui:Tutorial"
+  ],
+  "processing-console.sheet\u0004{0} sheet": [
+    "tgui:interfaces/ProcessingConsole"
+  ],
+  "processing-console.sheets\u0004{0} sheets": [
+    "tgui:interfaces/ProcessingConsole"
   ],
   "pulsating tumor": [
     "dm:labels"
@@ -42674,6 +42760,18 @@
   "render_target": [
     "tgui:AppearanceInfo",
     "tgui:PlaneMenus"
+  ],
+  "requests.unread\u0004You have new unread messages": [
+    "tgui:interfaces/RequestsConsole/RequestsConsoleHeader"
+  ],
+  "requests.unread-extreme\u0004You have new unread EXTREME PRIORITY messages": [
+    "tgui:interfaces/RequestsConsole/RequestsConsoleHeader"
+  ],
+  "requests.unread-high\u0004You have new unread PRIORITY messages": [
+    "tgui:interfaces/RequestsConsole/RequestsConsoleHeader"
+  ],
+  "revolution.objective-example\u0004Ex: {0}": [
+    "tgui:interfaces/AntagInfoRevolution"
   ],
   "ribbon": [
     "dm:labels"
@@ -42833,11 +42931,17 @@
   "something": [
     "tgui:AntagInfoSpy"
   ],
+  "spellbook.loadout-author\u0004Added by {0}.": [
+    "tgui:interfaces/Spellbook/Loadouts"
+  ],
   "sphere": [
     "tgui:Tutorial"
   ],
   "spongy brain": [
     "dm:labels"
+  ],
+  "spy-uplink.refresh-countdown\u0004Time until refresh: {0}": [
+    "tgui:interfaces/SpyUplink"
   ],
   "square": [
     "dm:labels",
@@ -42993,9 +43097,6 @@
   ],
   "triangle": [
     "dm:labels"
-  ],
-  "true": [
-    "tgui:Fax"
   ],
   "tunnel fox jacket": [
     "dm:labels"

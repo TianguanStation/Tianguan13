@@ -10,6 +10,7 @@ import {
 import type { BooleanLike } from 'tgui-core/react';
 
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { Window } from '../layouts';
 
 type UserList = Record<string, User>;
@@ -140,10 +141,26 @@ function getErrorText(
   target: boolean,
 ) {
   const reasonList: string[] = [];
-  if (!target) reasonList.push('target');
-  if (!name) reasonList.push('name');
-  if (!job) reasonList.push('job');
-  if (!message) reasonList.push('message text');
+  if (!target)
+    reasonList.push(
+      translateMessageCurrent(
+        defineMessage('admin-pda.required-target', 'target'),
+      ),
+    );
+  if (!name)
+    reasonList.push(
+      translateMessageCurrent(defineMessage('admin-pda.required-name', 'name')),
+    );
+  if (!job)
+    reasonList.push(
+      translateMessageCurrent(defineMessage('admin-pda.required-job', 'job')),
+    );
+  if (!message)
+    reasonList.push(
+      translateMessageCurrent(
+        defineMessage('admin-pda.required-message', 'message text'),
+      ),
+    );
   return reasonList.join(', ');
 }
 
@@ -186,8 +203,13 @@ function MessageInput(props: MessageInputProps) {
         <Button
           tooltip={
             blocked
-              ? 'Fill in the following lines: ' +
-                getErrorText(name, job, messageText, spam || !!user)
+              ? translateMessageCurrent(
+                  defineMessage(
+                    'admin-pda.required-fields',
+                    'Fill in the following lines: {0}',
+                  ),
+                  [getErrorText(name, job, messageText, spam || !!user)],
+                )
               : 'Send message to user(s)'
           }
           fluid

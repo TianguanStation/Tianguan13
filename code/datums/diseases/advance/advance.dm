@@ -534,4 +534,4 @@
 		var/datum/reagent/each_cure = each_symptom.symptom_cure
 		if(!each_symptom.neutered && !(each_cure::name in remedies))
 			remedies += each_cure::name
-	return english_list(remedies, nothing_text = "Nothing")
+	return lang_english_list(remedies, nothing_text = LANG("manual.disease_cure_none", null))

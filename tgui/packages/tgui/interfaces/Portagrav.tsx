@@ -2,6 +2,7 @@ import { Box, Button, Icon, Section, Stack } from 'tgui-core/components';
 import type { BooleanLike } from 'tgui-core/react';
 
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { Window } from '../layouts';
 
 type Data = {
@@ -26,12 +27,20 @@ export const Portagrav = (props) => {
           className="NuclearBomb__displayBox"
           textAlign="center"
         >
-          {!wiremode && percentage !== undefined
-            ? `${percentage}%`
-            : wiremode
-              ? 'WIRE POWERED'
-              : 'NO CELL'}
-          {` - ${gravity}G`}
+          {wiremode
+            ? translateMessageCurrent(
+                defineMessage('portagrav.wire-gravity', 'WIRE POWERED - {0}G'),
+                [gravity],
+              )
+            : percentage !== undefined
+              ? translateMessageCurrent(
+                  defineMessage('portagrav.cell-gravity', '{0}% - {1}G'),
+                  [percentage, gravity],
+                )
+              : translateMessageCurrent(
+                  defineMessage('portagrav.no-cell-gravity', 'NO CELL - {0}G'),
+                  [gravity],
+                )}
         </Box>
         <Box
           width="100%"

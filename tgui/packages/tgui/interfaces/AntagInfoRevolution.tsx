@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Input, Section, Stack } from 'tgui-core/components';
 import type { BooleanLike } from 'tgui-core/react';
 import { useBackend } from '../backend';
+import { defineMessage, translateCurrent, useTranslator } from '../i18n';
 import { Window } from '../layouts';
 import type { Objective } from './common/Objectives';
 
@@ -75,6 +76,7 @@ function randomObjectivePlaceholderText() {
 
 export const AntagInfoRevolution = () => {
   const { act, data } = useBackend<Info>();
+  const t = useTranslator();
   const {
     leader,
     code_phrases,
@@ -200,7 +202,13 @@ export const AntagInfoRevolution = () => {
                     </Stack.Item>
                     <Stack.Item>
                       <Input
-                        placeholder={`Ex: ${objectivePlaceholder}`}
+                        placeholder={t.text(
+                          defineMessage(
+                            'revolution.objective-example',
+                            'Ex: {0}',
+                          ),
+                          [translateCurrent(objectivePlaceholder)],
+                        )}
                         fluid
                         maxLength={conversion_objective_max_length}
                         value={conversion_objective ?? ''}

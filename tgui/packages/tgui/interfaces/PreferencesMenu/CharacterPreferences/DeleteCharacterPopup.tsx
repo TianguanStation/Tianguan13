@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useBackend } from 'tgui/backend';
+import { defineMessage, useTranslator } from 'tgui/i18n';
 import { Box, Button, Modal, Stack } from 'tgui-core/components';
 
 import type { PreferencesMenuData } from '../types';
@@ -10,6 +11,7 @@ type Props = {
 
 export function DeleteCharacterPopup(props: Props) {
   const { data, act } = useBackend<PreferencesMenuData>();
+  const t = useTranslator();
   const [secondsLeft, setSecondsLeft] = useState(3);
 
   const { close } = props;
@@ -30,7 +32,15 @@ export function DeleteCharacterPopup(props: Props) {
         </Stack.Item>
 
         <Stack.Item maxWidth="300px">
-          <Box>{`You're about to delete ${data.character_preferences.names[data.name_to_use]} forever. Are you sure you want to do this?`}</Box>
+          <Box>
+            {t.text(
+              defineMessage(
+                'character.delete-confirm',
+                "You're about to delete {0} forever. Are you sure you want to do this?",
+              ),
+              [data.character_preferences.names[data.name_to_use]],
+            )}
+          </Box>
         </Stack.Item>
 
         <Stack.Item>
@@ -46,7 +56,15 @@ export function DeleteCharacterPopup(props: Props) {
                   close();
                 }}
               >
-                {secondsLeft <= 0 ? 'Delete' : `Delete (${secondsLeft})`}
+                {secondsLeft <= 0
+                  ? 'Delete'
+                  : t.text(
+                      defineMessage(
+                        'character.delete-countdown',
+                        'Delete ({0})',
+                      ),
+                      [secondsLeft],
+                    )}
               </Button>
             </Stack.Item>
 

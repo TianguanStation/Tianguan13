@@ -430,7 +430,46 @@ GLOBAL_LIST_EMPTY(antagonists)
  * Appears at start of roundend_catagory section.
  */
 /datum/antagonist/proc/roundend_report_header()
-	return span_header("[LANG("datum.6935f01ca7db57db", list(roundend_category))]<br>") // ZH EDIT - I18N - LANG 模板（原整串反查只救目录里恰好有的组合，"The Aliens were:" 等组合命不中）
+	var/static/list/category_keys = list(
+		"Acolytes" = "manual.roundend_role_acolytes",
+		"Fugitive" = "manual.roundend_role_fugitive",
+		"Heretics" = "manual.roundend_role_heretics",
+		"Paradox Clone" = "manual.roundend_role_paradox_clone",
+		"abandoned Ghouls" = "manual.roundend_role_abandoned_ghouls",
+		"abductees" = "manual.roundend_role_abductees",
+		"abductors" = "manual.roundend_role_abductors",
+		"assault operatives" = "manual.roundend_role_assault_operatives",
+		"battlecruiser syndicate operatives" = "manual.roundend_role_battlecruiser_ops",
+		"blobs" = "manual.roundend_role_blobs",
+		"blood worms" = "manual.roundend_role_blood_worms",
+		"bloodsuckers" = "manual.roundend_role_bloodsuckers",
+		"brainwashed victims" = "manual.roundend_role_brainwashed_victims",
+		"changeling_zombie" = "manual.roundend_role_changeling_zombie",
+		"changelings" = "manual.roundend_role_changelings",
+		"clown operatives" = "manual.roundend_role_clown_operatives",
+		"cortical borers" = "manual.roundend_role_cortical_borers",
+		"cultists" = "manual.roundend_role_cultists",
+		"demons" = "manual.roundend_role_demons",
+		"evil clones" = "manual.roundend_role_evil_clones",
+		"ghouls" = "manual.roundend_role_ghouls",
+		"hypnotized victims" = "manual.roundend_role_hypnotized_victims",
+		"mutants" = "manual.roundend_role_mutants",
+		"nri cops" = "manual.roundend_role_nri_cops",
+		"obsessed" = "manual.roundend_role_obsessed",
+		"revolutionaries" = "manual.roundend_role_revolutionaries",
+		"space dragons" = "manual.roundend_role_space_dragons",
+		"space pirates" = "manual.roundend_role_space_pirates",
+		"spies" = "manual.roundend_role_spies",
+		"syndicate operatives" = "manual.roundend_role_syndicate_operatives",
+		"traitors" = "manual.roundend_role_traitors",
+		"valentines" = "manual.roundend_role_valentines",
+		"wizard prank victims" = "manual.roundend_role_wizard_prank_victims",
+		"wizards/witches" = "manual.roundend_role_wizards",
+		"other antagonists" = "manual.roundend_role_other_antagonists",
+	)
+	var/category_key = category_keys[roundend_category]
+	var/category_text = category_key ? LANG(category_key, null) : roundend_category
+	return span_header("[LANG("datum.6935f01ca7db57db", list(category_text))]<br>")
 
 /**
  * Proc that sends string data for the round-end report.

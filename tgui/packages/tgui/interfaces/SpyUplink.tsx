@@ -9,6 +9,7 @@ import {
 import type { BooleanLike } from 'tgui-core/react';
 
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { Window } from '../layouts';
 
 type Bounty = {
@@ -109,7 +110,13 @@ export const SpyUplink = () => {
           scrollable
           buttons={
             <Box mt={0.4}>
-              Time until refresh: {format_deciseconds(time_left)}
+              {translateMessageCurrent(
+                defineMessage(
+                  'spy-uplink.refresh-countdown',
+                  'Time until refresh: {0}',
+                ),
+                [format_deciseconds(time_left)],
+              )}
             </Box>
           }
         >

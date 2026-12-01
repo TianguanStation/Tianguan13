@@ -155,14 +155,14 @@
 	// Displays a custom message which follows the attack
 	if(target == user)
 		user.visible_message(
-			span_warning(LANG("obj.4c2fb061f9b82c86", list(user, src, head_hitter ? "over [user.p_their()] head" : "against [user.p_them()]selves"))),
-			span_warning(LANG("obj.6010cb591c4a2b79", list(src, head_hitter ? "over your head" : "against yourself"))),
+			span_warning(LANG(head_hitter ? "manual.bottle_smash_self_head_observer" : "manual.bottle_smash_self_body_observer", list(user, src, head_hitter ? user.p_their() : user.p_them()))),
+			span_warning(LANG(head_hitter ? "manual.bottle_smash_own_head" : "manual.bottle_smash_own_body", list(src))),
 		)
 
 	else
 		user.visible_message(
-			span_warning(LANG("obj.4c2fb061f9b82c86", list(user, src, head_hitter ? "over [target]'s head" : "against [target]"))),
-			span_warning(LANG("obj.6010cb591c4a2b79", list(src, head_hitter ? "over [target]'s head" : "against [target]"))),
+			span_warning(LANG(head_hitter ? "manual.bottle_smash_target_head_observer" : "manual.bottle_smash_target_observer", list(user, src, target))),
+			span_warning(LANG(head_hitter ? "manual.bottle_smash_target_head" : "manual.bottle_smash_target", list(src, target))),
 		)
 
 	// Finally, smash the bottle. This kills (del) the bottle and also does all the logging for us
@@ -504,11 +504,23 @@
 	if(prob(chance))
 		shortname = pick_n_take(removals)
 
+	var/static/list/label_translations = list(
+		"\[REDACTED\]" = "manual.absinthe_label_redacted",
+		"\[EXPLETIVE DELETED\]" = "manual.absinthe_label_expletive",
+		"\[EXPUNGED\]" = "manual.absinthe_label_expunged",
+		"\[INFORMATION ABOVE YOUR SECURITY CLEARANCE\]" = "manual.absinthe_label_clearance",
+		"\[MOVE ALONG CITIZEN\]" = "manual.absinthe_label_move_along",
+		"\[NOTHING TO SEE HERE\]" = "manual.absinthe_label_nothing",
+		"and" = "manual.absinthe_label_and",
+		"Cheap" = "manual.absinthe_label_cheap",
+		"Imitations" = "manual.absinthe_label_imitations",
+	)
 	var/list/final_fullname = list()
 	for(var/word in splittext(fullname, " "))
 		if(prob(chance))
 			word = pick_n_take(removals)
-		final_fullname += word
+		var/label_key = label_translations[word]
+		final_fullname += label_key ? LANG(label_key, null) : word
 
 	fullname = jointext(final_fullname, " ")
 

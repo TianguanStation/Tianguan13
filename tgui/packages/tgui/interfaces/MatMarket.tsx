@@ -14,6 +14,7 @@ import type { BooleanLike } from 'tgui-core/react';
 import { toTitleCase } from 'tgui-core/string';
 
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { Window } from '../layouts';
 
 type Material = {
@@ -333,8 +334,11 @@ type rangeTextProps = {
 
 function rangeText(props: rangeTextProps) {
   const {minPrice, maxPrice} = props;
-  return (
-    "This material can be bought and sold between " + formatMoney(minPrice) +
-    " - " + formatMoney(maxPrice) + " cr."
-  )
+  return translateMessageCurrent(
+    defineMessage(
+      'mat-market.price-range',
+      'This material can be bought and sold between {0} - {1} cr.',
+    ),
+    [formatMoney(minPrice), formatMoney(maxPrice)],
+  );
 }

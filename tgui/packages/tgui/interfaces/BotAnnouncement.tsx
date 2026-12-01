@@ -12,6 +12,7 @@ import {
 import { createSearch } from 'tgui-core/string';
 
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { RADIO_CHANNELS } from '../constants';
 import { Window } from '../layouts';
 
@@ -254,10 +255,15 @@ export const BotAnnouncement = (props) => {
                     disabled={cooldown_left > 0}
                     minWidth="96px"
                   >
-                    Play{' '}
                     {cooldown_left > 0
-                      ? `(${Math.round(cooldown_left / 10)}s)`
-                      : ''}
+                      ? translateMessageCurrent(
+                          defineMessage(
+                            'bot-announcement.cooldown',
+                            'Play ({0}s)',
+                          ),
+                          [Math.round(cooldown_left / 10)],
+                        )
+                      : 'Play'}
                   </Button>
                 </Stack.Item>
               </Stack>

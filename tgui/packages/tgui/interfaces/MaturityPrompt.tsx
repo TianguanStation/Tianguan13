@@ -11,6 +11,7 @@ import {
 } from 'tgui-core/components';
 
 import { useBackend } from '../backend';
+import { defineMessage, useTranslator } from '../i18n';
 import { Window } from '../layouts';
 import { Loader } from './common/Loader';
 
@@ -28,6 +29,7 @@ type MaturityPromptData = {
 
 export const MaturityPrompt = (props) => {
   const { act, data } = useBackend<MaturityPromptData>();
+  const t = useTranslator();
   const {
     current_year,
     current_month,
@@ -46,19 +48,21 @@ export const MaturityPrompt = (props) => {
   const windowWidth = 420;
 
   const months = [
-    'January',
-    'February',
-    'March',
-    'April',
-    'May',
-    'June',
-    'July',
-    'August',
-    'September',
-    'October',
-    'November',
-    'December',
+    defineMessage('maturity.month-january', 'January'),
+    defineMessage('maturity.month-february', 'February'),
+    defineMessage('maturity.month-march', 'March'),
+    defineMessage('maturity.month-april', 'April'),
+    defineMessage('maturity.month-may', 'May'),
+    defineMessage('maturity.month-june', 'June'),
+    defineMessage('maturity.month-july', 'July'),
+    defineMessage('maturity.month-august', 'August'),
+    defineMessage('maturity.month-september', 'September'),
+    defineMessage('maturity.month-october', 'October'),
+    defineMessage('maturity.month-november', 'November'),
+    defineMessage('maturity.month-december', 'December'),
   ];
+
+  const displayedMonth = months[set_month - 1];
 
   const handleButtonClick = () => {
     if (buttonClicked) {
@@ -183,7 +187,17 @@ export const MaturityPrompt = (props) => {
                 </Stack.Item>
               </Stack>
               <Box color="label" fontSize="0.85em" mt={1}>
-                Selected: {months[set_month - 1]} {set_day}, {set_year}
+                {t.text(
+                  defineMessage(
+                    'maturity.selected-date',
+                    'Selected: {0} {1}, {2}',
+                  ),
+                  [
+                    displayedMonth ? t.text(displayedMonth) : '',
+                    set_day,
+                    set_year,
+                  ],
+                )}
               </Box>
             </Section>
           </Stack.Item>

@@ -15,6 +15,7 @@ import { type BooleanLike, classes } from 'tgui-core/react';
 import { decodeHtmlEntities } from 'tgui-core/string';
 
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { Window } from '../layouts';
 
 type RoleInfo = {
@@ -445,7 +446,10 @@ const MafiaPlayers = (props) => {
               <Stack.Item>
                 {player.votes !== undefined &&
                   !!player.alive &&
-                  `Votes: ${player.votes}`}
+                  translateMessageCurrent(
+                    defineMessage('mafia.votes', 'Votes: {0}'),
+                    [player.votes],
+                  )}
               </Stack.Item>
               <Stack.Item minWidth="42px" textAlign="center">
                 {player.possible_actions?.map((action) => (

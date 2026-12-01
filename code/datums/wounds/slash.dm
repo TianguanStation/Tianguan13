@@ -12,16 +12,17 @@
 /datum/wound/slash/get_self_check_description(self_aware)
 	if(!limb.can_bleed())
 		return ..()
+	var/wound_name = get_self_check_wound_name()
 
 	switch(severity)
 		if(WOUND_SEVERITY_TRIVIAL)
-			return span_danger("It's leaking blood from a small [LOWER_TEXT(undiagnosed_name || name)].")
+			return span_danger(LANG("manual.wound_bleeding_trivial", list(wound_name)))
 		if(WOUND_SEVERITY_MODERATE)
-			return span_warning("It's leaking blood from a [LOWER_TEXT(undiagnosed_name || name)].")
+			return span_warning(LANG("manual.wound_bleeding_moderate", list(wound_name)))
 		if(WOUND_SEVERITY_SEVERE)
-			return span_boldwarning("It's leaking blood from a serious [LOWER_TEXT(undiagnosed_name || name)]!")
+			return span_boldwarning(LANG("manual.wound_bleeding_severe", list(wound_name)))
 		if(WOUND_SEVERITY_CRITICAL)
-			return span_boldwarning("It's leaking blood from a major [LOWER_TEXT(undiagnosed_name || name)]!!")
+			return span_boldwarning(LANG("manual.wound_bleeding_critical", list(wound_name)))
 
 /datum/wound_pregen_data/flesh_slash
 	abstract = TRUE

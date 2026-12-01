@@ -20,6 +20,27 @@
 	GLOB.i18n_server_locale = LANGUAGE_LOCALE_ZH_HANS
 	var/locale = LANGUAGE_LOCALE_ZH_HANS
 
+	// Randomized names compose only at the display boundary.
+	var/obj/item/toy/balloon/color_balloon = allocate(/obj/item/toy/balloon)
+	color_balloon.current_color = "red"
+	color_balloon.update_name()
+	TEST_ASSERT_EQUAL(color_balloon.name, "red balloon", "Balloon combinations must retain their canonical inputs.")
+	TEST_ASSERT_EQUAL(color_balloon.lang_localize_name_for_display(color_balloon.name), "红色气球", "Balloon colors must be localized as part of the displayed name.")
+	ADD_TRAIT(color_balloon, TRAIT_WAS_RENAMED, TRAIT_SOURCE_UNIT_TESTS)
+	TEST_ASSERT_EQUAL(color_balloon.lang_localize_name_for_display(color_balloon.name), "red balloon", "A deliberate player rename bypasses the generated display label.")
+
+	var/obj/machinery/computer/slot_machine/slots = allocate(/obj/machinery/computer/slot_machine)
+	slots.slot_name_adjective = "Turbo"
+	slots.slot_name_noun = "Strike"
+	slots.name = "Turbo Strike"
+	TEST_ASSERT_EQUAL(slots.lang_localize_name_for_display(slots.name), "劲速制胜", "A generated slot machine name must localize both parts.")
+	TEST_ASSERT_EQUAL(slots.name, "Turbo Strike", "Display lookup cannot alter the slot machine's canonical name.")
+
+	var/obj/item/assembly/relic/relic = allocate(/obj/item/assembly/relic)
+	relic.name = "ramshackle contraption"
+	TEST_ASSERT_EQUAL(relic.lang_localize_name_for_display(relic.name), "摇摇欲坠的奇械", "A relic's generated name must localize both parts.")
+	TEST_ASSERT_EQUAL(lang_taste_label("starchy sugar"), "带淀粉味的糖", "Taste components use the scoped dictionary before they are joined.")
+
 	// Production round 1332: check the real type table used by examine and spawn search.
 	var/obj/item/magazine = allocate(/obj/item/ammo_box/magazine/security/rocket)
 	var/localized_magazine = magazine.lang_localize_desc_for_display(magazine.desc)

@@ -19,6 +19,8 @@
 #define I18N_DISPLAY_TEST_LOCALE "i18n-display-unittest"
 #define I18N_DISPLAY_TEST_NAME "Welding Fuel"
 #define I18N_DISPLAY_TEST_DESC "Carbon Dioxide"
+#define I18N_DISPLAY_TEST_AREA "Display Test Spa"
+#define I18N_DISPLAY_TEST_MAP_NAME "[I18N_DISPLAY_TEST_AREA] and Backroom"
 
 /obj/item/i18n_display_boundary_test
 	name = I18N_DISPLAY_TEST_NAME
@@ -31,6 +33,9 @@
 /mob/living/basic/mouse/i18n_display_boundary_test
 	name = I18N_DISPLAY_TEST_NAME
 	desc = I18N_DISPLAY_TEST_DESC
+
+/area/i18n_display_boundary_test
+	name = I18N_DISPLAY_TEST_AREA
 
 /// 恢复注入的 i18n 全局态。放在 Destroy()（框架保证调用）而不是 Run() 末尾：TEST_ASSERT 失败即
 /// return，若恢复写在末尾，合成 locale 会留在 GLOB 里，把之后每一个 i18n 测试连带染红。
@@ -58,6 +63,10 @@
 	var/list/test_pairs = list(
 		"unittest.display_name" = list(I18N_DISPLAY_TEST_NAME, "焊接燃料"),
 		"unittest.display_desc" = list(I18N_DISPLAY_TEST_DESC, "二氧化碳"),
+		"unittest.display_area" = list(I18N_DISPLAY_TEST_AREA, "水疗中心"),
+		"unittest.display_map_name" = list(I18N_DISPLAY_TEST_MAP_NAME, "水疗中心及后室"),
+		"unittest.poster_label" = list("poster", "海报"),
+		"unittest.poster_title" = list("Pet or Prisoner?", "宠物还是囚犯？"),
 	)
 	var/list/test_cache = list()
 	for(var/key in test_pairs)
@@ -87,6 +96,19 @@
 	TEST_ASSERT_EQUAL(item_appearance.desc, I18N_DISPLAY_TEST_DESC, "obj appearance 不应含 locale 专属 desc")
 	TEST_ASSERT(findtext(test_item.get_examine_name(null), "焊接燃料"), "obj examine 名称应在显示边界翻译")
 	TEST_ASSERT(findtext(jointext(test_item.examine(null), "\n"), "二氧化碳"), "obj examine 描述应在显示边界翻译")
+
+	// Construct without a turf argument so the fixture does not take over the shared test room's floor.
+	var/area/test_area = new /area/i18n_display_boundary_test
+	allocated += test_area
+	test_item.name = I18N_DISPLAY_TEST_MAP_NAME
+	TEST_ASSERT_EQUAL(lang_area_by_name_prefix(test_item.name), test_area, "测试覆盖名必须能触发区域前缀拆分")
+	TEST_ASSERT_EQUAL(test_item.lang_localize_name_for_display(test_item.name), "水疗中心及后室", "地图覆盖名称须优先使用目录中的完整译名")
+	TEST_ASSERT_EQUAL(test_item.name, I18N_DISPLAY_TEST_MAP_NAME, "完整译名只能用于显示")
+	test_item.name = I18N_DISPLAY_TEST_NAME
+
+	var/obj/structure/sign/poster/test_poster = allocate(/obj/structure/sign/poster/contraband/arc_slimes)
+	TEST_ASSERT_EQUAL(test_poster.name, "poster - Pet or Prisoner?", "海报名称应保留原始标题")
+	TEST_ASSERT_EQUAL(test_poster.lang_localize_name_for_display(test_poster.name), "海报 - 宠物还是囚犯？", "海报显示名称应翻译带句末标点的标题")
 
 	var/turf/open/floor/i18n_display_boundary_test/test_turf = run_loc_floor_bottom_left.ChangeTurf(/turf/open/floor/i18n_display_boundary_test)
 	TEST_ASSERT_EQUAL(test_turf.name, I18N_DISPLAY_TEST_NAME, "turf Initialize 不应原地翻译 name")
@@ -130,3 +152,5 @@
 #undef I18N_DISPLAY_TEST_LOCALE
 #undef I18N_DISPLAY_TEST_NAME
 #undef I18N_DISPLAY_TEST_DESC
+#undef I18N_DISPLAY_TEST_AREA
+#undef I18N_DISPLAY_TEST_MAP_NAME

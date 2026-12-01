@@ -31,7 +31,7 @@
 		return NONE
 	// SKYRAT EDIT ADDITION END
 	if(!emote.hands_use_check && (emote.emote_type & EMOTE_AUDIBLE))
-		source.audible_message(LANG("datum.2d4d2b60232e2c81", list(pick("strong ", "weak ", ""))), audible_message_flags = EMOTE_MESSAGE|ALWAYS_SHOW_SELF_MESSAGE)
+		source.audible_message(LANG(pick("manual.muzzled_noise_strong", "manual.muzzled_noise_weak", "manual.muzzled_noise_neutral"), null), audible_message_flags = EMOTE_MESSAGE|ALWAYS_SHOW_SELF_MESSAGE)
 		return COMPONENT_CANT_EMOTE
 	return NONE
 
