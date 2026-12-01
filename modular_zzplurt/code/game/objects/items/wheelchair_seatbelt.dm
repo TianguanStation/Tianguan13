@@ -42,16 +42,15 @@
 	if(!buckled_mobs.len)
 		to_chat(user, span_warning(LANG("obj.1c9e8b13bbfe3e9a", null)))
 		return
-	var/action = seatbelt_engaged ?	"disengage"	: "engage"
-	to_chat(user, span_notice(LANG("obj.092cab0a0ec07239", list(action))))
+	to_chat(user, span_notice(LANG(seatbelt_engaged ? "manual.wheelchair_unfasten_start" : "manual.wheelchair_unfasten_start_other", null)))
 	if(do_after(user, 3	SECONDS, target	= src))
 		seatbelt_engaged = !seatbelt_engaged
-		to_chat(user, span_notice(LANG("obj.49a43509fd1fd5f8", list(seatbelt_engaged ? "engage"	: "disengage"))))
+		to_chat(user, span_notice(LANG(seatbelt_engaged ? "manual.wheelchair_fastened_self" : "manual.wheelchair_fastened_self_other", null)))
 		playsound(src, 'modular_zzplurt/sound/items/buckling_seatbelt.ogg',	50,	TRUE)
 		for(var/mob/living/M in buckled_mobs)
-			to_chat(M, span_notice(LANG("obj.fc0f43954a287ced", list(user, seatbelt_engaged ? "engages" : "disengages"))))
+			to_chat(M, span_notice(LANG(seatbelt_engaged ? "manual.wheelchair_fastened_rider" : "manual.wheelchair_fastened_rider_other", list(user))))
 	else
-		to_chat(user, span_warning(LANG("obj.63de33ffc98eddc0", list(action))))
+		to_chat(user, span_warning(LANG(seatbelt_engaged ? "manual.wheelchair_unfasten_failed" : "manual.wheelchair_unfasten_failed_other", null)))
 
 /obj/vehicle/ridden/wheelchair/unbuckle_mob(mob/living/buckled_mob,	force =	FALSE, can_fall	= TRUE)
 	if(has_seatbelt	&& seatbelt_engaged	&& !force)

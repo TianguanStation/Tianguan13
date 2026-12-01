@@ -220,8 +220,8 @@
 	if(damage < low_threshold)
 		return
 	if(damage < high_threshold)
-		return span_warning("Your [self_aware ? "liver" : "lower abdomen"] feels sore.")
-	return span_boldwarning("Your [self_aware ? "liver" : "lower abdomen"] feels like it's on fire!")
+		return span_warning(LANG(self_aware ? "manual.liver_soreness" : "manual.liver_soreness_other", null))
+	return span_boldwarning(LANG(self_aware ? "manual.liver_burning_self" : "manual.liver_burning_unknown", null))
 
 // alien livers can ignore up to 15u of toxins, but they take x3 liver damage
 /obj/item/organ/liver/alien

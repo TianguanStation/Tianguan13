@@ -86,7 +86,7 @@
 	var/list/readout = list()
 
 	if(caliber && max_ammo) // Text references a 'magazine' as only magazines generally have the caliber variable initialized
-		readout += LANG("obj.3aa21da77ea7c18f", list(span_warning("[max_ammo] [caliber] [casing_phrasing]s")))
+		readout += LANG(casing_phrasing == "shell" ? "manual.magazine_capacity_shells" : "manual.magazine_capacity_rounds", list(span_warning(LANG("manual.magazine_capacity_caliber", list(max_ammo, caliber)))))
 
 	var/obj/item/ammo_casing/mag_ammo = get_and_shuffle_round()
 
@@ -249,7 +249,10 @@
 
 	if(num_loaded)
 		if(!silent)
-			to_chat(user, span_notice(LANG("obj.39364d61874fc962", list(num_loaded > 1 ? "[num_loaded] [casing_phrasing]s" : "a [casing_phrasing]", src))))
+			if(num_loaded == 1)
+				to_chat(user, span_notice(LANG(casing_phrasing == "shell" ? "manual.ammo_magazine_load_one_shell" : "manual.ammo_magazine_load_one_round", list(src))))
+			else
+				to_chat(user, span_notice(LANG(casing_phrasing == "shell" ? "manual.ammo_magazine_load_shells" : "manual.ammo_magazine_load_rounds", list(num_loaded, src))))
 			playsound(src, 'sound/items/weapons/gun/general/mag_bullet_insert.ogg', 60, TRUE)
 		update_appearance()
 

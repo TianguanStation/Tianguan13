@@ -182,7 +182,7 @@
 	if(!status)
 		to_chat(user, span_notice(LANG("obj.c596cf90815d25a0", null)))
 		return
-	to_chat(user, span_notice(LANG("obj.22d557f300d422c9", list(lit ? "extinguish" : "ignite", src))))
+	to_chat(user, span_notice(LANG(lit ? "manual.flamethrower_extinguish" : "manual.flamethrower_extinguish_other", list(src))))
 	lit = !lit
 	if(lit)
 		playsound(loc, acti_sound, 50, TRUE)

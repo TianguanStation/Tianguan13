@@ -378,7 +378,7 @@
 /datum/martial_art/the_sleeping_carp/get_style_help()
 	. = list()
 
-	. += span_info(LANG("datum.ae08ea7dea946714", list(span_notice("Gnashing Teeth"), span_notice("Crashing Wave Kick"), span_notice("Keelhaul"), span_notice("Kraken Wrack"), span_notice("Grabs and Shoves"))))
+	. += span_info(LANG("datum.ae08ea7dea946714", list(span_notice(LANG("manual.carp_gnashing_teeth", null)), span_notice(LANG("manual.carp_crashing_wave_kick", null)), span_notice(LANG("manual.carp_keelhaul", null)), span_notice(LANG("manual.carp_kraken_wrack", null)), span_notice(LANG("manual.carp_grabs_and_shoves", null)))))
 	return .
 
 /obj/item/staff/bostaff

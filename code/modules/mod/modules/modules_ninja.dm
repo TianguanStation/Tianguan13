@@ -1013,7 +1013,7 @@
 		return FALSE
 	if(!attacking_item.reagents.trans_to(src, reagent_required_amount, target_id = reagent_required))
 		return FALSE
-	balloon_alert(mod.wearer, LANG("obj.3fd35936de8fc4ac", list(reagents.has_reagent(reagent_required, reagent_required_amount) ? "fully" : "partially")))
+	balloon_alert(mod.wearer, LANG(reagents.has_reagent(reagent_required, reagent_required_amount) ? "manual.mod_charge_full_reload" : "manual.mod_charge_full_reload_other", null))
 	return TRUE
 
 /obj/item/mod/module/adrenaline_boost/proc/boost_aftereffects(mob/affected_mob)

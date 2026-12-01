@@ -46,7 +46,7 @@
 		. += span_notice(LANG("obj.fd8f821f701c0768", list(is_toggled ? "enabled" : "disabled")))
 		return
 	else
-		. += span_notice(LANG("obj.5357a3e921232d2f", list(src, is_toggled ? "primary" : "secondary")))
+		. += span_notice(LANG(is_toggled ? "manual.cellgun_primary_mode" : "manual.cellgun_primary_mode_other", list(src)))
 
 	return .
 

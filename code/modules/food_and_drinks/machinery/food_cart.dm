@@ -89,7 +89,7 @@
 	if(!check_access(id_card))
 		playsound(src, 'sound/machines/buzz/buzz-sigh.ogg', 30, TRUE)
 		return
-	to_chat(user, span_notice(LANG("obj.930d236d481f5689", list(unpacked ? "pack up" :"unpack", src))))
+	to_chat(user, span_notice(LANG(unpacked ? "manual.food_cart_pack_up" : "manual.food_cart_unpack", list(src))))
 	if(!do_after(user, 5 SECONDS, src))
 		to_chat(user, span_warning(LANG("obj.d8c1f2e656a12226", list(unpacked ? "" :"un", src))))
 		return

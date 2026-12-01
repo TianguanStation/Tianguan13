@@ -85,16 +85,16 @@
 		return
 
 	if(!hasclient)
-		to_chat(attacker, span_warning(LANG("datum.da4c55f6feeaeb83", list(span_notice("Apotheosis")))))
+		to_chat(attacker, span_warning(LANG("datum.da4c55f6feeaeb83", list(span_notice(LANG("manual.plasma_fist_apotheosis", null))))))
 		new /obj/effect/temp_visual/plasma_soul(Dturf)//doesn't beam to you, so it just hangs around and poofs.
 
 	else if(plasma_power >= plasma_cap)
-		to_chat(attacker, span_warning(LANG("datum.fb53979388a1ae69", list(span_notice("Apotheosis")))))
+		to_chat(attacker, span_warning(LANG("datum.fb53979388a1ae69", list(span_notice(LANG("manual.plasma_fist_apotheosis", null))))))
 		new /obj/effect/temp_visual/plasma_soul(Dturf)//doesn't beam to you, so it just hangs around and poofs.
 
 	else
 		plasma_power += plasma_increment
-		to_chat(attacker, span_nicegreen(LANG("datum.c722f4f48e8325cd", list(span_notice("Apotheosis"), plasma_power))))
+		to_chat(attacker, span_nicegreen(LANG("datum.c722f4f48e8325cd", list(span_notice(LANG("manual.plasma_fist_apotheosis", null)), plasma_power))))
 		new /obj/effect/temp_visual/plasma_soul(Dturf, attacker)
 		var/oldcolor = attacker.color
 		attacker.color = "#9C00FF"
@@ -170,10 +170,10 @@
 	var/datum/martial_art/plasma_fist/martial = GET_ACTIVE_MARTIAL_ART(holder)
 	. += LANG("datum.b438a2302d86204b", null)
 	. += LANG("datum.7b04489135e2d755", list(span_notice("Tornado Sweep")))
-	. += LANG("datum.519e0700aed9ba58", list(span_notice("Throwback")))
-	. += LANG("datum.ff9d30998434ad4b", list(span_notice("The Plasma Fist"), martial.nobomb ? "" : " Each kill with this grows your [span_notice("Apotheosis")] explosion size."))
+	. += LANG("datum.519e0700aed9ba58", list(span_notice(LANG("manual.plasma_fist_throwback", null))))
+	. += LANG("datum.ff9d30998434ad4b", list(span_notice("The Plasma Fist"), martial.nobomb ? "" : " Each kill with this grows your [span_notice(LANG("manual.plasma_fist_apotheosis", null))] explosion size."))
 	if(!martial.nobomb)
-		. += LANG("datum.6824d3fba662fbd1", list(span_notice("Apotheosis"), span_notice("The Plasma Fist")))
+		. += LANG("datum.6824d3fba662fbd1", list(span_notice(LANG("manual.plasma_fist_apotheosis", null)), span_notice("The Plasma Fist")))
 	return .
 
 

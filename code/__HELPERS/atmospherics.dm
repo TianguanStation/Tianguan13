@@ -97,7 +97,7 @@ GLOBAL_LIST_EMPTY(gas_handbook)
 		reaction_info["factors"] = list()
 		for (var/factor in reaction.factor)
 			var/list/factor_info = list()
-			factor_info["desc"] = reaction.factor[factor]
+			factor_info["desc"] = lang_reverse_text(reaction.factor[factor])
 
 			if(factor in momentary_gas_list)
 				momentary_gas_list[factor]["reactions"] += list(reaction.id = reaction.name)

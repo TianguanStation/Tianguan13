@@ -40,7 +40,7 @@ GLOBAL_LIST_INIT(pp_limbs, list(
 
 	ui = SStgui.try_update_ui(user, src, ui)
 	if (!ui)
-		ui = new(user, src, "PlayerPanel", "[target_mob.real_name] Player Panel")
+		ui = new(user, src, "PlayerPanel", LANG("manual.admin_player_panel_title", list(target_mob.real_name)))
 		ui.open()
 
 /datum/player_panel/ui_state(mob/user)

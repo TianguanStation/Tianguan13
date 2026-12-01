@@ -369,9 +369,9 @@
 
 	. = ..()
 	if(brute_dam > DAMAGE_PRECISION)
-		. += span_warning(LANG("obj.4fb413ed3c7ac554", list(brute_dam > 30 ? "severe" : "minor")))
+		. += span_warning(LANG(brute_dam > 30 ? "manual.limb_bruising_severe" : "manual.limb_bruising_minor", null))
 	if(burn_dam > DAMAGE_PRECISION)
-		. += span_warning(LANG("obj.0433916ed2880bd0", list(burn_dam > 30 ? "severe" : "minor")))
+		. += span_warning(LANG(burn_dam > 30 ? "manual.limb_burns_severe" : "manual.limb_burns_minor", null))
 
 	for(var/datum/wound/wound as anything in wounds)
 		var/wound_desc = wound.get_limb_examine_description()

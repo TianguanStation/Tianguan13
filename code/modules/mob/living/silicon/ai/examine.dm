@@ -3,7 +3,7 @@
 	. = list("<span class='info'>This is [icon2html(src, user)] <EM>[src]</EM>!", EXAMINE_SECTION_BREAK) //SKYRAT EDIT CHANGE
 	if(stat == DEAD)
 		. += span_warning(LANG("mob.8ca0f7fccb643eb0", list(p_They(), p_s())))
-	. += span_notice(LANG("mob.2e9e1c08ef2a7c4c", list(p_Their(), is_anchored ? "tightened" : "loose")))
+	. += span_notice(LANG("mob.2e9e1c08ef2a7c4c", list(p_Their(), LANG(is_anchored ? "manual.ai_floor_bolts_tight" : "manual.ai_floor_bolts_tight_other", null))))
 	if(is_anchored)
 		if(!opened)
 			if(!emagged)

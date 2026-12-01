@@ -159,4 +159,4 @@
 	for(var/mob/chosen in chosen_candidates)
 		var/client/chosen_client = chosen.client
 		for(var/mob/poll_recipient as anything in poll_recipients)
-			to_chat(poll_recipient, span_ooc(LANG("datum.d3929fed44ef1656", list(isobserver(poll_recipient) ? FOLLOW_LINK(poll_recipient, chosen_client.mob) : null, span_warning(" [full_capitalize(role)] Poll: "), key_name(chosen_client, include_name = FALSE)))))
+			to_chat(poll_recipient, span_ooc(LANG("manual.poll_result_selected", list(isobserver(poll_recipient) ? FOLLOW_LINK(poll_recipient, chosen_client.mob) : null, span_warning(lang_reverse_text(full_capitalize(role))), key_name(chosen_client, include_name = FALSE)))))

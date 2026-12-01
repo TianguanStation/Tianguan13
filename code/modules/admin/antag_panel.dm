@@ -48,14 +48,14 @@ GLOBAL_VAR(antag_prototypes)
 		var/obj_count = 1
 		for(var/datum/objective/objective as anything in objectives)
 			result += "<B>[obj_count]</B>: [objective.explanation_text] \
-				<a href='byond://?src=[REF(owner)];obj_edit=[REF(objective)]'>Edit</a> \
-				<a href='byond://?src=[REF(owner)];obj_delete=[REF(objective)]'>Delete</a> \
-				<a href='byond://?src=[REF(owner)];obj_completed=[REF(objective)]'><font color=[objective.check_completion() ? "green" : "red"]>[objective.completed ? "Mark as incomplete" : "Mark as complete"]</font></a> \
+				<a href='byond://?src=[REF(owner)];obj_edit=[REF(objective)]'>[LANG("manual.antag_panel_edit", null)]</a> \
+				<a href='byond://?src=[REF(owner)];obj_delete=[REF(objective)]'>[LANG("manual.antag_panel_delete", null)]</a> \
+				<a href='byond://?src=[REF(owner)];obj_completed=[REF(objective)]'><font color=[objective.check_completion() ? "green" : "red"]>[objective.completed ? LANG("manual.antag_panel_mark_incomplete", null) : LANG("manual.antag_panel_mark_complete", null)]</font></a> \
 				<br>"
 			obj_count++
-	result += "<a href='byond://?src=[REF(owner)];obj_add=1;target_antag=[REF(src)]'>Add objective</a><br>"
-	result += "<a href='byond://?src=[REF(owner)];obj_prompt_custom=1;target_antag=[REF(src)]'>Prompt custom objective entry</a><br>"
-	result += "<a href='byond://?src=[REF(owner)];obj_announce=1'>Announce objectives</a><br>"
+	result += "<a href='byond://?src=[REF(owner)];obj_add=1;target_antag=[REF(src)]'>[LANG("manual.antag_panel_add_objective", null)]</a><br>"
+	result += "<a href='byond://?src=[REF(owner)];obj_prompt_custom=1;target_antag=[REF(src)]'>[LANG("manual.antag_panel_prompt_objective", null)]</a><br>"
+	result += "<a href='byond://?src=[REF(owner)];obj_announce=1'>[LANG("manual.antag_panel_announce_objectives", null)]</a><br>"
 	return result
 
 /datum/mind/proc/get_common_admin_commands()
@@ -73,7 +73,7 @@ GLOBAL_VAR(antag_prototypes)
 				if (R.emagged)
 					common_commands += "<a href='byond://?src=[REF(src)];silicon=unemagcyborgs'>Unemag slaved cyborgs</a>"
 					break
-	common_commands += "<a href='byond://?src=[REF(src)];common=toggle_exploitables'>Toggle exploitables override</a>" //SKYRAT EDIT ADDITION -- EXPLOITABLES
+	common_commands += "<a href='byond://?src=[REF(src)];common=toggle_exploitables'>[LANG("manual.antag_panel_exploitables_override", null)]</a>" //SKYRAT EDIT ADDITION -- EXPLOITABLES
 	return common_commands
 
 /**
@@ -113,7 +113,7 @@ GLOBAL_VAR(antag_prototypes)
 	//BUBBERSTATION CHANGE START: ANTAG TICKET INTEGRATION
 	out += "Antag Tickets: <B>[current.client.get_antag_tickets()]</B> (Current multiplier: <B>x[current.client.antag_ticket_multiplier()]</B>)<br>"
 	//BUBBERSTATION CHANGE END: ANTAG TICKET INTEGRAATION
-	out += "Assigned role: [assigned_role.title]. <a href='byond://?src=[REF(src)];role_edit=1'>Edit</a><br>"
+	out += "Assigned role: [assigned_role.title]. <a href='byond://?src=[REF(src)];role_edit=1'>[LANG("manual.antag_panel_edit", null)]</a><br>"
 	out += "<a href='byond://?_src_=holder;[HrefToken()];check_teams=1'>Show Teams</a><br><br>"
 
 	var/special_statuses = get_special_roles() | get_special_statuses()
@@ -168,7 +168,7 @@ GLOBAL_VAR(antag_prototypes)
 		else //Show removal and current one
 			priority_sections |= antag_category
 			antag_header_parts += span_bad("[current_antag.name]")
-			antag_header_parts += "<a href='byond://?src=[REF(src)];reroll_antag=[REF(current_antag)]'>Remove and reassign to new player</a>" // BUBBER EDIT ADDITION - ANTAG RE-ROLLING
+			antag_header_parts += "<a href='byond://?src=[REF(src)];reroll_antag=[REF(current_antag)]'>[LANG("manual.antag_panel_reassign", null)]</a>" // BUBBER EDIT ADDITION - ANTAG RE-ROLLING
 			antag_header_parts += "<a href='byond://?src=[REF(src)];remove_antag=[REF(current_antag)]'>Remove</a>"
 			antag_header_parts += "<a href='byond://?src=[REF(src)];open_antag_vv=[REF(current_antag)]'>Open VV</a>"
 

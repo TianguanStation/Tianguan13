@@ -487,7 +487,7 @@
 							var/obj/item/stack/stack = item
 							to_chat(user, span_warning(LANG("datum.666df7fceb33d077", list(stack.singular_name, parent))))
 						else
-							to_chat(user, span_warning(LANG("datum.60abd556157ddf69", list(item, count > 1 ? "[plural_s(item.name)] were" : " [item.p_were()]", parent))))
+							to_chat(user, span_warning(LANG("manual.material_container_rejected", list(item, count > 1 ? "[plural_s(item.name)] were" : " [item.p_were()]", parent))))
 
 	//finally delete the items
 	for(var/obj/item/deleting as anything in to_delete)

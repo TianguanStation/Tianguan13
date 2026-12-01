@@ -201,7 +201,7 @@
 	if(!isobserver(user))
 		return
 
-	examine_list += span_notice(LANG("datum.0366779e7c3febf4", list(A.p_Theyre(), (deadchat_mode & DEMOCRACY_MODE) ? "democracy" : "anarchy")))
+	examine_list += span_notice(LANG("datum.0366779e7c3febf4", list(A.p_Theyre(), (deadchat_mode & DEMOCRACY_MODE) ? LANG("manual.deadchat_rules_democracy", null) : LANG("manual.deadchat_rules_anarchy", null))))
 
 	if(deadchat_mode & DEMOCRACY_MODE)
 		examine_list += span_notice(LANG("datum.283d4fe26842275c", list(input_cooldown * 0.1)))

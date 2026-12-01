@@ -87,7 +87,7 @@
 	else
 		. += span_warning(LANG("obj.65452ac44d6e839e", null))
 
-	. += span_notice(LANG("obj.e45263dc39909a2b", list(EXAMINE_HINT("screwed"), opened ? "shut" : "open")))
+	. += span_notice(LANG("obj.e45263dc39909a2b", list(EXAMINE_HINT("screwed"), LANG(opened ? "manual.inducer_panel_shut" : "manual.inducer_panel_shut_other", null))))
 
 /obj/item/inducer/update_overlays()
 	. = ..()
@@ -266,7 +266,7 @@
 			. += span_notice(LANG("obj.ce305ae13590eba0", null))
 	else
 		. += span_warning(LANG("obj.65452ac44d6e839e", null))
-	. += span_notice(LANG("obj.e45263dc39909a2b", list(EXAMINE_HINT("screwed"), opened ? "shut" : "open")))
+	. += span_notice(LANG("obj.e45263dc39909a2b", list(EXAMINE_HINT("screwed"), LANG(opened ? "manual.inducer_panel_shut" : "manual.inducer_panel_shut_other", null))))
 
 /obj/item/inducer/cyborg/add_context(atom/source, list/context, obj/item/held_item, mob/user)
 	return NONE

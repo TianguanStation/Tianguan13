@@ -71,7 +71,7 @@
 	. = ..()
 	. += LANG("obj.62eee539c1582dc1", list(on ? "on" : "off"))
 	. += LANG("obj.6860392aba59f705", list(!isnull(cell) ? "[round(cell.percent(), 1)]%" : "NO CELL"))
-	. += LANG("obj.421c7a183b45329f", list(anchored ? "" : " not"))
+	. += LANG(anchored ? "manual.portagrav_anchored" : "manual.portagrav_anchored_other", null)
 	if(in_range(user, src) || isobserver(user))
 		. += span_notice(LANG("obj.a322e9c4d26091f5", list(on ? "off" : "on")))
 

@@ -454,5 +454,15 @@
 	"line snapped": "鱼线断了",
 	"cover added": "已装上盖板",
 	"cover removed": "已拆下盖板",
-	"call accepted": "已接听"
+	"call accepted": "已接听",
+	"electrolyzer_h2o_consumption": "消耗 2 mol H₂O。",
+	"electrolyzer_o2_production": "产生 1 mol O₂。",
+	"electrolyzer_h2_production": "产生 2 mol H₂。",
+	"electrolyzer_noblium_consumption": "消耗 1 mol 超诺比姆。",
+	"electrolyzer_antinoblium_production": "产生 1 mol 反诺比姆。",
+	"electrolyzer_bz_oxygen": "每消耗 1 mol BZ，产生 0.2 mol 氧气。",
+	"electrolyzer_halon_production": "每消耗 1 mol BZ，产生 2 mol 哈龙。",
+	"electrolyzer_bz_heat": "每消耗 1 mol BZ，释放 91.2321 kJ 热能。",
+	"electrolyzer_h2o_conversion": "将水分解为氢气和氧气。",
+	"electrolyzer_electrolyzer_requirement": "只能在电解器运行的地块上发生。"
 }

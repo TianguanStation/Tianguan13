@@ -95,7 +95,7 @@
 /obj/item/clothing/neck/tie/click_alt(mob/user)
 	if(clip_on)
 		return NONE
-	to_chat(user, span_notice(LANG("obj.299e0dbf1c4a9ac5", list(is_tied ? "untying" : "tying", src))))
+	to_chat(user, span_notice(LANG(is_tied ? "manual.neckwear_untie_start" : "manual.neckwear_untie_start_other", list(src))))
 	var/tie_timer_actual = tie_timer
 	// Mirrors give you a boost to your tying speed. I realize this stacks and I think that's hilarious.
 	for(var/obj/structure/mirror/reflection in view(2, user))
@@ -115,7 +115,7 @@
 	is_tied = !is_tied
 	user.visible_message(
 		span_notice(LANG("obj.eede75bc19753a01", list(user, user.p_their(), HAS_TRAIT(user, TRAIT_BALD) ? "" : " and runs a hand across [user.p_their()] head"))),
-		span_notice(LANG("obj.aa8efb3bd81b2520", list(is_tied ? "tied" : "untied", src))),
+		span_notice(LANG(is_tied ? "manual.neckwear_tied" : "manual.neckwear_untied", list(src))),
 	)
 	update_appearance(UPDATE_ICON)
 	user.update_clothing(ITEM_SLOT_NECK)

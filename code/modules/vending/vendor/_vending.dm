@@ -372,7 +372,7 @@
 	var/list/total_stock = total_stock()
 	if(total_stock[2])
 		if(total_stock[1] < total_stock[2])
-			. += span_notice(LANG("obj.b4898151b99a428d", list(src, span_boldnotice("\a [initial(refill_canister.machine_name)] [initial(refill_canister.name)]"))))
+			. += span_notice(LANG("obj.b4898151b99a428d", list(src, span_boldnotice(LANG("manual.vendor_resupply_canister", list(initial(refill_canister.machine_name), lang_type_display_text(refill_canister, lang_type_name_keys()) || initial(refill_canister.name)))))))
 		else
 			. += span_notice(LANG("obj.a8c0dec7acba2a39", list(src)))
 	if(credits_contained < CREDITS_DUMP_THRESHOLD && credits_contained > 0)

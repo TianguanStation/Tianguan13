@@ -386,11 +386,11 @@
 		var/blood_type_format
 		var/level_format
 		if(cached_blood_volume <= BLOOD_VOLUME_SAFE && cached_blood_volume > BLOOD_VOLUME_OKAY)
-			level_format = "LOW [blood_percent]%, [cached_blood_volume] cl"
+			level_format = LANG("manual.health_analyzer_blood_low", list(blood_percent, cached_blood_volume))
 			if (blood_type.restoration_chem)
 				level_format = conditional_tooltip(level_format, "Recommendation: [blood_type.restoration_chem::name] supplement.", tochat)
 		else if(cached_blood_volume <= BLOOD_VOLUME_OKAY)
-			level_format = "<b>CRITICAL [blood_percent]%</b>, [cached_blood_volume] cl"
+			level_format = LANG("manual.health_analyzer_blood_critical", list(blood_percent, cached_blood_volume))
 			var/recommendation = list()
 			if (blood_type.restoration_chem)
 				recommendation += LANG("_root.05da585062b36da0", list(blood_type.restoration_chem::name))

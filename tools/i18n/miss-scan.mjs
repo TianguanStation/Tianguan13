@@ -84,18 +84,19 @@ function ingest(content) {
     const sep = rest.indexOf(' || ');
     const text = sep < 0 ? rest : rest.slice(0, sep);
     const hint = sep < 0 ? '' : rest.slice(sep + 4);
+    const hints = /^来源: .* \|\| 参数: \{\d+\}$/.test(hint) ? hint.split(' || ') : (hint ? [hint] : []);
     const count = Number(n);
     const prev = perFile.get(text);
     if (!prev) {
       perFile.set(text, {
         count,
         sources: new Set([src]),
-        hints: new Set(hint ? [hint] : []),
+        hints: new Set(hints),
       });
     } else {
       if (count > prev.count) prev.count = count;
       prev.sources.add(src);
-      if (hint) prev.hints.add(hint);
+      for (const sourceHint of hints) prev.hints.add(sourceHint);
     }
   }
   for (const [text, { count, sources, hints }] of perFile) {

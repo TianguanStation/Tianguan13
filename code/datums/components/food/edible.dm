@@ -408,6 +408,7 @@ Behavior that's still missing from this component that original food items had t
 		if(IsFoodGone(owner, feeder))
 			return
 		var/eatverb = pick(eatverbs)
+		var/display_eatverb = lang_scoped_table("taste_labels.json")?[eatverb] || eatverb
 
 		var/message_to_nearby_audience = ""
 		var/message_to_consumer = ""
@@ -431,19 +432,19 @@ Behavior that's still missing from this component that original food items had t
 		else if(fullness > 500)
 			if(HAS_TRAIT(eater, TRAIT_VORACIOUS))
 				message_to_nearby_audience = span_notice("[eater] [eatverb]s \the [parent].")
-				message_to_consumer = span_notice(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? "You [eatverb] \the [parent]." : LANG("datum.767bf1806ccd199e", list(eatverb, parent))) // ZH EDIT CHANGE - ORIGINAL: span_notice("You [eatverb] \the [parent].")
+				message_to_consumer = span_notice(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? "You [eatverb] \the [parent]." : LANG("datum.767bf1806ccd199e", list(display_eatverb, parent))) // ZH EDIT CHANGE - ORIGINAL: span_notice("You [eatverb] \the [parent].")
 			else
-				message_to_nearby_audience = span_notice(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? "[eater] unwillingly [eatverb]s a bit of \the [parent]." : LANG("datum.6d9f895f7a006022", list(eater, eatverb, parent))) // ZH EDIT CHANGE - ORIGINAL: message_to_nearby_audience = span_notice("[eater] unwillingly [eatverb]s a bit of \the [parent].")
-				message_to_consumer = span_notice(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? "You unwillingly [eatverb] a bit of \the [parent]." : LANG("datum.d76f02158695b70f", list(eatverb, parent))) // ZH EDIT CHANGE - ORIGINAL: message_to_consumer = span_notice("You unwillingly [eatverb] a bit of \the [parent].")
+				message_to_nearby_audience = span_notice(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? "[eater] unwillingly [eatverb]s a bit of \the [parent]." : LANG("datum.6d9f895f7a006022", list(eater, display_eatverb, parent))) // ZH EDIT CHANGE - ORIGINAL: message_to_nearby_audience = span_notice("[eater] unwillingly [eatverb]s a bit of \the [parent].")
+				message_to_consumer = span_notice(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? "You unwillingly [eatverb] a bit of \the [parent]." : LANG("datum.d76f02158695b70f", list(display_eatverb, parent))) // ZH EDIT CHANGE - ORIGINAL: message_to_consumer = span_notice("You unwillingly [eatverb] a bit of \the [parent].")
 		else if(fullness > 150)
 			message_to_nearby_audience = span_notice("[eater] [eatverb]s \the [parent].")
-			message_to_consumer = span_notice(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? "You [eatverb] \the [parent]." : LANG("datum.767bf1806ccd199e", list(eatverb, parent))) // ZH EDIT CHANGE - ORIGINAL: span_notice("You [eatverb] \the [parent].")
+			message_to_consumer = span_notice(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? "You [eatverb] \the [parent]." : LANG("datum.767bf1806ccd199e", list(display_eatverb, parent))) // ZH EDIT CHANGE - ORIGINAL: span_notice("You [eatverb] \the [parent].")
 		else if(fullness > 50)
-			message_to_nearby_audience = span_notice(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? "[eater] hungrily [eatverb]s \the [parent]." : LANG("datum.cf353468e105879b", list(eater, eatverb, parent))) // ZH EDIT CHANGE - ORIGINAL: message_to_nearby_audience = span_notice("[eater] hungrily [eatverb]s \the [parent].")
-			message_to_consumer = span_notice(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? "You hungrily [eatverb] \the [parent]." : LANG("datum.54d72dc917883b85", list(eatverb, parent))) // ZH EDIT CHANGE - ORIGINAL: message_to_consumer = span_notice("You hungrily [eatverb] \the [parent].")
+			message_to_nearby_audience = span_notice(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? "[eater] hungrily [eatverb]s \the [parent]." : LANG("datum.cf353468e105879b", list(eater, display_eatverb, parent))) // ZH EDIT CHANGE - ORIGINAL: message_to_nearby_audience = span_notice("[eater] hungrily [eatverb]s \the [parent].")
+			message_to_consumer = span_notice(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? "You hungrily [eatverb] \the [parent]." : LANG("datum.54d72dc917883b85", list(display_eatverb, parent))) // ZH EDIT CHANGE - ORIGINAL: message_to_consumer = span_notice("You hungrily [eatverb] \the [parent].")
 		else
-			message_to_nearby_audience = span_notice(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? "[eater] hungrily [eatverb]s \the [parent], gobbling it down!" : LANG("datum.38eca4eb914a3f25", list(eater, eatverb, parent))) // ZH EDIT CHANGE - ORIGINAL: message_to_nearby_audience = span_notice("[eater] hungrily [eatverb]s \the [parent], gobbling it down!")
-			message_to_consumer = span_notice(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? "You hungrily [eatverb] \the [parent], gobbling it down!" : LANG("datum.01926ba03befaa70", list(eatverb, parent))) // ZH EDIT CHANGE - ORIGINAL: message_to_consumer = span_notice("You hungrily [eatverb] \the [parent], gobbling it down!")
+			message_to_nearby_audience = span_notice(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? "[eater] hungrily [eatverb]s \the [parent], gobbling it down!" : LANG("datum.38eca4eb914a3f25", list(eater, display_eatverb, parent))) // ZH EDIT CHANGE - ORIGINAL: message_to_nearby_audience = span_notice("[eater] hungrily [eatverb]s \the [parent], gobbling it down!")
+			message_to_consumer = span_notice(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? "You hungrily [eatverb] \the [parent], gobbling it down!" : LANG("datum.01926ba03befaa70", list(display_eatverb, parent))) // ZH EDIT CHANGE - ORIGINAL: message_to_consumer = span_notice("You hungrily [eatverb] \the [parent], gobbling it down!")
 
 		//if we're blind, we want to feel how hungrily we ate that food
 		message_to_blind_consumer = message_to_consumer
@@ -454,17 +455,18 @@ Behavior that's still missing from this component that original food items had t
 		if(isbrain(eater))
 			to_chat(feeder, span_warning(LANG("datum.71f4bc4a11b112ae", list(eater))))
 			return
+		var/has_head = eater.get_bodypart(BODY_ZONE_HEAD)
 		if(fullness <= (600 * (1 + eater.overeatduration / (2000 SECONDS))) || HAS_TRAIT(eater, TRAIT_VORACIOUS))
 			eater.visible_message(
-				span_danger(LANG("datum.6a589e64f47622fc", list(feeder, eater.get_bodypart(BODY_ZONE_HEAD) ? "feed [eater] [parent]." : "stuff [parent] down [eater]'s throat hole! Gross."))),
-				span_userdanger(LANG("datum.6a589e64f47622fc", list(feeder, eater.get_bodypart(BODY_ZONE_HEAD) ? "feed you [parent]." : "stuff [parent] down your throat hole! Gross.")))
+				span_danger(LANG(has_head ? "manual.feed_attempt_observed" : "manual.feed_headless_observed", list(feeder, eater, parent))),
+				span_userdanger(LANG(has_head ? "manual.feed_attempt_self" : "manual.feed_headless_self", list(feeder, parent)))
 			)
 			if(eater.is_blind())
 				to_chat(eater, span_userdanger(LANG("datum.a2964620106f9adc", null)))
 		else
 			eater.visible_message(
-				span_danger(LANG("datum.8968f0a2df4aefd2", list(feeder, parent, eater, eater.get_bodypart(BODY_ZONE_HEAD) ? "throat!" : "throat hole! Eugh."))),
-				span_userdanger(LANG("datum.5c9a4562be9bf40f", list(feeder, parent, eater.get_bodypart(BODY_ZONE_HEAD) ? "throat!" : "throat hole! Eugh.")))
+				span_danger(LANG(has_head ? "manual.overfed_observed" : "manual.overfed_observed_other", list(feeder, parent, eater))),
+				span_userdanger(LANG(has_head ? "manual.overfed_self" : "manual.overfed_self_other", list(feeder, parent)))
 			)
 			if(eater.is_blind())
 				to_chat(eater, span_userdanger(LANG("datum.23daaa27e0b39a64", null)))

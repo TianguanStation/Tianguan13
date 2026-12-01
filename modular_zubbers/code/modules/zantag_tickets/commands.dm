@@ -9,7 +9,7 @@ GAME_VERB(/client, check_antag_tickets, "查看反派工单", "OOC")
 	var/antag_ticket_count = get_antag_tickets()
 	var/antag_ticket_gain = antag_ticket_multiplier()*antag_ticket_rate
 
-	to_chat(src,span_notice(LANG("client.fcc07b597e33fb99", list(antag_ticket_count, antag_ticket_gain >= 0 ? "gaining" : "losing", abs(antag_ticket_gain), DisplayTimeText(SSblackbox.wait,1)))))
+	to_chat(src,span_notice(LANG(antag_ticket_gain >= 0 ? "manual.antag_ticket_gain" : "manual.antag_ticket_gain_other", list(antag_ticket_count, abs(antag_ticket_gain), DisplayTimeText(SSblackbox.wait, 1)))))
 
 GAME_VERB(/client, antag_tickets_info, "什么是反派工单？", "OOC")
 	var/antag_ticket_rate = CONFIG_GET(number/antag_tickets_per_update)

@@ -129,7 +129,7 @@ EDIT END */
 //BUBBER EDIT END
 	switch(severity)
 		if (EMP_HEAVY)
-			to_chat(owner, span_boldwarning(LANG("obj.a2506f010ad69444", list(pick("like your brain is being fried", "a sharp pain in your head"))))) //BUBBER EDIT - added alert text for getting EMP'd.
+			to_chat(owner, span_boldwarning(LANG(prob(50) ? "manual.cybernetic_brain_emp_burning" : "manual.cybernetic_brain_emp_burning_other", null))) //BUBBER EDIT - added alert text for getting EMP'd.
 			owner.adjust_organ_loss(ORGAN_SLOT_BRAIN, (20*emp_dmg_mult), emp_dmg_max) //BUBBER EDIT - cap implemented
 		if (EMP_LIGHT)
 			to_chat(owner, span_warning(LANG("obj.20f1ebe8a80b36d9", list(pick("disoriented", "confused", "dizzy"))))) //BUBBER EDIT - added alert text for getting EMP'd.

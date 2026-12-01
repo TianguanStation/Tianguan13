@@ -148,6 +148,24 @@
 			repair(user)
 			return ITEM_INTERACT_SUCCESS
 
+/obj/item/clothing/lang_localize_name_for_display(display_name)
+	if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE || HAS_TRAIT(src, TRAIT_WAS_RENAMED) || display_name == initial(name))
+		return ..()
+	var/base_name = initial(name)
+	var/prefix_length = length(display_name) - length(base_name)
+	if(prefix_length <= 0 || copytext(display_name, prefix_length + 1) != base_name)
+		return ..()
+	var/static/list/damage_prefix_keys = list(
+		"damaged " = "manual.clothing_name_damaged",
+		"mangy " = "manual.clothing_name_mangy",
+		"tattered " = "manual.clothing_name_tattered",
+	)
+	var/prefix_key = damage_prefix_keys[copytext(display_name, 1, prefix_length + 1)]
+	if(!prefix_key)
+		return ..()
+	var/base_label = lang_type_display_text(src, lang_type_name_keys()) || base_name
+	return LANG(prefix_key, list(base_label))
+
 /// Set the clothing's integrity back to 100%, remove all damage to bodyparts, and generally fix it up
 /obj/item/clothing/proc/repair(mob/user)
 	update_clothes_damaged_state(CLOTHING_PRISTINE)
@@ -204,12 +222,12 @@
 		return
 
 	var/zone_name
-	var/break_verb = ((damage_type == BRUTE) ? "torn" : "burned")
+	var/break_verb = LANG(damage_type == BRUTE ? "manual.clothing_damage_torn" : "manual.clothing_damage_burned", null)
 
 	if(iscarbon(loc))
 		var/mob/living/carbon/carbon_loc = loc
 		zone_name = carbon_loc.parse_zone_with_bodypart(def_zone)
-		carbon_loc.visible_message(span_danger(LANG("obj.944f468fb32dbd13", list(zone_name, carbon_loc, src.name, break_verb))), span_userdanger(LANG("obj.d126b41b72b89dc0", list(zone_name, src.name, break_verb))), vision_distance = COMBAT_MESSAGE_RANGE)
+		carbon_loc.visible_message(span_danger(LANG("obj.944f468fb32dbd13", list(zone_name, carbon_loc, src, break_verb))), span_userdanger(LANG("obj.d126b41b72b89dc0", list(zone_name, src, break_verb))), vision_distance = COMBAT_MESSAGE_RANGE)
 		RegisterSignal(carbon_loc, COMSIG_MOVABLE_MOVED, PROC_REF(bristle), override = TRUE)
 	else
 		zone_name = parse_zone(def_zone)

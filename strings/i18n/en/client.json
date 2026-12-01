@@ -1007,7 +1007,6 @@
 	"client.fc1c17c60554f279": "Allow a player to connect even if they are using a VPN.",
 	"client.fc42b74922ed14a2": "Your previous action was ignored because you've done too many in a second",
 	"client.fc9f6a2c02e9e4c4": "IC Chat Filter Conflict",
-	"client.fcc07b597e33fb99": "You currently have <b>{0}</b> antag tickets, and are {1} <b>{2}</b> antag tickets every {3}.",
 	"client.fda737931a5f2c92": "DeAdmin",
 	"client.fdc2d852035a1559": "Allows you to view, add, and edit news feeds.",
 	"client.fdcad6d4254cd8cf": "Delay the game start.",

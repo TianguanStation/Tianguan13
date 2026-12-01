@@ -87,7 +87,7 @@
 /obj/item/gun/ballistic/automatic/ntmp5/proc/on_ctrl_click_stock_toggle(datum/source, mob/user)
 	SIGNAL_HANDLER
 	stock_retracted = !stock_retracted
-	balloon_alert(user, stock_retracted ? "stock retracted" : "stock extended")
+	balloon_alert(user, LANG(stock_retracted ? "manual.gun_stock_retracted" : "manual.gun_stock_retracted_other", null))
 	playsound(src, 'sound/items/weapons/batonextend.ogg', 50, TRUE)
 	update_stock_state()
 	return CLICK_ACTION_SUCCESS

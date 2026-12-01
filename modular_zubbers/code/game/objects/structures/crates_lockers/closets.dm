@@ -2,7 +2,7 @@
 /obj/structure/closet/examine(mob/user)
 	. = ..()
 	if(isobserver(user))
-		. += span_info(LANG("obj.6818eaf58fa33aa0", list(english_list(contents))))
+		. += span_info(LANG("obj.6818eaf58fa33aa0", list(lang_english_list(contents))))
 
 // Funny little closet for Lizard Gas.
 /obj/structure/closet/lizardgas

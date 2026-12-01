@@ -293,7 +293,7 @@ GLOBAL_LIST_EMPTY(virtual_pets_list)
 	steps_counter = min(steps_counter + 1, PET_MAX_STEPS_RECORD)
 	increment_exp()
 	if(steps_counter % 2000 == 0) //every 2000 steps, announce the milestone to the world!
-		announce_global_updates(message = "has walked [steps_counter] steps!")
+		announce_global_updates(message = LANG("manual.virtual_pet_steps", list(steps_counter)))
 
 /datum/computer_file/program/virtual_pet/proc/increment_exp()
 	var/modifier = 1
@@ -318,7 +318,7 @@ GLOBAL_LIST_EMPTY(virtual_pets_list)
 	playsound(computer.loc, 'sound/mobs/non-humanoids/orbie/orbie_level_up.ogg', 50)
 	to_next_level += (level**2) + 500
 	SEND_SIGNAL(pet, COMSIG_VIRTUAL_PET_LEVEL_UP, level) //its a signal so different path types of virtual pets can handle leveling up differently
-	announce_global_updates(message = "has reached level [level]!")
+	announce_global_updates(message = LANG("manual.virtual_pet_reached_level", list(level)))
 
 /datum/computer_file/program/virtual_pet/proc/grant_level_abilities()
 	switch(level)
@@ -391,7 +391,7 @@ GLOBAL_LIST_EMPTY(virtual_pets_list)
 	data["pet_name"] = pet.name
 	data["steps_counter"] = steps_counter
 	data["in_dropzone"] = (istype(get_area(computer), selected_area))
-	data["pet_area"] = (pet.loc != computer ? get_area_name(pet) : "Sleeping in PDA")
+	data["pet_area"] = (pet.loc != computer ? get_area_name(pet) : LANG("manual.virtual_pet_sleeping_in_pda", null))
 	data["current_exp"] = current_level_progress
 	data["required_exp"] = to_next_level
 	data["happiness"] = happiness

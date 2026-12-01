@@ -315,7 +315,7 @@
 	ui = SStgui.try_update_ui(user, src, ui)
 	if (!ui)
 		var/atom/parent_atom = parent
-		ui = new(user, src, "ExperimentConfigure", "[parent_atom ? "[parent_atom.name] | " : ""]Experiment Configuration")
+		ui = new(user, src, "ExperimentConfigure", "[parent_atom ? "[lang_atom_text(parent_atom, parent_atom.name)] | " : ""][LANG("manual.experiment_configuration_title", null)]")
 		ui.open()
 
 /datum/component/experiment_handler/ui_data(mob/user)

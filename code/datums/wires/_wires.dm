@@ -349,7 +349,7 @@
 /datum/wires/ui_interact(mob/user, datum/tgui/ui)
 	ui = SStgui.try_update_ui(user, src, ui)
 	if (!ui)
-		ui = new(user, src, "Wires", "[holder.name] Wires")
+		ui = new(user, src, "Wires", LANG("manual.wires_window_title", list(holder)))
 		ui.open()
 	try_study_photo(user)
 

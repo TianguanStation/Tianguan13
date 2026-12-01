@@ -78,7 +78,7 @@
 
 /obj/item/assembly/mousetrap/examine(mob/user)
 	. = ..()
-	. += span_notice(LANG("obj.13e34a029a417c21", list(armed?"primed":"safe")))
+	. += span_notice(LANG(armed ? "manual.mousetrap_primed" : "manual.mousetrap_primed_other", null))
 
 /obj/item/assembly/mousetrap/activate()
 	if(..())

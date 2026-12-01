@@ -454,5 +454,15 @@
 	"line snapped": "line snapped",
 	"cover added": "cover added",
 	"cover removed": "cover removed",
-	"call accepted": "call accepted"
+	"call accepted": "call accepted",
+	"electrolyzer_h2o_consumption": "2 moles of H2O is consumed.",
+	"electrolyzer_o2_production": "1 mole of O2 is produced.",
+	"electrolyzer_h2_production": "2 moles of H2 is produced.",
+	"electrolyzer_noblium_consumption": "1 mole of Hyper-Noblium is consumed.",
+	"electrolyzer_antinoblium_production": "1 mole of Anti-Noblium is produced.",
+	"electrolyzer_bz_oxygen": "0.2 moles of oxygen is produced per mole of BZ consumed.",
+	"electrolyzer_halon_production": "2 moles of Halon is produced per mole of BZ consumed.",
+	"electrolyzer_bz_heat": "91.2321 kJ of thermal energy is released per mole of BZ consumed.",
+	"electrolyzer_h2o_conversion": "Conversion of H2O into H2 and O2.",
+	"electrolyzer_electrolyzer_requirement": "Can only happen on tiles with an active Electrolyzer."
 }

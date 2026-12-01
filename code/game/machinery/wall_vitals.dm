@@ -430,22 +430,22 @@ MAPPING_DIRECTIONAL_HELPERS(/obj/machinery/vitals_reader/advanced, 32)
 		if(DEAD)
 			COOLDOWN_START(src, beep_cd, 11 SECONDS)
 			if(last_reported_stat != DEAD)
-				beep_message("lets out a droning beep.")
+				beep_message(LANG("manual.vitals_beep_droning", null))
 				last_reported_stat = DEAD
 		if(HARD_CRIT)
 			COOLDOWN_START(src, beep_cd, 5 SECONDS)
 			if(last_reported_stat != HARD_CRIT)
-				beep_message("lets out an alternating beep.")
+				beep_message(LANG("manual.vitals_beep_alternating", null))
 				last_reported_stat = HARD_CRIT
 		if(SOFT_CRIT)
 			COOLDOWN_START(src, beep_cd, 7 SECONDS)
 			if(last_reported_stat != SOFT_CRIT)
-				beep_message("lets out a high pitch beep.")
+				beep_message(LANG("manual.vitals_beep_high", null))
 				last_reported_stat = SOFT_CRIT
 		else
 			COOLDOWN_START(src, beep_cd, 7 SECONDS)
 			if(last_reported_stat != STABLE)
-				beep_message("lets out a beep.")
+				beep_message(LANG("manual.vitals_beep_normal", null))
 				last_reported_stat = STABLE
 
 /obj/machinery/vitals_reader/proc/beep_message(message)

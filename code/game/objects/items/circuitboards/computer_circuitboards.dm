@@ -621,7 +621,7 @@
 	. = ..()
 	if(!(obj_flags & EMAGGED))
 		contraband = !contraband
-		to_chat(user, span_notice(LANG("obj.1ae1eebf2e28f9fa", list(contraband ? "Broad" : "Standard"))))
+		to_chat(user, span_notice(LANG(contraband ? "manual.receiver_broad" : "manual.receiver_broad_other", null)))
 	else
 		to_chat(user, span_alert(LANG("obj.be240f6f01e2dd0d", null)))
 
@@ -660,7 +660,7 @@
 /obj/item/circuitboard/computer/cargo/express/multitool_act(mob/living/user)
 	if (!(obj_flags & EMAGGED))
 		contraband = !contraband
-		to_chat(user, span_notice(LANG("obj.1ae1eebf2e28f9fa", list(contraband ? "Broad" : "Standard"))))
+		to_chat(user, span_notice(LANG(contraband ? "manual.receiver_broad" : "manual.receiver_broad_other", null)))
 		return TRUE
 	else
 		to_chat(user, span_notice(LANG("obj.08cd07485042ebad", null)))

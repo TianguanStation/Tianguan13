@@ -280,7 +280,7 @@
 				var/datum/gas_reaction/standard/reaction_path = path
 				record_data["reaction_results"] += initial(reaction_path.name)
 			if(TANK_MERGE_OVERPRESSURE in reaction_data[TANK_RESULTS_MISC])
-				record_data["reaction_results"] += "Tank overpressurized before reaction"
+				record_data["reaction_results"] += LANG("manual.doppler_tank_overpressurized", null)
 
 		data["records"] += list(record_data)
 	return data

@@ -709,6 +709,16 @@
 	req_components = list(initial(typepath.refill_canister) = 1)
 	flatpack_components = list(initial(typepath.refill_canister))
 
+/// The canonical name follows the selected vendor; translate only the displayed label.
+/obj/item/circuitboard/machine/vendor/lang_localize_name_for_display(display_name)
+	if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE || HAS_TRAIT(src, TRAIT_WAS_RENAMED))
+		return display_name
+	var/obj/machinery/vending/vendor_type = build_path
+	if(!ispath(vendor_type, /obj/machinery/vending) || display_name != "[vendor_type::name] Vendor")
+		return ..()
+	var/vendor_label = lang_type_display_text(vendor_type, lang_type_name_keys()) || vendor_type::name
+	return LANG("manual.vending_circuitboard_name", list(vendor_label))
+
 /obj/item/circuitboard/machine/vendor/apply_default_parts(obj/machinery/machine)
 	set_type(machine.type)
 	return ..()

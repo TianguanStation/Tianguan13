@@ -195,7 +195,7 @@
 
 /obj/item/gun/energy/laser/musket/add_deep_lore()
 	AddElement(/datum/element/examine_lore, \
-		lore_hint = span_notice("You can [EXAMINE_HINT("think carefully")] to learn a little more about [src]."), \
+		lore_hint = span_notice(LANG("manual.crankgun_lore_hint", list(src))), \
 		lore = "The first examples of laser muskets emerged somewhat recently, even though improvised firearms have had \
 		a rich history throughout human, Mothic and Tiziran history.<br>\
 		<br>\

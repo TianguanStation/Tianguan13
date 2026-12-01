@@ -387,9 +387,9 @@
 	. += LANG("datum.992f91de25f70aa3", null)
 
 	. += LANG("datum.3b73f12c9e5414d5", list(span_notice("Straight Punch")))
-	. += LANG("datum.5875868472e93bbb", list(span_notice("Jab")))
+	. += LANG("datum.5875868472e93bbb", list(span_notice(LANG("manual.boxing_jab", null))))
 	. += LANG("datum.57a429f3cd35817b", list(span_notice("Left/Right Hook")))
-	. += LANG("datum.4fdb50c5a878d379", list(span_notice("Uppercut")))
+	. += LANG("datum.4fdb50c5a878d379", list(span_notice(LANG("manual.boxing_uppercut", null))))
 
 	. += LANG("datum.65ebfffc9d11c66e", null)
 	. += LANG("datum.f7479c586df306cc", null)
@@ -415,9 +415,9 @@
 	. += LANG("datum.992f91de25f70aa3", null)
 
 	. += LANG("datum.3b73f12c9e5414d5", list(span_notice("Straight Punch")))
-	. += LANG("datum.5875868472e93bbb", list(span_notice("Jab")))
+	. += LANG("datum.5875868472e93bbb", list(span_notice(LANG("manual.boxing_jab", null))))
 	. += LANG("datum.57a429f3cd35817b", list(span_notice("Left/Right Hook")))
-	. += LANG("datum.d413901ebfd4bba5", list(span_notice("Uppercut")))
+	. += LANG("datum.d413901ebfd4bba5", list(span_notice(LANG("manual.boxing_uppercut", null))))
 	. += LANG("datum.f479f0b5ad1696b9", list(span_notice("Sucker Punch")))
 
 	. += LANG("datum.65ebfffc9d11c66e", null)
@@ -447,9 +447,9 @@
 	. += LANG("datum.992f91de25f70aa3", null)
 
 	. += LANG("datum.3b73f12c9e5414d5", list(span_notice("Straight Punch")))
-	. += LANG("datum.5875868472e93bbb", list(span_notice("Jab")))
+	. += LANG("datum.5875868472e93bbb", list(span_notice(LANG("manual.boxing_jab", null))))
 	. += LANG("datum.57a429f3cd35817b", list(span_notice("Left/Right Hook")))
-	. += LANG("datum.0e20e36640ad72de", list(span_notice("Uppercut")))
+	. += LANG("datum.0e20e36640ad72de", list(span_notice(LANG("manual.boxing_uppercut", null))))
 
 	. += LANG("datum.65ebfffc9d11c66e", null)
 	. += LANG("datum.36623ed7b41a5ecb", null)

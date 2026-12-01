@@ -154,7 +154,7 @@
 
 /obj/item/cautery/advanced/examine()
 	. = ..()
-	. += span_notice(LANG("obj.4bf873d5ee111a4d", list(tool_behaviour == TOOL_CAUTERY ? "mending" : "drilling")))
+	. += span_notice(LANG("obj.4bf873d5ee111a4d", list(LANG(tool_behaviour == TOOL_CAUTERY ? "manual.surgery_tool_mending" : "manual.surgery_tool_mending_other", null))))
 
 /obj/item/surgicaldrill
 	name = "surgical drill"

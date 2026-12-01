@@ -536,7 +536,7 @@ GLOBAL_LIST_EMPTY(i18n_reverse_supplements)
 				// 被引号直接包住的占位符（`says, \"{2}\"`）是引述的原话、多半是玩家打的字：原样插入。
 				// 与模板逆匹配那边的 lang_tpl_quoted_slot 同一条线。
 				if(!lang_placeholder_is_quoted(template, brace, close))
-					arg = lang_localize_arg(arg, origin)
+					arg = lang_localize_arg(arg, origin, index - 1)
 			else if(isatom(arg))
 				// **非文本实参从前完全没被本地化**：rewrite 把 `[src]` 抬成 LANG 实参时给的是 atom
 				// 本身（`list(src)` 一种形状全仓 3000+ 处），而这里只对 istext 分支调 lang_localize_arg
@@ -676,26 +676,26 @@ GLOBAL_LIST_EMPTY(i18n_arg_cache)
 ///   · 不含 ASCII 字母的实参（数字、已是中文）直接返回、不进缓存：目录的英文键一定含字母，而动态数字会把缓存塞满。
 ///   · 含标签的实参不缓存：那条路经切块器、受递归深度守卫影响。
 ///   · 有上限、不淘汰，与其它落地缓存一致。
-/proc/lang_localize_arg(arg, origin)
+/proc/lang_localize_arg(arg, origin, slot)
 	if(!length(arg))
 		return arg
 	// 玩家角色名作文本实参（`"[registered_name]的ID卡"`、聊天里的人名）同样不翻，见 identity_names.dm。
 	if(GLOB.i18n_identity_names?[arg])
 		return arg
 	if(!istext(arg))
-		return lang_localize_arg_uncached(arg, origin)
+		return lang_localize_arg_uncached(arg, origin, slot)
 	var/static/regex/ascii_letter = regex(@"[A-Za-z]")
 	if(!ascii_letter.Find(arg))
 		return arg
 	// 纯数值+计量单位串（如 `100 kJ`、`2.081 kJ`、`104%, 584.994 cl`）是动态数值实参，无需翻译，
 	// 也不该塞满固定容量的 arg 缓存或触发漏翻日志。
-	var/static/regex/numeric_unit_re = regex(@"^\s*[+-]?[0-9]+(?:\.[0-9]+)?\s*(?:%|kJ|MJ|GJ|J|W|kW|MW|kPa|Pa|K|C|cl|u|mL|L|cm3|mol|s|ms|cr)(?:\s*,\s*[+-]?[0-9]+(?:\.[0-9]+)?\s*(?:%|cl|u|kJ|MJ|J|K))?\s*$")
+	var/static/regex/numeric_unit_re = regex(@"^\s*[+-]?[0-9]+(?:\.[0-9]+)?\s*(?:%|mJ|kJ|MJ|GJ|J|W|kW|MW|kPa|Pa|K|C|cl|u|mL|L|cm3|mol|s|ms|cr)(?:\s*,\s*[+-]?[0-9]+(?:\.[0-9]+)?\s*(?:%|cl|u|mJ|kJ|MJ|J|K))?\s*$")
 	if(numeric_unit_re.Find(arg))
 		return arg
 	var/locale = GLOB.i18n_server_locale
 	var/list/reverse = GLOB.i18n_reverse[locale]
 	if(!islist(reverse) || findtext(arg, "<"))
-		return lang_localize_arg_uncached(arg, origin)
+		return lang_localize_arg_uncached(arg, origin, slot)
 	var/list/entry = GLOB.i18n_arg_cache[locale]
 	if(!islist(entry) || entry[1] != reverse)
 		entry = list(reverse, list())
@@ -704,13 +704,13 @@ GLOBAL_LIST_EMPTY(i18n_arg_cache)
 	var/cached = cache[arg]
 	if(!isnull(cached))
 		if(cached == arg && GLOB.i18n_log_misses)
-			lang_log_miss_value(arg, "arg", origin)
+			lang_log_miss_value(arg, "arg", origin, slot)
 		return cached
-	. = lang_localize_arg_uncached(arg, origin)
+	. = lang_localize_arg_uncached(arg, origin, slot)
 	if(length(cache) < I18N_ARG_CACHE_MAX)
 		cache[arg] = .
 
-/proc/lang_localize_arg_uncached(arg, origin)
+/proc/lang_localize_arg_uncached(arg, origin, slot)
 	// span_*() 包裹的实参：改写后的调用形如
 	// `LANG(key, list(span_bold("[read_only ? "protected" : "unprotected"]")))`，
 	// 运行期传进来的是 `<b>unprotected</b>` —— 整串既不是状态词也不是目录键，下面每一步精确
@@ -721,7 +721,7 @@ GLOBAL_LIST_EMPTY(i18n_arg_cache)
 		var/static/regex/wrapped_arg = regex(@"^((?:<[^>]+>)+)([^<>]+)((?:</[^>]+>)+)$")
 		if(wrapped_arg.Find(arg))
 			var/inner = wrapped_arg.group[2]
-			var/inner_translated = lang_localize_arg(inner, origin)
+			var/inner_translated = lang_localize_arg(inner, origin, slot)
 			if(inner_translated != inner)
 				return wrapped_arg.group[1] + inner_translated + wrapped_arg.group[3]
 	var/list/state_words = lang_state_words()
@@ -803,7 +803,7 @@ GLOBAL_LIST_EMPTY(i18n_arg_cache)
 			return translated
 	// 漏翻采集：整条链都没命中的 LANG 实参。**模板译好了、实参漏出来**是「中文句子里嵌英文词」
 	// 的头号成因，而实参多半是单词（状态词、单词名），旧的 run 采集器按多词门槛结构性看不见。
-	lang_log_miss_value(arg, "arg", origin)
+	lang_log_miss_value(arg, "arg", origin, slot)
 	return arg
 
 /// **逆向**反查：把显示边界产生的译名还原成英文原文。用于 act 回传/按英文建键的查表场景——
@@ -971,7 +971,7 @@ GLOBAL_LIST_EMPTY(i18n_scoped_tables)
 		return lang_localize_arg(nothing_text)
 	var/list/localized = list()
 	for(var/item in items)
-		localized += lang_localize_arg("[item]")
+		localized += isatom(item) ? lang_atom_text(item, "[item]") : lang_localize_arg("[item]")
 	if(length(localized) < 2)
 		return localized.Join()
 	var/list/formatting = lang_scoped_table("list_formatting.json")

@@ -38,14 +38,6 @@
 
 	var/no_effects = FALSE
 
-	/// State-specific message chunks for examine_turf()
-	var/static/list/liquid_state_messages = list(
-		"[LIQUID_STATE_PUDDLE]" = "a puddle of $",
-		"[LIQUID_STATE_ANKLES]" = "$ going [span_warning("up to your ankles")]",
-		"[LIQUID_STATE_WAIST]" = "$ going [span_warning("up to your waist")]",
-		"[LIQUID_STATE_SHOULDERS]" = "$ going [span_warning("up to your shoulders")]",
-		"[LIQUID_STATE_FULLTILE]" = "$ going [span_danger("over your head")]",
-	)
 
 /obj/effect/abstract/liquid_turf/onShuttleMove(turf/newT, turf/oldT, list/movement_force, move_dir, obj/docking_port/stationary/old_dock, obj/docking_port/mobile/moving_dock)
 	return
@@ -564,8 +556,6 @@
 	if(!length(reagent_list))
 		return
 
-	var/liquid_state_template = liquid_state_messages["[liquid_state]"]
-
 	if(examiner.can_see_reagents())
 		if(length(reagent_list) == 1)
 			// Single reagent text.
@@ -573,10 +563,10 @@
 			var/reagent_name = initial(reagent_type.name)
 			var/volume = round(reagent_list[reagent_type], 0.01)
 
-			examine_list += span_notice(LANG("obj.a69bd5a21f40005d", list(replacetext(liquid_state_template, "$", "[volume] units of [reagent_name]"))))
+			examine_list += span_notice(LANG("obj.a69bd5a21f40005d", list(localize_liquid_depth(LANG("manual.liquid_measured_reagent", list(volume, reagent_name))))))
 		else
 			// Show each individual reagent
-			examine_list += LANG("obj.339eeede13f3ab82", list(replacetext(liquid_state_template, "$", "the following")))
+			examine_list += LANG("obj.339eeede13f3ab82", list(localize_liquid_depth(LANG("manual.liquid_reagent_list", null))))
 
 			for(var/datum/reagent/reagent_type as anything in reagent_list)
 				var/reagent_name = initial(reagent_type.name)
@@ -587,7 +577,24 @@
 		return
 
 	// Otherwise, just show the total volume
-	examine_list += span_notice(LANG("obj.16c4132cde7c11e0", list(replacetext(liquid_state_template, "$", "liquid"), EXAMINE_SECTION_BREAK)))
+	examine_list += span_notice(LANG("obj.16c4132cde7c11e0", list(localize_liquid_depth(LANG("manual.liquid_unknown_contents", null)), EXAMINE_SECTION_BREAK)))
+
+/obj/effect/abstract/liquid_turf/proc/localize_liquid_depth(content)
+	var/depth
+	switch(liquid_state)
+		if(LIQUID_STATE_PUDDLE)
+			return LANG("manual.liquid_depth_puddle", list(content))
+		if(LIQUID_STATE_ANKLES)
+			depth = span_warning(LANG("manual.liquid_depth_ankles", null))
+		if(LIQUID_STATE_WAIST)
+			depth = span_warning(LANG("manual.liquid_depth_waist", null))
+		if(LIQUID_STATE_SHOULDERS)
+			depth = span_warning(LANG("manual.liquid_depth_shoulders", null))
+		if(LIQUID_STATE_FULLTILE)
+			depth = span_danger(LANG("manual.liquid_depth_overhead", null))
+	if(!depth)
+		return content
+	return LANG("manual.liquid_depth_deep", list(content, depth))
 
 /**
  * Creates a string of the reagents that make up this liquid.

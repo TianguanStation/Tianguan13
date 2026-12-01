@@ -287,7 +287,7 @@
 	. = ..()
 	.["display_detailed_vitals"] = add_ui_configuration("Detailed Vitals", "bool", display_detailed_vitals)
 	.["display_dna"] = add_ui_configuration("DNA Information", "bool", display_dna)
-	.["sensor_boost"] = add_ui_configuration("Suit Sensor Booster", "bool", sensor_boost)
+	.["sensor_boost"] = add_ui_configuration(LANG("manual.modsuit_sensor_booster", null), "bool", sensor_boost)
 
 /obj/item/mod/module/status_readout/configure_edit(key, value)
 	switch(key)

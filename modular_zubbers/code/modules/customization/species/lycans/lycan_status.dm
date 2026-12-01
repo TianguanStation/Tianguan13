@@ -135,29 +135,27 @@
 /datum/status_effect/beast_form/proc/print_exposition(mob/user)
 	var/list/render_list = list()
 
-	render_list += "Legends of lycanthropy and animalistic shapeshifters have always existed, but were not confirmed until a century ago when the Cursekin species was \
-	officially recognized by most polities across the orion arm. The origin for their curse may vary by Cursekin - some from a god, some from genetics - but each \
-	has the ability to transform into a terrifying beast with claws like razors."
+	render_list += LANG("manual.lycan_guide_legends", null)
 	render_list += "<hr>"
-	render_list += span_notice("Lycans and related may come in various forms, but each have similarities in how they function.")
-	render_list += span_notice("\nLycans possess [EXAMINE_HINT("exceptionally strong claws")], about as strong as a [EXAMINE_HINT("circular saw")] without the armor penetration.")
-	render_list += span_notice("\nLycans also have [EXAMINE_HINT("significant damage resistance")] to brute, and to a lesser extent, burn.")
-	render_list += span_notice("\nHowever, Lycans [EXAMINE_HINT("cannot wear any clothes")] and cannot have synthetic organs.")
-	render_list += span_notice("\nAdditionally, each Lycan possesses a [EXAMINE_HINT("marked weakness to silver")], taking [EXAMINE_HINT("increased damage")] from weapons comprised of it.")
-	render_list += span_notice("\nFinally, Lycans [EXAMINE_HINT("cannot use batons")] nor [EXAMINE_HINT("most firearms")] due to the size of their fingers.")
-	render_list += span_notice("\nThe Lycan form can be [EXAMINE_HINT("toggled at will")], or [EXAMINE_HINT("forcefully removed")] by [EXAMINE_HINT("knocking them into hard-crit")].")
+	render_list += span_notice(LANG("manual.lycan_guide_shared_traits", null))
+	render_list += span_notice(LANG("manual.lycan_guide_claws", null))
+	render_list += span_notice(LANG("manual.lycan_guide_damage_resistance", null))
+	render_list += span_notice(LANG("manual.lycan_guide_equipment", null))
+	render_list += span_notice(LANG("manual.lycan_guide_silver", null))
+	render_list += span_notice(LANG("manual.lycan_guide_held_weapons", null))
+	render_list += span_notice(LANG("manual.lycan_guide_transformation", null))
 	render_list += "<hr>"
-	render_list += span_warning("While mostly docile, tamed, and relatively weak, it is rumored that some Lycans harbor a [EXAMINE_HINT("exceptionally capable")] form of the curse. Keep an eye out for any of the following:")
-	render_list += span_warning("\n	* Extremely powerful claws")
-	render_list += span_warning("\n	* Aggressive health regeneration")
-	render_list += span_warning("\n	* Immunity to shoves and resistance to pain/stunning")
-	render_list += span_warning("\n	* The ability to shrug off any amount of pain and keep sprinting")
-	render_list += span_warning("\n	* The ability to smash down airlocks and windows with their claws")
-	render_list += span_boldwarning("\nIf you find yourself facing a Lycan with these traits, take these precautions.")
-	render_list += span_warning("\n	* Avoid physical weaponry and stamina weapons - their regeneration rapidly heals brute and stamina drain")
-	render_list += span_warning("\n	* Use silver weaponry - they deal extra burn damage")
-	render_list += span_warning("\n	* Use aerosolized silver - they cannot use internals and will burn on contact with it")
-	render_list += span_warning("\n	* Pacify the lycan - they cannot smash windows or airlocks while pacified")
+	render_list += span_warning(LANG("manual.lycan_guide_rare_form", null))
+	render_list += span_warning(LANG("manual.lycan_guide_strong_claws", null))
+	render_list += span_warning(LANG("manual.lycan_guide_regeneration", null))
+	render_list += span_warning(LANG("manual.lycan_guide_control_resistance", null))
+	render_list += span_warning(LANG("manual.lycan_guide_endurance", null))
+	render_list += span_warning(LANG("manual.lycan_guide_smashing", null))
+	render_list += span_boldwarning(LANG("manual.lycan_guide_precautions", null))
+	render_list += span_warning(LANG("manual.lycan_guide_avoid_physical", null))
+	render_list += span_warning(LANG("manual.lycan_guide_use_silver", null))
+	render_list += span_warning(LANG("manual.lycan_guide_aerosolized_silver", null))
+	render_list += span_warning(LANG("manual.lycan_guide_pacify", null))
 
 	var/output = jointext(render_list, "")
 

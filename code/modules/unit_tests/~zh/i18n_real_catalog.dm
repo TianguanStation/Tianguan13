@@ -37,6 +37,11 @@
 	if(!i18n_zh_catalog_ready())
 		return
 	GLOB.i18n_server_locale = LANGUAGE_LOCALE_ZH_HANS
+	TEST_ASSERT_EQUAL(LANG("manual.health_analyzer_blood_low", list(74, 420)), "偏低 74%，420 cl", "Blood status must translate without changing the measurement.")
+	TEST_ASSERT_EQUAL(LANG("manual.feed_attempt_observed", list("Zxqv", "Qwrp", "Fxtm")), "Zxqv试图把Fxtm喂给Qwrp。", "Feeding translation must retain the actor, recipient and food in their original roles.")
+	var/obj/item/vending_refill/canister = allocate(/obj/item/vending_refill)
+	TEST_ASSERT(findtext(canister.lang_localize_name_for_display(canister.name), "补货罐"), "The generated restocking name must translate at the display boundary.")
+	TEST_ASSERT_EQUAL(canister.name, "\improper Generic restocking unit", "The restocking label must preserve the canonical name.")
 	// Bubber objective pool and interpolated objective, as shown to the player.
 	TEST_ASSERT_EQUAL(lang_reverse_text("Perform a grand heist of the vault."), "对金库实施一场大劫案。", "Stored objectives should translate at the display boundary.")
 	TEST_ASSERT_EQUAL(lang_reverse_phrase_tgui("Destroy all monsters on Lavaland."), "消灭熔岩地上的所有怪物。", "Interpolated objectives should translate as a whole, including the captured location.")

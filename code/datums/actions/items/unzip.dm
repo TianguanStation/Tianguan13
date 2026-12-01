@@ -12,9 +12,13 @@
 /datum/action/item_action/zipper/proc/on_zip_change(datum/source, new_zip)
 	SIGNAL_HANDLER
 	if(new_zip)
-		name = "Unzip" 
+		name = "Unzip"
 		desc = LANG("datum.508af225578e6d0e", null)
 	else
 		name = "Zip"
 		desc = LANG("datum.fa82961bc9ab83c7", null)
 	build_all_button_icons(UPDATE_BUTTON_NAME)
+
+/datum/action/item_action/zipper/update_button_name(atom/movable/screen/movable/action_button/button, force)
+	. = ..()
+	button.name = LANG(name == "Unzip" ? "manual.duffel_unzip" : "manual.duffel_zip", null)

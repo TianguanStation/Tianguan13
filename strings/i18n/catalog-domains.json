@@ -91,6 +91,7 @@
 		"hev_notifications.json": { "domain": "scoped:hev_notifications", "owner": "manual" },
 		"identifier_reverse_exclusions.json": { "domain": "scoped:identifier_reverse_exclusions", "owner": "manual" },
 		"job_titles.json": { "domain": "scoped:job_titles", "owner": "manual" },
+		"taste_labels.json": { "domain": "scoped:taste_labels", "owner": "manual" },
 		"spy_objective_words.json": { "domain": "scoped:spy_objective_words", "owner": "manual" },
 		"vore_defaults.json": { "domain": "scoped:vore_defaults", "owner": "manual" },
 		"wire_colours.json": { "domain": "scoped:wire_colours", "owner": "manual" },

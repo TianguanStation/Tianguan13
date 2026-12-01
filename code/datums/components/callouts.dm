@@ -71,7 +71,7 @@
 
 	var/obj/item/item_parent = parent
 	active = !active
-	item_parent.balloon_alert(user, active ? "callouts enabled" : "callouts disabled")
+	item_parent.balloon_alert(user, LANG(active ? "manual.callouts_enabled" : "manual.callouts_enabled_other", null))
 
 /datum/component/callouts/proc/on_equipped(datum/source, mob/equipper, slot)
 	SIGNAL_HANDLER

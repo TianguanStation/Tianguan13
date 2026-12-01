@@ -1051,7 +1051,7 @@
 	if(!has_cap)
 		return CLICK_ACTION_BLOCKING
 	is_capped = !is_capped
-	balloon_alert(user, is_capped ? "capped" : "cap removed")
+	balloon_alert(user, LANG(is_capped ? "manual.marker_capped" : "manual.marker_capped_other", null))
 	update_appearance()
 	return CLICK_ACTION_SUCCESS
 

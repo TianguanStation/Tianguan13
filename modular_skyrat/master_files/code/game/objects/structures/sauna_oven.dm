@@ -20,7 +20,7 @@
 
 /obj/structure/sauna_oven/examine(mob/user)
 	. = ..()
-	. += span_notice(LANG("obj.19403cddaaeb1144", list(water_amount ? "moist" : "dry")))
+	. += span_notice(LANG("obj.19403cddaaeb1144", list(LANG(water_amount ? "manual.sauna_rocks_moist" : "manual.sauna_rocks_moist_other", null))))
 	. += span_notice(LANG("obj.fa0c2f58ff4bad0b", list(fuel_amount ? "some fuel" : "no fuel")))
 
 /obj/structure/sauna_oven/Destroy()

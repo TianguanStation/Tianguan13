@@ -263,7 +263,7 @@
 /obj/item/clothing/under/proc/repair_sensors(mob/user)
 	if(has_sensor != BROKEN_SENSORS)
 		if(user)
-			balloon_alert(user, LANG("obj.58a9238361c77676", list(has_sensor == NO_SENSORS ? "missing" : "not broken")))
+			balloon_alert(user, LANG(has_sensor == NO_SENSORS ? "manual.suit_sensors_missing" : "manual.suit_sensors_missing_other", null))
 		return FALSE
 
 	playsound(source = src, soundin = 'sound/effects/sparks/sparks4.ogg', vol = 100, vary = TRUE, extrarange = SHORT_RANGE_SOUND_EXTRARANGE, ignore_walls = FALSE)

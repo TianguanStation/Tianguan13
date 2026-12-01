@@ -101,9 +101,22 @@
 
 	var/atom/atom_parent = parent
 
-	examine_list += LANG("datum.0b108aff6dc3e0ab", list(LAZYLEN(ingredient_names) \
-		? "contains [english_list(ingredient_names)] making a [custom_adjective()]-sized [initial(atom_parent.name)]" \
-		: "does not contain any ingredients"))
+	if(!LAZYLEN(ingredient_names))
+		examine_list += LANG("manual.custom_food_no_ingredients", null)
+		return
+	var/portion = custom_adjective()
+	switch(portion)
+		if("small")
+			portion = LANG("manual.custom_food_small", null)
+		if("standard")
+			portion = LANG("manual.custom_food_standard", null)
+		if("big")
+			portion = LANG("manual.custom_food_big", null)
+		if("ridiculous")
+			portion = LANG("manual.custom_food_ridiculous", null)
+		if("monstrous")
+			portion = LANG("manual.custom_food_monstrous", null)
+	examine_list += LANG("manual.custom_food_ingredients", list(lang_english_list(ingredient_names), portion, initial(atom_parent.name)))
 
 //// Proc that checks if an ingredient is valid or not, returning false if it isnt and true if it is.
 /datum/component/ingredients_holder/proc/valid_ingredient(obj/ingredient)

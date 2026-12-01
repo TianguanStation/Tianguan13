@@ -91,7 +91,7 @@
 		else
 			. += span_warning(LANG("obj.f4211e4f2783a044", null))
 
-		. += span_notice(LANG("obj.0788e9bad2233fc0", list(EXAMINE_HINT("wrenched"), anchored ? "loose" : "in place")))
+		. += span_notice(LANG(anchored ? "manual.chemmaster_unanchor_hint" : "manual.chemmaster_unanchor_hint_other", null))
 		. += span_notice(LANG("obj.f3fabb12d30acb3c", list(EXAMINE_HINT("screwed"), panel_open ? "close" : "open")))
 		if(panel_open)
 			. += span_notice(LANG("obj.740bee8c703db032", list(EXAMINE_HINT("pried"))))

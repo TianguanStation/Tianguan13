@@ -27,7 +27,7 @@
 
 /obj/item/assembly/prox_sensor/examine(mob/user)
 	. = ..()
-	. += span_notice(LANG("obj.29148f2982383140", list(timing ? "arming" : (scanning ? "armed" : "disarmed"))))
+	. += span_notice(LANG(timing ? "manual.proximity_sensor_arming" : (scanning ? "manual.proximity_sensor_armed" : "manual.proximity_sensor_disarmed"), null))
 
 /obj/item/assembly/prox_sensor/activate()
 	if(!..())

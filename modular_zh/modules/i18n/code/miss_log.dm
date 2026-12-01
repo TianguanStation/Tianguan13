@@ -154,7 +154,7 @@ GLOBAL_VAR_INIT(i18n_miss_tag_regex, regex(@"<[^>]*>|&[#A-Za-z0-9]+;", "g"))
 ///
 /// 调用很频繁（聊天里每个人名实参都会走到），所以判定结果要记住：记过的值只计数，判为「不是文案」
 /// 的值进一张有上限的表，下次直接跳过，不再逐字符检查。
-/proc/lang_log_miss_value(text, source, origin)
+/proc/lang_log_miss_value(text, source, origin, slot)
 	if(!GLOB.i18n_log_misses || !istext(text))
 		return
 	if(!isnull(GLOB.i18n_miss_counts[text]))
@@ -168,7 +168,10 @@ GLOBAL_VAR_INIT(i18n_miss_tag_regex, regex(@"<[^>]*>|&[#A-Za-z0-9]+;", "g"))
 		if(length(rejected) < I18N_MISS_SCAN_MEMO_MAX)
 			rejected[text] = TRUE
 		return
-	lang_log_miss(text, source, origin ? "来源: [origin]" : null)
+	var/context = origin ? "来源: [origin]" : null
+	if(!isnull(slot) && context)
+		context += " || 参数: {[slot]}"
+	lang_log_miss(text, source, context)
 
 /// 「这个值有没有可能是玩家可见文案」的形态判据。见 lang_log_miss_value。
 /proc/lang_miss_value_candidate(text)

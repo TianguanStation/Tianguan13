@@ -27,7 +27,7 @@
 	if(!istype(actiontype, /datum/action/item_action/toggle_mageject))
 		return ..()
 	magejecting = !magejecting
-	balloon_alert(user, LANG("obj.e932a1849cad07bf", list(magejecting ? "now" : "no longer")))
+	balloon_alert(user, LANG(magejecting ? "manual.pistol_magazine_auto_eject" : "manual.pistol_magazine_auto_eject_other", null))
 	playsound(user, 'sound/items/weapons/empty.ogg', 100, TRUE)
 	update_appearance()
 	update_item_action_buttons()

@@ -714,8 +714,8 @@ GAME_VERB_SRC(/obj/structure/deployable_barricade, revrotate, oview(1), "顺时�
 	closed = !closed
 	density = !density
 
-	user?.visible_message(span_notice(LANG("obj.ce980fc2bc8b47eb", list(user, closed ? "lowers" : "raises", src))),
-		span_notice(LANG("obj.d6171b714b8cf981", list(closed ? "lower" : "raise", src))))
+	user?.visible_message(span_notice(LANG(closed ? "manual.barricade_lower_observed" : "manual.barricade_lower_observed_other", list(user, src))),
+		span_notice(LANG(closed ? "manual.barricade_lower_self" : "manual.barricade_lower_self_other", list(src))))
 
 	if(!linked)
 		update_icon()

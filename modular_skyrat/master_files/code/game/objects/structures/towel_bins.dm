@@ -133,7 +133,7 @@
 		towel = new (loc)
 
 	towel.forceMove(drop_location())
-	to_chat(user, span_notice(LANG("obj.82db7dcc700cba40", list(tk ? "telekinetically remove" : "take", towel, src))))
+	to_chat(user, span_notice(LANG(tk ? "manual.towel_bin_telekinetic_take" : "manual.towel_bin_telekinetic_take_other", list(towel, src))))
 	update_appearance()
 
 	if(hidden)

@@ -315,7 +315,7 @@
 			else
 				var/initial_purity = initial(reagent.purity)
 				if((initial_purity - reagent.purity) <= 0) //already at max purity
-					log = "Cannot purify above [round(initial_purity * 100)]%"
+					log = LANG("manual.mass_spec_purity_limit", list(round(initial_purity * 100)))
 
 			beakerContents += list(list(
 				"name" = lang_localize_display_name(target.name), // ZH EDIT - I18N: 试剂名纯显示。ORIGINAL: "name" = target.name,

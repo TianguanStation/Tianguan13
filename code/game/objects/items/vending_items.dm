@@ -37,6 +37,13 @@
 	. = ..()
 	name = "\improper [machine_name] restocking unit"
 
+/obj/item/vending_refill/lang_localize_name_for_display(display_name)
+	if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE || HAS_TRAIT(src, TRAIT_WAS_RENAMED))
+		return display_name
+	if(display_name == "\improper [machine_name] restocking unit")
+		return LANG("manual.vendor_restocking_unit", list(machine_name))
+	return ..()
+
 /obj/item/vending_refill/examine(mob/user)
 	. = ..()
 

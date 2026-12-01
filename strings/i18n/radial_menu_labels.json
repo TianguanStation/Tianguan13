@@ -1,17 +1,18 @@
 {
 	"zh-Hans": {
+		"Breed": "繁殖",
 		"Brew": "冲泡",
+		"Check Status": "检查状态",
 		"Eject Cartridge": "弹出胶囊",
 		"Eject Pot": "取出咖啡壶",
 		"Fetch": "捡回来",
 		"Loose": "自由活动",
+		"Photo": "拍照",
 		"disinfect": "消毒",
 		"eject": "弹出",
 		"export scanner": "出口扫描",
 		"grind": "研磨",
 		"juice": "榨汁",
-		"price tagger": "价格标记",
-		"Check Status": "检查状态",
-		"Breed": "繁殖"
+		"price tagger": "价格标记"
 	}
 }
