@@ -891,7 +891,6 @@
     "tgui:GenitalTab",
     "tgui:NaniteChamberControl",
     "tgui:NaniteProgrammer",
-    "tgui:NifProgram",
     "tgui:VotePanel",
     "tgui:constants"
   ],
@@ -23822,9 +23821,6 @@
   "Not Verified": [
     "tgui:MessageViewTab"
   ],
-  "Not active": [
-    "tgui:NifProgram"
-  ],
   "Not aroused": [
     "tgui:GenitalTab"
   ],
@@ -41633,12 +41629,6 @@
   "bar medal": [
     "dm:labels"
   ],
-  "beat": [
-    "tgui:Jukebox"
-  ],
-  "beats": [
-    "tgui:Jukebox"
-  ],
   "big": [
     "tgui:SlotMachine"
   ],
@@ -41728,6 +41718,12 @@
   ],
   "character.delete-countdown\u0004Delete ({0})": [
     "tgui:interfaces/PreferencesMenu/CharacterPreferences/DeleteCharacterPopup"
+  ],
+  "chem-dispenser.energy\u0004{0} / {1} units": [
+    "tgui:interfaces/ChemDispenser"
+  ],
+  "chem-separator.volume-at-temperature\u0004{0} of {1} units at {2}K": [
+    "tgui:interfaces/ChemSeparator"
   ],
   "chemicals": [
     "tgui:AntagInfoChangeling"
@@ -41821,6 +41817,12 @@
   "crown medal": [
     "dm:labels"
   ],
+  "crystallizer.amount\u0004{0} moles": [
+    "tgui:interfaces/Crystallizer"
+  ],
+  "crystallizer.flow-unit\u0004moles/s": [
+    "tgui:interfaces/Crystallizer"
+  ],
   "cube": [
     "tgui:Tutorial"
   ],
@@ -41900,6 +41902,15 @@
     "dm:labels"
   ],
   "dynamic-admin.config\u0004Config": [
+    "tgui:interfaces/DynamicAdmin"
+  ],
+  "dynamic-admin.duration\u0004{0}h {1}m {2}s": [
+    "tgui:interfaces/DynamicAdmin"
+  ],
+  "dynamic-admin.never\u0004never": [
+    "tgui:interfaces/DynamicAdmin"
+  ],
+  "dynamic-admin.next-tick\u0004Next dynamic tick ({0})": [
     "tgui:interfaces/DynamicAdmin"
   ],
   "dynamic-admin.rulesets\u0004Rulesets": [
@@ -42215,6 +42226,12 @@
   "hivemind": [
     "tgui:AntagInfoChangeling"
   ],
+  "holo-pay.balance\u0004{0} cr": [
+    "tgui:interfaces/HoloPay"
+  ],
+  "holo-pay.pay-fee\u0004Pay {0} cr": [
+    "tgui:interfaces/HoloPay"
+  ],
   "host": [
     "tgui:DeathmatchLobby"
   ],
@@ -42322,8 +42339,17 @@
     "tgui:BubberChangelog",
     "tgui:Changelog"
   ],
+  "iv-drip.volume\u0004{0} of {1} units": [
+    "tgui:interfaces/IVDrip"
+  ],
   "janitor detailing toolset": [
     "dm:labels"
+  ],
+  "jukebox.beat\u0004{0} beat": [
+    "tgui:interfaces/Jukebox"
+  ],
+  "jukebox.beats\u0004{0} beats": [
+    "tgui:interfaces/Jukebox"
   ],
   "k": [
     "tgui:FishAnalyzer"
@@ -42566,11 +42592,14 @@
   "nanotrasen digicoat": [
     "dm:labels"
   ],
-  "never": [
-    "tgui:constants"
-  ],
   "nif.power-usage\u0004{0}% ({1}% Usage)": [
     "tgui:interfaces/NifPanel/NifStats"
+  ],
+  "nif.program.active\u0004Active": [
+    "tgui:interfaces/NifPanel/NifProgram"
+  ],
+  "nif.program.inactive\u0004Not active": [
+    "tgui:interfaces/NifPanel/NifProgram"
   ],
   "nil": [
     "tgui:ListMapper"
@@ -42725,6 +42754,18 @@
   "position = average velocity * time": [
     "tgui:Tutorial"
   ],
+  "power-monitor.off-auto\u0004Off [auto]": [
+    "tgui:interfaces/PowerMonitor"
+  ],
+  "power-monitor.off-manual\u0004Off [manual]": [
+    "tgui:interfaces/PowerMonitor"
+  ],
+  "power-monitor.on-auto\u0004On [auto]": [
+    "tgui:interfaces/PowerMonitor"
+  ],
+  "power-monitor.on-manual\u0004On [manual]": [
+    "tgui:interfaces/PowerMonitor"
+  ],
   "processing-console.sheet\u0004{0} sheet": [
     "tgui:interfaces/ProcessingConsole"
   ],
@@ -42744,6 +42785,9 @@
   "rank pin": [
     "dm:labels"
   ],
+  "rbmk.fuel-remaining\u0004{0} Moles ({1})": [
+    "tgui:interfaces/RBMK2"
+  ],
   "re:": [
     "tgui:SpawnSearch"
   ],
@@ -42752,6 +42796,9 @@
   ],
   "reclaim {0}% · {1}% cost": [
     "tgui:AmmoWorkbench"
+  ],
+  "reflector.angle-unit\u0004degrees": [
+    "tgui:interfaces/Reflector"
   ],
   "render_source": [
     "tgui:AppearanceInfo",
@@ -42925,6 +42972,9 @@
   "snow": [
     "dm:labels"
   ],
+  "solar-control.generated-power\u0004{0} of {1} ({2}%)": [
+    "tgui:interfaces/SolarControl"
+  ],
   "someone": [
     "tgui:Inside"
   ],
@@ -42958,6 +43008,9 @@
   ],
   "stone": [
     "dm:labels"
+  ],
+  "storyteller.active-players\u0004{0} (Head: {1}, Sec: {2}, Eng: {3}, Med: {4})": [
+    "tgui:interfaces/ZubbersStoryteller"
   ],
   "strange": [
     "tgui:AntagInfoHeretic"
@@ -43249,9 +43302,6 @@
   "{0} (Has {1}cr bet on it){2}": [
     "tgui:NtosSpaceBetting"
   ],
-  "{0} (Head: {1}, Sec: {2}, Eng: {3}, Med: {4})": [
-    "tgui:ZubbersStoryteller"
-  ],
   "{0} (Pick {1})": [
     "tgui:ArmamentStation"
   ],
@@ -43299,7 +43349,6 @@
   ],
   "{0} / {1} units": [
     "tgui:BeakerDisplay",
-    "tgui:ChemDispenser",
     "tgui:MassSpec"
   ],
   "{0} 4 uses to teleport wherever you want. You will not be able to come back to the den, so be sure you have everything ready before departing.{1}{2} Used to cast most spells. Your spellbook will let you know which spells cannot be cast without a garb.": [
@@ -43385,9 +43434,6 @@
   ],
   "{0} Moles": [
     "tgui:Supermatter"
-  ],
-  "{0} Moles ({1})": [
-    "tgui:RBMK2"
   ],
   "{0} Mutant": [
     "tgui:InfuserBook"
@@ -43502,9 +43548,6 @@
   ],
   "{0} cr on {1}": [
     "tgui:BetTable"
-  ],
-  "{0} cr {1}": [
-    "tgui:HoloPay"
   ],
   "{0} credits": [
     "tgui:CargoExpress",
@@ -43785,9 +43828,6 @@
     "tgui:AmmoWorkbench"
   ],
   "{0}Pay": [
-    "tgui:HoloPay"
-  ],
-  "{0}Pay {1}": [
     "tgui:HoloPay"
   ],
   "{0}Pinned": [

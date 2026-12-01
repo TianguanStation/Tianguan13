@@ -1,5 +1,6 @@
 // THIS IS A BUBBER UI FILE
 import { useBackend } from 'tgui/backend';
+import { defineMessage, translateMessageCurrent } from 'tgui/i18n';
 import {
   BlockQuote,
   Button,
@@ -111,7 +112,11 @@ export function NifProgram(props: { src: NifProgramData }) {
           </Table.Cell>
           <Table.Cell>
             <Icon name="power-off" color={active ? 'green' : 'red'} mr="5px" />
-            {active ? 'Active' : 'Not active'}
+            {translateMessageCurrent(
+              active
+                ? defineMessage('nif.program.active', 'Active')
+                : defineMessage('nif.program.inactive', 'Not active'),
+            )}
           </Table.Cell>
         </Table.Row>
       </Table>

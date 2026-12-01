@@ -11,6 +11,7 @@ import {
 import type { BooleanLike } from 'tgui-core/react';
 
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { Window } from '../layouts';
 
 type IVDripData = {
@@ -155,7 +156,10 @@ export const IVDrip = (props) => {
                       textShadow: '1px 1px 0 black',
                     }}
                   >
-                    {`${containerCurrentVolume} of ${containerMaxVolume} units`}
+                    {translateMessageCurrent(
+                      defineMessage('iv-drip.volume', '{0} of {1} units'),
+                      [containerCurrentVolume, containerMaxVolume],
+                    )}
                   </span>
                 </ProgressBar>
               </LabeledList.Item>

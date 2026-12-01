@@ -16,6 +16,7 @@ import {
 import { toFixed } from 'tgui-core/math';
 
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { Window } from '../layouts';
 import { LoadingScreen } from './common/LoadingScreen';
 
@@ -300,12 +301,21 @@ type AreaStatusColorBoxProps = {
   status: number;
 };
 
+const AREA_STATUS_MESSAGES = [
+  defineMessage('power-monitor.off-manual', 'Off [manual]'),
+  defineMessage('power-monitor.off-auto', 'Off [auto]'),
+  defineMessage('power-monitor.on-manual', 'On [manual]'),
+  defineMessage('power-monitor.on-auto', 'On [auto]'),
+];
+
 function AreaStatusColorBox(props: AreaStatusColorBoxProps) {
   const { status } = props;
 
   const power = Boolean(status & 2);
   const mode = Boolean(status & 1);
-  const tooltipText = `${power ? 'On' : 'Off'} [${mode ? 'auto' : 'manual'}]`;
+  const tooltipText = translateMessageCurrent(
+    AREA_STATUS_MESSAGES[status & 3],
+  );
 
   return (
     <Tooltip content={tooltipText}>

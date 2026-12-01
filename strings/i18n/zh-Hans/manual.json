@@ -520,5 +520,7 @@
 	"manual.scan_eye_blind_damage_tip": "可进行手术、使用{0}之类的药物，或用眼罩保护双眼。",
 	"manual.scan_eye_nearsighted_untreatable_tip": "通常无法修复。戴上近视眼镜可减轻影响。",
 	"manual.scan_eye_nearsighted_mutation_tip": "可使用{0}之类的药物。戴上近视眼镜可减轻影响。",
-	"manual.scan_eye_nearsighted_damage_tip": "可进行手术或使用{0}之类的药物。戴上近视眼镜可减轻影响。"
+	"manual.scan_eye_nearsighted_damage_tip": "可进行手术或使用{0}之类的药物。戴上近视眼镜可减轻影响。",
+	"manual.chameleon_outfit_custom_header": "--- 自定义套装 ---",
+	"manual.chameleon_outfit_job_header": "--- 职业套装 ---"
 }

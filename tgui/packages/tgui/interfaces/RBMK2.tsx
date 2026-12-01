@@ -10,6 +10,7 @@ import {
 import type { BooleanLike } from 'tgui-core/react';
 
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { Window } from '../layouts';
 
 type ReactorInfo = {
@@ -229,7 +230,10 @@ export const RBMK2 = (props) => {
                   good: [60*60, Infinity],
                 }}
               >
-                {data.rod_trit_moles} Moles ({data.fuel_time_left_text})
+                {translateMessageCurrent(
+                  defineMessage('rbmk.fuel-remaining', '{0} Moles ({1})'),
+                  [data.rod_trit_moles, data.fuel_time_left_text],
+                )}
               </ProgressBar>
             </LabeledList.Item>
             <LabeledList.Item label="Tritium Usage">

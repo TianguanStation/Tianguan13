@@ -10,6 +10,7 @@ import { toFixed } from 'tgui-core/math';
 import type { BooleanLike } from 'tgui-core/react';
 
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { getGasColor } from '../constants';
 import { Window } from '../layouts';
 
@@ -85,7 +86,9 @@ const Controls = (props) => {
             step={0.1}
             value={gas_input}
             width="63px"
-            unit="moles/s"
+            unit={translateMessageCurrent(
+              defineMessage('crystallizer.flow-unit', 'moles/s'),
+            )}
             minValue={0}
             maxValue={250}
             onChange={(value) =>
@@ -157,7 +160,10 @@ const Gases = (props) => {
               minValue={0}
               maxValue={1000}
             >
-              {`${toFixed(amount, 2)} moles`}
+              {translateMessageCurrent(
+                defineMessage('crystallizer.amount', '{0} moles'),
+                [toFixed(amount, 2)],
+              )}
             </ProgressBar>
           </LabeledList.Item>
         ))}

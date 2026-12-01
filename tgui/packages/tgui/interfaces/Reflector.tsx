@@ -10,6 +10,7 @@ import {
 } from 'tgui-core/components';
 
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { Window } from '../layouts';
 
 type Data = {
@@ -144,7 +145,9 @@ export const Reflector = (props) => {
                   <NumberInput
                     tickWhileDragging
                     value={rotation_angle}
-                    unit="degrees"
+                    unit={translateMessageCurrent(
+                      defineMessage('reflector.angle-unit', 'degrees'),
+                    )}
                     minValue={0}
                     maxValue={359}
                     step={1}

@@ -17,7 +17,7 @@ import type { BooleanLike } from 'tgui-core/react';
 import { createSearch } from 'tgui-core/string';
 
 import { useBackend } from '../backend';
-import { defineMessage, useTranslator } from '../i18n';
+import { defineMessage, translateMessageCurrent, useTranslator } from '../i18n';
 import { Window } from '../layouts';
 
 type RulesetCount = Record<string, number>;
@@ -74,13 +74,25 @@ type Data = {
 function formatTime(seconds: number): string {
   seconds /= 10;
   if (seconds < 0) {
-    return 'never';
+    return translateMessageCurrent(
+      defineMessage('dynamic-admin.never', 'never'),
+    );
   }
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
   const secs = Math.round(seconds % 60);
 
-  return `${hours}h ${minutes}m ${secs}s`;
+  return translateMessageCurrent(
+    defineMessage('dynamic-admin.duration', '{0}h {1}m {2}s'),
+    [hours, minutes, secs],
+  );
+}
+
+function nextDynamicTick(seconds: number): string {
+  return translateMessageCurrent(
+    defineMessage('dynamic-admin.next-tick', 'Next dynamic tick ({0})'),
+    [formatTime(seconds)],
+  );
 }
 
 function getPlayerString(players: Player[]): string {
@@ -218,7 +230,7 @@ const StatusPanel = () => {
                 <Box>
                   {time_until_next_midround > 0
                     ? formatTime(time_until_next_midround)
-                    : `Next dynamic tick (${formatTime(next_dynamic_tick)})`}
+                    : nextDynamicTick(next_dynamic_tick)}
                 </Box>
               </Flex.Item>
               <Flex.Item>
@@ -276,7 +288,7 @@ const StatusPanel = () => {
                 <Box>
                   {time_until_next_midround > 0
                     ? formatTime(time_until_next_midround)
-                    : `Next dynamic tick (${formatTime(next_dynamic_tick)})`}
+                    : nextDynamicTick(next_dynamic_tick)}
                 </Box>
               </Flex.Item>
               <Flex.Item>

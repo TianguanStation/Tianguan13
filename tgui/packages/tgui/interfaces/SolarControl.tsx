@@ -13,6 +13,7 @@ import { formatPower } from 'tgui-core/format';
 import type { BooleanLike } from 'tgui-core/react';
 
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { Window } from '../layouts';
 
 type Data = {
@@ -94,9 +95,17 @@ export const SolarControl = (props) => {
                     }}
                   >
                     {capacity > 0
-                      ? `${formatPower(supply)} of ${formatPower(
-                          capacity,
-                        )} (${Math.round((100 * supply) / capacity)}%)`
+                      ? translateMessageCurrent(
+                          defineMessage(
+                            'solar-control.generated-power',
+                            '{0} of {1} ({2}%)',
+                          ),
+                          [
+                            formatPower(supply),
+                            formatPower(capacity),
+                            Math.round((100 * supply) / capacity),
+                          ],
+                        )
                       : formatPower(0)}
                   </ProgressBar>
                 </LabeledList.Item>

@@ -15,6 +15,7 @@ import {
 import { decodeHtmlEntities } from 'tgui-core/string';
 
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { Window } from '../layouts';
 
 type HoloPayData = {
@@ -84,7 +85,11 @@ const AccountDisplay = (props) => {
           </Table.Cell>
           <Table.Cell collapsing>
             <Box color="good">
-              {user?.balance} cr <Icon color="gold" name="coins" />
+              {translateMessageCurrent(
+                defineMessage('holo-pay.balance', '{0} cr'),
+                [user?.balance ?? ''],
+              )}{' '}
+              <Icon color="gold" name="coins" />
             </Box>
           </Table.Cell>
         </Table.Row>
@@ -134,7 +139,10 @@ const TerminalDisplay = (props) => {
               content={
                 <>
                   <Icon name="coins" />
-                  Pay {`${force_fee} cr`}
+                  {translateMessageCurrent(
+                    defineMessage('holo-pay.pay-fee', 'Pay {0} cr'),
+                    [force_fee],
+                  )}
                 </>
               }
               disabled={cannot_pay}

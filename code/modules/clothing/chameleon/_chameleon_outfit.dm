@@ -76,9 +76,9 @@
 /datum/action/chameleon_outfit/proc/select_outfit(mob/user)
 	var/list/all_options = list()
 	if(LAZYLEN(custom_outfits))
-		all_options += "--- Custom outfits ---"
+		all_options += LANG("manual.chameleon_outfit_custom_header", null)
 		all_options += custom_outfits
-	all_options += "--- Job outfits ---"
+	all_options += LANG("manual.chameleon_outfit_job_header", null)
 	all_options += outfit_options
 
 	var/selected = tgui_input_list(user, LANG("datum.abef9c9ed3283a0f", null), LANG("datum.688d644a94b9eaad", null), all_options)

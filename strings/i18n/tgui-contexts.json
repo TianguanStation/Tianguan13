@@ -111,11 +111,39 @@
 			"tgui:interfaces/PreferencesMenu/CharacterPreferences/DeleteCharacterPopup"
 		]
 	},
+	"chem-dispenser.energy\u0004{0} / {1} units": {
+		"context": "chem-dispenser.energy",
+		"source": "{0} / {1} units",
+		"scopes": [
+			"tgui:interfaces/ChemDispenser"
+		]
+	},
+	"chem-separator.volume-at-temperature\u0004{0} of {1} units at {2}K": {
+		"context": "chem-separator.volume-at-temperature",
+		"source": "{0} of {1} units at {2}K",
+		"scopes": [
+			"tgui:interfaces/ChemSeparator"
+		]
+	},
 	"civilian-cargo.payout\u0004Payout: {0} cr": {
 		"context": "civilian-cargo.payout",
 		"source": "Payout: {0} cr",
 		"scopes": [
 			"tgui:interfaces/CivCargoHoldTerminal"
+		]
+	},
+	"crystallizer.amount\u0004{0} moles": {
+		"context": "crystallizer.amount",
+		"source": "{0} moles",
+		"scopes": [
+			"tgui:interfaces/Crystallizer"
+		]
+	},
+	"crystallizer.flow-unit\u0004moles/s": {
+		"context": "crystallizer.flow-unit",
+		"source": "moles/s",
+		"scopes": [
+			"tgui:interfaces/Crystallizer"
 		]
 	},
 	"deathmatch-lobby.duration\u0004{0}min": {
@@ -128,6 +156,27 @@
 	"dynamic-admin.config\u0004Config": {
 		"context": "dynamic-admin.config",
 		"source": "Config",
+		"scopes": [
+			"tgui:interfaces/DynamicAdmin"
+		]
+	},
+	"dynamic-admin.duration\u0004{0}h {1}m {2}s": {
+		"context": "dynamic-admin.duration",
+		"source": "{0}h {1}m {2}s",
+		"scopes": [
+			"tgui:interfaces/DynamicAdmin"
+		]
+	},
+	"dynamic-admin.never\u0004never": {
+		"context": "dynamic-admin.never",
+		"source": "never",
+		"scopes": [
+			"tgui:interfaces/DynamicAdmin"
+		]
+	},
+	"dynamic-admin.next-tick\u0004Next dynamic tick ({0})": {
+		"context": "dynamic-admin.next-tick",
+		"source": "Next dynamic tick ({0})",
 		"scopes": [
 			"tgui:interfaces/DynamicAdmin"
 		]
@@ -200,6 +249,41 @@
 		"source": "Hook",
 		"scopes": [
 			"tgui:interfaces/FishingRod"
+		]
+	},
+	"holo-pay.balance\u0004{0} cr": {
+		"context": "holo-pay.balance",
+		"source": "{0} cr",
+		"scopes": [
+			"tgui:interfaces/HoloPay"
+		]
+	},
+	"holo-pay.pay-fee\u0004Pay {0} cr": {
+		"context": "holo-pay.pay-fee",
+		"source": "Pay {0} cr",
+		"scopes": [
+			"tgui:interfaces/HoloPay"
+		]
+	},
+	"iv-drip.volume\u0004{0} of {1} units": {
+		"context": "iv-drip.volume",
+		"source": "{0} of {1} units",
+		"scopes": [
+			"tgui:interfaces/IVDrip"
+		]
+	},
+	"jukebox.beat\u0004{0} beat": {
+		"context": "jukebox.beat",
+		"source": "{0} beat",
+		"scopes": [
+			"tgui:interfaces/Jukebox"
+		]
+	},
+	"jukebox.beats\u0004{0} beats": {
+		"context": "jukebox.beats",
+		"source": "{0} beats",
+		"scopes": [
+			"tgui:interfaces/Jukebox"
 		]
 	},
 	"mafia.votes\u0004Votes: {0}": {
@@ -321,6 +405,20 @@
 			"tgui:interfaces/NifPanel/NifStats"
 		]
 	},
+	"nif.program.active\u0004Active": {
+		"context": "nif.program.active",
+		"source": "Active",
+		"scopes": [
+			"tgui:interfaces/NifPanel/NifProgram"
+		]
+	},
+	"nif.program.inactive\u0004Not active": {
+		"context": "nif.program.inactive",
+		"source": "Not active",
+		"scopes": [
+			"tgui:interfaces/NifPanel/NifProgram"
+		]
+	},
 	"ntos-civilian-cargo.payout\u0004Payout: {0} cr": {
 		"context": "ntos-civilian-cargo.payout",
 		"source": "Payout: {0} cr",
@@ -349,6 +447,34 @@
 			"tgui:interfaces/Portagrav"
 		]
 	},
+	"power-monitor.off-auto\u0004Off [auto]": {
+		"context": "power-monitor.off-auto",
+		"source": "Off [auto]",
+		"scopes": [
+			"tgui:interfaces/PowerMonitor"
+		]
+	},
+	"power-monitor.off-manual\u0004Off [manual]": {
+		"context": "power-monitor.off-manual",
+		"source": "Off [manual]",
+		"scopes": [
+			"tgui:interfaces/PowerMonitor"
+		]
+	},
+	"power-monitor.on-auto\u0004On [auto]": {
+		"context": "power-monitor.on-auto",
+		"source": "On [auto]",
+		"scopes": [
+			"tgui:interfaces/PowerMonitor"
+		]
+	},
+	"power-monitor.on-manual\u0004On [manual]": {
+		"context": "power-monitor.on-manual",
+		"source": "On [manual]",
+		"scopes": [
+			"tgui:interfaces/PowerMonitor"
+		]
+	},
 	"processing-console.sheet\u0004{0} sheet": {
 		"context": "processing-console.sheet",
 		"source": "{0} sheet",
@@ -361,6 +487,20 @@
 		"source": "{0} sheets",
 		"scopes": [
 			"tgui:interfaces/ProcessingConsole"
+		]
+	},
+	"rbmk.fuel-remaining\u0004{0} Moles ({1})": {
+		"context": "rbmk.fuel-remaining",
+		"source": "{0} Moles ({1})",
+		"scopes": [
+			"tgui:interfaces/RBMK2"
+		]
+	},
+	"reflector.angle-unit\u0004degrees": {
+		"context": "reflector.angle-unit",
+		"source": "degrees",
+		"scopes": [
+			"tgui:interfaces/Reflector"
 		]
 	},
 	"requests.unread-extreme\u0004You have new unread EXTREME PRIORITY messages": {
@@ -391,6 +531,13 @@
 			"tgui:interfaces/AntagInfoRevolution"
 		]
 	},
+	"solar-control.generated-power\u0004{0} of {1} ({2}%)": {
+		"context": "solar-control.generated-power",
+		"source": "{0} of {1} ({2}%)",
+		"scopes": [
+			"tgui:interfaces/SolarControl"
+		]
+	},
 	"spellbook.loadout-author\u0004Added by {0}.": {
 		"context": "spellbook.loadout-author",
 		"source": "Added by {0}.",
@@ -403,6 +550,13 @@
 		"source": "Time until refresh: {0}",
 		"scopes": [
 			"tgui:interfaces/SpyUplink"
+		]
+	},
+	"storyteller.active-players\u0004{0} (Head: {1}, Sec: {2}, Eng: {3}, Med: {4})": {
+		"context": "storyteller.active-players",
+		"source": "{0} (Head: {1}, Sec: {2}, Eng: {3}, Med: {4})",
+		"scopes": [
+			"tgui:interfaces/ZubbersStoryteller"
 		]
 	},
 	"surgery.operating_computer.all_tools\u0004All tools": {

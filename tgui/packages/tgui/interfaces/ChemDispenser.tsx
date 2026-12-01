@@ -17,7 +17,11 @@ import {
 import type { BooleanLike } from 'tgui-core/react';
 import { createSearch, toTitleCase } from 'tgui-core/string';
 import { useBackend, useSharedState } from '../backend';
-import { translateCurrent } from '../i18n/catalog';
+import {
+  defineMessage,
+  translateCurrent,
+  translateMessageCurrent,
+} from '../i18n';
 import { Window } from '../layouts';
 import { type Beaker, BeakerDisplay } from './common/BeakerDisplay';
 import { bitflagInfo } from './Reagents/types';
@@ -218,8 +222,13 @@ export const ChemDispenser = (props) => {
                   <LabeledList>
                     <LabeledList.Item label="Energy">
                       <ProgressBar value={data.energy / data.maxEnergy}>
-                        <span>{data.displayedUnits}</span> /{' '}
-                        <span>{data.displayedMaxUnits}</span> units
+                        {translateMessageCurrent(
+                          defineMessage(
+                            'chem-dispenser.energy',
+                            '{0} / {1} units',
+                          ),
+                          [data.displayedUnits, data.displayedMaxUnits],
+                        )}
                       </ProgressBar>
                     </LabeledList.Item>
                   </LabeledList>

@@ -11,6 +11,7 @@ import {
 } from 'tgui-core/components';
 
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { Window } from '../layouts';
 
 export type Storyteller_Data = {
@@ -115,9 +116,19 @@ export const ZubbersStorytellerRoundData = (props) => {
           </Button>
         </LabeledList.Item>
         <LabeledList.Item label="Active Players">
-          {pop_data.active} {'('}Head: {pop_data.head}, Sec: {pop_data.sec},
-          Eng: {pop_data.eng}, Med: {pop_data.med}
-          {')'}
+          {translateMessageCurrent(
+            defineMessage(
+              'storyteller.active-players',
+              '{0} (Head: {1}, Sec: {2}, Eng: {3}, Med: {4})',
+            ),
+            [
+              pop_data.active,
+              pop_data.head,
+              pop_data.sec,
+              pop_data.eng,
+              pop_data.med,
+            ],
+          )}
         </LabeledList.Item>
         <LabeledList.Item
           label="Antag Cap"

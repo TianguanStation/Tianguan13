@@ -9,7 +9,22 @@ import {
 import type { BooleanLike } from 'tgui-core/react';
 
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { Window } from '../layouts';
+
+function formatVolumeAtTemperature(container: RegHolderData) {
+  return translateMessageCurrent(
+    defineMessage(
+      'chem-separator.volume-at-temperature',
+      '{0} of {1} units at {2}K',
+    ),
+    [
+      Math.ceil(container.total_volume),
+      container.maximum_volume,
+      Math.ceil(container.temp),
+    ],
+  );
+}
 
 type RegHolderData = {
   total_volume: number;
@@ -74,9 +89,7 @@ export const ChemSeparator = (props) => {
                       textShadow: '1px 1px 0 black',
                     }}
                   >
-                    {`${Math.ceil(flask.total_volume)} of ${
-                      flask.maximum_volume
-                    } units at ${Math.ceil(flask.temp)}K`}
+                    {formatVolumeAtTemperature(flask)}
                   </Box>
                 </ProgressBar>
               </Stack.Item>
@@ -124,9 +137,7 @@ export const ChemSeparator = (props) => {
                         textShadow: '1px 1px 0 black',
                       }}
                     >
-                      {`${Math.ceil(beaker.total_volume)} of ${
-                        beaker.maximum_volume
-                      } units at ${Math.ceil(beaker.temp)}K`}
+                      {formatVolumeAtTemperature(beaker)}
                     </Box>
                   </ProgressBar>
                 </Stack.Item>
@@ -201,9 +212,7 @@ export const ChemSeparator = (props) => {
                     textShadow: '1px 1px 0 black',
                   }}
                 >
-                  {`${Math.ceil(fuel.total_volume)} of ${
-                    fuel.maximum_volume
-                  } units at ${Math.ceil(fuel.temp)}K`}
+                  {formatVolumeAtTemperature(fuel)}
                 </Box>
               </ProgressBar>
             </LabeledList.Item>

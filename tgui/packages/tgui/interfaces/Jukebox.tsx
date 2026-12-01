@@ -11,6 +11,7 @@ import {
 import type { BooleanLike } from 'tgui-core/react';
 
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { Window } from '../layouts';
 
 type Song = {
@@ -77,8 +78,14 @@ export const Jukebox = () => {
               {song_selected?.length || 'No Track Selected'}
             </LabeledList.Item>
             <LabeledList.Item label="Track Beat">
-              {song_selected?.beat || 'No Track Selected'}
-              {song_selected?.beat === 1 ? ' beat' : ' beats'}
+              {song_selected?.beat
+                ? translateMessageCurrent(
+                    song_selected.beat === 1
+                      ? defineMessage('jukebox.beat', '{0} beat')
+                      : defineMessage('jukebox.beats', '{0} beats'),
+                    [song_selected.beat],
+                  )
+                : 'No Track Selected'}
             </LabeledList.Item>
           </LabeledList>
         </Section>
