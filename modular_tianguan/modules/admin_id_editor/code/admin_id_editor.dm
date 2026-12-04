@@ -80,6 +80,18 @@
 /datum/id_card_editor/proc/invalidate_preview()
 	preview_cache = null
 
+/// 面板实际展示的权限 ref 集合（ui_static_data 的 access_groups 用的同一份数据）。
+/// 每次现算：条目量级只有百来项，且避免任何快照与当期数据不一致。
+/datum/id_card_editor/proc/panel_access_refs()
+	var/list/refs = list()
+	for(var/region in ID_EDITOR_ACCESS_REGIONS)
+		var/list/region_data = SSid_access.all_region_access_tgui[region]
+		if(!length(region_data))
+			continue
+		for(var/list/entry in region_data[1]["accesses"])
+			refs[entry["ref"]] = TRUE
+	return refs
+
 /datum/id_card_editor/proc/trim_singleton()
 	return SSid_access.trim_singletons_by_path[trim_path]
 
@@ -215,9 +227,11 @@
 				if("desc")
 					desc = copytext_char(value, 1, 512)
 		if("toggle_access")
-			var/static/list/selectable_access = SSid_access.get_region_access_list(ID_EDITOR_ACCESS_REGIONS)
 			var/ref = params["ref"]
-			if(!istext(ref) || !(ref in selectable_access))
+			// 只接受「面板实际展示的分区」里的权限（与 ui_static_data 同源）：
+			// 既拦住伪造请求塞进面板外的权限（例如 barber），也不用 var/static 快照
+			// （static 整局只求值一次，一旦与当期数据不一致就会把所有勾选静默拒绝）。
+			if(!istext(ref) || !panel_access_refs()[ref])
 				return TRUE
 			if(ref in access)
 				access -= ref
