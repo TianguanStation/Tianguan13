@@ -1,9 +1,9 @@
 // SPONSOR_LOADOUT_ITEMS - 天关赞助者玩偶（本模块自建物品）
 //
-// 五只赞助者专属玩偶：在配装（loadout）界面里开放给「赞助者」，判定与其它赞助者物品同源
+// 六只赞助者专属玩偶：在配装（loadout）界面里开放给「赞助者」，判定与其它赞助者物品同源
 // （donator_only ⇒ 走捐赠者机制，名单在 config/skyrat/donators.txt，见 sponsor_loadout_items.dm 说明）。
 //
-// 素材：天关提供的五张玩偶图，落在本模块的 icons/plushies.dmi（32x32，一态一帧，dirs=1）。
+// 素材：天关提供的六张玩偶图，落在本模块的 icons/plushies.dmi（32x32，一态一帧，dirs=1）。
 
 #define TIANGUAN_PLUSH_ICON 'modular_tianguan/modules/sponsor_loadout_items/icons/plushies.dmi'
 
@@ -41,6 +41,12 @@
 	icon = TIANGUAN_PLUSH_ICON
 	icon_state = "plushie_mona"
 
+/obj/item/toy/plush/tianguan/pope_cat
+	name = "教皇猫娃娃"
+	desc = "一个眼中倒映着爆炸与烈火的娃娃，你感觉他随时可能化作雪白的灰"
+	icon = TIANGUAN_PLUSH_ICON
+	icon_state = "plushie_pope_cat"
+
 #undef TIANGUAN_PLUSH_ICON
 
 // ——— 配装条目 ———
@@ -68,4 +74,9 @@
 /datum/loadout_item/toys/plush/mona
 	name = "Mona娃娃"
 	item_path = /obj/item/toy/plush/tianguan/mona
+	donator_only = TRUE
+
+/datum/loadout_item/toys/plush/pope_cat
+	name = "教皇猫娃娃"
+	item_path = /obj/item/toy/plush/tianguan/pope_cat
 	donator_only = TRUE

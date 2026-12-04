@@ -24,6 +24,7 @@
 		/obj/item/toy/plush/tianguan/luna,
 		/obj/item/toy/plush/tianguan/lanhongqiu,
 		/obj/item/toy/plush/tianguan/mona,
+		/obj/item/toy/plush/tianguan/pope_cat,
 	)
 	for(var/path in own_items)
 		var/datum/loadout_item/entry = GLOB.all_loadout_datums[path]
