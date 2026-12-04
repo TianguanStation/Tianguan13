@@ -37,3 +37,23 @@
 
 	var/obj/item/bodypart/expected_part = victim.get_bodypart(BODY_ZONE_CHEST)
 	TEST_ASSERT_EQUAL(expected_part.brute_dam, expected_damage, "Intended bodypart took incorrect amount of damage, either it hit another bodypart or armor was incorrectly applied. Expected [expected_damage], got [expected_part.brute_dam].")
+
+#ifdef DMRUN
+/datum/unit_test/dmrun_projectile_step_origin/Run()
+	var/turf/source_turf = run_loc_floor_bottom_left
+	var/turf/target_turf = get_step(source_turf, EAST)
+	var/obj/source = allocate(/obj, source_turf)
+	var/obj/target = allocate(/obj, target_turf)
+	source.step_x = 16
+	source.step_y = -16
+	target.step_x = -8
+	target.step_y = 8
+
+	var/obj/projectile/projectile = allocate(/obj/projectile, source_turf)
+	var/list/modifiers = list(ICON_X = "16", ICON_Y = "16")
+	TEST_ASSERT(projectile.aim_projectile(target, source, modifiers), "Could not start the pixel-offset projectile")
+	TEST_ASSERT_EQUAL(projectile.loc, source_turf, "Half-tile offsets should retain the muzzle's turf")
+	TEST_ASSERT_EQUAL(projectile.pixel_x, 16, "Projectile must start at the muzzle's world pixel X")
+	TEST_ASSERT_EQUAL(projectile.pixel_y, -16, "Projectile must start at the muzzle's world pixel Y")
+	TEST_ASSERT_EQUAL(projectile.angle, ATAN2(24, 8), "Trajectory must account for both the muzzle and the clicked sprite's step offsets")
+#endif

@@ -55,6 +55,15 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 		return FALSE
 	if(!mob?.loc)
 		return FALSE
+#ifdef DMRUN
+	var/mob/living/carbon/human/pixel_mover
+	if(ishuman(mob))
+		var/mob/living/carbon/human/human = mob
+		if(CONFIG_GET(flag/dmrun_pixel_movement) && dmrun_pixel_movement_enabled() && human.dmrun_can_pixel_move())
+			pixel_mover = human
+		else if(human.step_x || human.step_y)
+			dmrun_set_player_step(human, 0, 0)
+#endif
 	if(HAS_TRAIT(mob, TRAIT_NO_TRANSFORM))
 		return FALSE //This is sorta the goto stop mobs from moving trait
 	if(!isliving(mob))
@@ -119,16 +128,41 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 	var/old_dir = mob.dir
 	var/old_loc = mob.loc
 
+#ifdef DMRUN
+	var/cardinal_delay = add_delay
+	var/stride = ICON_SIZE_ALL
+	if(pixel_mover && pixel_mover == mob && glide_delay > world.tick_lag)
+		// Increase stride when needed so the tick floor cannot slow fast movers.
+		stride = clamp(ceil(ICON_SIZE_ALL * world.tick_lag / glide_delay), ICON_SIZE_ALL / 4, ICON_SIZE_ALL)
+	var/pixel_step_direction = NONE
+	if(stride < ICON_SIZE_ALL)
+		pixel_step_direction = pixel_mover.dmrun_player_step(direct, stride)
+		. = !!pixel_step_direction
+	else
+		if(pixel_mover && pixel_mover == mob && (pixel_mover.step_x || pixel_mover.step_y))
+			dmrun_set_player_step(pixel_mover, 0, 0)
+		. = ..()
+#else
 	. = ..()
+#endif
 
 	if((direct & (direct - 1)) && mob.loc == new_loc) //moved diagonally successfully
 		add_delay = FLOOR(add_delay * sqrt(2), world.tick_lag)
+#ifdef DMRUN
+	var/pixel_step_delay = ISDIAGONALDIR(pixel_step_direction) ? glide_delay : cardinal_delay
+	if(pixel_step_direction)
+		add_delay = max(world.tick_lag, pixel_step_delay * stride / ICON_SIZE_ALL)
+#endif
 
 	var/after_glide = 0
 	if(visual_delay)
 		after_glide = visual_delay
 	else
+#ifdef DMRUN
+		after_glide = DELAY_TO_GLIDE_SIZE(pixel_step_direction ? pixel_step_delay : add_delay)
+#else
 		after_glide = DELAY_TO_GLIDE_SIZE(add_delay)
+#endif
 
 	mob.set_glide_size(after_glide)
 
@@ -139,7 +173,12 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 
 		// At this point we've moved the client's attached mob. This is one of the only ways to guess that a move was done
 		// as a result of player input and not because they were pulled or any other magic.
+#ifdef DMRUN
+		if(!pixel_step_direction || mob.loc != old_loc)
+			SEND_SIGNAL(mob, COMSIG_MOB_CLIENT_MOVED, direct, old_dir, old_loc)
+#else
 		SEND_SIGNAL(mob, COMSIG_MOB_CLIENT_MOVED, direct, old_dir, old_loc)
+#endif
 
 	var/atom/movable/P = mob.pulling
 	if(P && !ismob(P) && P.density)

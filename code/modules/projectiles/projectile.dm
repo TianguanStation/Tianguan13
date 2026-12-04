@@ -1266,6 +1266,12 @@
 	starting = source_loc
 	pixel_x = source.pixel_x - source.base_pixel_x
 	pixel_y = source.pixel_y - source.base_pixel_y
+#ifdef DMRUN
+	if(ismovable(source))
+		var/atom/movable/movable_source = source
+		pixel_x += movable_source.step_x
+		pixel_y += movable_source.step_y
+#endif
 	original = target
 
 	// Trim off excess pixel_x/y by converting them into turf offset
@@ -1327,6 +1333,16 @@
 		var/dx = ((target_loc.x - source_loc.x) * ICON_SIZE_X) + (target.pixel_x - source.pixel_x) + (p_x - (ICON_SIZE_X / 2))
 		var/dy = ((target_loc.y - source_loc.y) * ICON_SIZE_Y) + (target.pixel_y - source.pixel_y) + (p_y - (ICON_SIZE_Y / 2))
 
+#ifdef DMRUN
+		if(ismovable(source))
+			var/atom/movable/movable_source = source
+			dx -= movable_source.step_x
+			dy -= movable_source.step_y
+		if(ismovable(target))
+			var/atom/movable/movable_target = target
+			dx += movable_target.step_x
+			dy += movable_target.step_y
+#endif
 		angle = ATAN2(dy, dx)
 		return list(angle, p_x, p_y)
 

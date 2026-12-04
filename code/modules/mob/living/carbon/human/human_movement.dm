@@ -26,6 +26,10 @@
 
 /mob/living/carbon/human/Move(NewLoc, direct)
 	. = ..()
+#ifdef DMRUN
+	if(dmrun_suppress_step_effects)
+		return
+#endif
 	if(shoes && body_position == STANDING_UP && has_gravity(loc))
 		if((. && !moving_diagonally) || (!. && moving_diagonally == SECOND_DIAG_STEP))
 			SEND_SIGNAL(shoes, COMSIG_SHOES_STEP_ACTION)

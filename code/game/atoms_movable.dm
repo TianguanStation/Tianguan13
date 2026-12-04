@@ -740,6 +740,11 @@
 
 	SET_ACTIVE_MOVEMENT(oldloc, direction, FALSE, old_locs)
 	loc = newloc
+#ifdef DMRUN
+	if(ishuman(src))
+		var/mob/living/carbon/human/human = src
+		human.dmrun_commit_player_step(newloc)
+#endif
 
 	. = TRUE
 
