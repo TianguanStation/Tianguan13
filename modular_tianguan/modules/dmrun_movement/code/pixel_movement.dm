@@ -181,4 +181,24 @@
 	else if(newloc.x == origin.x && newloc.y == destination.y)
 		if(dmrun_set_cell_step(src, dmrun_previous_step_x, dmrun_step_y))
 			dmrun_partial_step_dir = get_dir(origin, newloc)
+// Sealed occupants keep their original container and perspective. The eye
+// observes the vehicle's authoritative step without moving occupant bodies.
+/obj/vehicle/sealed/proc/dmrun_vehicle_stride(direction, delay)
+	if(!direction || (direction & (UP|DOWN)) || trailer || delay < 2 * world.tick_lag || !dmrun_cell_movement_enabled() || !dmrun_can_pixel_move() || !has_gravity())
+		return 0
+	return clamp(ceil(ICON_SIZE_ALL * world.tick_lag / delay), ICON_SIZE_ALL / 4, ICON_SIZE_ALL / 2)
+
+/obj/vehicle/sealed/mecha/phazon/dmrun_vehicle_stride(direction, delay)
+	if(phasing)
+		return 0
+	return ..()
+
+// Carry the unused fraction of a recent tick into the next drive attempt.
+/obj/vehicle/sealed/proc/dmrun_continue_drive(delay, stride, previous_deadline)
+	var/start = previous_deadline + world.tick_lag > world.time ? previous_deadline : world.time
+	cooldown_vehicle_move = start + max(world.tick_lag, delay * stride / ICON_SIZE_ALL)
+
+/obj/vehicle/sealed/proc/dmrun_clear_drive_offset()
+	if(step_x || step_y)
+		dmrun_set_cell_step(src, 0, 0)
 #endif
