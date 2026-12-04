@@ -681,6 +681,9 @@
 	var/atom/old_loc = loc
 	var/direction = get_dir(old_loc, new_loc)
 	loc = new_loc
+#ifdef DMRUN
+	dmrun_commit_cell_step(new_loc)
+#endif
 	Moved(old_loc, direction, TRUE, momentum_change = FALSE)
 
 ////////////////////////////////////////
@@ -741,9 +744,7 @@
 	SET_ACTIVE_MOVEMENT(oldloc, direction, FALSE, old_locs)
 	loc = newloc
 #ifdef DMRUN
-	if(ishuman(src))
-		var/mob/living/carbon/human/human = src
-		human.dmrun_commit_player_step(newloc)
+	dmrun_commit_cell_step(newloc)
 #endif
 
 	. = TRUE

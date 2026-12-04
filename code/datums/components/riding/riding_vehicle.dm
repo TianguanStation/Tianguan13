@@ -1,6 +1,11 @@
 // ZH EDIT - I18N CODEMOD - 玩家可见字符串已改写为 LANG()；请勿手改 key，见 modular_zh/modules/i18n/readme.md
 // For any /obj/vehicle's that can be ridden
 
+#ifdef DMRUN
+/datum/component/riding/vehicle
+	var/tmp/dmrun_drive_fraction = 1
+#endif
+
 /datum/component/riding/vehicle/Initialize(mob/living/riding_mob, force = FALSE, ride_check_flags = (RIDER_NEEDS_LEGS | RIDER_NEEDS_ARMS))
 	if(!isvehicle(parent))
 		return COMPONENT_INCOMPATIBLE
@@ -115,10 +120,30 @@
 	if(!Process_Spacemove(direction) || !isturf(movable_parent.loc))
 		return
 
+#ifdef DMRUN
+	var/obj/vehicle/vehicle = movable_parent
+	dmrun_drive_fraction = 1
+	if(dmrun_cell_movement_enabled() && movable_parent.dmrun_can_pixel_move() && !vehicle.trailer)
+		var/stride = clamp(ceil(ICON_SIZE_ALL * world.tick_lag / max(vehicle_move_delay, world.tick_lag)), ICON_SIZE_ALL / 4, ICON_SIZE_ALL / 2)
+		movable_parent.set_glide_size(DELAY_TO_GLIDE_SIZE(vehicle_move_delay))
+		if(movable_parent.dmrun_step_direction(direction, stride))
+			dmrun_drive_fraction = stride / ICON_SIZE_ALL
+			for(var/mob/living/rider as anything in movable_parent.buckled_mobs)
+				if(rider.loc == movable_parent.loc && rider.buckled == movable_parent)
+					dmrun_set_cell_step(rider, movable_parent.step_x, movable_parent.step_y)
+	else
+		if(movable_parent.step_x || movable_parent.step_y)
+			dmrun_set_cell_step(movable_parent, 0, 0)
+		step(movable_parent, direction)
+#else
 	step(movable_parent, direction)
+#endif
 	var/move_delay = vehicle_move_delay
 	if(NSCOMPONENT(direction) && EWCOMPONENT(direction))
 		move_delay = FLOOR(move_delay * sqrt(2), world.tick_lag)
+#ifdef DMRUN
+	move_delay = max(world.tick_lag, move_delay * dmrun_drive_fraction)
+#endif
 	COOLDOWN_START(src, vehicle_move_cooldown, move_delay)
 
 	if(QDELETED(src))
@@ -492,7 +517,11 @@
 	. = ..()
 	var/obj/vehicle/ridden/wheelchair/motorized/our_chair = parent
 	if(istype(our_chair) && our_chair.power_cell)
+#ifdef DMRUN
+		our_chair.power_cell.use(our_chair.energy_usage / max(our_chair.power_efficiency, 1) * 0.05 * dmrun_drive_fraction)
+#else
 		our_chair.power_cell.use(our_chair.energy_usage / max(our_chair.power_efficiency, 1) * 0.05)
+#endif
 
 /datum/component/riding/vehicle/golfcart
 	ride_check_flags = RIDER_NEEDS_ARMS | UNBUCKLE_DISABLED_RIDER

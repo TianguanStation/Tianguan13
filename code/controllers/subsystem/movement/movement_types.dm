@@ -19,6 +19,12 @@
 	var/lifetime = INFINITY
 	///Delay between each move in deci-seconds
 	var/delay = 1
+#ifdef DMRUN
+	/// Actual scheduling interval for the next directional pixel step.
+	var/tmp/dmrun_interval = 0
+	/// A successful sub-tile step has no grid-move signal.
+	var/tmp/dmrun_partial = FALSE
+#endif
 	///The next time we should process
 	///Used primarially as a hint to be reasoned about by our [controller], and as the id of our bucket
 	var/timer = 0
@@ -112,6 +118,12 @@
 		return
 
 	var/old_delay = delay //The signal can sometimes change delay
+#ifdef DMRUN
+	if(dmrun_interval)
+		old_delay = dmrun_interval
+	dmrun_interval = 0
+	dmrun_partial = FALSE
+#endif
 
 	if(SEND_SIGNAL(src, COMSIG_MOVELOOP_PREPROCESS_CHECK) & MOVELOOP_SKIP_STEP) //Chance for the object to react
 		return
@@ -129,14 +141,23 @@
 	owner?.processing_move_loop_flags = flags
 	var/result = move() //Result is an enum value. Enums defined in __DEFINES/movement.dm
 
+#ifdef DMRUN
+	if(moving && !dmrun_partial)
+#else
 	if(moving)
+#endif
 		var/direction = get_dir(old_loc, moving.loc)
 		SEND_SIGNAL(moving, COMSIG_MOVABLE_MOVED_FROM_LOOP, src, old_dir, direction)
 		if(result)
 			EVLOG_PATH(moving, EVLOG_CATEGORY_MOVELOOPS, "Moved using [src]", list(old_loc, moving.loc)) //You might think, this runs a lot; but if not logging, it only does a lookup on the event logger.
 	owner?.processing_move_loop_flags = NONE
 
+#ifdef DMRUN
+	if(!dmrun_partial)
+		SEND_SIGNAL(src, COMSIG_MOVELOOP_POSTPROCESS, result, delay * visual_delay)
+#else
 	SEND_SIGNAL(src, COMSIG_MOVELOOP_POSTPROCESS, result, delay * visual_delay)
+#endif
 
 	if(QDELETED(src) || result != MOVELOOP_SUCCESS) //Can happen
 		return
@@ -210,7 +231,27 @@
 		return TRUE
 	return FALSE
 
+#ifdef DMRUN
+/datum/move_loop/proc/dmrun_directional_move(turf/destination, direction)
+	// Sequences at the tick floor cannot fit multiple positions per tile.
+	// Homing/throwing/forced loops choose their own path and do not call this.
+	if(!destination || !direction || (direction & (UP|DOWN)) || priority > MOVEMENT_DEFAULT_PRIORITY || (flags & MOVEMENT_LOOP_OUTSIDE_CONTROL) || delay < 2 * world.tick_lag || istype(moving, /obj/effect) || istype(moving, /obj/projectile) || !dmrun_cell_movement_enabled() || !moving.dmrun_can_pixel_move())
+		return null
+	var/atom/origin = moving.loc
+	var/stride = clamp(ceil(ICON_SIZE_ALL * world.tick_lag / delay), ICON_SIZE_ALL / 4, ICON_SIZE_ALL / 2)
+	if(!moving.dmrun_step_direction(direction, stride, !(flags & MOVEMENT_LOOP_NO_DIR_UPDATE)))
+		return MOVELOOP_FAILURE
+	dmrun_interval = delay * stride / ICON_SIZE_ALL
+	dmrun_partial = moving?.loc == origin
+	return MOVELOOP_SUCCESS
+#endif
+
 /datum/move_loop/move/move()
+#ifdef DMRUN
+	var/pixel_result = dmrun_directional_move(get_step(moving, direction), direction)
+	if(!isnull(pixel_result))
+		return pixel_result
+#endif
 	var/atom/old_loc = moving.loc
 	moving.Move(get_step(moving, direction), direction, FALSE, !(flags & MOVEMENT_LOOP_NO_DIR_UPDATE))
 	// We cannot rely on the return value of Move(), we care about teleports and it doesn't
@@ -454,7 +495,16 @@
 
 	var/turf/next_step = movement_path[1]
 	var/atom/old_loc = moving.loc
+#ifdef DMRUN
+	var/pixel_result = get_dist(moving, next_step) == 1 ? dmrun_directional_move(next_step, get_dir(moving, next_step)) : null
+	if(!isnull(pixel_result))
+		if(dmrun_partial)
+			return pixel_result
+	else
+		moving.Move(next_step, get_dir(moving, next_step), FALSE, !(flags & MOVEMENT_LOOP_NO_DIR_UPDATE))
+#else
 	moving.Move(next_step, get_dir(moving, next_step), FALSE, !(flags & MOVEMENT_LOOP_NO_DIR_UPDATE))
+#endif
 	// Movement callbacks can stop this loop or delete its mover or target.
 	if(QDELETED(src))
 		return MOVELOOP_FAILURE
@@ -616,6 +666,11 @@
 		return
 	var/atom/old_loc = moving.loc
 	var/turf/next = get_step_to(moving, target)
+#ifdef DMRUN
+	var/pixel_result = dmrun_directional_move(next, get_dir(moving, next))
+	if(!isnull(pixel_result))
+		return pixel_result
+#endif
 	moving.Move(next, get_dir(moving, next), FALSE, !(flags & MOVEMENT_LOOP_NO_DIR_UPDATE))
 	return old_loc != moving?.loc ? MOVELOOP_SUCCESS : MOVELOOP_FAILURE
 
@@ -650,6 +705,11 @@
 		return
 	var/atom/old_loc = moving.loc
 	var/turf/next = get_step_away(moving, target)
+#ifdef DMRUN
+	var/pixel_result = dmrun_directional_move(next, get_dir(moving, next))
+	if(!isnull(pixel_result))
+		return pixel_result
+#endif
 	moving.Move(next, get_dir(moving, next), FALSE, !(flags & MOVEMENT_LOOP_NO_DIR_UPDATE))
 	return old_loc != moving?.loc ? MOVELOOP_SUCCESS : MOVELOOP_FAILURE
 
@@ -838,6 +898,11 @@
 
 /datum/move_loop/has_target/move_towards_budget/move()
 	var/turf/target_turf = get_step_towards(moving, target)
+#ifdef DMRUN
+	var/pixel_result = dmrun_directional_move(target_turf, get_dir(moving, target_turf))
+	if(!isnull(pixel_result))
+		return pixel_result
+#endif
 	var/atom/old_loc = moving.loc
 	moving.Move(target_turf, get_dir(moving, target_turf), FALSE, !(flags & MOVEMENT_LOOP_NO_DIR_UPDATE))
 	return old_loc != moving?.loc ? MOVELOOP_SUCCESS : MOVELOOP_FAILURE

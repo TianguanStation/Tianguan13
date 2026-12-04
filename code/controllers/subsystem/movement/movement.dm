@@ -57,7 +57,11 @@ SUBSYSTEM_DEF(movement)
 		loop.process() //This shouldn't get nulls, if it does, runtime
 		if(!QDELETED(loop) && loop.status & MOVELOOP_STATUS_QUEUED) //Re-Insert the loop
 			loop.status &= ~MOVELOOP_STATUS_QUEUED
+#ifdef DMRUN
+			loop.timer = world.time + (loop.dmrun_interval ? loop.dmrun_interval : loop.delay)
+#else
 			loop.timer = world.time + loop.delay
+#endif
 			queue_loop(loop)
 		if (MC_TICK_CHECK)
 			break

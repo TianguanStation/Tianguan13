@@ -56,19 +56,20 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 	if(!mob?.loc)
 		return FALSE
 #ifdef DMRUN
-	var/mob/living/carbon/human/pixel_mover
-	if(ishuman(mob))
-		var/mob/living/carbon/human/human = mob
-		if(CONFIG_GET(flag/dmrun_pixel_movement) && dmrun_pixel_movement_enabled() && human.dmrun_can_pixel_move())
-			pixel_mover = human
-		else if(human.step_x || human.step_y)
-			dmrun_set_player_step(human, 0, 0)
+	var/pixel_motion = dmrun_cell_movement_enabled()
+	if((!pixel_motion || !mob.dmrun_can_pixel_move()) && (mob.step_x || mob.step_y))
+		dmrun_set_cell_step(mob, 0, 0)
 #endif
 	if(HAS_TRAIT(mob, TRAIT_NO_TRANSFORM))
 		return FALSE //This is sorta the goto stop mobs from moving trait
 	if(!isliving(mob))
 		if(SEND_SIGNAL(mob, COMSIG_MOB_CLIENT_PRE_NON_LIVING_MOVE, new_loc, direct) & COMSIG_MOB_CLIENT_BLOCK_PRE_NON_LIVING_MOVE)
 			return FALSE
+#ifdef DMRUN
+		if(pixel_motion && isobserver(mob) && mob.dmrun_can_pixel_move())
+			mob.set_glide_size(12)
+			return !!mob.dmrun_step_direction(direct, 12)
+#endif
 		return mob.Move(new_loc, direct)
 	if(mob.stat == DEAD)
 		mob.ghostize()
@@ -131,16 +132,15 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 #ifdef DMRUN
 	var/cardinal_delay = add_delay
 	var/stride = ICON_SIZE_ALL
-	if(pixel_mover && pixel_mover == mob && glide_delay > world.tick_lag)
-		// Increase stride when needed so the tick floor cannot slow fast movers.
-		stride = clamp(ceil(ICON_SIZE_ALL * world.tick_lag / glide_delay), ICON_SIZE_ALL / 4, ICON_SIZE_ALL)
+	if(pixel_motion && L == mob && L.dmrun_can_pixel_move())
+		// Preserve the speed budget where the tick allows it; even the fastest
+		// walkers still have an intermediate position between tile centers.
+		stride = clamp(ceil(ICON_SIZE_ALL * world.tick_lag / max(glide_delay, world.tick_lag)), ICON_SIZE_ALL / 4, ICON_SIZE_ALL / 2 - 1)
 	var/pixel_step_direction = NONE
 	if(stride < ICON_SIZE_ALL)
-		pixel_step_direction = pixel_mover.dmrun_player_step(direct, stride)
+		pixel_step_direction = L.dmrun_step_direction(direct, stride)
 		. = !!pixel_step_direction
 	else
-		if(pixel_mover && pixel_mover == mob && (pixel_mover.step_x || pixel_mover.step_y))
-			dmrun_set_player_step(pixel_mover, 0, 0)
 		. = ..()
 #else
 	. = ..()
