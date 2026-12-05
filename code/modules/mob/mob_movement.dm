@@ -8,6 +8,16 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 	if(!iscyborg(mob) && !IS_UNCONSCIOUS_OR_CRIT(mob))
 		mob.dropItemToGround(mob.get_active_held_item())
 	return
+#ifdef DMRUN
+/client
+	/// Last accepted slow step. A release, failed move or external repositioning ends the sequence.
+	var/tmp/mob/dmrun_slow_step_mob
+	var/tmp/atom/dmrun_slow_step_loc
+	var/tmp/dmrun_slow_step_dir = NONE
+	var/tmp/dmrun_slow_step_x
+	var/tmp/dmrun_slow_step_y
+#endif
+
 /**
  * Move a client in a direction
  *
@@ -63,6 +73,8 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 		return FALSE
 #ifdef DMRUN
 	var/pixel_motion = dmrun_cell_movement_enabled()
+	var/continues_slow_step = dmrun_slow_step_mob == mob && dmrun_slow_step_dir == direct && dmrun_slow_step_loc == mob.loc && dmrun_slow_step_x == mob.step_x && dmrun_slow_step_y == mob.step_y
+	dmrun_slow_step_mob = null
 	if((!pixel_motion || !mob.dmrun_can_pixel_move()) && (mob.step_x || mob.step_y))
 		dmrun_set_cell_step(mob, 0, 0)
 #endif
@@ -146,14 +158,28 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 #ifdef DMRUN
 	var/cardinal_delay = add_delay
 	var/stride = ICON_SIZE_ALL
+	var/slow_step = FALSE
 	if(pixel_motion && L == mob && L.dmrun_can_pixel_move())
 		// Preserve the speed budget where the tick allows it; even the fastest
 		// walkers still have an intermediate position between tile centers.
-		stride = clamp(ceil(ICON_SIZE_ALL * world.tick_lag / max(glide_delay, world.tick_lag)), ICON_SIZE_ALL / 4, ICON_SIZE_ALL / 2 - 1)
+		var/tile_delay = max(glide_delay, world.tick_lag)
+		stride = min(ceil(ICON_SIZE_ALL * world.tick_lag / tile_delay), ICON_SIZE_ALL / 2 - 1)
+		slow_step = stride < ICON_SIZE_ALL / 4
+		if(slow_step && continues_slow_step)
+			// Carry only the fractional lateness of a recent, uninterrupted step.
+			// This also preserves travel speed when input is sampled every other tick.
+			var/step_time = world.tick_lag + world.time - move_delay
+			stride = ceil(ICON_SIZE_ALL * step_time / tile_delay)
 	var/pixel_step_direction = NONE
 	if(stride < ICON_SIZE_ALL)
 		pixel_step_direction = L.dmrun_step_direction(direct, stride)
 		. = !!pixel_step_direction
+		if(slow_step && pixel_step_direction == direct)
+			dmrun_slow_step_mob = L
+			dmrun_slow_step_loc = L.loc
+			dmrun_slow_step_dir = direct
+			dmrun_slow_step_x = L.step_x
+			dmrun_slow_step_y = L.step_y
 	else
 		. = ..()
 #else
