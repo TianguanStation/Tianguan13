@@ -302,6 +302,7 @@ ADMIN_VERB_ONLY_CONTEXT_MENU(debug_variables, R_NONE, "查看变量", /datum)
 						<div align='center'>
 							<a id='refresh_link' href='byond://?_src_=vars;
 datumrefresh=[refid];[HrefToken()]'>Refresh</a>
+							[!islist ? "<!-- TIANGUAN EDIT ADD - 顶部可见入口：跳到变量面板(tgui) -->&nbsp;|&nbsp;<a href='byond://?_src_=vars;[HrefToken()];[VV_HK_TIANGUAN_VV]=TRUE;[VV_HK_TARGET]=[refid]'>查看变量(tgui)</a>" : ""]
 							<div class="dropdown-content">
 								<input type="text" placeholder="Select Action" id="vvDropdownInput" onkeyup="filterDropdown()" onselect="filterDropdown()" onfocus="filterDropdown()" onblur="delayHide()">
 								<div id="vvDropdownDiv" class="dropdown-options">
