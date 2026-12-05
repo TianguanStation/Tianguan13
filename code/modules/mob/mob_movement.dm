@@ -67,8 +67,11 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 			return FALSE
 #ifdef DMRUN
 		if(pixel_motion && isobserver(mob) && mob.dmrun_can_pixel_move())
-			mob.set_glide_size(12)
-			return !!mob.dmrun_step_direction(direct, 12)
+			// Start at a half-cell so a tap can stop between tiles. Once moving,
+			// retain the original observer speed of one cell per world tick.
+			var/stride = old_move_delay == world.time ? ICON_SIZE_ALL : ICON_SIZE_ALL / 2
+			mob.set_glide_size(ICON_SIZE_ALL)
+			return !!mob.dmrun_step_direction(direct, stride)
 #endif
 		return mob.Move(new_loc, direct)
 	if(mob.stat == DEAD)
