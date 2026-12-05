@@ -61,6 +61,10 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 /client/var/tmp/dmrun_observer_release_at
 #endif
 
+#ifdef DMRUN_CAP_MOVEMENT_TRACE
+/client/var/tmp/dmrun_trace_movement = FALSE
+#endif
+
 #ifdef DMRUN
 /client/var/tmp/mob/dead/observer/dmrun_previous_observer_step
 
@@ -82,6 +86,10 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 		return FALSE
 	if(!mob?.loc)
 		return FALSE
+#ifdef DMRUN_CAP_MOVEMENT_TRACE
+	// Snapshot the actual controlled body before offsets or Move can change it.
+	var/move_trace = dmrun_trace_movement ? dmrun_begin_move_trace(src, mob) : null
+#endif
 #ifdef DMRUN
 	var/pixel_motion = dmrun_cell_movement_enabled()
 	var/continues_slow_step = dmrun_slow_step_mob == mob && dmrun_slow_step_dir == direct && dmrun_slow_step_loc == mob.loc && dmrun_slow_step_x == mob.step_x && dmrun_slow_step_y == mob.step_y
@@ -90,9 +98,17 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 		dmrun_set_cell_step(mob, 0, 0)
 #endif
 	if(HAS_TRAIT(mob, TRAIT_NO_TRANSFORM))
+#ifdef DMRUN_CAP_MOVEMENT_TRACE
+		if(move_trace)
+			dmrun_finish_move_trace(src, move_trace, FALSE, FALSE)
+#endif
 		return FALSE //This is sorta the goto stop mobs from moving trait
 	if(!isliving(mob))
 		if(SEND_SIGNAL(mob, COMSIG_MOB_CLIENT_PRE_NON_LIVING_MOVE, new_loc, direct) & COMSIG_MOB_CLIENT_BLOCK_PRE_NON_LIVING_MOVE)
+#ifdef DMRUN_CAP_MOVEMENT_TRACE
+			if(move_trace)
+				dmrun_finish_move_trace(src, move_trace, FALSE, FALSE)
+#endif
 			return FALSE
 #ifdef DMRUN
 		if(pixel_motion && isobserver(mob) && mob.dmrun_can_pixel_move())
@@ -106,6 +122,10 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 			var/publish_early = early_observer == observer && eye == observer && observer.focus == observer && !movement_locked && !observer.orbiting && !observer.following && !observer.observetarget
 #endif
 			. = !!observer.dmrun_step_direction(direct, stride)
+#ifdef DMRUN_CAP_MOVEMENT_TRACE
+			if(move_trace)
+				dmrun_finish_move_trace(src, move_trace, TRUE, !!.)
+#endif
 			if(.)
 				dmrun_previous_observer_step = observer
 #ifdef DMRUN_CAP_EARLY_OBSERVER_VIEW
@@ -119,11 +139,22 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 #endif
 			return
 #endif
+#ifdef DMRUN_CAP_MOVEMENT_TRACE
+		. = mob.Move(new_loc, direct)
+		if(move_trace)
+			dmrun_finish_move_trace(src, move_trace, FALSE, !!.)
+		return
+#else
 		return mob.Move(new_loc, direct)
+#endif
 	if(mob.stat == DEAD)
 		mob.ghostize()
 		return FALSE
 	if(SEND_SIGNAL(mob, COMSIG_MOB_CLIENT_PRE_LIVING_MOVE, new_loc, direct) & COMSIG_MOB_CLIENT_BLOCK_PRE_LIVING_MOVE)
+#ifdef DMRUN_CAP_MOVEMENT_TRACE
+		if(move_trace)
+			dmrun_finish_move_trace(src, move_trace, FALSE, FALSE)
+#endif
 		return FALSE
 
 	var/mob/living/L = mob //Already checked for isliving earlier
@@ -155,6 +186,10 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 		return FALSE
 
 	if(SEND_SIGNAL(mob, COMSIG_MOB_CLIENT_PRE_MOVE, args) & COMSIG_MOB_CLIENT_BLOCK_PRE_MOVE)
+#ifdef DMRUN_CAP_MOVEMENT_TRACE
+		if(move_trace)
+			dmrun_finish_move_trace(src, move_trace, FALSE, FALSE)
+#endif
 		return FALSE
 
 	//We are now going to move
@@ -197,6 +232,10 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 	if(stride < ICON_SIZE_ALL)
 		pixel_step_direction = L.dmrun_step_direction(direct, stride)
 		. = !!pixel_step_direction
+#ifdef DMRUN_CAP_MOVEMENT_TRACE
+		if(move_trace)
+			dmrun_finish_move_trace(src, move_trace, TRUE, !!.)
+#endif
 		if(slow_step && pixel_step_direction == direct)
 			dmrun_slow_step_mob = L
 			dmrun_slow_step_loc = L.loc
@@ -205,6 +244,10 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 			dmrun_slow_step_y = L.step_y
 	else
 		. = ..()
+#ifdef DMRUN_CAP_MOVEMENT_TRACE
+		if(move_trace)
+			dmrun_finish_move_trace(src, move_trace, FALSE, !!.)
+#endif
 #else
 	. = ..()
 #endif
