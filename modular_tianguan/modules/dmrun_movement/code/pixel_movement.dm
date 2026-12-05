@@ -11,9 +11,26 @@
 	var/tmp/dmrun_previous_step_x
 	var/tmp/dmrun_previous_step_y
 	var/tmp/dmrun_partial_step_dir = NONE
+	/// Present only during the synchronous Enter probe.
+	var/tmp/atom/movable/dmrun_edge_blocker
+	/// Slow strides may take several inputs to reach an occupied cell.
+	var/tmp/datum/dmrun_edge_approach/dmrun_approach_x
+	var/tmp/datum/dmrun_edge_approach/dmrun_approach_y
 	/// Distance traveled since the last tile-equivalent step effects.
 	var/tmp/dmrun_step_travel = ICON_SIZE_ALL
 	var/tmp/dmrun_suppress_step_effects = FALSE
+
+/// Movement budget at an occupied edge. Keep no strong reference to the blocker.
+/datum/dmrun_edge_approach
+	var/turf/origin
+	var/target_ref
+	var/direction
+	var/at_offset
+	var/credit
+	var/last_attempt
+
+/datum/dmrun_edge_approach/proc/continues(turf/current, input, offset)
+	return origin == current && direction == input && at_offset == offset && world.time <= last_attempt + 2 * world.tick_lag
 
 /mob/living/carbon/human/on_lying_down(new_lying_angle)
 	if(step_x || step_y)
@@ -33,6 +50,12 @@
 
 /mob/living/dmrun_can_pixel_move()
 	return ..() && stat != DEAD && !remote_control && !incorporeal_move && !buckled && !has_buckled_mobs()
+
+/// The riding component copies its offset to the buckled rider. A refused
+/// drive attempt must leave both poses intact. Unbuckling clears this offset.
+/mob/proc/dmrun_has_riding_step()
+	var/obj/vehicle/ridden/ride = buckled
+	return istype(ride) && isturf(loc) && loc == ride.loc && (src in ride.buckled_mobs) && step_x == ride.step_x && step_y == ride.step_y
 
 /atom/movable/proc/dmrun_face_step(direction)
 	if(set_dir_on_move && dir != direction && !face_mouse)
@@ -55,7 +78,57 @@
 /// Check the neighboring turf when the leading edge of the player's footprint reaches it.
 /atom/movable/proc/dmrun_step_edge_clear(turf/origin, direction)
 	var/turf/neighbor = get_step(origin, direction)
-	return neighbor && origin.Exit(src, direction) && loc == origin && neighbor.Enter(src) && loc == origin
+	if(!neighbor || !origin.Exit(src, direction) || loc != origin)
+		return FALSE
+	dmrun_edge_blocker = null
+	var/can_enter = neighbor.Enter(src, origin, TRUE)
+	var/atom/movable/blocker = dmrun_edge_blocker
+	dmrun_edge_blocker = null
+	if(loc != origin)
+		return FALSE
+	return can_enter ? TRUE : blocker
+
+/// The visible footprint stops at the quarter-tile edge on dense contact.
+/// Slower actors may need several inputs before their center would cross.
+/// Only the same blocker, direction and consecutive attempts earn that travel.
+/atom/movable/proc/dmrun_contact_offset(turf/origin, direction, axis_direction, old_offset, offset, half)
+	var/edge = half / 2
+	var/positive = axis_direction == EAST || axis_direction == NORTH
+	var/boundary = positive ? edge : -edge
+	var/horizontal = axis_direction == EAST || axis_direction == WEST
+	var/datum/dmrun_edge_approach/previous = horizontal ? dmrun_approach_x : dmrun_approach_y
+	if(horizontal)
+		dmrun_approach_x = null
+	else
+		dmrun_approach_y = null
+	var/contact = dmrun_step_edge_clear(origin, axis_direction)
+	if(contact == TRUE)
+		return offset
+	var/limited = positive ? max(old_offset, boundary) : min(old_offset, boundary)
+	if(!ismovable(contact))
+		return limited
+	var/delta = offset - old_offset
+	// When a single regular step from the edge can cross, the next normal
+	// Move already handles the contact, without keeping any extra state.
+	if(positive ? limited + delta >= half : limited + delta < -half)
+		return limited
+	var/target_ref = REF(contact)
+	if(previous?.target_ref == target_ref && previous.continues(origin, direction, old_offset))
+		offset += previous.credit
+	if(positive ? offset >= half : offset < -half)
+		return offset
+	var/datum/dmrun_edge_approach/pending = previous ? previous : new
+	pending.origin = origin
+	pending.target_ref = target_ref
+	pending.direction = direction
+	pending.at_offset = limited
+	pending.credit = offset - limited
+	pending.last_attempt = world.time
+	if(horizontal)
+		dmrun_approach_x = pending
+	else
+		dmrun_approach_y = pending
+	return limited
 
 /atom/movable/proc/dmrun_apply_cell_step(offset_x, offset_y, update_direction = TRUE)
 	var/delta_x = offset_x - step_x
@@ -87,6 +160,8 @@
 		return
 	delta_x = (x - origin.x) * ICON_SIZE_X + step_x - old_x
 	delta_y = (y - origin.y) * ICON_SIZE_Y + step_y - old_y
+	if(!delta_x && !delta_y)
+		return
 	dragged.moving_from_pull = src
 	dragged.set_glide_size(glide_size)
 	if(dragged.loc == dragged_origin)
@@ -106,6 +181,10 @@
 	var/old_step_y = step_y
 	var/stride = max(abs(delta_x), abs(delta_y))
 	var/direction = (delta_x > 0 ? EAST : delta_x < 0 ? WEST : NONE) | (delta_y > 0 ? NORTH : delta_y < 0 ? SOUTH : NONE)
+	if(dmrun_approach_x && !dmrun_approach_x.continues(origin, direction, old_step_x))
+		dmrun_approach_x = null
+	if(dmrun_approach_y && !dmrun_approach_y.continues(origin, direction, old_step_y))
+		dmrun_approach_y = null
 	var/offset_x = old_step_x + delta_x
 	var/offset_y = old_step_y + delta_y
 	var/half_width = ICON_SIZE_X / 2
@@ -116,19 +195,27 @@
 	// A center-cell step keeps the original Move checks for the actual crossing.
 	// Check a leading edge separately when it reaches a neighboring turf first.
 	if((offset_x > edge_x && offset_x < half_width && offset_x > step_x) || (offset_x < -edge_x && offset_x >= -half_width && offset_x < step_x))
-		if(!dmrun_step_edge_clear(origin, offset_x > 0 ? EAST : WEST))
-			offset_x = offset_x > 0 ? max(old_step_x, edge_x) : min(old_step_x, -edge_x)
+		offset_x = dmrun_contact_offset(origin, direction, offset_x > 0 ? EAST : WEST, old_step_x, offset_x, half_width)
 	if(loc != origin || QDELETED(src))
 		return FALSE
 	if((offset_y > edge_y && offset_y < half_height && offset_y > step_y) || (offset_y < -edge_y && offset_y >= -half_height && offset_y < step_y))
-		if(!dmrun_step_edge_clear(origin, offset_y > 0 ? NORTH : SOUTH))
-			offset_y = offset_y > 0 ? max(old_step_y, edge_y) : min(old_step_y, -edge_y)
+		offset_y = dmrun_contact_offset(origin, direction, offset_y > 0 ? NORTH : SOUTH, old_step_y, offset_y, half_height)
 	if(loc != origin || QDELETED(src))
 		return FALSE
 
 	var/crossing_dir = (offset_x >= half_width ? EAST : offset_x < -half_width ? WEST : NONE) | (offset_y >= half_height ? NORTH : offset_y < -half_height ? SOUTH : NONE)
 	if(!crossing_dir)
-		return dmrun_apply_cell_step(offset_x, offset_y, update_direction)
+		var/moved_axis = dmrun_apply_cell_step(offset_x, offset_y, update_direction)
+		if(moved_axis)
+			return moved_axis
+		// Spending a slow stride against a movable contact uses the same
+		// input cooldown. It emits no tile step, drag or movement signal.
+		if((dmrun_approach_x && dmrun_approach_x.last_attempt == world.time) || (dmrun_approach_y && dmrun_approach_y.last_attempt == world.time))
+			return direction
+		return NONE
+
+	dmrun_approach_x = null
+	dmrun_approach_y = null
 
 	var/turf/destination = get_step(origin, crossing_dir)
 	if(!destination)
@@ -142,13 +229,16 @@
 	dmrun_step_y = offset_y - (destination.y - origin.y) * ICON_SIZE_Y
 	dmrun_suppress_step_effects = dmrun_step_travel + stride < ICON_SIZE_ALL
 	var/moved = dmrun_cross_cell(destination, crossing_dir, update_direction)
+	// A friendly bump can finish our requested crossing with a nested Move,
+	// even when turf/Enter refuses the outer Move after handling the bump.
+	var/committed = !dmrun_step_destination && loc == destination && step_x == dmrun_step_x && step_y == dmrun_step_y
 	var/completed_dir = dmrun_partial_step_dir && loc == get_step(origin, dmrun_partial_step_dir) ? dmrun_partial_step_dir : NONE
 	if(loc == destination || completed_dir)
 		dmrun_step_travel = min(ICON_SIZE_ALL, dmrun_step_travel + stride - (dmrun_suppress_step_effects ? 0 : ICON_SIZE_ALL))
 	dmrun_suppress_step_effects = FALSE
 	dmrun_step_destination = null
 	dmrun_step_origin = null
-	if(moved && loc == destination)
+	if((moved || committed) && loc == destination)
 		if(update_direction)
 			dmrun_face_step(direction)
 		return direction

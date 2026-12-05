@@ -94,7 +94,7 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 	var/pixel_motion = dmrun_cell_movement_enabled()
 	var/continues_slow_step = dmrun_slow_step_mob == mob && dmrun_slow_step_dir == direct && dmrun_slow_step_loc == mob.loc && dmrun_slow_step_x == mob.step_x && dmrun_slow_step_y == mob.step_y
 	dmrun_slow_step_mob = null
-	if((!pixel_motion || !mob.dmrun_can_pixel_move()) && (mob.step_x || mob.step_y))
+	if((mob.step_x || mob.step_y) && (!pixel_motion || (!mob.dmrun_can_pixel_move() && !mob.dmrun_has_riding_step())))
 		dmrun_set_cell_step(mob, 0, 0)
 #endif
 	if(HAS_TRAIT(mob, TRAIT_NO_TRANSFORM))
