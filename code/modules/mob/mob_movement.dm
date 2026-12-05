@@ -54,12 +54,23 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
  * (if you ask me, this should be at the top of the move so you don't dance around)
  *
  */
+#ifdef DMRUN_CAP_EARLY_OBSERVER_VIEW
+/client/var/tmp/mob/dead/observer/dmrun_observer_step_pending
+/client/var/tmp/dmrun_observer_step_at
+/client/var/tmp/dmrun_observer_step_dir
+/client/var/tmp/dmrun_observer_release_at
+#endif
+
 #ifdef DMRUN
 /client/var/tmp/mob/dead/observer/dmrun_previous_observer_step
 
 /client/Move(new_loc, direct, dmrun_continued_hold = null)
 #else
 /client/Move(new_loc, direct)
+#endif
+#ifdef DMRUN_CAP_EARLY_OBSERVER_VIEW
+	var/mob/dead/observer/early_observer = dmrun_observer_step_at == world.time && (direct & dmrun_observer_step_dir) ? dmrun_observer_step_pending : null
+	dmrun_observer_step_pending = null
 #endif
 	if(world.time < move_delay) //do not move anything ahead of this check please
 		return FALSE
@@ -91,9 +102,21 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 			var/continued = isnull(dmrun_continued_hold) ? old_move_delay == world.time : dmrun_continued_hold && dmrun_previous_observer_step == observer
 			var/stride = continued ? ICON_SIZE_ALL : ICON_SIZE_ALL / 2
 			observer.set_glide_size(ICON_SIZE_ALL)
+#ifdef DMRUN_CAP_EARLY_OBSERVER_VIEW
+			var/publish_early = early_observer == observer && eye == observer && observer.focus == observer && !movement_locked && !observer.orbiting && !observer.following && !observer.observetarget
+#endif
 			. = !!observer.dmrun_step_direction(direct, stride)
 			if(.)
 				dmrun_previous_observer_step = observer
+#ifdef DMRUN_CAP_EARLY_OBSERVER_VIEW
+				if(publish_early && mob == observer && eye == observer && observer.focus == observer && !observer.orbiting && !observer.following && !observer.observetarget)
+#ifdef DMRUN_OBSERVER_EARLY_VIEW_TEST
+					if(dmrun_publish_observer_step(src, observer, direct))
+						world.log << "OBSERVER_FIXTURE_EARLY [world.time]"
+#else
+					dmrun_publish_observer_step(src, observer, direct)
+#endif
+#endif
 			return
 #endif
 		return mob.Move(new_loc, direct)

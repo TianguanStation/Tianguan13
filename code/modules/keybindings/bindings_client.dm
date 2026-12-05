@@ -44,6 +44,16 @@ GAME_VERB_NATIVE_INSTANT(/client, keyDown, "keyDown", null, _key as text, mousep
 	if(length(keys_held) >= HELD_KEY_BUFFER_LENGTH && !keys_held[_key])
 		keyUp(keys_held[1], mousepos_x, mousepos_y, sizex, sizey) //We are going over the number of possible held keys, so let's remove the first one.
 
+#ifdef DMRUN_CAP_EARLY_OBSERVER_VIEW
+	// Leave immediate reversals on the ordinary tick view.
+	var/start_observer_motion = !intended_direction && !next_move_dir_add && !keys_held[_key] \
+		&& world.time >= move_delay + world.tick_lag \
+		&& (isnull(dmrun_observer_release_at) || world.time >= dmrun_observer_release_at + 2 * world.tick_lag)
+#ifdef DMRUN_OBSERVER_EARLY_VIEW_TEST
+	start_observer_motion = start_observer_motion && !trace_observer_early_disabled
+#endif
+#endif
+
 	//the time a key was pressed isn't actually used anywhere (as of 2019-9-10) but this allows easier access usage/checking
 	keys_held[_key] = world.time
 	var/movement = movement_keys[_key]
@@ -83,6 +93,17 @@ GAME_VERB_NATIVE_INSTANT(/client, keyDown, "keyDown", null, _key as text, mousep
 	mob.focus?.key_down(_key, src, full_key)
 	mob.update_mouse_pointer()
 
+#ifdef DMRUN_CAP_EARLY_OBSERVER_VIEW
+	// The normal input subsystem still applies the first step. Publishing its
+	// result earlier does not change which tick or order runs the movement.
+	if(start_observer_motion && movement && full_key == _key && !movement_locked && isobserver(mob) && mob.focus == mob && eye == mob)
+		var/mob/dead/observer/observer = mob
+		if(!observer.orbiting && !observer.following && !observer.observetarget)
+			dmrun_observer_step_pending = observer
+			dmrun_observer_step_at = world.time
+			dmrun_observer_step_dir = dir == NORTH ? movement : turn(movement, -dir2angle(dir))
+#endif
+
 GAME_VERB_NATIVE_INSTANT(/client, keyUp, "keyUp", null, _key as text, mousepos_x as num, mousepos_y as num, sizex as num, sizey as num)
 
 	var/key_combo = key_combos_held[_key]
@@ -96,6 +117,13 @@ GAME_VERB_NATIVE_INSTANT(/client, keyUp, "keyUp", null, _key as text, mousepos_x
 	keys_held -= _key
 
 	var/movement = movement_keys[_key]
+#ifdef DMRUN_CAP_EARLY_OBSERVER_VIEW
+	if(movement)
+		dmrun_observer_release_at = world.time
+		var/released_dir = dir == NORTH ? movement : turn(movement, -dir2angle(dir))
+		if(dmrun_observer_step_dir & released_dir)
+			dmrun_observer_step_pending = null
+#endif
 	if(movement)
 		calculate_move_dir()
 		if(!movement_locked && !(next_move_dir_add & movement))
