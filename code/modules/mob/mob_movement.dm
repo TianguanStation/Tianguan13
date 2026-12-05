@@ -44,7 +44,13 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
  * (if you ask me, this should be at the top of the move so you don't dance around)
  *
  */
+#ifdef DMRUN
+/client/var/tmp/mob/dead/observer/dmrun_previous_observer_step
+
+/client/Move(new_loc, direct, dmrun_continued_hold = null)
+#else
 /client/Move(new_loc, direct)
+#endif
 	if(world.time < move_delay) //do not move anything ahead of this check please
 		return FALSE
 	next_move_dir_add = NONE
@@ -67,11 +73,16 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 			return FALSE
 #ifdef DMRUN
 		if(pixel_motion && isobserver(mob) && mob.dmrun_can_pixel_move())
-			// Start at a half-cell so a tap can stop between tiles. Once moving,
-			// retain the original observer speed of one cell per world tick.
-			var/stride = old_move_delay == world.time ? ICON_SIZE_ALL : ICON_SIZE_ALL / 2
-			mob.set_glide_size(ICON_SIZE_ALL)
-			return !!mob.dmrun_step_direction(direct, stride)
+			var/mob/dead/observer/observer = mob
+			// Continuing keyboard input keeps a full stride across skipped subsystem ticks.
+			// Direct Move() calls still use their original tick-based behavior.
+			var/continued = isnull(dmrun_continued_hold) ? old_move_delay == world.time : dmrun_continued_hold && dmrun_previous_observer_step == observer
+			var/stride = continued ? ICON_SIZE_ALL : ICON_SIZE_ALL / 2
+			observer.set_glide_size(ICON_SIZE_ALL)
+			. = !!observer.dmrun_step_direction(direct, stride)
+			if(.)
+				dmrun_previous_observer_step = observer
+			return
 #endif
 		return mob.Move(new_loc, direct)
 	if(mob.stat == DEAD)
