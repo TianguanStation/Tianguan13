@@ -128,6 +128,10 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 #endif
 			if(.)
 				dmrun_previous_observer_step = observer
+#ifdef DMRUN_CAP_INPUT_OBSERVER_VIEW
+				if(!isnull(dmrun_continued_hold))
+					dmrun_queue_input_observer_view(src, observer)
+#endif
 #ifdef DMRUN_CAP_EARLY_OBSERVER_VIEW
 				if(publish_early && mob == observer && eye == observer && observer.focus == observer && !observer.orbiting && !observer.following && !observer.observetarget)
 #ifdef DMRUN_OBSERVER_EARLY_VIEW_TEST
