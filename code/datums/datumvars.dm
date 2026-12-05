@@ -47,6 +47,8 @@ GLOBAL_LIST_INIT(vv_var_blacklist, list(
 	VV_DROPDOWN_OPTION(VV_HK_REMOVECOMPONENT, "Remove Component/Element")
 	VV_DROPDOWN_OPTION(VV_HK_MASS_REMOVECOMPONENT, "Mass Remove Component/Element")
 	VV_DROPDOWN_OPTION(VV_HK_MODIFY_TRAITS, "Modify Traits")
+	// TIANGUAN EDIT ADD - 在原版 VV 里跳到变量面板(tgui)
+	VV_DROPDOWN_OPTION(VV_HK_TIANGUAN_VV, "查看变量(tgui)")
 
 /**
  * This proc is only called if everything topic-wise is verified. The only verifications that should happen here is things like permission checks!
@@ -58,6 +60,13 @@ GLOBAL_LIST_INIT(vv_var_blacklist, list(
 		return FALSE //This is VV, not to be called by anything else.
 	if(SEND_SIGNAL(src, COMSIG_VV_TOPIC, usr, href_list) & COMPONENT_VV_HANDLED)
 		return FALSE
+	// TIANGUAN EDIT ADD - 原版 VV 顶部「查看变量(tgui)」入口（datum 侧扩展点）
+	if(href_list[VV_HK_TIANGUAN_VV])
+		var/datum/tianguan_vv_target = locate(href_list[VV_HK_TARGET])
+		if(istype(tianguan_vv_target))
+			var/datum/tianguan_vv_editor/editor = new(tianguan_vv_target, usr.client)
+			editor.ui_interact(usr)
+		return TRUE
 	if(href_list[VV_HK_MODIFY_TRAITS])
 		usr.client.holder.modify_traits(src)
 	if(href_list[VV_HK_DEBUG_APPEARANCE]) // On base datum as it is shared by atoms and mutable_appearance/image VVs
