@@ -19,6 +19,10 @@
 	/// Distance traveled since the last tile-equivalent step effects.
 	var/tmp/dmrun_step_travel = ICON_SIZE_ALL
 	var/tmp/dmrun_suppress_step_effects = FALSE
+	/// Fractional pixel accumulator (Bresenham) for constant-tick step cadence.
+	var/tmp/dmrun_pixel_accum = 0
+	var/tmp/dmrun_pixel_accum_time = 0
+	var/tmp/dmrun_pixel_tether_handled = FALSE
 
 /// Movement budget at an occupied edge. Keep no strong reference to the blocker.
 /datum/dmrun_edge_approach
@@ -31,6 +35,13 @@
 
 /datum/dmrun_edge_approach/proc/continues(turf/current, input, offset)
 	return origin == current && direction == input && at_offset == offset && world.time <= last_attempt + 2 * world.tick_lag
+
+/mob/living/set_buckled(atom/movable/new_buckled)
+	. = ..()
+	if(istype(buckled, /obj/vehicle/ridden))
+		dmrun_set_cell_step(src, buckled.step_x, buckled.step_y)
+	else if(step_x || step_y)
+		dmrun_set_cell_step(src, 0, 0)
 
 /mob/living/carbon/human/on_lying_down(new_lying_angle)
 	if(step_x || step_y)
@@ -53,17 +64,30 @@
 
 /// The riding component copies its offset to the buckled rider. A refused
 /// drive attempt must leave both poses intact. Unbuckling clears this offset.
-/mob/proc/dmrun_has_riding_step()
+/atom/movable/proc/dmrun_has_riding_step()
+	return FALSE
+
+/mob/dmrun_has_riding_step()
 	var/obj/vehicle/ridden/ride = buckled
 	return istype(ride) && isturf(loc) && loc == ride.loc && (src in ride.buckled_mobs) && step_x == ride.step_x && step_y == ride.step_y
 
 /atom/movable/proc/dmrun_face_step(direction)
-	if(set_dir_on_move && dir != direction && !face_mouse)
-		setDir(direction)
+	var/facing = direction
+	if(facing & EAST)
+		facing = EAST
+	else if(facing & WEST)
+		facing = WEST
+	if(set_dir_on_move && dir != facing && !face_mouse)
+		setDir(facing)
 
 /mob/dead/observer/dmrun_face_step(direction)
-	if(updatedir)
-		setDir(direction)
+	var/facing = direction
+	if(facing & EAST)
+		facing = EAST
+	else if(facing & WEST)
+		facing = WEST
+	if(updatedir && dir != facing)
+		setDir(facing)
 
 /atom/movable/proc/dmrun_cross_cell(turf/destination, direction, update_direction)
 	return Move(destination, direction, 0, update_direction)
@@ -116,7 +140,7 @@
 	if(previous?.target_ref == target_ref && previous.continues(origin, direction, old_offset))
 		offset += previous.credit
 	if(positive ? offset >= half : offset < -half)
-		return offset
+		return positive ? min(offset, max(half, old_offset + delta)) : max(offset, min(-half - 1, old_offset + delta))
 	var/datum/dmrun_edge_approach/pending = previous ? previous : new
 	pending.origin = origin
 	pending.target_ref = target_ref
@@ -143,35 +167,48 @@
 
 /atom/movable/proc/dmrun_step_direction(direction, stride, update_direction = TRUE)
 	var/turf/origin = loc
-	var/old_x = step_x
-	var/old_y = step_y
 	var/atom/movable/dragged = pulling
-	var/turf/dragged_origin
-	var/dragged_x
-	var/dragged_y
-	if(!moving_from_pull && dragged?.pulledby == src && dragged.dmrun_can_pixel_move() && dragged.z == z && get_dir(dragged, src) == direction && get_dist(src, dragged) == 1)
-		dragged_origin = dragged.loc
-		dragged_x = dragged.step_x
-		dragged_y = dragged.step_y
+	var/tether_eligible = !moving_from_pull && dragged?.pulledby == src && !dragged.anchored && dragged.move_resist <= move_force && dragged.dmrun_can_pixel_move() && dragged.z == z && dragged.Adjacent(src, src, dragged)
 	var/delta_x = stride * (!!(direction & EAST) - !!(direction & WEST))
 	var/delta_y = stride * (!!(direction & NORTH) - !!(direction & SOUTH))
+	if(tether_eligible)
+		dmrun_pixel_tether_handled = TRUE
 	. = dmrun_step_pixels(delta_x, delta_y, update_direction)
-	if(!. || !dragged_origin || !isturf(loc) || z != origin.z || dragged?.pulledby != src || pulling != dragged || !dragged.dmrun_can_pixel_move())
+	dmrun_pixel_tether_handled = FALSE
+	if(!. || !tether_eligible || !isturf(loc) || z != origin.z || dragged?.pulledby != src || pulling != dragged || !dragged.dmrun_can_pixel_move())
 		return
-	delta_x = (x - origin.x) * ICON_SIZE_X + step_x - old_x
-	delta_y = (y - origin.y) * ICON_SIZE_Y + step_y - old_y
-	if(!delta_x && !delta_y)
+	var/puller_px = (x - 1) * ICON_SIZE_X + step_x
+	var/puller_py = (y - 1) * ICON_SIZE_Y + step_y
+	var/drag_px = (dragged.x - 1) * ICON_SIZE_X + dragged.step_x
+	var/drag_py = (dragged.y - 1) * ICON_SIZE_Y + dragged.step_y
+	var/rx = puller_px - drag_px
+	var/ry = puller_py - drag_py
+	var/dist = sqrt(rx * rx + ry * ry)
+	if(dist <= ICON_SIZE_ALL)
+		return
+	if(dist > ICON_SIZE_ALL * 1.75)
+		// Gap exceeded normal pixel tether range (teleport/portal/edge jump); let grid pull handle it.
+		dragged.move_from_pull(src, origin, glide_size)
+		return
+	// Target position maintains a smooth 1-tile (32px) pixel-space tether along the pull vector.
+	var/target_x = puller_px - rx * (ICON_SIZE_ALL / dist)
+	var/target_y = puller_py - ry * (ICON_SIZE_ALL / dist)
+	var/step_dx = round(target_x - drag_px)
+	var/step_dy = round(target_y - drag_py)
+	if(!step_dx && !step_dy)
 		return
 	dragged.moving_from_pull = src
 	dragged.set_glide_size(glide_size)
-	if(dragged.loc == dragged_origin)
-		dragged.dmrun_step_pixels(delta_x, delta_y, FALSE)
-	else if(dragged.z == dragged_origin.z)
-		// The original grid pull already ran. Commit only its pixel residue.
-		var/residue_x = (dragged_origin.x - dragged.x) * ICON_SIZE_X + dragged_x + delta_x
-		var/residue_y = (dragged_origin.y - dragged.y) * ICON_SIZE_Y + dragged_y + delta_y
-		dmrun_set_cell_step(dragged, residue_x, residue_y)
+	if(!dragged.dmrun_step_pixels(step_dx, step_dy, FALSE) && step_dx && step_dy)
+		// Around 90-degree corners one axis may brush a doorframe; slide along the unobstructed axis.
+		if(abs(step_dy) >= abs(step_dx))
+			if(!dragged.dmrun_step_pixels(0, step_dy, FALSE))
+				dragged.dmrun_step_pixels(step_dx, 0, FALSE)
+		else
+			if(!dragged.dmrun_step_pixels(step_dx, 0, FALSE))
+				dragged.dmrun_step_pixels(0, step_dy, FALSE)
 	dragged.moving_from_pull = null
+	check_pulling()
 
 /atom/movable/proc/dmrun_step_pixels(delta_x, delta_y, update_direction = TRUE)
 	if(!dmrun_can_pixel_move() || (!delta_x && !delta_y))
@@ -254,6 +291,17 @@
 /atom/movable/proc/dmrun_commit_cell_step(atom/newloc)
 	var/turf/destination = dmrun_step_destination
 	if(!destination)
+		// Keep buckled riders synchronized with their ridden vehicle across tile crossings.
+		if(ismob(src))
+			var/mob/mover = src
+			var/obj/vehicle/ridden/ride = mover.buckled
+			if(istype(ride) && isturf(newloc) && newloc == ride.loc)
+				dmrun_set_cell_step(src, ride.step_x, ride.step_y)
+				return
+		// Non-pixel native movement (forceMove, conveyors, lockers, throwing, etc.)
+		// clears leftover sub-tile offsets so tile logic and visuals stay aligned.
+		if((step_x || step_y) && !dmrun_has_riding_step())
+			dmrun_set_cell_step(src, 0, 0)
 		return
 	if(destination == newloc)
 		dmrun_step_destination = null

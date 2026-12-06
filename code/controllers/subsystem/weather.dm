@@ -107,7 +107,7 @@ SUBSYSTEM_DEF(weather)
 		if(isnull(holder))
 			holder = new()
 			holder.plane = new_object.plane
-			holders_by_plane[new_object.plane] = new_object
+			holders_by_plane[new_object.plane] = holder
 
 		holder.vis_contents += new_object
 

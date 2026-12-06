@@ -58,7 +58,9 @@ SUBSYSTEM_DEF(movement)
 		if(!QDELETED(loop) && loop.status & MOVELOOP_STATUS_QUEUED) //Re-Insert the loop
 			loop.status &= ~MOVELOOP_STATUS_QUEUED
 #ifdef DMRUN
-			loop.timer = world.time + (loop.dmrun_interval ? loop.dmrun_interval : loop.delay)
+			var/step_dt = loop.dmrun_interval ? loop.dmrun_interval : loop.delay
+			var/base_time = (loop.timer && world.time - loop.timer < max(world.tick_lag, step_dt)) ? loop.timer : world.time
+			loop.timer = base_time + step_dt
 #else
 			loop.timer = world.time + loop.delay
 #endif

@@ -221,21 +221,35 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 	var/cardinal_delay = add_delay
 	var/stride = ICON_SIZE_ALL
 	var/slow_step = FALSE
+	var/next_accum = 0
 	if(pixel_motion && L == mob && L.dmrun_can_pixel_move())
-		// Preserve the speed budget where the tick allows it; even the fastest
-		// walkers still have an intermediate position between tile centers.
+		// Fractional Bresenham pixel accumulator keeps server steps landing on every
+		// world.tick_lag tick at the exact target average tile velocity.
 		var/tile_delay = max(glide_delay, world.tick_lag)
-		stride = min(ceil(ICON_SIZE_ALL * world.tick_lag / tile_delay), ICON_SIZE_ALL / 2 - 1)
+		if(world.time - L.dmrun_pixel_accum_time > 3 * world.tick_lag)
+			L.dmrun_pixel_accum = 0
+		L.dmrun_pixel_accum = clamp(L.dmrun_pixel_accum, 0, 1)
+		var/exact_stride = ICON_SIZE_ALL * world.tick_lag / tile_delay
+		next_accum = L.dmrun_pixel_accum + exact_stride
+		L.dmrun_pixel_accum_time = world.time
+		if(exact_stride >= ICON_SIZE_ALL / 2 - 1)
+			stride = ICON_SIZE_ALL / 2 - 1
+		else if(next_accum >= 1)
+			stride = clamp(floor(next_accum), 1, ICON_SIZE_ALL / 2 - 1)
+		else
+			stride = 1
 		slow_step = stride < ICON_SIZE_ALL / 4
 		if(slow_step && continues_slow_step)
-			// Carry only the fractional lateness of a recent, uninterrupted step.
-			// This also preserves travel speed when input is sampled every other tick.
 			var/step_time = world.tick_lag + world.time - move_delay
-			stride = ceil(ICON_SIZE_ALL * step_time / tile_delay)
+			stride = clamp(floor(ICON_SIZE_ALL * step_time / tile_delay), 1, ICON_SIZE_ALL / 2 - 1)
 	var/pixel_step_direction = NONE
 	if(stride < ICON_SIZE_ALL)
 		pixel_step_direction = L.dmrun_step_direction(direct, stride)
 		. = !!pixel_step_direction
+		if(.)
+			L.dmrun_pixel_accum = clamp(next_accum - stride, 0, 1)
+		else
+			L.dmrun_pixel_accum = 0
 #ifdef DMRUN_CAP_MOVEMENT_TRACE
 		if(move_trace)
 			dmrun_finish_move_trace(src, move_trace, TRUE, !!.)
@@ -261,7 +275,7 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 #ifdef DMRUN
 	var/pixel_step_delay = ISDIAGONALDIR(pixel_step_direction) ? glide_delay : cardinal_delay
 	if(pixel_step_direction)
-		add_delay = max(world.tick_lag, pixel_step_delay * stride / ICON_SIZE_ALL)
+		add_delay = world.tick_lag
 #endif
 
 	var/after_glide = 0

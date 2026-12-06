@@ -24,6 +24,8 @@
 	var/tmp/dmrun_interval = 0
 	/// A successful sub-tile step has no grid-move signal.
 	var/tmp/dmrun_partial = FALSE
+	/// Remainder accumulator for sub-pixel-exact AI/move_loop strides.
+	var/tmp/dmrun_pixel_accum = 0
 #endif
 	///The next time we should process
 	///Used primarially as a hint to be reasoned about by our [controller], and as the id of our bucket
@@ -238,10 +240,13 @@
 	if(!destination || !direction || (direction & (UP|DOWN)) || priority > MOVEMENT_DEFAULT_PRIORITY || (flags & MOVEMENT_LOOP_OUTSIDE_CONTROL) || delay < 2 * world.tick_lag || istype(moving, /obj/effect) || istype(moving, /obj/projectile) || !dmrun_cell_movement_enabled() || !moving.dmrun_can_pixel_move())
 		return null
 	var/atom/origin = moving.loc
-	var/stride = clamp(ceil(ICON_SIZE_ALL * world.tick_lag / delay), ICON_SIZE_ALL / 4, ICON_SIZE_ALL / 2)
+	var/steps_per_tile = clamp(round(delay / world.tick_lag), 1, 4)
+	var/next_accum = dmrun_pixel_accum + ICON_SIZE_ALL / steps_per_tile
+	var/stride = clamp(round(next_accum), 1, ICON_SIZE_ALL / 2)
 	if(!moving.dmrun_step_direction(direction, stride, !(flags & MOVEMENT_LOOP_NO_DIR_UPDATE)))
 		return MOVELOOP_FAILURE
-	dmrun_interval = delay * stride / ICON_SIZE_ALL
+	dmrun_pixel_accum = next_accum - stride
+	dmrun_interval = delay / steps_per_tile
 	dmrun_partial = moving?.loc == origin
 	return MOVELOOP_SUCCESS
 #endif

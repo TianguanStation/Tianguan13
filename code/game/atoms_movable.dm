@@ -851,26 +851,27 @@
 			stop_pulling()
 		else
 			//puller and pullee more than one tile away or in diagonal position and whatever the pullee is pulling isn't already moving from a pull as it'll most likely result in an infinite loop a la ouroborus.
-			if(!pulling.pulling?.moving_from_pull)
-				var/pull_dir = get_dir(pulling, src)
-				var/target_turf = current_turf
+			if(!dmrun_pixel_tether_handled)
+				if(!pulling.pulling?.moving_from_pull)
+					var/pull_dir = get_dir(pulling, src)
+					var/target_turf = current_turf
 
-				// Pulling things down/up stairs. zMove() has flags for check_pulling and stop_pulling calls.
-				// You may wonder why we're not just forcemoving the pulling movable and regrabbing it.
-				// The answer is simple. forcemoving and regrabbing is ugly and breaks conga lines.
-				if(pulling.z != z)
-					target_turf = get_step(pulling, get_dir(pulling, current_turf))
+					// Pulling things down/up stairs. zMove() has flags for check_pulling and stop_pulling calls.
+					// You may wonder why we're not just forcemoving the pulling movable and regrabbing it.
+					// The answer is simple. forcemoving and regrabbing is ugly and breaks conga lines.
+					if(pulling.z != z)
+						target_turf = get_step(pulling, get_dir(pulling, current_turf))
 
-				if(target_turf != current_turf || (moving_diagonally != SECOND_DIAG_STEP && ISDIAGONALDIR(pull_dir)) || get_dist(src, pulling) > 1)
-					pulling.move_from_pull(src, target_turf, glide_size)
-			if (pulledby)
-				if (pulledby.currently_z_moving)
-					check_pulling(z_allowed = TRUE)
-				//don't call check_pulling() here at all if there is a pulledby that is not currently z moving
-				//because it breaks stair conga lines, for some fucking reason.
-				//it's fine because the pull will be checked when this whole proc is called by the mob doing the pulling anyways
-			else
-				check_pulling()
+					if(target_turf != current_turf || (moving_diagonally != SECOND_DIAG_STEP && ISDIAGONALDIR(pull_dir)) || get_dist(src, pulling) > 1)
+						pulling.move_from_pull(src, target_turf, glide_size)
+				if (pulledby)
+					if (pulledby.currently_z_moving)
+						check_pulling(z_allowed = TRUE)
+					//don't call check_pulling() here at all if there is a pulledby that is not currently z moving
+					//because it breaks stair conga lines, for some fucking reason.
+					//it's fine because the pull will be checked when this whole proc is called by the mob doing the pulling anyways
+				else
+					check_pulling()
 
 	//glide_size strangely enough can change mid movement animation and update correctly while the animation is playing
 	//This means that if you don't override it late like this, it will just be set back by the movement update that's called when you move turfs.
@@ -908,6 +909,10 @@
  **/
 /atom/movable/proc/Moved(atom/old_loc, movement_dir, forced, list/old_locs, momentum_change = TRUE)
 	SHOULD_CALL_PARENT(TRUE)
+#ifdef DMRUN
+	if((step_x || step_y) && (!isturf(loc) || anchored || throwing) && !dmrun_has_riding_step())
+		dmrun_set_cell_step(src, 0, 0)
+#endif
 
 	if (!moving_diagonally && !inertia_moving && momentum_change && movement_dir)
 		newtonian_move(dir2angle(movement_dir))
@@ -1201,6 +1206,10 @@
 		moving_diagonally = 0
 
 		loc = destination
+#ifdef DMRUN
+		dmrun_step_destination = null
+		dmrun_commit_cell_step(destination)
+#endif
 
 		if(!same_loc)
 			if(loc == oldloc)
