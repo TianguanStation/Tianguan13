@@ -52,10 +52,23 @@
 	else
 		vote_result_message += "Only one map was possible, tallies were not reset."
 	*/
-	set_next_map(config.maplist[winning_option])
+	var/datum/map_config/chosen_config = winning_option ? config.maplist[winning_option] : null
+	if(!istype(chosen_config))
+		var/list/fallback_maps = list()
+		for(var/map_id in map_vote.choices)
+			if(istype(config.maplist[map_id]))
+				fallback_maps += map_id
+		if(length(fallback_maps))
+			winning_option = pick(fallback_maps)
+			chosen_config = config.maplist[winning_option]
+		else if(istype(config.defaultmap))
+			chosen_config = config.defaultmap
+			winning_option = chosen_config.map_name
+	if(istype(chosen_config))
+		set_next_map(chosen_config)
 	var/list/vote_results = map_vote.elimination_results
 	var/serialized_vote_results = "[vote_results.Join("\n")]"
-	var/list/vote_result_message = list("Method: Ranked Vote\n\nElimination order:\n[serialized_vote_results]\n\nNext Map: [span_vote_notice(span_bold(winning_option))]")
+	var/list/vote_result_message = list("Method: Ranked Vote\n\nElimination order:\n[serialized_vote_results]\n\nNext Map: [span_vote_notice(span_bold(winning_option || "Unchanged"))]")
 	// BUBBER EDIT CHANGE END - Ranked Choice Voting
 
 	send_map_vote_notice(arglist(vote_result_message))
