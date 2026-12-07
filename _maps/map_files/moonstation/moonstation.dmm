@@ -59474,7 +59474,7 @@
 	name = "Command Secure Bunker";
 	id_tag = "securebunkerlock"
 	},
-/obj/effect/mapping_helpers/airlock/access/any/cent_com/rep_or_captain,
+/obj/effect/mapping_helpers/airlock/access/any/command/tianguan_secure_bunker,
 /turf/open/floor/iron/dark,
 /area/station/command/secure_bunker)
 "pgd" = (

@@ -2,6 +2,7 @@ import type { BooleanLike } from 'tgui-core/react';
 
 export type Data = {
   accounts: PlayerAccount[];
+  can_manage_payroll: BooleanLike;
   audit_log: AuditLog[];
   crashing: BooleanLike;
   pic_file_format: string;

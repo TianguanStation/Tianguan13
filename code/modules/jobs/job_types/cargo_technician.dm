@@ -55,5 +55,7 @@
 /datum/outfit/job/cargo_tech/mod
 	name = "Cargo Technician (MODsuit)"
 
-	back = /obj/item/mod/control/pre_equipped/loader
+	belt = /obj/item/mod/control/pre_equipped/loader
+	r_pocket = /obj/item/modular_computer/pda/crew/cargo
+	pda_slot = ITEM_SLOT_RPOCKET
 	suit = null

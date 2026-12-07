@@ -120,6 +120,14 @@
 /obj/machinery/computer/cargo/express/get_discount()
 	return (obj_flags & EMAGGED) ? EXPRESS_EMAG_DISCOUNT : 1
 
+// TIANGUAN EDIT - Feedback #138. Only these additional single-packs may use station cargo funds.
+/obj/machinery/computer/cargo/express/can_buy_publicly(datum/supply_pack/pack)
+	if(!(pack.order_flags & ORDER_GOODY) || pack.allow_non_private_purchase || (obj_flags & EMAGGED))
+		return TRUE
+	if(cargo_account != ACCOUNT_CAR)
+		return FALSE
+	return pack.type == /datum/supply_pack/goody/rapid_lighting_device || pack.type == /datum/supply_pack/goody/sologamermitts
+
 /obj/machinery/computer/cargo/express/ui_act(action, params, datum/tgui/ui)
 	. = ..()
 	if(.)
@@ -148,6 +156,8 @@
 			beacon.name = "Supply Pod Beacon #[printed_beacons]"
 
 		if("add")//Generate Supply Order first
+			if(locked || SSshuttle.supply_blocked)
+				return FALSE
 			if(TIMER_COOLDOWN_RUNNING(src, COOLDOWN_EXPRESSPOD_CONSOLE))
 				say(LANG("obj.220d397babf720b3", null))
 				return
@@ -155,12 +165,18 @@
 			id = text2path(id) || id
 			var/datum/supply_pack/pack = SSshuttle.supply_packs[id]
 
-			if(!istype(pack))
-				CRASH("Unknown supply pack id given by express order console ui. ID: [params["id"]]")
+			if(!istype(pack) || !offers_supply_pack(pack))
+				return FALSE
 
-			if((pack.order_flags & ORDER_GOODY) && !self_paid && !pack.allow_non_private_purchase && !(obj_flags & EMAGGED)) // BUBBER EDIT
+			if(!self_paid && !can_buy_publicly(pack))
 				say(LANG("obj.90374cfbf570e042", null))
-				return
+				return FALSE
+
+			if(!self_paid && (pack.order_flags & ORDER_GOODY) && !(obj_flags & EMAGGED))
+				if(!allowed(user))
+					return FALSE
+				if(pack.access_view && !(pack.access_view in user.get_access()))
+					return FALSE
 
 			var/name = "*None Provided*"
 			var/rank = "*None Provided*"

@@ -182,23 +182,7 @@
 	for(var/pack_id in SSshuttle.supply_packs)
 		var/datum/supply_pack/pack = SSshuttle.supply_packs[pack_id]
 
-		if(pack.order_flags & ORDER_INVISIBLE)
-			continue
-
-		if((pack.order_flags & ORDER_EMAG_ONLY) && !(obj_flags & EMAGGED))
-			continue
-		if((pack.order_flags & ORDER_SPECIAL) && !(pack.order_flags & ORDER_SPECIAL_ENABLED))
-			continue
-
-		// BUBBER EDIT START - Interdyne-only items check
-		if((pack.order_flags & ORDER_INTERDYNE_ONLY) && !(console_flags & CARGO_CONSOLE_INTERDYNE))
-			continue
-		// BUBBER EDIT END
-
-		if((pack.order_flags & ORDER_CONTRABAND) && !contraband)
-			continue
-
-		if(!is_express && (pack.order_flags & ORDER_POD_ONLY))
+		if(!offers_supply_pack(pack))
 			continue
 
 		var/obj/item/first_item = length(pack.contains) > 0 ? pack.contains[1] : null
@@ -215,6 +199,7 @@
 			"first_item_icon" = first_item?.icon,
 			"first_item_icon_state" = first_item?.icon_state,
 			"goody" = (pack.order_flags & ORDER_GOODY),
+			"can_buy_publicly" = can_buy_publicly(pack),
 			"access" = pack.access,
 			"contraband" = (pack.order_flags & ORDER_CONTRABAND),
 			"contains" = pack.get_contents_ui_data(),
@@ -222,6 +207,26 @@
 		))
 
 	return packs_by_group
+
+/// Shared catalogue restrictions for displaying and ordering express stock.
+/obj/machinery/computer/cargo/proc/offers_supply_pack(datum/supply_pack/pack)
+	if(pack.order_flags & ORDER_INVISIBLE)
+		return FALSE
+	if((pack.order_flags & ORDER_EMAG_ONLY) && !(obj_flags & EMAGGED))
+		return FALSE
+	if((pack.order_flags & ORDER_SPECIAL) && !(pack.order_flags & ORDER_SPECIAL_ENABLED))
+		return FALSE
+	if((pack.order_flags & ORDER_INTERDYNE_ONLY) && !(console_flags & CARGO_CONSOLE_INTERDYNE))
+		return FALSE
+	if((pack.order_flags & ORDER_CONTRABAND) && !contraband)
+		return FALSE
+	if((pack.order_flags & ORDER_POD_ONLY) && !is_express)
+		return FALSE
+	return TRUE
+
+/// Whether the catalogue allows an order without switching to private payment.
+/obj/machinery/computer/cargo/proc/can_buy_publicly(datum/supply_pack/pack)
+	return TRUE
 
 /**
  * returns the discount multiplier applied to all supply packs,

@@ -141,7 +141,11 @@ export function CargoCatalog(props: Props) {
         <Stack.Divider />
         <Stack.Item grow={express ? 2 : 3}>
           <Section fill scrollable>
-            <CatalogList packs={packs} openContents={setShowContents} />
+            <CatalogList
+              packs={packs}
+              openContents={setShowContents}
+              express={express}
+            />
           </Section>
         </Stack.Item>
       </Stack>
@@ -287,7 +291,7 @@ type CatalogListProps = {
   openContents: Dispatch<SetStateAction<string>>;
 };
 
-function CatalogList(props: CatalogListProps) {
+function CatalogList(props: CatalogListProps & Props) {
   const { act, data } = useBackend<CargoData>();
   // BUBBER EDIT START - Subcategories
   const {
@@ -298,7 +302,7 @@ function CatalogList(props: CatalogListProps) {
     displayed_currency_name,
   } = data;
   // BUBBER EDIT END
-  const { packs = [], openContents } = props;
+  const { packs = [], openContents, express } = props;
 
   // BUBBER EDIT START - Subcategories
   const renderPacks = (subpacks: SupplyCategory['packs']) => (
@@ -316,6 +320,11 @@ function CatalogList(props: CatalogListProps) {
         }
 
         const privateBuy = (self_paid && !pack.goody) || app_cost;
+        const requiresPrivatePayment =
+          express &&
+          !self_paid &&
+          pack.can_buy_publicly !== undefined &&
+          !pack.can_buy_publicly;
         const tooltipIcon = (content: string, icon: string, color: string) => (
           <Stack.Item>
             <Tooltip content={content}>
@@ -340,7 +349,8 @@ function CatalogList(props: CatalogListProps) {
             dmIconState={pack.first_item_icon_state}
             imageSize={32}
             color={color}
-            disabled={amount >= max_order}
+            disabled={amount >= max_order || requiresPrivatePayment}
+            tooltip={requiresPrivatePayment ? 'Buy Privately' : undefined}
             buttonsAlt={
               <Button
                 color="transparent"

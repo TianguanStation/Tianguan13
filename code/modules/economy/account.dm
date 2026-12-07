@@ -204,6 +204,19 @@
 		return TRUE
 	return FALSE
 
+/// Keep the limit on the base single paycheck so payroll adjustments can actually raise it.
+/datum/bank_account/proc/get_regular_paycheck()
+	return max(0, round(min(account_job.paycheck, PAYCHECK_CREW) * payday_modifier))
+
+/// Pays a centcom-funded credit grant into the account and tracks it as shift income.
+/datum/bank_account/proc/credit_shift_income(amount)
+	if(!adjust_money(amount, "Nanotrasen: Shift Payment"))
+		return FALSE
+	SSblackbox.record_feedback("amount", "free_income", amount)
+	SSeconomy.station_target += amount
+	log_econ("[amount] [MONEY_NAME] were given to [src.account_holder]'s account from income.")
+	return TRUE
+
 /**
  * This proc handles passive income gain for players, using their job's paycheck value.
  * Funds are taken from the parent department account to hand out to players. This can result in payment brown-outs if too many people are in one department.
@@ -225,15 +238,11 @@
 	if(amount_of_paychecks <= 0)
 		return FALSE
 
-	var/money_to_transfer = round(account_job.paycheck * payday_modifier * amount_of_paychecks)
-	if(amount_of_paychecks == 1)
-		money_to_transfer = clamp(money_to_transfer, 0, PAYCHECK_CREW) //We want to limit single, passive paychecks to regular crew income.
+	var/money_to_transfer = amount_of_paychecks == 1 ? get_regular_paycheck() : round(account_job.paycheck * payday_modifier * amount_of_paychecks)
+	if(money_to_transfer <= 0)
+		return FALSE
 	if(free)
-		adjust_money(money_to_transfer, "Nanotrasen: Shift Payment")
-		SSblackbox.record_feedback("amount", "free_income", money_to_transfer)
-		SSeconomy.station_target += money_to_transfer
-		log_econ("[money_to_transfer] [MONEY_NAME] were given to [src.account_holder]'s account from income.")
-		return TRUE
+		return credit_shift_income(money_to_transfer)
 	var/datum/bank_account/department_account = SSeconomy.get_dep_account(account_job.paycheck_department)
 	if(isnull(department_account))
 		bank_card_talk(LANG("datum.c2a57dc42eb07a8d", list(event)))

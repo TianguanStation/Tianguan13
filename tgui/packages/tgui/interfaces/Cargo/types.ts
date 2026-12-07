@@ -37,6 +37,7 @@ export type Supply = {
   first_item_icon: string | null;
   first_item_icon_state: string | null;
   goody: BooleanLike;
+  can_buy_publicly?: BooleanLike;
   id: string;
   name: string;
   small_item: BooleanLike;

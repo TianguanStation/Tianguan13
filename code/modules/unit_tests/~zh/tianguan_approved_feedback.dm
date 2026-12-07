@@ -72,3 +72,111 @@
 	TEST_ASSERT_EQUAL(hemophage.max_stamina, stamina, "Removing the effect should restore the initial stamina.")
 	TEST_ASSERT(HAS_TRAIT_FROM(hemophage, TRAIT_NOBREATH, QUIRK_TRAIT), "The remaining quirk should again provide breathing immunity.")
 	qdel(tumor)
+
+/datum/unit_test/tianguan_pacifist_job_restrictions/Run()
+	for(var/job_type in list(/datum/job/chief_medical_officer, /datum/job/captain, /datum/job/quartermaster, /datum/job/research_director))
+		var/datum/job/job = SSjob.get_job_type(job_type)
+		TEST_ASSERT(!("Pacifist" in job.banned_quirks), "[job_type] should allow Pacifist.")
+		TEST_ASSERT("Blind" in job.banned_quirks, "[job_type] should retain its other restrictions.")
+	for(var/job_type in list(/datum/job/security_officer, /datum/job/head_of_security, /datum/job/blueshield))
+		var/datum/job/job = SSjob.get_job_type(job_type)
+		TEST_ASSERT("Pacifist" in job.banned_quirks, "[job_type] should still disallow Pacifist.")
+
+/datum/unit_test/tianguan_moonstation_bunker_access/Run()
+	var/obj/machinery/door/airlock/vault/door = allocate(/obj/machinery/door/airlock/vault)
+	var/obj/effect/mapping_helpers/airlock/access/any/command/tianguan_secure_bunker/helper = allocate(/obj/effect/mapping_helpers/airlock/access/any/command/tianguan_secure_bunker)
+	helper.payload(door)
+	var/list/head_trims = list(
+		/datum/id_trim/job/captain,
+		/datum/id_trim/job/head_of_personnel,
+		/datum/id_trim/job/head_of_security,
+		/datum/id_trim/job/chief_engineer,
+		/datum/id_trim/job/chief_medical_officer,
+		/datum/id_trim/job/research_director,
+		/datum/id_trim/job/quartermaster,
+		/datum/id_trim/job/nanotrasen_consultant,
+		/datum/id_trim/job/blueshield,
+	)
+	for(var/trim_path in head_trims)
+		var/datum/id_trim/job/trim = SSid_access.trim_singletons_by_path[trim_path]
+		TEST_ASSERT(door.check_access_list(trim.minimal_access | trim.minimal_wildcard_access), "[trim_path] should open the main bunker door.")
+	for(var/trim_path in list(/datum/id_trim/job/bridge_assistant, /datum/id_trim/job/security_officer, /datum/id_trim/job/cargo_technician))
+		var/datum/id_trim/job/trim = SSid_access.trim_singletons_by_path[trim_path]
+		TEST_ASSERT(!door.check_access_list(trim.minimal_access | trim.minimal_wildcard_access), "[trim_path] should not open the main bunker door.")
+
+/datum/unit_test/tianguan_ore_vent_timed_waves/Run()
+	var/obj/structure/ore_vent/vent = allocate(/obj/structure/ore_vent)
+	var/mob/living/basic/node_drone/node = allocate(/mob/living/basic/node_drone, get_turf(vent))
+	vent.node = node
+	vent.wave_timer = 2
+	vent.defending_mobs = list(/mob/living/basic/mining/cazador)
+	vent.start_wave_defense()
+	var/datum/component/spawner/spawner = vent.GetComponent(/datum/component/spawner)
+	spawner.effect = null // Spawn synchronously so the test can step the wave timer.
+	spawner.max_spawn_per_attempt = 1
+	for(var/expected_waves in 1 to 2)
+		COOLDOWN_RESET(spawner, spawn_delay)
+		spawner.try_spawn_mob()
+		TEST_ASSERT_EQUAL(spawner.completed_waves, expected_waves, "A living mob from a previous wave must not block the next one.")
+		TEST_ASSERT_EQUAL(length(spawner.spawned_things), expected_waves, "The previous attackers should still be alive.")
+		var/datum/weakref/latest = spawner.spawned_things[expected_waves]
+		allocated += latest.resolve()
+	vent.handle_wave_conclusion(node)
+	TEST_ASSERT(!vent.tapped, "A movement signal from the drone on the same turf should not finish the defense.")
+	COOLDOWN_RESET(spawner, spawn_delay)
+	spawner.try_spawn_mob()
+	TEST_ASSERT(vent.tapped, "The vent should start producing ore even while attackers are alive.")
+	TEST_ASSERT(QDELETED(spawner), "Completed drilling should stop spawning attackers.")
+
+/datum/unit_test/tianguan_regular_pay_and_starting_funds/Run()
+	var/datum/job/assistant = SSjob.get_job_type(/datum/job/assistant)
+	var/datum/job/engineer = SSjob.get_job_type(/datum/job/station_engineer)
+	var/datum/job/chief = SSjob.get_job_type(/datum/job/chief_engineer)
+	var/datum/job/bridge_assistant = SSjob.get_job_type(/datum/job/bridge_assistant)
+	TEST_ASSERT_EQUAL(assistant.tianguan_starting_funds(), 300, "Assistants should receive 300 starting credits.")
+	TEST_ASSERT_EQUAL(engineer.tianguan_starting_funds(), 500, "Crew should receive 500 starting credits.")
+	TEST_ASSERT_EQUAL(chief.tianguan_starting_funds(), 800, "Command should receive 800 starting credits.")
+	TEST_ASSERT_EQUAL(bridge_assistant.tianguan_starting_funds(), 500, "Bridge assistants should receive the crew amount.")
+	var/datum/bank_account/account = allocate(/datum/bank_account, "Payroll test", engineer, 1, FALSE)
+	TEST_ASSERT_EQUAL(account.get_regular_paycheck(), 50, "Regular crew should still receive a base paycheck of 50 CR.")
+	account.payday_modifier = 1.5
+	var/station_target = SSeconomy.station_target
+	var/paid = account.payday(1, free = TRUE)
+	SSeconomy.station_target = station_target
+	TEST_ASSERT(paid, "A raised paycheck should reach the employee account.")
+	TEST_ASSERT_EQUAL(account.account_balance, 75, "A 50 percent raise must survive the single-paycheck cap.")
+	account.payday_modifier = 1.7
+	TEST_ASSERT_EQUAL(account.get_regular_paycheck(), 85, "An exceptional 70 percent raise should be possible.")
+	var/obj/machinery/computer/accounting/console = allocate(/obj/machinery/computer/accounting)
+	var/mob/living/carbon/human/consistent/clerk = allocate(/mob/living/carbon/human/consistent)
+	var/obj/item/card/id/card = allocate(/obj/item/card/id/advanced/silver)
+	clerk.put_in_hands(card)
+	card.access = list(ACCESS_COMMAND)
+	TEST_ASSERT(!console.can_manage_payroll(clerk), "General command access should not allow payroll changes.")
+	card.access = list(ACCESS_CAPTAIN, ACCESS_HOP)
+	card.trim = SSid_access.trim_singletons_by_path[/datum/id_trim/job/blueshield]
+	TEST_ASSERT(!console.can_manage_payroll(clerk), "Escort access should not include payroll management.")
+	card.trim = SSid_access.trim_singletons_by_path[/datum/id_trim/job/head_of_personnel]
+	TEST_ASSERT(console.can_manage_payroll(clerk), "The Head of Personnel should manage payroll.")
+
+/datum/unit_test/tianguan_cargo_approved_changes/Run()
+	var/obj/machinery/computer/cargo/express/console = allocate(/obj/machinery/computer/cargo/express)
+	var/datum/supply_pack/lighting = SSshuttle.supply_packs[/datum/supply_pack/goody/rapid_lighting_device]
+	var/datum/supply_pack/gloves = SSshuttle.supply_packs[/datum/supply_pack/goody/sologamermitts]
+	var/datum/supply_pack/ammo = SSshuttle.supply_packs[/datum/supply_pack/goody/dumdum38]
+	TEST_ASSERT_NOTNULL(lighting, "The lighting pack should be registered.")
+	TEST_ASSERT_NOTNULL(gloves, "The gloves pack should be registered.")
+	TEST_ASSERT_NOTNULL(ammo, "The ammo pack should be registered.")
+	TEST_ASSERT(console.can_buy_publicly(lighting), "Cargo funds should buy the approved lighting tool.")
+	TEST_ASSERT(console.can_buy_publicly(gloves), "Cargo funds should buy the approved gloves.")
+	TEST_ASSERT(!console.can_buy_publicly(ammo), "A private ammo pack must not become a public purchase.")
+	console.cargo_account = ACCOUNT_INT
+	TEST_ASSERT(!console.can_buy_publicly(lighting), "The extra public list should only apply to station Cargo.")
+	var/obj/item/mod/control/pre_equipped/loader/loader = allocate(/obj/item/mod/control/pre_equipped/loader)
+	TEST_ASSERT_EQUAL(loader.slot_flags, ITEM_SLOT_BELT, "The loader should occupy the belt slot.")
+	TEST_ASSERT(istype(loader.atom_storage, /datum/storage/mod_storage/belt), "It should use compact belt storage.")
+	for(var/obj/item/mod/module/tool as anything in loader.modules)
+		TEST_ASSERT(tool.has_required_parts(loader.mod_parts), "[tool.type] should remain usable on the belt loader.")
+	var/obj/structure/closet/secure_closet/quartermaster/locker = allocate(/obj/structure/closet/secure_closet/quartermaster)
+	locker.PopulateContents()
+	TEST_ASSERT(locate(/obj/item/flatpacked_machine) in locker, "The quartermaster locker should contain a rapid construction fabricator.")

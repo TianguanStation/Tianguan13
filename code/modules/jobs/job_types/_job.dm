@@ -196,7 +196,9 @@
 	if(id_card && istype(id_card))
 		id_card.set_intern_status(player_joins_as_intern(player_client))
 		var/obj/item/modular_computer/pda/pda = spawned.get_item_by_slot(ITEM_SLOT_BELT)
-		if(pda && istype(pda))
+		if(!istype(pda))
+			pda = spawned.get_item_by_slot(ITEM_SLOT_RPOCKET)
+		if(istype(pda))
 			pda.imprint_id(job_name = id_card.get_job_title())
 	// BUBBER EDIT END
 
@@ -226,10 +228,12 @@
 /mob/living/carbon/human/on_job_equipping(datum/job/equipping, client/player_client)
 	if(equipping.paycheck_department)
 		var/datum/bank_account/bank_account = new(real_name, equipping, dna.species.payday_modifier)
-		//BUBBERSTATION CHANGE START: EXTRA DOSH FOR ROUND STARTERS
-		// bank_account.payday(STARTING_PAYCHECKS, free = TRUE)
-		bank_account.payday(STARTING_PAYCHECKS * (!player_client?.mob?.mind?.late_joiner ? 3 : 1 ), TRUE) //Triple the dosh for shift starters.
-		//BUBBERSTATION CHANGE END
+		// TIANGUAN EDIT - Feedback #149
+		var/starting_funds = equipping.tianguan_starting_funds()
+		if(isnull(starting_funds))
+			bank_account.payday(STARTING_PAYCHECKS * (player_client?.mob?.mind?.late_joiner ? 1 : 3), free = TRUE)
+		else
+			bank_account.credit_shift_income(starting_funds)
 		account_id = bank_account.account_id
 		bank_account.replaceable = FALSE
 		add_mob_memory(/datum/memory/key/account, remembered_id = account_id)

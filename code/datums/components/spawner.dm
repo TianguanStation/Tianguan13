@@ -16,7 +16,7 @@
 	/// How many mobs can we spawn maximum each time we try to spawn? (1 - max) This number is applied
 	var/max_spawn_per_attempt
 	/// The least amount of mobs we can spawn. Good for when you dont want waves of one creature. (BUBBER ADDITION)
-	var/min_spawn_per_attempt
+	var/min_spawn_per_attempt = 1
 	/// How many types of mobs, taken from spawn_types, will be spawned in every spawn attempt?
 	var/max_spawn_types_per_attempt
 	/// Maximum number of atoms we can have active at one time
@@ -40,6 +40,8 @@
 	var/spawner_logic
 	/// If using SPAWN_BY_WAVE_BEHAVIOR, how many waves should spawn before the spawner component shuts down?
 	var/max_waves
+	/// When false, each scheduled wave has its own spawn budget and previous survivors do not delay it.
+	var/wave_requires_clear = TRUE
 	/// Number of waves of mobs that have been spawned. Only tracked with SPAWN_BY_WAVE_BEHAVIOR.
 	var/completed_waves = 0
 	/// Reference a mob that should it die, we'll stop the spawner component from functioning.
@@ -64,7 +66,8 @@
 	effect = null,
 	sound_effect = null,
 	spawn_windup = 0.5 SECONDS,
-	linked_mob = null
+	linked_mob = null,
+	wave_requires_clear = TRUE,
 )
 	if(!isatom(parent))
 		return COMPONENT_INCOMPATIBLE
@@ -79,7 +82,6 @@
 	src.max_spawned = max_spawned
 	src.spawn_callback = spawn_callback
 	src.max_spawn_per_attempt = max_spawn_per_attempt
-	src.min_spawn_per_attempt = min_spawn_per_attempt // BUBBER ADDITION
 	src.max_spawn_types_per_attempt = max_spawn_types_per_attempt
 	src.spawn_distance = spawn_distance
 	src.spawn_distance_exclude = spawn_distance_exclude
@@ -89,7 +91,8 @@
 		COOLDOWN_START(src, spawn_delay, spawn_time)
 	src.spawner_logic = spawner_logic
 	if(spawner_logic == SPAWN_BY_WAVE_BEHAVIOR)
-		src.max_waves =  max_waves
+		src.max_waves = max_waves
+		src.wave_requires_clear = wave_requires_clear
 	src.effect = effect
 	if(effect)
 		src.spawn_windup = spawn_windup
@@ -112,17 +115,17 @@
 	qdel(src)
 
 /// Determine if we can spawn a mob based on the current spawn logic.
-/datum/component/spawner/proc/check_spawn_availability(mobs_spawned)
+/datum/component/spawner/proc/check_spawn_availability()
 	if(!spawner_logic)
 		CRASH("A spawner was created without selecting it's spawning logic!")
 
 	validate_references()
 	switch(spawner_logic)
 		if(SPAWN_CONTINUOUS_BEHAVIOR)
-			if(mobs_spawned >= max_spawned)
+			if(length(spawned_things) >= max_spawned)
 				return FALSE
 		if(SPAWN_BY_WAVE_BEHAVIOR)
-			if(mobs_spawned) //If any mobs are still alive.
+			if(wave_requires_clear && length(spawned_things))
 				return FALSE
 			if(completed_waves >= max_waves)
 				stop_spawning()
@@ -138,20 +141,20 @@
 		return
 	if(!COOLDOWN_FINISHED(src, spawn_delay))
 		return
-	var/spawned_total = length(spawned_things)
-	if(!check_spawn_availability(spawned_total))
+	if(!check_spawn_availability())
 		return
 	var/atom/spawner = parent
 	COOLDOWN_START(src, spawn_delay, spawn_time)
+	var/spawns_left = wave_requires_clear ? max_spawned - length(spawned_things) : max_spawned
 	var/list/local_spawn_types = spawn_types.Copy()
-	for(var/i in 1 to max_spawn_types_per_attempt)
-		var/chosen_mob_type = pick_n_take(local_spawn_types) //This way we avoid duplicates when spawning.
-		var/adjusted_spawn_count = 1
-		var/max_spawn_this_attempt = min(max_spawn_per_attempt, max_spawned - spawned_total)
-		var/min_spawn_this_attempt = min_spawn_per_attempt // BUBBER ADDITION
-		if (max_spawn_this_attempt > 1)
-			adjusted_spawn_count = rand(min_spawn_this_attempt, max_spawn_this_attempt) // BUBBER ADDITION - Original: adjusted_spawn_count = rand(1, max_spawn_this_attempt)
-		for(var/j in 1 to adjusted_spawn_count)
+	for(var/i in 1 to min(max_spawn_types_per_attempt, length(local_spawn_types)))
+		var/max_spawn_this_attempt = min(max_spawn_per_attempt, spawns_left)
+		if(max_spawn_this_attempt < 1)
+			break
+		var/chosen_mob_type = pick_n_take(local_spawn_types)
+		var/spawn_count = rand(min(min_spawn_per_attempt, max_spawn_this_attempt), max_spawn_this_attempt)
+		spawns_left -= spawn_count
+		for(var/j in 1 to spawn_count)
 			var/atom/created
 			var/turf/picked_spot = select_turf(spawner)
 			if(!effect || (effect && !spawn_windup))

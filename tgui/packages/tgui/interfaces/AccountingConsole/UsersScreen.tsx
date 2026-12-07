@@ -14,7 +14,14 @@ import { type Data, SORTING } from './types';
 
 export const UsersScreen = () => {
   const { act, data } = useBackend<Data>();
-  const { crashing, accounts, max_pay_mod, min_pay_mod, max_advances } = data;
+  const {
+    crashing,
+    accounts,
+    can_manage_payroll,
+    max_pay_mod,
+    min_pay_mod,
+    max_advances,
+  } = data;
 
   const [accountNameSorting, setAccountNameSorting] = useSharedState(
     'sorting_account_name',
@@ -119,20 +126,24 @@ export const UsersScreen = () => {
               {account.job}
             </Table.Cell>
             <Table.Cell className="Accounting__TableCellSides">
-              <NumberInput
-                fluid
-                value={account.modifier}
-                minValue={min_pay_mod}
-                maxValue={max_pay_mod}
-                step={0.05}
-                format={(value) => `${(value * 100).toFixed(1)}%`}
-                onChange={(value) =>
-                  act('change_pay_mod', {
-                    account_id: account.id,
-                    pay_mod: value,
-                  })
-                }
-              />
+              {can_manage_payroll ? (
+                <NumberInput
+                  fluid
+                  value={account.modifier}
+                  minValue={min_pay_mod}
+                  maxValue={max_pay_mod}
+                  step={0.05}
+                  format={(value) => `${(value * 100).toFixed(1)}%`}
+                  onChange={(value) =>
+                    act('change_pay_mod', {
+                      account_id: account.id,
+                      pay_mod: value,
+                    })
+                  }
+                />
+              ) : (
+                `${(account.modifier * 100).toFixed(1)}%`
+              )}
             </Table.Cell>
             <Table.Cell className="Accounting__TableCellSides">
               <Stack>
@@ -143,7 +154,9 @@ export const UsersScreen = () => {
                     height="12px"
                     width="12px"
                     fontSize="8px"
-                    disabled={account.num_advances >= max_advances}
+                    disabled={
+                      !can_manage_payroll || account.num_advances >= max_advances
+                    }
                     onClick={() =>
                       act('paycheck_advance', {
                         account_id: account.id,

@@ -298,6 +298,7 @@
 		initial_spawn_delay = 6 SECONDS, \
 		spawner_logic = SPAWN_BY_WAVE_BEHAVIOR, \
 		max_waves = wave_timer, \
+		wave_requires_clear = FALSE, \
 		effect = /obj/effect/temp_visual/dust_cloud, \
 		sound_effect = 'sound/effects/node_drilling.ogg', \
 		spawn_windup = 0.9 SECONDS, \
@@ -318,6 +319,11 @@
 /obj/structure/ore_vent/proc/handle_wave_conclusion(datum/source)
 	SIGNAL_HANDLER
 
+	// The drone can move within this turf without ending the defense.
+	if(source == node && !QDELETED(node) && node.stat != DEAD && get_turf(node) == get_turf(src))
+		return
+
+	UnregisterSignal(src, COMSIG_VENT_WAVE_CONCLUDED)
 	remove_shared_particles(/particles/smoke/ash)
 
 	//happens in COMSIG_QDELETING
@@ -467,8 +473,9 @@
  */
 /obj/structure/ore_vent/proc/reset_drone(success)
 	if(!QDELETED(node))
+		UnregisterSignal(node, list(COMSIG_QDELETING, COMSIG_LIVING_DEATH, COMSIG_MOVABLE_MOVED))
 		node.pre_escape(success = success)
-		UnregisterSignal(node, list(COMSIG_QDELETING, COMSIG_MOVABLE_MOVED))
+	qdel(GetComponent(/datum/component/spawner))
 	node = null
 
 /**

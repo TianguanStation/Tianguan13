@@ -103,3 +103,17 @@
 	cost = CARGO_CRATE_VALUE * 1.5
 	contains = list(/obj/item/flatpacked_machine/organics_ration_printer/smartfridge)
 	crate_name = "智能冰箱有机打印机安装箱"
+
+/// The main Moonstation bunker uses heads' office accesses because bridge assistants also hold general command access.
+/obj/effect/mapping_helpers/airlock/access/any/command/tianguan_secure_bunker/get_access()
+	return list(ACCESS_CAPTAIN, ACCESS_HOP, ACCESS_HOS, ACCESS_CE, ACCESS_CMO, ACCESS_RD, ACCESS_QM, ACCESS_CENT_GENERAL)
+
+/// Fixed station-crew starting credits. A null result retains the job's existing starting pay.
+/datum/job/proc/tianguan_starting_funds()
+	if(!(job_flags & JOB_CREW_MEMBER) || paycheck <= PAYCHECK_ZERO || istype(src, /datum/job/prisoner))
+		return null
+	if(istype(src, /datum/job/assistant))
+		return 300
+	if((job_flags & JOB_HEAD_OF_STAFF) && !istype(src, /datum/job/bridge_assistant))
+		return 800
+	return 500
