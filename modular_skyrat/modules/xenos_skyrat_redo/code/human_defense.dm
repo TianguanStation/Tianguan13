@@ -59,4 +59,6 @@
 		if(!dismembering_strike(user, user.zone_selected)) //Dismemberment successful
 			return TRUE
 
-		apply_damage(damage, BRUTE, affecting, armor_block)
+		var/damage_dealt = apply_damage(damage, BRUTE, affecting, armor_block)
+		if(damage_dealt > 0) // TIANGUAN EDIT ADD - Battle music only uses confirmed damage.
+			SEND_SIGNAL(user, COMSIG_MOB_DEALT_COMBAT_DAMAGE, src, damage_dealt)

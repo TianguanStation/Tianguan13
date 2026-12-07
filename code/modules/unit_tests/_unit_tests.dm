@@ -421,6 +421,7 @@
 #include "~tianguan\admin_id_editor.dm"
 #include "~tianguan\sponsor_loadout.dm"
 #include "~tianguan\lanhongqiu_pet.dm"
+#include "~tianguan\battle_music.dm"
 #include "~tianguan\research_experiments.dm"
 // TIANGUAN EDIT END
 // END_INCLUDE

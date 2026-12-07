@@ -11440,4 +11440,5 @@
 #include "modular_tianguan\modules\lunchbox\items.dm"
 #include "modular_tianguan\modules\lunchbox\lunchbox.dm"
 #include "modular_tianguan\modules\lanhongqiu_pet\code\lanhongqiu_pet.dm"
+#include "modular_tianguan\modules\battle_music\code\battle_music.dm"
 // END_INCLUDE

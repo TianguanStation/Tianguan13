@@ -189,6 +189,9 @@
 		attacking_item = proj,
 	)
 
+	if(proj.damage_type != STAMINA && damage_dealt > 0 && isliving(proj.firer)) // TIANGUAN EDIT ADD - Confirm the projectile and its shooter after damage settles.
+		SEND_SIGNAL(proj.firer, COMSIG_MOB_DEALT_COMBAT_DAMAGE, src, damage_dealt)
+
 	if(proj.damage_type == BRUTE && damage_dealt >= 10 && proj.speed >= 1 && prob(0.1))
 		var/obj/item/organ/brain/a_brain = locate() in get_bodypart(def_zone)
 		a_brain?.cure_trauma_type(resilience = TRAUMA_RESILIENCE_LOBOTOMY)
@@ -325,8 +328,11 @@
 		FALSE,
 		thrown_item.weak_against_armour,
 	)
-	apply_damage(thrown_item.throwforce, thrown_item.damtype, zone, armor, sharpness = thrown_item.get_sharpness(), wound_bonus = (nosell_hit * CANT_WOUND), attacking_item = thrown_item)
-	log_hit_combat(throwingdatum?.get_thrower(), thrown_item)
+	var/damage_dealt = apply_damage(thrown_item.throwforce, thrown_item.damtype, zone, armor, sharpness = thrown_item.get_sharpness(), wound_bonus = (nosell_hit * CANT_WOUND), attacking_item = thrown_item)
+	var/mob/living/thrower = throwingdatum?.get_thrower()
+	if(thrown_item.damtype != STAMINA && damage_dealt > 0 && istype(thrower)) // TIANGUAN EDIT ADD - Confirm the thrower and damage after the armor check.
+		SEND_SIGNAL(thrower, COMSIG_MOB_DEALT_COMBAT_DAMAGE, src, damage_dealt)
+	log_hit_combat(thrower, thrown_item)
 
 	if(QDELETED(src)) //Damage can delete the mob.
 		return
@@ -511,6 +517,8 @@
 		sharpness = user.sharpness,
 		attack_direction = get_dir(user, src),
 	)
+	if(user.melee_damage_type != STAMINA && damage_done > 0) // TIANGUAN EDIT ADD - Battle music only uses confirmed damage.
+		SEND_SIGNAL(user, COMSIG_MOB_DEALT_COMBAT_DAMAGE, src, damage_done)
 	log_combat(user, src, "attacked")
 	return damage_done
 
