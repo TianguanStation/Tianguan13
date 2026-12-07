@@ -40949,6 +40949,9 @@
   "kånken backpack": [
     "dm:labels"
   ],
+  "label": [
+    "tgui:TianGuanVVEditor"
+  ],
   "languages": [
     "dm:labels"
   ],
@@ -41149,6 +41152,9 @@
   ],
   "ntos-civilian-cargo.payout\u0004Payout: {0} cr": [
     "tgui:interfaces/NtosCivCargoHoldTerminal"
+  ],
+  "null": [
+    "tgui:constants"
   ],
   "num": [
     "tgui:Tutorial"
@@ -42465,11 +42471,17 @@
   "「阶段」= 倒计时开始后到第 N 分钟时，把上方标题换成指定文本；可以设任意多条。 没到第一条阶段之前显示静态标题。只影响标题那一行，倒计时数字与结束文本不受影响。 「新增阶段」会自动接着上一条 +1 分钟，所以连点几次就是 1 分、2 分、3 分…各变一次。": [
     "tgui:TianGuanCountdownStages"
   ],
+  "值（数字 / TRUE / /类型路径 / 文本）": [
+    "tgui:TianGuanVVEditor"
+  ],
   "卡片底色就是 card.dmi 里现成的状态；徽记/部门色由「印记」决定。": [
     "tgui:TianGuanIdCardEditor"
   ],
   "印记（id_trim）": [
     "tgui:TianGuanIdCardEditor"
+  ],
+  "原版 VV": [
+    "tgui:TianGuanVVEditor"
   ],
   "复用「点唱机上传音乐」（.ogg / .mp3 均可；文件名需 标题+节拍）": [
     "tgui:TianGuanCountdown"
@@ -42480,11 +42492,17 @@
   "开关左上角 HUD 快捷图标（同步写入游戏偏好设置）": [
     "tgui:GuideBrowser"
   ],
+  "当前：null（可填 数字 / TRUE / /类型路径 / 文本）": [
+    "tgui:TianGuanVVEditor"
+  ],
   "恢复 ERT 默认": [
     "tgui:TianGuanIdCardEditor"
   ],
   "想让标题随倒计时变化（开始后第 N 秒换成别的文本）⇒ 用「标题阶段」": [
     "tgui:TianGuanCountdown"
+  ],
+  "所属对象的原版 VV": [
+    "tgui:TianGuanVVEditor"
   ],
   "打开 ID 卡编辑器（外观 / 印记 / 权限 / 一键生成）": [
     "tgui:Secrets"
@@ -42494,6 +42512,9 @@
   ],
   "点唱机曲库为空 —— 先用「点唱机上传音乐」上传 .ogg / .mp3": [
     "tgui:TianGuanCountdown"
+  ],
+  "键名（如 new_key）": [
+    "tgui:TianGuanVVEditor"
   ],
   "默认关闭。勾选后会立即在左上角 HUD 显示「指南浏览器」快捷按钮并在每回合保留；未开启时随时可通过 OOC 栏「指南浏览器」打开目录。": [
     "tgui:tianguan_guide_button"

@@ -85,6 +85,8 @@
 #define VV_HK_MASS_REMOVECOMPONENT "massremovecomponent"
 #define VV_HK_MODIFY_TRAITS "modtraits"
 #define VV_HK_DEBUG_APPEARANCE "debugappearance"
+// TIANGUAN EDIT ADD - 原版 VV → 变量面板(tgui)
+#define VV_HK_TIANGUAN_VV "tianguan_vv"
 
 // /atom
 #define VV_HK_MODIFY_TRANSFORM "atom_transform"

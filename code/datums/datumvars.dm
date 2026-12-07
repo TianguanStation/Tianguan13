@@ -47,6 +47,8 @@ GLOBAL_LIST_INIT(vv_var_blacklist, list(
 	VV_DROPDOWN_OPTION(VV_HK_REMOVECOMPONENT, "Remove Component/Element")
 	VV_DROPDOWN_OPTION(VV_HK_MASS_REMOVECOMPONENT, "Mass Remove Component/Element")
 	VV_DROPDOWN_OPTION(VV_HK_MODIFY_TRAITS, "Modify Traits")
+	// TIANGUAN EDIT ADD - 在原版 VV 里跳到变量面板(tgui)
+	VV_DROPDOWN_OPTION(VV_HK_TIANGUAN_VV, "查看变量(tgui)")
 
 /**
  * This proc is only called if everything topic-wise is verified. The only verifications that should happen here is things like permission checks!
