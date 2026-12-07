@@ -7638,9 +7638,6 @@
   "Command Boatcloak": [
     "dm:labels"
   ],
-  "Command Bodyguard": [
-    "dm:labels"
-  ],
   "Command Cadet": [
     "dm:labels"
   ],
@@ -7654,12 +7651,6 @@
     "dm:labels"
   ],
   "Command Entertainment Officer": [
-    "dm:labels"
-  ],
-  "Command Protection Officer": [
-    "dm:labels"
-  ],
-  "Command Security Specialist": [
     "dm:labels"
   ],
   "Command Subs With *snap": [
@@ -12442,9 +12433,6 @@
   "Executive Pencilskirt": [
     "dm:labels"
   ],
-  "Executive Protection Agent": [
-    "dm:labels"
-  ],
   "Executive Suit": [
     "dm:labels"
   ],
@@ -15911,9 +15899,6 @@
   "Hemostat": [
     "dm:labels"
   ],
-  "Henchman": [
-    "dm:labels"
-  ],
   "Henchmen Coat": [
     "dm:labels"
   ],
@@ -17565,6 +17550,9 @@
     "dm:labels"
   ],
   "Internal Affairs Agent": [
+    "dm:labels"
+  ],
+  "Internal Affairs Cyborg": [
     "dm:labels"
   ],
   "Internal Buffer": [
@@ -34368,6 +34356,12 @@
   "Stun": [
     "tgui:TurretControl",
     "tgui:constants"
+  ],
+  "Stunningly fat tail": [
+    "dm:labels"
+  ],
+  "Stunningly fat tail (Undertail color)": [
+    "dm:labels"
   ],
   "Style": [
     "tgui:ChemPress",

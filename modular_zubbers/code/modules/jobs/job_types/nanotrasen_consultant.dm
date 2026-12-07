@@ -1,4 +1,4 @@
-// ZH EDIT - I18N CODEMOD - 玩家可见字符串已改写为 LANG()；请勿手改 key，见 modular_zh/modules/i18n/readme.md
+/* // SPLURT REMOVAL, MODULAR NTIA DEPARTMENT
 /datum/job/nanotrasen_consultant
 	title = JOB_NT_REP
 	rpg_title = "Guild Adviser"
@@ -181,7 +181,7 @@
 	new /obj/item/storage/photo_album/personal(src)
 	new /obj/item/bedsheet/centcom(src)
 	new /obj/item/storage/bag/garment/nanotrasen_consultant(src)
-
+*/
 
 /obj/item/pen/fountain/green
 	name = "nanotrasen fountain pen"
@@ -190,7 +190,7 @@
 	icon_state = "pen-fountain-nt"
 	colour = "#18610D"
 	custom_materials = list(/datum/material/gold = SMALL_MATERIAL_AMOUNT*7.5)
-
+/*
 /obj/item/storage/belt/holster/consultant
 	name = "consultant's holster"
 	desc = "A familiar-looking leather holster, with black, leather straps and padded jackets painted in an iconic CentCom green. This one belongs to the Nanotrasen consultant."
@@ -305,7 +305,7 @@
 	redeemed = TRUE
 	var/obj/item/chosen_item = new spawn_path(drop_location())
 	redeemer.put_in_hands(chosen_item)
-	balloon_alert(redeemer, LANG("obj.e692b9c0125a3236", list(LOWER_TEXT(selection))))
+	balloon_alert(redeemer, "selected [LOWER_TEXT(selection)]")
 	qdel(src)
 
 /obj/item/consultant/weapon_case/proc/check_redeem_menu(mob/living/redeemer)
@@ -318,3 +318,4 @@
 	if(!redeemer.Adjacent(src))
 		return FALSE
 	return TRUE
+*/
