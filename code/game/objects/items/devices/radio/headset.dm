@@ -72,7 +72,7 @@ GLOBAL_LIST_INIT(channel_tokens, list(
 		var/channel_token = GLOB.channel_tokens[channel_name]
 		var/channel_span_class = get_radio_span(GLOB.default_radio_channels[channel_name])
 
-		if(i == 1)
+		if(i == 1 && channel_name != RADIO_CHANNEL_IAA) // SPLURT EDIT - no department shortcut for IAA
 			available_channels += LANG("obj.e8e0d0e137aebffd", list(span_class(channel_span_class, MODE_TOKEN_DEPARTMENT), span_class(channel_span_class, channel_token), span_class(channel_span_class, channel_name)))
 		else
 			available_channels += LANG("obj.156520a1c5f10f75", list(span_class(channel_span_class, channel_token), span_class(channel_span_class, channel_name)))

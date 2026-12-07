@@ -3,4 +3,4 @@
 #define RADIO_TOKEN_IAA ":i"
 #define RADIO_COLOR_IAA "#3e55a1"
 
-#define FREQ_IAA 1354
+#define FREQ_IAA 1363 // TIANGUAN EDIT - 136.1 is reserved for UAR

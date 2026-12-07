@@ -7325,9 +7325,6 @@
   "Command Boatcloak": [
     "dm:labels"
   ],
-  "Command Bodyguard": [
-    "dm:labels"
-  ],
   "Command Cadet": [
     "dm:labels"
   ],
@@ -7341,12 +7338,6 @@
     "dm:labels"
   ],
   "Command Entertainment Officer": [
-    "dm:labels"
-  ],
-  "Command Protection Officer": [
-    "dm:labels"
-  ],
-  "Command Security Specialist": [
     "dm:labels"
   ],
   "Command Utility Uniform": [
@@ -11935,9 +11926,6 @@
   "Executive Pencilskirt": [
     "dm:labels"
   ],
-  "Executive Protection Agent": [
-    "dm:labels"
-  ],
   "Executive Suit": [
     "dm:labels"
   ],
@@ -15327,9 +15315,6 @@
   "Hemostat": [
     "dm:labels"
   ],
-  "Henchman": [
-    "dm:labels"
-  ],
   "Henchmen Coat": [
     "dm:labels"
   ],
@@ -16898,6 +16883,9 @@
     "dm:labels"
   ],
   "Internal Affairs Agent": [
+    "dm:labels"
+  ],
+  "Internal Affairs Cyborg": [
     "dm:labels"
   ],
   "Internal Buffer": [
@@ -33207,6 +33195,12 @@
     "tgui:TurretControl",
     "tgui:constants"
   ],
+  "Stunningly fat tail": [
+    "dm:labels"
+  ],
+  "Stunningly fat tail (Undertail color)": [
+    "dm:labels"
+  ],
   "Style": [
     "tgui:ChemPress",
     "tgui:DecalPainter",
@@ -36935,9 +36929,6 @@
     "tgui:ImplantChair",
     "tgui:ProbingConsole"
   ],
-  "Undeath": [
-    "dm:labels"
-  ],
   "Undeleted": [
     "tgui:Search"
   ],
@@ -39124,6 +39115,9 @@
     "dm:labels"
   ],
   "Worker's Union Card": [
+    "dm:labels"
+  ],
+  "Workwear": [
     "dm:labels"
   ],
   "World Time": [

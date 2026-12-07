@@ -35,6 +35,7 @@
 		DEPARTMENT_CARGO,
 		DEPARTMENT_SERVICE,
 		DEPARTMENT_COMMAND,
+		DEPARTMENT_CENTRAL_COMMAND, // SPLURT EDIT
 	)
 	// ZH EDIT CHANGE - I18N: pass image() so radial extract_image() routes through lang_hud_icon().
 	// ORIGINAL:

@@ -391,7 +391,8 @@ type DepartmentProps = {
 
 function Department(props: DepartmentProps) {
   const { children, department: name, dragging, setDragging } = props;
-  const className = `PreferencesMenu__Jobs__departments--${name}`;
+  const cssName = name.replace(/\s+/g, ''); // SPLURT EDIT
+  const className = `PreferencesMenu__Jobs__departments--${cssName}`;
 
   const data = useServerPrefs();
   if (!data) return;
@@ -642,6 +643,13 @@ export function JobsPage() {
                 />
                 <Department
                   department="Medical"
+                  dragging={dragging}
+                  setDragging={setDragging}
+                  hoveringOver={hoveringOver}
+                  setHoveringOver={setHoveringOver}
+                />
+                <Department
+                  department="Internal Affairs"
                   dragging={dragging}
                   setDragging={setDragging}
                   hoveringOver={hoveringOver}

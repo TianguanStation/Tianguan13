@@ -7,31 +7,6 @@
 	},
 /turf/open/floor/wood/large,
 /area/station/command/heads_quarters/nt_rep)
-"bv" = (
-/obj/structure/table/wood,
-/obj/structure/sign/poster/official/random/directional/east,
-/obj/item/radio/intercom/directional/south,
-/turf/open/floor/carpet/royalblue,
-/area/station/command/heads_quarters/nt_rep)
-"bP" = (
-/obj/structure/filingcabinet/medical{
-	pixel_x = -10;
-	icon_state = "employmentcabinet";
-	name = "medical records filing cabinet"
-	},
-/obj/structure/filingcabinet/employment{
-	name = "employment forms filing cabinet"
-	},
-/obj/structure/filingcabinet/security{
-	pixel_x = 10;
-	icon_state = "employmentcabinet";
-	name = "security records filing cabinet"
-	},
-/obj/effect/turf_decal/siding/wood/end{
-	dir = 1
-	},
-/turf/open/floor/wood/large,
-/area/station/command/heads_quarters/nt_rep)
 "cs" = (
 /obj/effect/decal/cleanable/dirt,
 /obj/effect/mapping_helpers/broken_floor,
@@ -49,22 +24,18 @@
 "dt" = (
 /turf/closed/wall,
 /area/station/maintenance/fore)
+"et" = (
+/turf/closed/wall/rust,
+/area/station/command/heads_quarters/nt_rep)
+"fg" = (
+/turf/closed/wall,
+/area/station/command/heads_quarters/nt_rep)
 "fL" = (
 /obj/effect/decal/cleanable/blood/old,
 /obj/effect/decal/cleanable/dirt,
 /obj/effect/mapping_helpers/broken_floor,
 /turf/open/floor/plating,
 /area/station/maintenance/fore)
-"gh" = (
-/obj/structure/chair/comfy/black{
-	dir = 4
-	},
-/obj/effect/turf_decal/siding/wood{
-	dir = 10
-	},
-/obj/effect/landmark/start/nanotrasen_consultant,
-/turf/open/floor/wood/tile,
-/area/station/command/heads_quarters/nt_rep)
 "gu" = (
 /obj/structure/extinguisher_cabinet/directional/north,
 /obj/effect/turf_decal/tile/blue/half/contrasted{
@@ -77,21 +48,6 @@
 	dir = 4
 	},
 /area/station/hallway/primary/fore)
-"gG" = (
-/obj/structure/aquarium/prefilled,
-/obj/item/reagent_containers/cup/fish_feed{
-	pixel_y = 17;
-	pixel_x = -3
-	},
-/obj/structure/noticeboard/directional/north{
-	name = "Nanotrasen Consultant's Notice Board"
-	},
-/obj/machinery/button/door/directional/west{
-	name = "Privacy Shutters";
-	id = "nt_rep_shutters"
-	},
-/turf/open/floor/carpet/executive,
-/area/station/command/heads_quarters/nt_rep)
 "hb" = (
 /obj/structure/table/wood,
 /obj/item/clipboard{
@@ -108,11 +64,43 @@
 	},
 /turf/open/floor/wood/large,
 /area/station/command/heads_quarters/nt_rep)
-"hq" = (
-/obj/structure/table/wood/fancy/cyan,
-/obj/machinery/fax/heads/ntc,
-/obj/machinery/status_display/evac/directional/north,
-/turf/open/floor/carpet/executive,
+"ih" = (
+/obj/effect/turf_decal/siding/wood{
+	dir = 8
+	},
+/obj/effect/mapping_helpers/turn_off_lights_with_lightswitch,
+/turf/open/floor/wood/large,
+/area/station/command/heads_quarters/nt_rep)
+"jc" = (
+/obj/effect/spawner/structure/window/reinforced,
+/obj/structure/cable,
+/obj/structure/curtain/cloth/fancy/mechanical{
+	icon_state = "bathroom-open";
+	icon_type = "bathroom";
+	id = "ntc_privatecurtains";
+	name = "expensive curtain";
+	color = "#2E7DA5";
+	desc = "An expensive set of excellent cloth drapes."
+	},
+/turf/open/floor/plating,
+/area/station/command/heads_quarters/nt_rep)
+"jd" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/structure/cable,
+/obj/machinery/door/firedoor,
+/obj/machinery/door/airlock/corporate{
+	name = "Nanotrasen Internal Affairs Office"
+	},
+/obj/structure/disposalpipe/segment{
+	dir = 8
+	},
+/obj/effect/landmark/navigate_destination/autoname,
+/obj/effect/mapping_helpers/airlock/unres{
+	dir = 4
+	},
+/obj/effect/mapping_helpers/airlock/access/all/cent_com/nanotrasenstaff,
+/turf/open/floor/iron/dark/textured_large,
 /area/station/command/heads_quarters/nt_rep)
 "jN" = (
 /obj/structure/cable,
@@ -131,6 +119,15 @@
 	},
 /turf/open/floor/wood/large,
 /area/station/command/heads_quarters/nt_rep)
+"lg" = (
+/obj/effect/decal/cleanable/blood/old,
+/obj/structure/chair/office{
+	dir = 1
+	},
+/obj/effect/decal/cleanable/dirt,
+/obj/effect/mapping_helpers/burnt_floor,
+/turf/open/floor/plating,
+/area/station/maintenance/fore)
 "lp" = (
 /obj/machinery/power/apc/auto_name/directional/east,
 /obj/structure/table/wood,
@@ -148,33 +145,54 @@
 /obj/effect/turf_decal/siding/wood,
 /turf/open/floor/wood/large,
 /area/station/command/heads_quarters/nt_rep)
-"lP" = (
-/obj/structure/closet/secure_closet/personal/cabinet,
-/obj/machinery/firealarm/directional/north,
-/obj/machinery/light_switch/directional/west,
-/obj/effect/turf_decal/siding/wood{
-	dir = 9
-	},
-/turf/open/floor/wood/tile,
-/area/station/command/heads_quarters/nt_rep)
 "lR" = (
 /obj/structure/closet/secure_closet/nanotrasen_consultant,
 /obj/machinery/keycard_auth/wall_mounted/directional/north,
 /turf/open/floor/carpet/executive,
 /area/station/command/heads_quarters/nt_rep)
-"mT" = (
-/obj/effect/mapping_helpers/turn_off_lights_with_lightswitch,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/holopad,
-/turf/open/floor/wood/large,
-/area/station/command/heads_quarters/nt_rep)
-"mU" = (
-/obj/effect/turf_decal/siding/wood/corner{
-	dir = 4
+"mg" = (
+/obj/structure/table/reinforced/titaniumglass,
+/obj/item/paper_bin{
+	pixel_y = 5;
+	pixel_x = -4
 	},
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/item/pen/fountain/nanotrasen{
+	pixel_y = 5;
+	pixel_x = -4
+	},
+/obj/item/stamp/granted{
+	pixel_x = 8;
+	pixel_y = 12
+	},
+/obj/item/stamp/denied{
+	pixel_x = 8;
+	pixel_y = 6
+	},
+/obj/structure/sign/clock/directional/west,
+/obj/machinery/light/directional/west,
+/obj/item/stamp/head/ntc{
+	pixel_x = 8
+	},
+/turf/open/floor/carpet/executive,
+/area/station/command/heads_quarters/nt_rep)
+"mK" = (
+/obj/structure/filingcabinet/medical{
+	pixel_x = -10;
+	icon_state = "employmentcabinet";
+	name = "medical records filing cabinet"
+	},
+/obj/structure/filingcabinet/employment{
+	name = "employment forms filing cabinet"
+	},
+/obj/structure/filingcabinet/security{
+	pixel_x = 10;
+	icon_state = "employmentcabinet";
+	name = "security records filing cabinet"
+	},
+/obj/effect/turf_decal/siding/wood/end{
+	dir = 1
+	},
+/obj/machinery/status_display/evac/directional/north,
 /turf/open/floor/wood/large,
 /area/station/command/heads_quarters/nt_rep)
 "nr" = (
@@ -184,6 +202,30 @@
 /obj/effect/landmark/start/nanotrasen_crew_trainer,
 /turf/open/floor/wood/large,
 /area/station/command/heads_quarters/nt_rep)
+"nH" = (
+/obj/structure/table/wood,
+/obj/item/paper_bin{
+	pixel_y = 5;
+	pixel_x = -4
+	},
+/obj/item/pen{
+	pixel_y = 5;
+	pixel_x = -4
+	},
+/obj/item/stamp/granted{
+	pixel_x = 9;
+	pixel_y = 10
+	},
+/obj/item/stamp/denied{
+	pixel_x = 9;
+	pixel_y = 3
+	},
+/obj/structure/sign/calendar/directional/east,
+/obj/effect/turf_decal/siding/wood{
+	dir = 5
+	},
+/turf/open/floor/wood/large,
+/area/station/command/heads_quarters/nt_rep)
 "nW" = (
 /obj/effect/turf_decal/stripes/line{
 	dir = 8
@@ -191,6 +233,13 @@
 /obj/effect/mapping_helpers/burnt_floor,
 /turf/open/floor/plating,
 /area/station/maintenance/fore)
+"ot" = (
+/obj/structure/bed/double,
+/obj/structure/sign/poster/official/nanotrasen_logo/directional/east,
+/obj/effect/landmark/start/nanotrasen_consultant,
+/obj/item/bedsheet/ntc/double,
+/turf/open/floor/carpet/cyan,
+/area/station/command/heads_quarters/nt_rep)
 "oy" = (
 /obj/effect/decal/cleanable/dirt,
 /obj/effect/decal/cleanable/blood/old,
@@ -202,35 +251,11 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /turf/open/floor/plating,
 /area/station/maintenance/fore)
-"pC" = (
-/obj/effect/decal/cleanable/blood/old,
-/obj/structure/chair/office{
-	dir = 1
-	},
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/effect/decal/cleanable/dirt,
-/obj/structure/cable,
-/obj/effect/mapping_helpers/burnt_floor,
-/turf/open/floor/plating,
-/area/station/maintenance/fore)
-"qd" = (
-/obj/structure/table/reinforced/titaniumglass,
-/obj/item/clipboard{
-	pixel_y = 3;
-	pixel_x = -5
-	},
-/obj/item/folder/blue{
-	pixel_y = 2;
-	pixel_x = -4
-	},
-/obj/item/reagent_containers/cup/glass/mug/nanotrasen{
-	pixel_y = 11;
-	pixel_x = 11
-	},
-/obj/item/sign/flag/nanotrasen{
-	pixel_x = 5
-	},
-/turf/open/floor/carpet/executive,
+"oH" = (
+/obj/structure/sign/poster/official/random/directional/east,
+/obj/item/radio/intercom/directional/south,
+/obj/structure/dresser,
+/turf/open/floor/carpet/cyan,
 /area/station/command/heads_quarters/nt_rep)
 "qt" = (
 /turf/open/floor/iron/stairs/old{
@@ -265,19 +290,21 @@
 /obj/structure/sign/departments/security/directional/north,
 /turf/open/floor/plating,
 /area/station/maintenance/fore)
-"st" = (
-/obj/structure/safe/floor,
-/obj/item/clothing/accessory/medal/gold/nanotrasen_consultant,
-/obj/item/clothing/accessory/medal/silver/bureaucracy,
-/obj/item/clothing/accessory/medal/gold/ordom,
-/turf/open/floor/carpet/executive,
-/area/station/command/heads_quarters/nt_rep)
-"tt" = (
-/obj/structure/bed/double,
-/obj/item/bedsheet/nanotrasen/double,
-/obj/structure/sign/poster/official/nanotrasen_logo/directional/east,
-/obj/effect/landmark/start/nanotrasen_consultant,
-/turf/open/floor/carpet/royalblue,
+"ry" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/effect/decal/cleanable/dirt,
+/obj/effect/mapping_helpers/broken_floor,
+/turf/open/floor/plating,
+/area/station/maintenance/fore)
+"tl" = (
+/obj/machinery/light/small/directional/north,
+/obj/machinery/status_display/ai/directional/north,
+/obj/effect/turf_decal/siding/wood{
+	dir = 5
+	},
+/obj/machinery/atmospherics/components/unary/vent_pump/on/layer4,
+/obj/structure/bookcase/random,
+/turf/open/floor/wood/tile,
 /area/station/command/heads_quarters/nt_rep)
 "tz" = (
 /turf/closed/wall/r_wall,
@@ -288,6 +315,16 @@
 /obj/effect/mapping_helpers/broken_floor,
 /turf/open/floor/plating,
 /area/station/maintenance/fore)
+"uS" = (
+/obj/machinery/door/firedoor,
+/obj/machinery/door/airlock/corporate{
+	name = "Consultant's Quarters"
+	},
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/effect/mapping_helpers/airlock/access/all/cent_com/consultant,
+/turf/open/floor/iron/dark/textured_large,
+/area/station/command/heads_quarters/nt_rep)
 "uW" = (
 /obj/machinery/door/airlock/maintenance,
 /obj/effect/mapping_helpers/airlock/abandoned,
@@ -335,9 +372,6 @@
 	},
 /turf/open/floor/iron,
 /area/station/hallway/primary/fore)
-"wN" = (
-/turf/open/floor/carpet/royalblue,
-/area/station/command/heads_quarters/nt_rep)
 "wW" = (
 /obj/machinery/photocopier/prebuilt,
 /obj/item/toy/plush/skyrat/ian/lisa{
@@ -370,30 +404,14 @@
 /obj/effect/mapping_helpers/burnt_floor,
 /turf/open/floor/plating,
 /area/station/maintenance/fore)
-"yJ" = (
-/obj/structure/table/reinforced/titaniumglass,
-/obj/item/paper_bin{
-	pixel_y = 5;
-	pixel_x = -4
+"yN" = (
+/obj/effect/turf_decal/siding/wood/corner{
+	dir = 4
 	},
-/obj/item/pen/fountain/nanotrasen{
-	pixel_y = 5;
-	pixel_x = -4
-	},
-/obj/item/stamp/granted{
-	pixel_x = 8;
-	pixel_y = 12
-	},
-/obj/item/stamp/denied{
-	pixel_x = 8;
-	pixel_y = 6
-	},
-/obj/item/stamp/nanotrasen{
-	pixel_x = 8
-	},
-/obj/structure/sign/clock/directional/west,
-/obj/machinery/light/directional/west,
-/turf/open/floor/carpet/executive,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/effect/landmark/start/iaa_cyborg,
+/turf/open/floor/wood/large,
 /area/station/command/heads_quarters/nt_rep)
 "zd" = (
 /obj/effect/turf_decal/tile/blue{
@@ -416,14 +434,6 @@
 /obj/effect/mapping_helpers/requests_console/announcement,
 /turf/open/floor/carpet/executive,
 /area/station/command/heads_quarters/nt_rep)
-"BO" = (
-/obj/structure/table/wood,
-/obj/item/flashlight/lamp/green{
-	pixel_y = 4
-	},
-/obj/machinery/newscaster/directional/north,
-/turf/open/floor/carpet/royalblue,
-/area/station/command/heads_quarters/nt_rep)
 "CU" = (
 /obj/effect/turf_decal/siding/wood{
 	dir = 10
@@ -438,28 +448,13 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /turf/open/floor/wood/tile,
 /area/station/command/heads_quarters/nt_rep)
-"DD" = (
-/obj/machinery/light/small/directional/south,
-/obj/structure/sign/clock/directional/south,
-/turf/open/floor/carpet/royalblue,
-/area/station/command/heads_quarters/nt_rep)
-"DJ" = (
-/obj/structure/dresser,
-/obj/machinery/light/small/directional/north,
-/obj/machinery/status_display/ai/directional/north,
-/obj/effect/turf_decal/siding/wood{
-	dir = 5
-	},
-/obj/machinery/atmospherics/components/unary/vent_pump/on/layer4,
-/turf/open/floor/wood/tile,
-/area/station/command/heads_quarters/nt_rep)
-"ES" = (
+"Ep" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/effect/decal/cleanable/dirt,
-/obj/structure/cable,
-/obj/effect/mapping_helpers/broken_floor,
-/turf/open/floor/plating,
-/area/station/maintenance/fore)
+/obj/machinery/holopad,
+/obj/effect/landmark/event_spawn,
+/turf/open/floor/wood/large,
+/area/station/command/heads_quarters/nt_rep)
 "Fc" = (
 /obj/structure/table/reinforced/titaniumglass,
 /obj/item/flashlight/lamp/green{
@@ -525,6 +520,25 @@
 /obj/effect/mapping_helpers/broken_floor,
 /turf/open/floor/plating,
 /area/station/maintenance/fore)
+"JR" = (
+/obj/effect/turf_decal/siding/wood{
+	dir = 10
+	},
+/obj/structure/chair/sofa/left{
+	dir = 1;
+	color = "#462f1c"
+	},
+/turf/open/floor/wood/tile,
+/area/station/command/heads_quarters/nt_rep)
+"Ki" = (
+/obj/machinery/airalarm/directional/north,
+/obj/structure/table/wood,
+/obj/item/modular_computer/laptop/preset/civilian/closed{
+	pixel_y = 4
+	},
+/obj/structure/window/spawner/directional/west,
+/turf/open/floor/carpet/cyan,
+/area/station/command/heads_quarters/nt_rep)
 "Kn" = (
 /obj/effect/decal/cleanable/dirt,
 /obj/structure/girder,
@@ -543,38 +557,22 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /turf/open/floor/wood/large,
 /area/station/command/heads_quarters/nt_rep)
-"Lw" = (
-/obj/machinery/door/airlock/maintenance,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/structure/cable,
-/obj/effect/mapping_helpers/airlock/access/any/cent_com/rep_door,
-/turf/open/floor/iron/dark/textured_large,
-/area/station/command/heads_quarters/nt_rep)
-"Md" = (
-/obj/structure/table/wood,
-/obj/item/paper_bin{
-	pixel_y = 5;
-	pixel_x = -4
+"MH" = (
+/obj/structure/aquarium/prefilled,
+/obj/item/reagent_containers/cup/fish_feed{
+	pixel_y = 17;
+	pixel_x = -3
 	},
-/obj/item/pen{
-	pixel_y = 5;
-	pixel_x = -4
+/obj/machinery/button/curtain{
+	id = "ntc_privatecurtains";
+	pixel_x = -24;
+	req_access = list("cent_general");
+	name = "curtain control"
 	},
-/obj/item/stamp/granted{
-	pixel_x = 9;
-	pixel_y = 10
+/obj/structure/noticeboard/ntc{
+	pixel_y = 32
 	},
-/obj/item/stamp/denied{
-	pixel_x = 9;
-	pixel_y = 3
-	},
-/obj/item/radio/intercom/directional/north,
-/obj/structure/sign/calendar/directional/east,
-/obj/effect/turf_decal/siding/wood{
-	dir = 5
-	},
-/turf/open/floor/wood/large,
+/turf/open/floor/carpet/executive,
 /area/station/command/heads_quarters/nt_rep)
 "MU" = (
 /obj/effect/turf_decal/bot,
@@ -584,6 +582,23 @@
 /obj/structure/noticeboard/directional/east,
 /turf/open/floor/plating,
 /area/station/maintenance/fore)
+"Nd" = (
+/turf/open/floor/carpet/cyan,
+/area/station/command/heads_quarters/nt_rep)
+"NE" = (
+/obj/machinery/status_display/evac/directional/south,
+/obj/effect/turf_decal/siding/wood{
+	dir = 6
+	},
+/obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2{
+	dir = 1
+	},
+/obj/structure/chair/sofa/right{
+	dir = 1;
+	color = "#462f1c"
+	},
+/turf/open/floor/wood/tile,
+/area/station/command/heads_quarters/nt_rep)
 "PL" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/structure/disposalpipe/segment{
@@ -597,57 +612,14 @@
 	dir = 4
 	},
 /area/station/hallway/primary/fore)
-"PQ" = (
-/obj/structure/table/wood,
-/obj/item/modular_computer/laptop/preset/civilian{
-	pixel_y = 3
-	},
-/obj/machinery/status_display/evac/directional/south,
-/obj/effect/turf_decal/siding/wood{
-	dir = 6
-	},
-/obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2{
-	dir = 1
-	},
-/turf/open/floor/wood/tile,
-/area/station/command/heads_quarters/nt_rep)
 "PX" = (
 /turf/closed/wall/r_wall/rust,
-/area/station/command/heads_quarters/nt_rep)
-"Qv" = (
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/structure/cable,
-/obj/machinery/door/firedoor,
-/obj/machinery/door/airlock/corporate{
-	name = "Nanotrasen Internal Affairs Office"
-	},
-/obj/structure/disposalpipe/segment{
-	dir = 8
-	},
-/obj/effect/landmark/navigate_destination/autoname,
-/obj/effect/mapping_helpers/airlock/access/any/cent_com/rep_door,
-/obj/effect/mapping_helpers/airlock/unres{
-	dir = 4
-	},
-/turf/open/floor/iron/dark/textured_large,
 /area/station/command/heads_quarters/nt_rep)
 "Qx" = (
 /obj/structure/reagent_dispensers/fueltank,
 /obj/effect/turf_decal/bot,
 /turf/open/floor/plating,
 /area/station/maintenance/fore)
-"QD" = (
-/obj/machinery/door/firedoor,
-/obj/effect/mapping_helpers/airlock/access/any/cent_com/rep_door,
-/obj/machinery/door/airlock/corporate{
-	name = "Consultant's Quarters"
-	},
-/obj/effect/mapping_helpers/airlock/access/any/command/general,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/turf/open/floor/iron/dark/textured_large,
-/area/station/command/heads_quarters/nt_rep)
 "QG" = (
 /obj/machinery/vending/boozeomat{
 	density = 0;
@@ -673,10 +645,37 @@
 	},
 /turf/open/floor/wood/large,
 /area/station/command/heads_quarters/nt_rep)
+"RP" = (
+/obj/machinery/light/small/directional/south,
+/obj/structure/sign/clock/directional/south,
+/obj/structure/closet/secure_closet/personal/cabinet,
+/obj/structure/window/spawner/directional/west,
+/turf/open/floor/carpet/cyan,
+/area/station/command/heads_quarters/nt_rep)
 "RT" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /turf/open/floor/wood/large,
+/area/station/command/heads_quarters/nt_rep)
+"SL" = (
+/obj/structure/table/wood,
+/obj/item/flashlight/lamp/green{
+	pixel_y = 12;
+	pixel_x = 3
+	},
+/obj/machinery/newscaster/directional/north,
+/obj/item/reagent_containers/cup/glass/waterbottle{
+	pixel_x = -8;
+	pixel_y = 3
+	},
+/obj/item/reagent_containers/applicator/pill/morphine{
+	pixel_x = 1;
+	pixel_y = -2
+	},
+/obj/item/reagent_containers/applicator/pill/morphine{
+	pixel_x = 9
+	},
+/turf/open/floor/carpet/cyan,
 /area/station/command/heads_quarters/nt_rep)
 "SP" = (
 /obj/structure/cable,
@@ -714,9 +713,45 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /turf/open/floor/wood/large,
 /area/station/command/heads_quarters/nt_rep)
+"TO" = (
+/obj/item/folder/ntc_documents,
+/obj/structure/safe/floor/ntc,
+/obj/item/reagent_containers/cup/glass/flask/gold,
+/obj/item/reagent_containers/applicator/pill/cyanide,
+/obj/item/photo{
+	name = "department group photo";
+	desc = "A recent photo of all the Internal Affairs staff, the Affairs Director, Assistant Director, and all the Executive Officers, and Crew Trainers. You almost miss the good days.."
+	},
+/obj/item/reagent_containers/cup/glass/bottle/rum/aged,
+/obj/item/gun/energy/pulse/pistol/m1911/fake_ntc,
+/obj/item/toy/figure/dsquad,
+/obj/item/coin/adamantine,
+/obj/item/encryptionkey/headset_cent,
+/obj/item/storage/belt/sheath/sabre/ntc,
+/turf/open/floor/carpet/executive,
+/area/station/command/heads_quarters/nt_rep)
 "TT" = (
 /turf/template_noop,
 /area/template_noop)
+"UH" = (
+/obj/structure/table/reinforced/titaniumglass,
+/obj/item/clipboard{
+	pixel_y = 3;
+	pixel_x = -5
+	},
+/obj/item/folder/nanotrasen{
+	pixel_y = 2;
+	pixel_x = -5
+	},
+/obj/item/reagent_containers/cup/glass/mug/nanotrasen{
+	pixel_y = 11;
+	pixel_x = 11
+	},
+/obj/item/sign/flag/nanotrasen{
+	pixel_x = 5
+	},
+/turf/open/floor/carpet/executive,
+/area/station/command/heads_quarters/nt_rep)
 "Vf" = (
 /obj/structure/closet/crate,
 /obj/item/hand_labeler,
@@ -735,13 +770,17 @@
 	dir = 4
 	},
 /area/station/hallway/primary/fore)
+"Vl" = (
+/obj/structure/table/wood/fancy/cyan,
+/obj/machinery/fax/heads/ntc,
+/obj/structure/plaque/static_plaque/golden/nanotrasen_consultant{
+	pixel_y = 32
+	},
+/turf/open/floor/carpet/executive,
+/area/station/command/heads_quarters/nt_rep)
 "Vy" = (
 /obj/structure/cable,
 /turf/open/floor/wood/large,
-/area/station/command/heads_quarters/nt_rep)
-"VB" = (
-/obj/machinery/airalarm/directional/north,
-/turf/open/floor/carpet/royalblue,
 /area/station/command/heads_quarters/nt_rep)
 "VV" = (
 /obj/effect/turf_decal/siding/wood/corner{
@@ -752,14 +791,15 @@
 "Xb" = (
 /turf/closed/wall/rust,
 /area/station/maintenance/fore)
-"Xo" = (
-/obj/effect/spawner/structure/window/reinforced,
-/obj/structure/cable,
-/obj/machinery/door/poddoor/shutters/preopen{
-	id = "nt_rep_shutters";
-	dir = 8
+"Xh" = (
+/obj/machinery/door/airlock/maintenance{
+	name = "Internal Affairs Maintenance"
 	},
-/turf/open/floor/plating,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/structure/cable,
+/obj/effect/mapping_helpers/airlock/access/all/cent_com/nanotrasenstaff,
+/turf/open/floor/iron/dark/textured_large,
 /area/station/command/heads_quarters/nt_rep)
 "XA" = (
 /obj/machinery/computer/station_goal,
@@ -793,18 +833,6 @@
 	},
 /turf/open/floor/iron,
 /area/station/hallway/primary/fore)
-"YR" = (
-/obj/structure/bed/dogbed/ian{
-	name = "Lisa's bed";
-	desc = "Lisa's bed! Looks comfy."
-	},
-/mob/living/basic/pet/dog/corgi/lisa,
-/obj/machinery/newscaster/directional/west,
-/obj/effect/turf_decal/siding/wood/end{
-	dir = 8
-	},
-/turf/open/floor/wood/large,
-/area/station/command/heads_quarters/nt_rep)
 "YS" = (
 /obj/structure/closet/secure_closet/nanotrasen_crew_trainer,
 /obj/item/storage/lunchbox/nanotrasen,
@@ -812,6 +840,24 @@
 /obj/effect/turf_decal/siding/wood{
 	dir = 4
 	},
+/turf/open/floor/wood/large,
+/area/station/command/heads_quarters/nt_rep)
+"Zv" = (
+/obj/machinery/firealarm/directional/north,
+/obj/machinery/light_switch/directional/west,
+/obj/effect/turf_decal/siding/wood{
+	dir = 9
+	},
+/obj/structure/bookcase/random,
+/turf/open/floor/wood/tile,
+/area/station/command/heads_quarters/nt_rep)
+"ZM" = (
+/obj/machinery/newscaster/directional/west,
+/obj/effect/turf_decal/siding/wood/end{
+	dir = 8
+	},
+/obj/structure/bed/dogbed/luxury,
+/obj/effect/spawner/random/ntc_pet,
 /turf/open/floor/wood/large,
 /area/station/command/heads_quarters/nt_rep)
 
@@ -887,12 +933,12 @@ TT
 "}
 (6,1,1) = {"
 tz
-gG
+MH
 zv
-yJ
-YR
-Xo
-Xo
+mg
+ZM
+jc
+jc
 Vj
 SP
 PL
@@ -901,26 +947,26 @@ TT
 "}
 (7,1,1) = {"
 tz
-hq
+Vl
 xR
-qd
+UH
 vo
 CU
-Xo
-Xo
-Qv
-Xo
+jc
+jc
+jd
+jc
 PX
 TT
 "}
 (8,1,1) = {"
 PX
 lR
-st
+TO
 Fc
 RI
 VV
-Jq
+ih
 Jq
 TH
 la
@@ -929,12 +975,12 @@ TT
 "}
 (9,1,1) = {"
 PX
-bP
+mK
 Iy
 QG
 KS
-mU
-mT
+yN
+Ep
 RT
 jN
 wW
@@ -943,10 +989,10 @@ TT
 "}
 (10,1,1) = {"
 tz
-tz
-QD
-tz
-PX
+fg
+uS
+fg
+et
 XA
 nr
 Vy
@@ -957,11 +1003,11 @@ TT
 "}
 (11,1,1) = {"
 tz
-lP
+Zv
 Dw
-gh
-tz
-Md
+JR
+fg
+nH
 hb
 lp
 YS
@@ -971,26 +1017,26 @@ TT
 "}
 (12,1,1) = {"
 PX
-DJ
+tl
 vT
-PQ
+NE
 PX
 tz
 PX
 tz
 PX
-Lw
+Xh
 tz
 TT
 "}
 (13,1,1) = {"
 tz
-VB
-wN
-DD
+Ki
+Nd
+RP
 tz
 SX
-ES
+cs
 yy
 dt
 yx
@@ -999,13 +1045,13 @@ TT
 "}
 (14,1,1) = {"
 tz
-BO
-tt
-bv
+SL
+ot
+oH
 PX
 qJ
-pC
-ES
+lg
+ry
 uW
 oy
 TT

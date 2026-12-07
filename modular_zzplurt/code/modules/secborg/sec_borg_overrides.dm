@@ -355,64 +355,13 @@
 	. = ..()
 
 /mob/living/silicon/robot/emag_act(mob/user, obj/item/card/emag/emag_card)
-	if(user == src)
-		return FALSE
 	if(is_security_cyborg_role())
 		if(user)
 			balloon_alert(user, LANG("mob.5aab1c48e07713c9", null))
 		to_chat(src, span_warning(LANG("mob.e78b009fba07a642", null)))
 		log_silicon("EMAG: [key_name(user)] attempted to emag protected security cyborg [key_name(src)]")
 		return FALSE
-	if(!opened)
-		if(locked)
-			balloon_alert(user, LANG("mob.95b487a03ca9696d", null))
-			locked = FALSE
-			if(shell)
-				balloon_alert(user, LANG("mob.c810d1c71e8bed7f", null))
-				to_chat(user, span_boldwarning(LANG("mob.ece44261101f5cf1", list(src))))
-			return TRUE
-		else
-			balloon_alert(user, LANG("mob.ce6d77bd09746a4e", null))
-			return FALSE
-	if(world.time < emag_cooldown)
-		return FALSE
-	if(wiresexposed)
-		balloon_alert(user, LANG("mob.af365309afe2b41b", null))
-		return FALSE
-
-	balloon_alert(user, LANG("mob.e0149705b733a2db", null))
-	emag_cooldown = world.time + 100
-
-	if(connected_ai && connected_ai.mind && connected_ai.mind.has_antag_datum(/datum/antagonist/malf_ai))
-		to_chat(src, span_danger(LANG("mob.caebd82a8bd15b29", null)))
-		logevent("ALERT: Foreign software execution prevented.")
-		to_chat(connected_ai, span_danger(LANG("mob.440af65d1b8ae58e", list(src))))
-		log_silicon("EMAG: [key_name(user)] attempted to emag cyborg [key_name(src)], but they were slaved to traitor AI [connected_ai].")
-		return TRUE
-
-	if(shell)
-		to_chat(user, span_danger(LANG("mob.58418714e3714800", list(src))))
-		log_silicon("EMAG: [key_name(user)] attempted to emag an AI shell belonging to [key_name(src) ? key_name(src) : connected_ai]. The shell has been reset as a result.")
-		ResetModel()
-		return TRUE
-
-	scrambledcodes = TRUE
-	SetEmagged(1)
-	SetStun(10 SECONDS)
-	lawupdate = FALSE
-	set_connected_ai(null)
-	message_admins("[ADMIN_LOOKUPFLW(user)] emagged cyborg [ADMIN_LOOKUPFLW(src)].  Laws overridden.")
-	log_silicon("EMAG: [key_name(user)] emagged cyborg [key_name(src)]. Laws overridden.")
-	var/time = time2text(world.realtime,"hh:mm:ss", TIMEZONE_UTC)
-	if(user)
-		GLOB.lawchanges.Add("[time] <B>:</B> [user.name]([user.key]) emagged [name]([key])")
-	else
-		GLOB.lawchanges.Add("[time] <B>:</B> [name]([key]) emagged by external event.")
-
-	model.rebuild_modules()
-
-	INVOKE_ASYNC(src, PROC_REF(borg_emag_end), user)
-	return TRUE
+	. = ..()
 
 /mob/living/silicon/robot/updatehealth()
 	. = ..()
@@ -430,42 +379,7 @@
 		if(user)
 			R.balloon_alert(user, LANG("datum.c1a93b59c03e759a", null))
 		return
-
-	switch(wire)
-		if(WIRE_AI)
-			if(!R.emagged)
-				var/new_ai
-				var/is_a_syndi_borg = R.has_faction(ROLE_SYNDICATE)
-				if(user)
-					new_ai = select_active_ai(user, R.z, !is_a_syndi_borg, is_a_syndi_borg)
-				else
-					new_ai = select_active_ai(R, R.z, !is_a_syndi_borg, is_a_syndi_borg)
-				R.notify_ai(AI_NOTIFICATION_CYBORG_DISCONNECTED)
-				if(new_ai && (new_ai != R.connected_ai))
-					R.set_connected_ai(new_ai)
-					log_silicon("[key_name(usr)] synced [key_name(R)] [R.connected_ai ? "from [key_name(R.connected_ai)]": ""] to [key_name(new_ai)]")
-					if(R.shell)
-						R.undeploy()
-						R.notify_ai(AI_NOTIFICATION_AI_SHELL)
-					else
-						R.notify_ai(TRUE)
-		if(WIRE_CAMERA)
-			if(!QDELETED(R.builtInCamera) && !R.scrambledcodes)
-				R.builtInCamera.toggle_cam(usr, FALSE)
-				R.visible_message(span_notice(LANG("datum.eccef7734e0e64d9", list(R))), span_notice(LANG("datum.4fddc8eb92b1f23a", null)))
-				log_silicon("[key_name(usr)] toggled [key_name(R)]'s camera to [R.builtInCamera.camera_enabled ? "on" : "off"] via pulse")
-		if(WIRE_LAWSYNC)
-			if(R.lawupdate)
-				R.visible_message(span_notice(LANG("datum.b033815b5b1f2177", list(R))), span_notice(LANG("datum.cd29dfbfdf2cc2ab", null)))
-				log_silicon("[key_name(usr)] forcibly synced [key_name(R)]'s laws via pulse")
-				R.lawsync()
-				R.show_laws()
-		if(WIRE_LOCKDOWN)
-			R.SetLockdown(!R.lockcharge)
-			log_silicon("[key_name(usr)] [!R.lockcharge ? "locked down" : "released"] [key_name(R)] via pulse")
-		if(WIRE_RESET_MODEL)
-			if(R.has_model())
-				R.visible_message(span_notice(LANG("datum.33b603fbed4f2134", list(R))), span_notice(LANG("datum.75348900e8074aaf", null)))
+	..()
 
 /datum/wires/robot/on_cut(wire, mend, source)
 	var/mob/living/silicon/robot/R = holder
@@ -473,97 +387,7 @@
 		if(usr)
 			R.balloon_alert(usr, LANG("datum.c1a93b59c03e759a", null))
 		return
-
-	switch(wire)
-		if(WIRE_AI)
-			if(!mend)
-				R.notify_ai(AI_NOTIFICATION_CYBORG_DISCONNECTED)
-				log_silicon("[key_name(usr)] cut AI wire on [key_name(R)][R.connected_ai ? " and disconnected from [key_name(R.connected_ai)]": ""]")
-				if(R.shell)
-					R.undeploy()
-				R.set_connected_ai(null)
-			R.logevent("AI connection fault [mend ? "cleared" : "detected"]")
-		if(WIRE_LAWSYNC)
-			if(mend)
-				if(!R.emagged)
-					R.lawupdate = TRUE
-					log_silicon("[key_name(usr)] enabled [key_name(R)]'s lawsync via wire")
-			else if(!R.deployed)
-				R.lawupdate = FALSE
-				log_silicon("[key_name(usr)] disabled [key_name(R)]'s lawsync via wire")
-			R.logevent("Lawsync Module fault [mend ? "cleared" : "detected"]")
-		if (WIRE_CAMERA)
-			if(!QDELETED(R.builtInCamera) && !R.scrambledcodes)
-				var/fixing_camera = !mend
-				R.builtInCamera.camera_enabled = fixing_camera
-				R.builtInCamera.toggle_cam(usr, 0)
-				R.visible_message(span_notice(LANG("datum.eccef7734e0e64d9", list(R))), span_notice(LANG("datum.4fddc8eb92b1f23a", null)))
-				R.logevent("Camera Module fault [fixing_camera ? "cleared" : "detected"]")
-				log_silicon("[key_name(usr)] [fixing_camera ? "enabled" : "disabled"] [key_name(R)]'s camera via wire")
-		if(WIRE_LOCKDOWN)
-			R.SetLockdown(!mend)
-			R.logevent("Motor Controller fault [mend ? "cleared" : "detected"]")
-			log_silicon("[key_name(usr)] [!R.lockcharge ? "locked down" : "released"] [key_name(R)] via wire")
-		if(WIRE_RESET_MODEL)
-			if(R.has_model() && !mend)
-				R.ResetModel()
-				log_silicon("[key_name(usr)] reset [key_name(R)]'s module via wire")
-
-//Model selection override so that we can seperate out secborg and normal borgs module picking
-/mob/living/silicon/robot/pick_model()
-	if(model.type != /obj/item/robot_model)
-		return
-
-	if(wires.is_cut(WIRE_RESET_MODEL))
-		to_chat(src,span_userdanger(LANG("mob.ebe078e6ac5fa2b7", null)))
-		return
-
-	if(lockcharge == TRUE)
-		to_chat(src,span_userdanger(LANG("mob.fb386521159725d3", null)))
-		return
-
-	if(!length(GLOB.cyborg_model_list))
-		GLOB.cyborg_model_list = list(
-			"Engineering" = /obj/item/robot_model/engineering,
-			"Medical" = /obj/item/robot_model/medical,
-			"Cargo" = /obj/item/robot_model/cargo,
-			"Miner" = /obj/item/robot_model/miner,
-			"Janitor" = /obj/item/robot_model/janitor,
-			"Service" = /obj/item/robot_model/service,
-			"Research" = /obj/item/robot_model/sci,
-		)
-		if(!CONFIG_GET(flag/disable_peaceborg))
-			GLOB.cyborg_model_list["Peacekeeper"] = /obj/item/robot_model/peacekeeper
-		if(!CONFIG_GET(flag/disable_secborg) || HAS_TRAIT(SSstation, STATION_TRAIT_HOS_AI))
-			GLOB.cyborg_model_list["Security"] = /obj/item/robot_model/security
-		for(var/model in GLOB.cyborg_model_list)
-			GLOB.cyborg_all_models_icon_list[model] = list()
-
-	var/list/model_options = GLOB.cyborg_model_list.Copy()
-	if(is_security_cyborg_role())
-		model_options = list("Security" = /obj/item/robot_model/security)
-		to_chat(src, span_warning(LANG("mob.f11d3c61ff98538f", null)))
-
-	var/list/model_icons = list()
-	for(var/option in model_options)
-		var/obj/item/robot_model/model_type = model_options[option]
-		var/model_icon = initial(model_type.cyborg_base_icon)
-		model_icons[option] = image(icon = 'modular_skyrat/master_files/icons/mob/robots.dmi', icon_state = model_icon)
-
-	var/input_model = show_radial_menu(src, src, model_icons, radius = 42)
-	if(!input_model || model.type != /obj/item/robot_model)
-		return
-
-	var/selected_model = model_options[input_model]
-	if(is_security_cyborg_role())
-		if(selected_model != /obj/item/robot_model && !ispath(selected_model, /obj/item/robot_model/security))
-			to_chat(src, span_warning(LANG("mob.15c0bdeeeadc70ca", null)))
-			return
-	else if(ispath(selected_model, /obj/item/robot_model/security))
-		to_chat(src, span_warning(LANG("mob.0615046839ed8594", null)))
-		return
-
-	model.transform_to(selected_model)
+	..()
 
 //Pounce and bite stuff
 /obj/item/robot_model/proc/ensure_security_canine_modules()

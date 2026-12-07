@@ -575,14 +575,6 @@
 "bp" = (
 /turf/open/floor/wood/tile,
 /area/centcom/central_command_areas/supply/control)
-"bq" = (
-/obj/machinery/door/firedoor,
-/obj/effect/mapping_helpers/airlock/cutaiwire,
-/obj/structure/cable,
-/obj/effect/mapping_helpers/airlock/access/all/medical/general,
-/obj/machinery/door/airlock/centcom/medical,
-/turf/open/floor/iron/dark/textured_large,
-/area/centcom/central_command_areas/evacuation)
 "br" = (
 /obj/structure/table/wood,
 /obj/effect/turf_decal/siding/wood{
@@ -790,30 +782,6 @@
 	},
 /turf/open/floor/iron/dark/small,
 /area/centcom/central_command_areas/evacuation/checkpoint)
-"bJ" = (
-/obj/structure/hedge,
-/obj/machinery/button/door/indestructible{
-	id = "CC_thunder";
-	name = "Thunderdome Wing Shutters Control";
-	pixel_y = 24;
-	dir = 1;
-	req_access = list("cent_captain");
-	silicon_access_disabled = 1
-	},
-/obj/machinery/button/door/indestructible{
-	id = "CC_seclogi";
-	name = "Corporate Security & Logistics Wing Shutters Control";
-	pixel_y = 40;
-	dir = 1;
-	req_access = list("cent_captain");
-	silicon_access_disabled = 1
-	},
-/obj/machinery/light/directional/north,
-/obj/machinery/camera/preset/centcom/directional/north{
-	c_tag = "CentCom Central Control Office"
-	},
-/turf/open/floor/carpet/green,
-/area/centcom/central_command_areas/control/main)
 "bK" = (
 /obj/effect/turf_decal/trimline/red/real_red/filled/warning,
 /turf/open/floor/iron/dark,
@@ -1149,16 +1117,16 @@
 /obj/machinery/light/floor,
 /turf/open/floor/grass,
 /area/centcom/central_command_areas/control)
-"cA" = (
+"cz" = (
 /obj/machinery/door/firedoor,
-/obj/machinery/door/airlock/centcom/cargo/glass{
-	name = "CentCom Logistics Bay"
+/obj/structure/cable,
+/obj/machinery/door/airlock/centcom/standard/glass{
+	name = "CentCom Administrative Sector"
 	},
 /obj/effect/mapping_helpers/airlock/cutaiwire,
-/obj/structure/cable,
-/obj/effect/mapping_helpers/airlock/access/all/supply/general,
+/obj/effect/mapping_helpers/airlock/access/all/command/general,
 /turf/open/floor/iron/dark/textured_large,
-/area/centcom/central_command_areas/supply/bay)
+/area/centcom/central_command_areas/admin/front)
 "cB" = (
 /obj/structure/chair,
 /obj/structure/window/reinforced/spawner/directional/north,
@@ -1247,6 +1215,16 @@
 /obj/structure/cable,
 /turf/open/floor/iron,
 /area/centcom/central_command_areas/evacuation/ship/lobby)
+"cK" = (
+/obj/machinery/door/firedoor,
+/obj/effect/mapping_helpers/airlock/cyclelink_helper,
+/obj/machinery/door/airlock/centcom/cargo/glass{
+	name = "CentCom Logistics Office"
+	},
+/obj/effect/mapping_helpers/airlock/cutaiwire,
+/obj/effect/mapping_helpers/airlock/access/all/supply/general,
+/turf/open/floor/iron/dark/textured_large,
+/area/centcom/central_command_areas/supply)
 "cL" = (
 /obj/effect/spawner/structure/window/reinforced/indestructible,
 /obj/structure/cable,
@@ -1525,6 +1503,30 @@
 	dir = 4
 	},
 /area/centcom/central_command_areas/control)
+"dn" = (
+/obj/item/assembly/flash/handheld{
+	pixel_x = -12;
+	pixel_y = 11
+	},
+/obj/effect/turf_decal/siding/thinplating_new/dark/corner{
+	dir = 1
+	},
+/obj/structure/table/reinforced/titaniumglass,
+/obj/effect/turf_decal/tile/neutral/fourcorners,
+/obj/item/modular_computer/pda/crew/centcom/ert{
+	pixel_x = 6;
+	pixel_y = 17
+	},
+/obj/item/modular_computer/pda/crew/centcom{
+	pixel_y = 6;
+	pixel_x = 1
+	},
+/obj/item/restraints/handcuffs/cable/zipties{
+	pixel_y = 3;
+	pixel_x = -15
+	},
+/turf/open/floor/iron,
+/area/centcom/central_command_areas/briefing)
 "do" = (
 /obj/effect/turf_decal/delivery,
 /obj/machinery/door/firedoor,
@@ -2053,6 +2055,18 @@
 	},
 /turf/open/floor/carpet/green,
 /area/centcom/central_command_areas/briefing)
+"eA" = (
+/obj/machinery/door/firedoor,
+/obj/effect/mapping_helpers/airlock/cyclelink_helper{
+	dir = 8
+	},
+/obj/machinery/door/airlock/centcom/standard/glass{
+	name = "CentCom Executive Operations Wing"
+	},
+/obj/effect/mapping_helpers/airlock/cutaiwire,
+/obj/effect/mapping_helpers/airlock/access/all/command/general,
+/turf/open/floor/iron/dark/textured_large,
+/area/centcom/central_command_areas/ferry)
 "eB" = (
 /obj/structure/table/reinforced,
 /obj/machinery/recharger{
@@ -2187,13 +2201,6 @@
 /obj/effect/mapping_helpers/airlock/cutaiwire,
 /turf/open/floor/iron/dark/textured_large,
 /area/centcom/central_command_areas/courtroom)
-"eN" = (
-/obj/machinery/door/firedoor,
-/obj/effect/mapping_helpers/airlock/cutaiwire,
-/obj/effect/mapping_helpers/airlock/access/all/medical/morgue,
-/obj/machinery/door/airlock/centcom/medical,
-/turf/open/floor/iron/dark/textured_large,
-/area/centcom/central_command_areas/medpost)
 "eO" = (
 /obj/machinery/firealarm/directional/south,
 /obj/effect/turf_decal/siding/wideplating_new/dark{
@@ -2599,14 +2606,6 @@
 /obj/effect/mapping_helpers/airlock/cutaiwire,
 /turf/open/floor/iron/dark/textured_large,
 /area/centcom/central_command_areas/fore)
-"fP" = (
-/obj/effect/turf_decal/bot_white,
-/obj/effect/turf_decal/caution/stand_clear/white{
-	dir = 4
-	},
-/obj/structure/cable,
-/turf/open/floor/iron/smooth_large,
-/area/centcom/central_command_areas/evacuation)
 "fQ" = (
 /obj/effect/turf_decal/siding/wideplating_new/dark{
 	dir = 9
@@ -2639,11 +2638,15 @@
 	dir = 1
 	},
 /area/centcom/central_command_areas/ferry)
-"fU" = (
-/obj/effect/turf_decal/delivery/white,
-/obj/machinery/light/small/directional/north,
-/turf/open/floor/iron/smooth_large,
-/area/centcom/central_command_areas/ferry)
+"fV" = (
+/obj/machinery/door/firedoor,
+/obj/machinery/door/airlock/highsecurity/centcom{
+	name = "CentCom Corporate Security Equipment Room"
+	},
+/obj/effect/mapping_helpers/airlock/cutaiwire,
+/obj/effect/mapping_helpers/airlock/access/all/security/armory,
+/turf/open/floor/iron/dark/textured_large,
+/area/centcom/central_command_areas/prison/equipment)
 "fW" = (
 /obj/effect/turf_decal/tile/neutral/half/contrasted{
 	dir = 1
@@ -3033,6 +3036,15 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /turf/open/floor/wood/parquet,
 /area/centcom/central_command_areas/evacuation/ship/bar)
+"gM" = (
+/obj/structure/cable,
+/obj/effect/turf_decal/trimline/dark_green/filled/line{
+	dir = 1
+	},
+/turf/open/floor/iron/dark/side{
+	dir = 1
+	},
+/area/centcom/central_command_areas/evacuation/ship/lobby)
 "gN" = (
 /obj/machinery/door/firedoor,
 /obj/structure/cable,
@@ -3407,19 +3419,6 @@
 	dir = 8
 	},
 /area/centcom/central_command_areas/fore)
-"hB" = (
-/obj/structure/table/reinforced,
-/obj/machinery/light/directional/south,
-/obj/machinery/status_display/ai/directional/south,
-/obj/effect/turf_decal/siding/wideplating_new/dark{
-	dir = 6
-	},
-/obj/effect/turf_decal/siding/wood{
-	dir = 6
-	},
-/obj/item/modular_computer/pda/centcom,
-/turf/open/floor/wood/large,
-/area/centcom/central_command_areas/control/main)
 "hC" = (
 /obj/effect/turf_decal/siding/thinplating_new/dark,
 /obj/machinery/iv_drip,
@@ -3689,6 +3688,16 @@
 	dir = 8
 	},
 /area/centcom/central_command_areas/evacuation)
+"ie" = (
+/obj/machinery/door/firedoor,
+/obj/structure/cable,
+/obj/machinery/door/airlock/centcom/security/glass{
+	name = "CentCom Grand Courtroom Security Post"
+	},
+/obj/effect/mapping_helpers/airlock/cutaiwire,
+/obj/effect/mapping_helpers/airlock/access/all/security/armory,
+/turf/open/floor/iron/dark/textured_large,
+/area/centcom/central_command_areas/courtroom)
 "if" = (
 /obj/effect/turf_decal/siding/thinplating_new/dark{
 	dir = 1
@@ -4000,6 +4009,16 @@
 	},
 /turf/open/floor/iron/smooth_large,
 /area/centcom/central_command_areas/supply/bay)
+"iQ" = (
+/obj/machinery/door/firedoor,
+/obj/structure/cable,
+/obj/machinery/door/airlock/centcom/standard{
+	name = "CentCom Conference Room"
+	},
+/obj/effect/mapping_helpers/airlock/cutaiwire,
+/obj/effect/mapping_helpers/airlock/access/all/command/general,
+/turf/open/floor/iron/dark/textured_large,
+/area/centcom/central_command_areas/admin/briefing)
 "iR" = (
 /obj/effect/turf_decal/tile/neutral/fourcorners,
 /obj/effect/turf_decal/siding/thinplating_new/corner{
@@ -4447,16 +4466,6 @@
 /obj/effect/turf_decal/trimline/red/real_red/filled/corner,
 /turf/open/floor/iron/dark,
 /area/centcom/central_command_areas/evacuation/sec)
-"jL" = (
-/obj/effect/turf_decal/delivery/white,
-/obj/machinery/light/small/directional/south,
-/turf/open/floor/iron/smooth_large,
-/area/centcom/central_command_areas/evacuation)
-"jM" = (
-/obj/effect/turf_decal/delivery/white,
-/obj/machinery/light/small/directional/south,
-/turf/open/floor/iron/smooth_large,
-/area/centcom/central_command_areas/ferry)
 "jN" = (
 /obj/effect/turf_decal/siding/thinplating_new{
 	dir = 8
@@ -4468,6 +4477,16 @@
 /obj/effect/light_emitter/thunderdome,
 /turf/open/floor/iron,
 /area/centcom/tdome/arena)
+"jO" = (
+/obj/machinery/door/firedoor,
+/obj/structure/cable,
+/obj/machinery/door/airlock/centcom/security/glass{
+	name = "CentCom Corporate Security Office"
+	},
+/obj/effect/mapping_helpers/airlock/cutaiwire,
+/obj/effect/mapping_helpers/airlock/access/all/security/brig,
+/turf/open/floor/iron/dark/textured_large,
+/area/centcom/central_command_areas/prison/security)
 "jP" = (
 /obj/effect/turf_decal/trimline/brown/filled/line{
 	dir = 5
@@ -4564,19 +4583,6 @@
 	dir = 8
 	},
 /area/centcom/central_command_areas/prison)
-"kb" = (
-/obj/structure/table/reinforced,
-/obj/machinery/recharger{
-	pixel_y = 3
-	},
-/obj/machinery/button/door/indestructible{
-	id = "CC_checkpoint";
-	name = "Shutters Control";
-	pixel_y = -35;
-	req_access = list("cent_security")
-	},
-/turf/open/floor/iron/dark/small,
-/area/centcom/central_command_areas/evacuation/checkpoint)
 "kc" = (
 /obj/effect/turf_decal/trimline/red/real_red/filled/line,
 /obj/effect/turf_decal/trimline/red/real_red/filled/line{
@@ -5047,16 +5053,6 @@
 	},
 /turf/open/floor/iron/dark/small,
 /area/centcom/central_command_areas/briefing)
-"kY" = (
-/obj/machinery/door/firedoor,
-/obj/effect/mapping_helpers/airlock/cyclelink_helper{
-	dir = 8
-	},
-/obj/effect/mapping_helpers/airlock/cutaiwire,
-/obj/effect/mapping_helpers/airlock/access/all/medical/general,
-/obj/machinery/door/airlock/centcom/medical,
-/turf/open/floor/iron/dark/textured_large,
-/area/centcom/central_command_areas/evacuation)
 "kZ" = (
 /obj/structure/flora/bush/lavendergrass/style_random,
 /obj/structure/flora/bush/sparsegrass/style_random,
@@ -5087,16 +5083,6 @@
 	},
 /turf/open/floor/iron/dark,
 /area/centcom/central_command_areas/prison/equipment)
-"ld" = (
-/obj/machinery/door/firedoor,
-/obj/structure/cable,
-/obj/machinery/door/airlock/centcom/security/glass{
-	name = "CentCom Corporate Security Office"
-	},
-/obj/effect/mapping_helpers/airlock/cutaiwire,
-/obj/effect/mapping_helpers/airlock/access/all/security/brig,
-/turf/open/floor/iron/dark/textured_large,
-/area/centcom/central_command_areas/prison/security)
 "le" = (
 /obj/machinery/status_display/supply{
 	pixel_x = -32
@@ -5119,6 +5105,12 @@
 /obj/effect/turf_decal/siding/wood,
 /turf/open/floor/wood/tile,
 /area/centcom/central_command_areas/admin/front)
+"lg" = (
+/obj/structure/chair/office{
+	dir = 4
+	},
+/turf/open/floor/iron/dark,
+/area/centcom/central_command_areas/evacuation/sec)
 "lh" = (
 /turf/closed/indestructible/riveted,
 /area/centcom/central_command_areas/control/main)
@@ -5317,6 +5309,10 @@
 /obj/machinery/light/floor,
 /turf/open/floor/grass,
 /area/centcom/central_command_areas/control)
+"lC" = (
+/obj/structure/chair/office,
+/turf/open/floor/iron/dark/small,
+/area/centcom/central_command_areas/evacuation/checkpoint)
 "lD" = (
 /obj/effect/turf_decal/trimline/dark_green/filled/line{
 	dir = 4
@@ -6713,16 +6709,6 @@
 /obj/structure/flora/tree/dead/style_random,
 /turf/open/misc/asteroid/snow/standard_air,
 /area/centcom/central_command_areas)
-"oy" = (
-/obj/machinery/door/firedoor,
-/obj/effect/mapping_helpers/airlock/cyclelink_helper,
-/obj/machinery/door/airlock/centcom/cargo/glass{
-	name = "CentCom Logistics Office"
-	},
-/obj/effect/mapping_helpers/airlock/cutaiwire,
-/obj/effect/mapping_helpers/airlock/access/all/supply/general,
-/turf/open/floor/iron/dark/textured_large,
-/area/centcom/central_command_areas/supply)
 "oz" = (
 /obj/effect/turf_decal/trimline/dark_green/filled/line{
 	dir = 8
@@ -7249,12 +7235,11 @@
 /obj/structure/cable,
 /turf/open/floor/carpet/green,
 /area/centcom/central_command_areas/admin/briefing)
-"pL" = (
-/obj/structure/chair/office{
-	dir = 4
-	},
-/turf/open/floor/iron/dark,
-/area/centcom/central_command_areas/evacuation/sec)
+"pM" = (
+/obj/effect/turf_decal/delivery/white,
+/obj/machinery/light/small/directional/north,
+/turf/open/floor/iron/smooth_large,
+/area/centcom/central_command_areas/evacuation)
 "pN" = (
 /obj/effect/turf_decal/siding/thinplating_new/corner{
 	dir = 1
@@ -7285,6 +7270,16 @@
 	},
 /turf/open/floor/iron/dark/small,
 /area/centcom/central_command_areas/armory)
+"pP" = (
+/obj/machinery/door/firedoor,
+/obj/structure/cable,
+/obj/machinery/door/airlock/centcom/standard{
+	name = "CentCom Administrative Offices"
+	},
+/obj/effect/mapping_helpers/airlock/cutaiwire,
+/obj/effect/mapping_helpers/airlock/access/all/command/general,
+/turf/open/floor/iron/dark/textured_large,
+/area/centcom/central_command_areas/admin/front)
 "pQ" = (
 /obj/effect/turf_decal/trimline/red/real_red/filled/line,
 /turf/open/floor/iron/dark/side,
@@ -7348,16 +7343,6 @@
 	dir = 1
 	},
 /area/centcom/central_command_areas/evacuation/ship/lobby)
-"qa" = (
-/obj/machinery/door/firedoor,
-/obj/structure/cable,
-/obj/machinery/door/airlock/centcom/security/glass{
-	name = "CentCom Corporate Security Center"
-	},
-/obj/effect/mapping_helpers/airlock/cutaiwire,
-/obj/effect/mapping_helpers/airlock/access/all/security/general,
-/turf/open/floor/iron/dark/textured_large,
-/area/centcom/central_command_areas/prison/security)
 "qb" = (
 /obj/effect/turf_decal/trimline/brown/filled/warning{
 	dir = 8
@@ -8065,6 +8050,17 @@
 	dir = 9
 	},
 /area/centcom/central_command_areas/supply/bay)
+"rG" = (
+/obj/machinery/door/airlock/external/glass/ruin{
+	name = "CentCom Supply Shuttle Dock"
+	},
+/obj/effect/mapping_helpers/airlock/cyclelink_helper{
+	dir = 8
+	},
+/obj/effect/mapping_helpers/airlock/cutaiwire,
+/obj/effect/mapping_helpers/airlock/access/all/supply/general,
+/turf/open/floor/iron/dark/textured_large,
+/area/centcom/central_command_areas/supply/bay)
 "rH" = (
 /obj/structure/table/wood,
 /obj/structure/cable,
@@ -8146,6 +8142,15 @@
 /obj/machinery/light/directional/east,
 /turf/open/floor/iron/dark/small,
 /area/centcom/tdome/observation/bar)
+"rQ" = (
+/obj/machinery/door/firedoor,
+/obj/machinery/door/airlock/centcom/security/glass{
+	name = "CentCom Grand Courtroom Security Post"
+	},
+/obj/effect/mapping_helpers/airlock/cutaiwire,
+/obj/effect/mapping_helpers/airlock/access/all/security/hos,
+/turf/open/floor/iron/dark/textured_large,
+/area/centcom/central_command_areas/courtroom)
 "rR" = (
 /obj/effect/turf_decal/siding/thinplating_new{
 	dir = 8
@@ -8248,12 +8253,13 @@
 /turf/open/floor/wood/large,
 /area/centcom/tdome/administration)
 "sa" = (
-/obj/structure/cable,
-/obj/machinery/door/airlock/service/glass{
-	name = "CentCom Pod Recovery Lounge"
+/obj/effect/turf_decal/bot_white,
+/obj/effect/turf_decal/caution/stand_clear/white{
+	dir = 4
 	},
-/turf/open/floor/iron,
-/area/centcom/central_command_areas/evacuation/ship/lobby)
+/obj/structure/cable,
+/turf/open/floor/iron/smooth_large,
+/area/centcom/central_command_areas/ferry)
 "sb" = (
 /obj/effect/turf_decal/trimline/dark_green/filled/line{
 	dir = 5
@@ -8263,15 +8269,6 @@
 	},
 /turf/open/floor/iron/dark/side{
 	dir = 5
-	},
-/area/centcom/central_command_areas/evacuation/ship/lobby)
-"sc" = (
-/obj/structure/cable,
-/obj/effect/turf_decal/trimline/dark_green/filled/line{
-	dir = 1
-	},
-/turf/open/floor/iron/dark/side{
-	dir = 1
 	},
 /area/centcom/central_command_areas/evacuation/ship/lobby)
 "sd" = (
@@ -8478,6 +8475,12 @@
 	},
 /turf/open/floor/iron,
 /area/centcom/central_command_areas/fore)
+"sA" = (
+/obj/effect/turf_decal/siding/thinplating_new/dark/corner{
+	dir = 4
+	},
+/turf/open/floor/iron/dark,
+/area/centcom/central_command_areas/evacuation/sec)
 "sB" = (
 /obj/structure/table/wood,
 /obj/effect/turf_decal/siding/thinplating_new/dark{
@@ -8574,6 +8577,13 @@
 /obj/machinery/newscaster/directional/north,
 /turf/open/floor/iron/dark/small,
 /area/centcom/tdome/observation/kitchen)
+"sM" = (
+/obj/effect/turf_decal/trimline/red/real_red/filled/line{
+	dir = 1
+	},
+/obj/structure/cable,
+/turf/open/floor/iron/dark,
+/area/centcom/central_command_areas/evacuation/sec)
 "sN" = (
 /obj/structure/marker_beacon/olive,
 /obj/effect/turf_decal/weather/snow/corner{
@@ -8802,13 +8812,6 @@
 	},
 /turf/open/floor/iron/dark,
 /area/centcom/central_command_areas/medpost)
-"tp" = (
-/obj/effect/turf_decal/trimline/red/real_red/filled/line{
-	dir = 1
-	},
-/obj/structure/cable,
-/turf/open/floor/iron/dark,
-/area/centcom/central_command_areas/evacuation/sec)
 "tq" = (
 /obj/effect/baseturf_helper/asteroid/snow,
 /turf/closed/indestructible/riveted,
@@ -9141,16 +9144,6 @@
 /obj/machinery/newscaster/directional/south,
 /turf/open/floor/iron/dark/small,
 /area/centcom/central_command_areas/control/closet)
-"tY" = (
-/obj/machinery/door/firedoor,
-/obj/structure/cable,
-/obj/machinery/door/airlock/centcom/standard/glass{
-	name = "CentCom Administrative Sector"
-	},
-/obj/effect/mapping_helpers/airlock/cutaiwire,
-/obj/effect/mapping_helpers/airlock/access/all/command/general,
-/turf/open/floor/iron/dark/textured_large,
-/area/centcom/central_command_areas/admin/front)
 "tZ" = (
 /obj/structure/toilet,
 /obj/machinery/light/small/directional/west,
@@ -9375,6 +9368,16 @@
 /obj/effect/turf_decal/tile/bar/opposingcorners,
 /turf/open/floor/iron,
 /area/centcom/tdome/observation/bar)
+"uC" = (
+/obj/machinery/door/firedoor,
+/obj/structure/cable,
+/obj/machinery/door/airlock/centcom/commander{
+	name = "CentCom Corporate Security Commander's Office"
+	},
+/obj/effect/mapping_helpers/airlock/cutaiwire,
+/obj/effect/mapping_helpers/airlock/access/all/security/hos,
+/turf/open/floor/iron/dark/textured_large,
+/area/centcom/central_command_areas/prison/commander)
 "uD" = (
 /obj/structure/flora/rock/pile/style_random,
 /obj/effect/turf_decal/weather/snow/corner{
@@ -9537,14 +9540,6 @@
 /obj/machinery/status_display/evac/directional/north,
 /turf/open/floor/carpet/executive,
 /area/centcom/central_command_areas/courtroom)
-"uZ" = (
-/obj/effect/turf_decal/bot_white,
-/obj/effect/turf_decal/caution/stand_clear/white{
-	dir = 8
-	},
-/obj/structure/cable,
-/turf/open/floor/iron/smooth_large,
-/area/centcom/central_command_areas/evacuation)
 "va" = (
 /obj/structure/flora/bush/fullgrass/style_random,
 /obj/structure/flora/bush/sparsegrass/style_random,
@@ -10410,6 +10405,13 @@
 	},
 /turf/open/floor/iron/dark/small,
 /area/centcom/central_command_areas/prison/commander)
+"wM" = (
+/obj/structure/chair/office{
+	dir = 1
+	},
+/obj/structure/cable,
+/turf/open/floor/iron/dark/small,
+/area/centcom/central_command_areas/evacuation/sec)
 "wN" = (
 /obj/effect/turf_decal/siding/wideplating_new/dark/end{
 	dir = 1
@@ -10775,6 +10777,16 @@
 	icon_state = "snow_dug"
 	},
 /area/centcom/central_command_areas)
+"xE" = (
+/obj/machinery/door/firedoor,
+/obj/structure/cable,
+/obj/machinery/door/airlock/centcom/cargo{
+	name = "CentCom Logistics Control Office"
+	},
+/obj/effect/mapping_helpers/airlock/cutaiwire,
+/obj/effect/mapping_helpers/airlock/access/all/supply/qm,
+/turf/open/floor/iron/dark/textured_large,
+/area/centcom/central_command_areas/supply/control)
 "xF" = (
 /obj/effect/turf_decal/siding/wood{
 	dir = 9
@@ -11040,14 +11052,6 @@
 	},
 /turf/open/floor/wood/large,
 /area/centcom/central_command_areas/admin/commander)
-"yh" = (
-/obj/effect/turf_decal/bot_white,
-/obj/effect/turf_decal/caution/stand_clear/white{
-	dir = 4
-	},
-/obj/structure/cable,
-/turf/open/floor/iron/smooth_large,
-/area/centcom/central_command_areas/ferry)
 "yi" = (
 /obj/effect/turf_decal/siding/wood{
 	dir = 6
@@ -11742,26 +11746,6 @@
 /obj/effect/turf_decal/siding/thinplating_new/dark,
 /turf/open/floor/iron/dark/small,
 /area/centcom/central_command_areas/morgue)
-"zG" = (
-/obj/structure/sign/nanotrasen{
-	pixel_y = 32
-	},
-/obj/effect/turf_decal/siding/wideplating_new/dark,
-/obj/effect/turf_decal/siding/dark,
-/obj/structure/safe,
-/obj/item/gun/ballistic/revolver/mateba,
-/obj/item/ammo_box/speedloader/c357,
-/obj/item/ammo_box/speedloader/c357,
-/obj/item/storage/box/syndie_kit/chameleon{
-	icon = 'modular_zzplurt/icons/obj/storage.dmi';
-	icon_state = "centbox"
-	},
-/obj/item/door_remote/captain,
-/obj/item/storage/belt/sheath/sabre/centcom,
-/obj/item/pen/fountain/centcom,
-/obj/item/modular_computer/pda/heads/centcom,
-/turf/open/floor/iron/dark/small,
-/area/centcom/central_command_areas/armory)
 "zH" = (
 /obj/effect/turf_decal/trimline/red/real_red/filled/warning,
 /turf/open/floor/iron/white/side,
@@ -11882,6 +11866,16 @@
 /obj/structure/sign/poster/official/random/directional/east,
 /turf/open/floor/iron/dark,
 /area/centcom/central_command_areas/evacuation/lounge)
+"zX" = (
+/obj/machinery/door/firedoor,
+/obj/structure/cable,
+/obj/machinery/door/airlock/centcom/security/glass{
+	name = "CentCom Corporate Security Center"
+	},
+/obj/effect/mapping_helpers/airlock/cutaiwire,
+/obj/effect/mapping_helpers/airlock/access/all/security/general,
+/turf/open/floor/iron/dark/textured_large,
+/area/centcom/central_command_areas/prison/security)
 "zY" = (
 /obj/effect/turf_decal/siding/thinplating_new/dark{
 	dir = 1
@@ -12450,16 +12444,6 @@
 	dir = 4
 	},
 /area/centcom/central_command_areas/evacuation)
-"Bt" = (
-/obj/machinery/door/firedoor,
-/obj/structure/cable,
-/obj/machinery/door/airlock/centcom/security/glass{
-	name = "CentCom Grand Courtroom Security Post"
-	},
-/obj/effect/mapping_helpers/airlock/cutaiwire,
-/obj/effect/mapping_helpers/airlock/access/all/security/armory,
-/turf/open/floor/iron/dark/textured_large,
-/area/centcom/central_command_areas/courtroom)
 "Bu" = (
 /obj/effect/turf_decal/siding/thinplating_new{
 	dir = 8
@@ -12595,17 +12579,19 @@
 /obj/effect/mapping_helpers/airlock/access/any/admin/specops,
 /turf/open/floor/iron/dark/textured_large,
 /area/centcom/central_command_areas/medpost)
-"BJ" = (
-/obj/machinery/door/firedoor,
-/obj/effect/mapping_helpers/airlock/cyclelink_helper{
-	dir = 4
+"BK" = (
+/obj/structure/table/reinforced,
+/obj/machinery/recharger{
+	pixel_y = 3
 	},
-/obj/effect/mapping_helpers/airlock/cutaiwire,
-/obj/structure/cable,
-/obj/effect/mapping_helpers/airlock/access/all/medical/surgery,
-/obj/machinery/door/airlock/centcom/medical,
-/turf/open/floor/iron/dark/textured_large,
-/area/centcom/central_command_areas/evacuation/med)
+/obj/machinery/button/door/indestructible{
+	id = "CC_checkpoint";
+	name = "Shutters Control";
+	pixel_y = -35;
+	req_access = list("cent_security")
+	},
+/turf/open/floor/iron/dark/small,
+/area/centcom/central_command_areas/evacuation/checkpoint)
 "BM" = (
 /obj/effect/turf_decal/siding/wideplating_new/dark/corner,
 /obj/effect/turf_decal/siding/wood/corner,
@@ -12626,6 +12612,14 @@
 /obj/machinery/firealarm/directional/south,
 /turf/open/floor/wood/parquet,
 /area/centcom/central_command_areas/evacuation/ship/bar)
+"BP" = (
+/obj/machinery/door/firedoor,
+/obj/effect/mapping_helpers/airlock/cutaiwire,
+/obj/structure/cable,
+/obj/effect/mapping_helpers/airlock/access/all/medical/general,
+/obj/machinery/door/airlock/centcom/medical,
+/turf/open/floor/iron/dark/textured_large,
+/area/centcom/central_command_areas/evacuation)
 "BQ" = (
 /obj/machinery/status_display/evac/directional/north,
 /obj/machinery/light/directional/north,
@@ -12777,6 +12771,11 @@
 /obj/effect/turf_decal/siding/wood,
 /turf/open/floor/wood/parquet,
 /area/centcom/central_command_areas/evacuation/lounge)
+"Cf" = (
+/obj/effect/turf_decal/delivery/white,
+/obj/machinery/light/small/directional/south,
+/turf/open/floor/iron/smooth_large,
+/area/centcom/central_command_areas/ferry)
 "Cg" = (
 /obj/effect/turf_decal/siding/thinplating_new/dark/corner{
 	dir = 1
@@ -12863,6 +12862,16 @@
 /obj/effect/light_emitter/thunderdome,
 /turf/open/floor/iron,
 /area/centcom/tdome/arena)
+"Cr" = (
+/obj/machinery/door/firedoor,
+/obj/effect/mapping_helpers/airlock/cyclelink_helper{
+	dir = 8
+	},
+/obj/effect/mapping_helpers/airlock/cutaiwire,
+/obj/effect/mapping_helpers/airlock/access/all/medical/general,
+/obj/machinery/door/airlock/centcom/medical,
+/turf/open/floor/iron/dark/textured_large,
+/area/centcom/central_command_areas/evacuation)
 "Cs" = (
 /obj/effect/turf_decal/trimline/brown/filled/line{
 	dir = 4
@@ -13284,16 +13293,6 @@
 /obj/structure/fluff/arc,
 /turf/open/floor/grass,
 /area/centcom/central_command_areas/evacuation)
-"Dp" = (
-/obj/machinery/door/firedoor,
-/obj/structure/cable,
-/obj/machinery/door/airlock/centcom/standard{
-	name = "CentCom Conference Room"
-	},
-/obj/effect/mapping_helpers/airlock/cutaiwire,
-/obj/effect/mapping_helpers/airlock/access/all/command/general,
-/turf/open/floor/iron/dark/textured_large,
-/area/centcom/central_command_areas/admin/briefing)
 "Dq" = (
 /obj/structure/sign/warning/secure_area{
 	pixel_x = -32
@@ -13409,6 +13408,16 @@
 	dir = 1
 	},
 /area/centcom/central_command_areas/ferry)
+"DA" = (
+/obj/machinery/door/firedoor,
+/obj/structure/cable,
+/obj/machinery/door/airlock/highsecurity/centcom{
+	name = "CentCom Corporate Security Prison"
+	},
+/obj/effect/mapping_helpers/airlock/cutaiwire,
+/obj/effect/mapping_helpers/airlock/access/all/security/general,
+/turf/open/floor/iron/dark/textured_large,
+/area/centcom/central_command_areas/prison/security)
 "DB" = (
 /obj/structure/flora/bush/lavendergrass/style_random,
 /obj/structure/flora/bush/sparsegrass/style_random,
@@ -13433,6 +13442,17 @@
 	dir = 1
 	},
 /area/centcom/central_command_areas/evacuation/ship)
+"DE" = (
+/obj/machinery/door/firedoor,
+/obj/effect/mapping_helpers/airlock/cyclelink_helper{
+	dir = 4
+	},
+/obj/effect/mapping_helpers/airlock/cutaiwire,
+/obj/structure/cable,
+/obj/effect/mapping_helpers/airlock/access/all/medical/surgery,
+/obj/machinery/door/airlock/centcom/medical,
+/turf/open/floor/iron/dark/textured_large,
+/area/centcom/central_command_areas/evacuation/med)
 "DF" = (
 /obj/structure/flora/bush/lavendergrass/style_random,
 /obj/structure/flora/bush/sparsegrass/style_random,
@@ -13516,17 +13536,6 @@
 /obj/effect/turf_decal/siding/wood,
 /turf/open/floor/wood/large,
 /area/centcom/central_command_areas/admin/commander)
-"DR" = (
-/obj/effect/turf_decal/trimline/dark_green/filled/warning{
-	dir = 4
-	},
-/obj/effect/turf_decal/trimline/dark_green/filled/corner{
-	dir = 8
-	},
-/turf/open/floor/iron/dark/side{
-	dir = 6
-	},
-/area/centcom/central_command_areas/ferry)
 "DS" = (
 /obj/effect/turf_decal/siding/thinplating_new{
 	dir = 4
@@ -13603,17 +13612,6 @@
 	dir = 4
 	},
 /area/centcom/central_command_areas/evacuation/ship/lobby)
-"Eb" = (
-/obj/machinery/door/airlock/external/glass/ruin{
-	name = "CentCom Supply Shuttle Dock"
-	},
-/obj/effect/mapping_helpers/airlock/cyclelink_helper{
-	dir = 8
-	},
-/obj/effect/mapping_helpers/airlock/cutaiwire,
-/obj/effect/mapping_helpers/airlock/access/all/supply/general,
-/turf/open/floor/iron/dark/textured_large,
-/area/centcom/central_command_areas/supply/bay)
 "Ec" = (
 /turf/closed/indestructible/riveted,
 /area/centcom/tdome/administration)
@@ -13735,6 +13733,16 @@
 	dir = 4
 	},
 /turf/open/floor/iron/dark,
+/area/centcom/central_command_areas/courtroom)
+"Eq" = (
+/obj/machinery/door/firedoor,
+/obj/structure/cable,
+/obj/machinery/door/airlock/centcom/standard/glass{
+	name = "CentCom Grand Courtroom"
+	},
+/obj/effect/mapping_helpers/airlock/cutaiwire,
+/obj/effect/mapping_helpers/airlock/access/all/security/general,
+/turf/open/floor/iron/dark/textured_large,
 /area/centcom/central_command_areas/courtroom)
 "Er" = (
 /obj/structure/table/wood,
@@ -13891,6 +13899,30 @@
 /obj/structure/cable,
 /turf/open/floor/iron/dark,
 /area/centcom/central_command_areas/evacuation)
+"EG" = (
+/obj/structure/hedge,
+/obj/machinery/button/door/indestructible{
+	id = "CC_thunder";
+	name = "Thunderdome Wing Shutters Control";
+	pixel_y = 24;
+	dir = 1;
+	req_access = list("cent_captain");
+	silicon_access_disabled = 1
+	},
+/obj/machinery/button/door/indestructible{
+	id = "CC_seclogi";
+	name = "Corporate Security & Logistics Wing Shutters Control";
+	pixel_y = 40;
+	dir = 1;
+	req_access = list("cent_captain");
+	silicon_access_disabled = 1
+	},
+/obj/machinery/light/directional/north,
+/obj/machinery/camera/preset/centcom/directional/north{
+	c_tag = "CentCom Central Control Office"
+	},
+/turf/open/floor/carpet/green,
+/area/centcom/central_command_areas/control/main)
 "EH" = (
 /obj/effect/turf_decal/siding/wood{
 	dir = 8
@@ -14528,22 +14560,22 @@
 	},
 /turf/open/floor/iron/dark,
 /area/centcom/central_command_areas/evacuation/lounge)
-"FY" = (
-/obj/machinery/door/airlock/external/glass/ruin{
-	name = "CentCom Supply Shuttle Dock"
-	},
-/obj/structure/fans/tiny,
-/obj/effect/mapping_helpers/airlock/cyclelink_helper{
-	dir = 4
-	},
-/obj/effect/mapping_helpers/airlock/cutaiwire,
-/obj/effect/mapping_helpers/airlock/access/all/supply/general,
-/turf/open/floor/iron/dark/textured_large,
-/area/centcom/central_command_areas/supply/bay)
 "FZ" = (
 /obj/effect/turf_decal/delivery,
 /turf/open/floor/iron/dark,
 /area/centcom/central_command_areas/supply/bay)
+"Ga" = (
+/obj/machinery/door/firedoor,
+/obj/effect/mapping_helpers/airlock/cyclelink_helper{
+	dir = 1
+	},
+/obj/machinery/door/airlock/centcom/cargo/glass{
+	name = "CentCom Logistics Office"
+	},
+/obj/effect/mapping_helpers/airlock/cutaiwire,
+/obj/effect/mapping_helpers/airlock/access/all/supply/general,
+/turf/open/floor/iron/dark/textured_large,
+/area/centcom/central_command_areas/supply)
 "Gb" = (
 /obj/effect/turf_decal/trimline/dark_green/filled/warning{
 	dir = 1
@@ -14684,16 +14716,6 @@
 /obj/structure/cable,
 /turf/open/floor/carpet/green,
 /area/centcom/central_command_areas/admin)
-"Gr" = (
-/obj/machinery/door/firedoor,
-/obj/structure/cable,
-/obj/machinery/door/airlock/centcom/cargo{
-	name = "CentCom Logistics Control Office"
-	},
-/obj/effect/mapping_helpers/airlock/cutaiwire,
-/obj/effect/mapping_helpers/airlock/access/all/supply/qm,
-/turf/open/floor/iron/dark/textured_large,
-/area/centcom/central_command_areas/supply/control)
 "Gt" = (
 /obj/effect/turf_decal/siding/thinplating_new/dark{
 	dir = 8
@@ -14937,6 +14959,19 @@
 	dir = 5
 	},
 /area/centcom/tdome/observation)
+"GW" = (
+/obj/structure/table/reinforced,
+/obj/machinery/light/directional/south,
+/obj/machinery/status_display/ai/directional/south,
+/obj/effect/turf_decal/siding/wideplating_new/dark{
+	dir = 6
+	},
+/obj/effect/turf_decal/siding/wood{
+	dir = 6
+	},
+/obj/item/modular_computer/pda/crew/centcom,
+/turf/open/floor/wood/large,
+/area/centcom/central_command_areas/control/main)
 "GX" = (
 /obj/effect/turf_decal/siding/wood{
 	dir = 4
@@ -15059,14 +15094,25 @@
 /turf/open/misc/asteroid/snow/standard_air,
 /area/centcom/central_command_areas)
 "Hl" = (
-/obj/machinery/door/firedoor,
-/obj/machinery/door/airlock/centcom/security/glass{
-	name = "CentCom Grand Courtroom Security Post"
+/obj/structure/sign/nanotrasen{
+	pixel_y = 32
 	},
-/obj/effect/mapping_helpers/airlock/cutaiwire,
-/obj/effect/mapping_helpers/airlock/access/all/security/hos,
-/turf/open/floor/iron/dark/textured_large,
-/area/centcom/central_command_areas/courtroom)
+/obj/effect/turf_decal/siding/wideplating_new/dark,
+/obj/effect/turf_decal/siding/dark,
+/obj/structure/safe,
+/obj/item/gun/ballistic/revolver/mateba,
+/obj/item/ammo_box/speedloader/c357,
+/obj/item/ammo_box/speedloader/c357,
+/obj/item/storage/box/syndie_kit/chameleon{
+	icon = 'modular_zzplurt/icons/obj/storage.dmi';
+	icon_state = "centbox"
+	},
+/obj/item/door_remote/captain,
+/obj/item/storage/belt/sheath/sabre/centcom,
+/obj/item/pen/fountain/centcom,
+/obj/item/modular_computer/pda/crew/heads/centcom,
+/turf/open/floor/iron/dark/small,
+/area/centcom/central_command_areas/armory)
 "Hm" = (
 /obj/effect/baseturf_helper/asteroid/snow,
 /turf/closed/indestructible/riveted,
@@ -15295,6 +15341,17 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /turf/open/floor/iron,
 /area/centcom/central_command_areas/evacuation/ship/lobby)
+"HG" = (
+/obj/effect/turf_decal/trimline/dark_green/filled/warning{
+	dir = 4
+	},
+/obj/effect/turf_decal/trimline/dark_green/filled/corner{
+	dir = 8
+	},
+/turf/open/floor/iron/dark/side{
+	dir = 6
+	},
+/area/centcom/central_command_areas/ferry)
 "HH" = (
 /obj/effect/turf_decal/caution/stand_clear/white,
 /obj/effect/turf_decal/bot_white,
@@ -16165,18 +16222,6 @@
 /obj/structure/extinguisher_cabinet/directional/east,
 /turf/open/floor/iron/dark/small,
 /area/centcom/central_command_areas/evacuation/ship/med)
-"Js" = (
-/obj/machinery/door/firedoor,
-/obj/effect/mapping_helpers/airlock/cyclelink_helper{
-	dir = 4
-	},
-/obj/machinery/door/airlock/centcom/standard/glass{
-	name = "CentCom Executive Operations Wing"
-	},
-/obj/effect/mapping_helpers/airlock/cutaiwire,
-/obj/effect/mapping_helpers/airlock/access/all/command/general,
-/turf/open/floor/iron/dark/textured_large,
-/area/centcom/central_command_areas/ferry)
 "Jt" = (
 /obj/effect/turf_decal/siding/thinplating_new/dark/corner,
 /obj/structure/railing/corner/end/flip{
@@ -16268,6 +16313,11 @@
 /obj/structure/sign/poster/official/random/directional/east,
 /turf/open/floor/wood/tile,
 /area/centcom/central_command_areas/evacuation/ship/bar)
+"JF" = (
+/obj/effect/turf_decal/delivery/white,
+/obj/machinery/light/small/directional/south,
+/turf/open/floor/iron/smooth_large,
+/area/centcom/central_command_areas/evacuation)
 "JG" = (
 /obj/effect/turf_decal/trimline/red/real_red/filled/warning{
 	dir = 1
@@ -16279,10 +16329,6 @@
 	dir = 1
 	},
 /area/centcom/central_command_areas/fore)
-"JH" = (
-/obj/structure/chair/office,
-/turf/open/floor/iron/dark/small,
-/area/centcom/central_command_areas/evacuation/checkpoint)
 "JI" = (
 /turf/open/floor/mineral/plastitanium/pod/light,
 /area/centcom/central_command_areas/fore)
@@ -16407,11 +16453,6 @@
 	},
 /turf/open/floor/wood/tile,
 /area/centcom/central_command_areas/courtroom)
-"JW" = (
-/obj/effect/turf_decal/delivery/white,
-/obj/machinery/light/small/directional/north,
-/turf/open/floor/iron/smooth_large,
-/area/centcom/central_command_areas/evacuation)
 "JX" = (
 /obj/effect/turf_decal/siding/wood{
 	dir = 8
@@ -16609,13 +16650,6 @@
 /obj/machinery/door/firedoor/border_only,
 /turf/open/floor/iron/dark/smooth_large,
 /area/centcom/central_command_areas/courtroom)
-"Ks" = (
-/obj/structure/chair/office{
-	dir = 1
-	},
-/obj/structure/cable,
-/turf/open/floor/iron/dark/small,
-/area/centcom/central_command_areas/evacuation/sec)
 "Kt" = (
 /obj/effect/turf_decal/trimline/red/real_red/filled/line{
 	dir = 4
@@ -16665,18 +16699,6 @@
 	dir = 6
 	},
 /area/centcom/central_command_areas/evacuation/ship/lobby)
-"Ky" = (
-/obj/machinery/door/firedoor,
-/obj/effect/mapping_helpers/airlock/cyclelink_helper{
-	dir = 8
-	},
-/obj/machinery/door/airlock/centcom/standard/glass{
-	name = "CentCom Executive Operations Wing"
-	},
-/obj/effect/mapping_helpers/airlock/cutaiwire,
-/obj/effect/mapping_helpers/airlock/access/all/command/general,
-/turf/open/floor/iron/dark/textured_large,
-/area/centcom/central_command_areas/ferry)
 "Kz" = (
 /obj/effect/turf_decal/trimline/red/real_red/filled/line{
 	dir = 10
@@ -16974,6 +16996,14 @@
 /obj/machinery/status_display/evac/directional/east,
 /turf/open/floor/iron/dark/small,
 /area/centcom/central_command_areas/evacuation/ship/lobby)
+"Li" = (
+/obj/effect/turf_decal/bot_white,
+/obj/effect/turf_decal/caution/stand_clear/white{
+	dir = 8
+	},
+/obj/structure/cable,
+/turf/open/floor/iron/smooth_large,
+/area/centcom/central_command_areas/evacuation)
 "Lj" = (
 /obj/effect/baseturf_helper/asteroid/snow,
 /turf/closed/indestructible/riveted,
@@ -17507,16 +17537,6 @@
 	},
 /turf/open/floor/wood/large,
 /area/centcom/central_command_areas/admin)
-"Mt" = (
-/obj/machinery/door/firedoor,
-/obj/structure/cable,
-/obj/machinery/door/airlock/centcom/standard{
-	name = "CentCom Administrative Offices"
-	},
-/obj/effect/mapping_helpers/airlock/cutaiwire,
-/obj/effect/mapping_helpers/airlock/access/all/command/general,
-/turf/open/floor/iron/dark/textured_large,
-/area/centcom/central_command_areas/admin/front)
 "Mu" = (
 /obj/docking_port/stationary{
 	dir = 4;
@@ -17579,6 +17599,13 @@
 	dir = 9
 	},
 /area/centcom/central_command_areas/supplypod/loading/ert)
+"MB" = (
+/obj/machinery/door/firedoor,
+/obj/effect/mapping_helpers/airlock/cutaiwire,
+/obj/effect/mapping_helpers/airlock/access/all/medical/morgue,
+/obj/machinery/door/airlock/centcom/medical,
+/turf/open/floor/iron/dark/textured_large,
+/area/centcom/central_command_areas/medpost)
 "MC" = (
 /obj/effect/turf_decal/trimline/dark_green/filled/line{
 	dir = 4
@@ -17906,8 +17933,7 @@
 "Nj" = (
 /obj/structure/cable,
 /turf/open/floor/iron/goonplaque{
-	desc = "This is a plaque in honour of our brave security forces who have fallen in honor, and loyalty to Nanotrasen.\" Scratched in beneath that is a crude image of team of security officers holding shields and batons, fighting off a group of syndicate operatives. The security is winning."
-	},
+	desc = "This is a plaque in honour of our brave security forces who have fallen in honor, and loyalty to Nanotrasen.\" Scratched in beneath that is a crude image of team of security officers holding shields and batons, fighting off a group of syndicate operatives. The security is winning."},
 /area/centcom/central_command_areas/fore)
 "Nk" = (
 /obj/structure/hedge,
@@ -19246,18 +19272,6 @@
 /obj/effect/mapping_helpers/apc/cell_10k,
 /turf/open/floor/wood/large,
 /area/centcom/central_command_areas/admin)
-"Qi" = (
-/obj/machinery/door/firedoor,
-/obj/effect/mapping_helpers/airlock/cyclelink_helper{
-	dir = 1
-	},
-/obj/machinery/door/airlock/centcom/cargo/glass{
-	name = "CentCom Logistics Office"
-	},
-/obj/effect/mapping_helpers/airlock/cutaiwire,
-/obj/effect/mapping_helpers/airlock/access/all/supply/general,
-/turf/open/floor/iron/dark/textured_large,
-/area/centcom/central_command_areas/supply)
 "Qj" = (
 /obj/machinery/holopad/secure,
 /obj/structure/cable,
@@ -19911,30 +19925,6 @@
 	dir = 4
 	},
 /area/centcom/tdome/observation)
-"RD" = (
-/obj/item/assembly/flash/handheld{
-	pixel_x = -12;
-	pixel_y = 11
-	},
-/obj/effect/turf_decal/siding/thinplating_new/dark/corner{
-	dir = 1
-	},
-/obj/structure/table/reinforced/titaniumglass,
-/obj/effect/turf_decal/tile/neutral/fourcorners,
-/obj/item/modular_computer/pda/centcom/ert{
-	pixel_x = 6;
-	pixel_y = 17
-	},
-/obj/item/modular_computer/pda/centcom{
-	pixel_y = 6;
-	pixel_x = 1
-	},
-/obj/item/restraints/handcuffs/cable/zipties{
-	pixel_y = 3;
-	pixel_x = -15
-	},
-/turf/open/floor/iron,
-/area/centcom/central_command_areas/briefing)
 "RE" = (
 /obj/structure/cable,
 /obj/effect/turf_decal/siding/wideplating_new/dark{
@@ -20187,6 +20177,18 @@
 /obj/effect/light_emitter/thunderdome,
 /turf/open/floor/iron/dark,
 /area/centcom/tdome/arena)
+"Sh" = (
+/obj/machinery/door/airlock/external/glass/ruin{
+	name = "CentCom Supply Shuttle Dock"
+	},
+/obj/structure/fans/tiny,
+/obj/effect/mapping_helpers/airlock/cyclelink_helper{
+	dir = 4
+	},
+/obj/effect/mapping_helpers/airlock/cutaiwire,
+/obj/effect/mapping_helpers/airlock/access/all/supply/general,
+/turf/open/floor/iron/dark/textured_large,
+/area/centcom/central_command_areas/supply/bay)
 "Si" = (
 /obj/machinery/recharge_station,
 /obj/machinery/light/small/directional/east,
@@ -20205,15 +20207,6 @@
 /obj/effect/mapping_helpers/airlock/access/any/admin/specops,
 /turf/open/floor/iron/dark/textured_large,
 /area/centcom/central_command_areas/evacuation/checkpoint)
-"Sk" = (
-/obj/machinery/door/firedoor,
-/obj/machinery/door/airlock/centcom/cargo/glass{
-	name = "CentCom Logistics Office"
-	},
-/obj/effect/mapping_helpers/airlock/cutaiwire,
-/obj/effect/mapping_helpers/airlock/access/all/supply/general,
-/turf/open/floor/iron/dark/textured_large,
-/area/centcom/central_command_areas/supply)
 "Sl" = (
 /obj/effect/turf_decal/siding/wideplating_new/dark/end,
 /obj/machinery/recharge_station,
@@ -20640,6 +20633,11 @@
 	dir = 1
 	},
 /area/centcom/central_command_areas/fore)
+"Te" = (
+/obj/effect/turf_decal/delivery/white,
+/obj/machinery/light/small/directional/north,
+/turf/open/floor/iron/smooth_large,
+/area/centcom/central_command_areas/ferry)
 "Tf" = (
 /obj/machinery/status_display/evac/directional/east,
 /obj/machinery/light/directional/east,
@@ -21704,12 +21702,6 @@
 /obj/structure/cable,
 /turf/open/floor/iron/dark,
 /area/centcom/central_command_areas/medpost)
-"Vo" = (
-/obj/effect/turf_decal/siding/thinplating_new/dark/corner{
-	dir = 4
-	},
-/turf/open/floor/iron/dark,
-/area/centcom/central_command_areas/evacuation/sec)
 "Vp" = (
 /obj/structure/closet/secure_closet/freezer/fridge/open,
 /obj/item/food/grown/potato,
@@ -21780,6 +21772,13 @@
 	},
 /turf/open/floor/iron/dark/small,
 /area/centcom/central_command_areas/admin/commander)
+"Vu" = (
+/obj/structure/cable,
+/obj/machinery/door/airlock/service/glass{
+	name = "CentCom Pod Recovery Lounge"
+	},
+/turf/open/floor/iron,
+/area/centcom/central_command_areas/evacuation/ship/lobby)
 "Vv" = (
 /obj/effect/turf_decal/trimline/dark_green/filled/line{
 	dir = 1
@@ -21890,6 +21889,15 @@
 	},
 /turf/open/floor/iron/dark/small,
 /area/centcom/central_command_areas/courtroom)
+"VF" = (
+/obj/machinery/door/firedoor,
+/obj/machinery/door/airlock/centcom/cargo/glass{
+	name = "CentCom Logistics Office"
+	},
+/obj/effect/mapping_helpers/airlock/cutaiwire,
+/obj/effect/mapping_helpers/airlock/access/all/supply/general,
+/turf/open/floor/iron/dark/textured_large,
+/area/centcom/central_command_areas/supply)
 "VG" = (
 /obj/effect/turf_decal/siding/thinplating_new/dark,
 /obj/structure/table/reinforced/titaniumglass,
@@ -22110,16 +22118,6 @@
 	dir = 1
 	},
 /area/centcom/tdome/arena)
-"VZ" = (
-/obj/machinery/door/firedoor,
-/obj/structure/cable,
-/obj/machinery/door/airlock/highsecurity/centcom{
-	name = "CentCom Corporate Security Prison"
-	},
-/obj/effect/mapping_helpers/airlock/cutaiwire,
-/obj/effect/mapping_helpers/airlock/access/all/security/general,
-/turf/open/floor/iron/dark/textured_large,
-/area/centcom/central_command_areas/prison/security)
 "Wa" = (
 /obj/effect/turf_decal/trimline/brown/filled/line{
 	dir = 5
@@ -22389,6 +22387,14 @@
 /obj/structure/cable,
 /turf/open/floor/iron/dark,
 /area/centcom/central_command_areas/evacuation/lounge)
+"WE" = (
+/obj/effect/turf_decal/bot_white,
+/obj/effect/turf_decal/caution/stand_clear/white{
+	dir = 4
+	},
+/obj/structure/cable,
+/turf/open/floor/iron/smooth_large,
+/area/centcom/central_command_areas/evacuation)
 "WF" = (
 /obj/structure/table/wood,
 /obj/item/storage/box/beanbag,
@@ -22531,15 +22537,6 @@
 /obj/effect/mapping_helpers/apc/cell_10k,
 /turf/open/floor/iron/dark,
 /area/centcom/central_command_areas/evacuation/lounge)
-"WS" = (
-/obj/machinery/door/firedoor,
-/obj/machinery/door/airlock/highsecurity/centcom{
-	name = "CentCom Corporate Security Equipment Room"
-	},
-/obj/effect/mapping_helpers/airlock/cutaiwire,
-/obj/effect/mapping_helpers/airlock/access/all/security/armory,
-/turf/open/floor/iron/dark/textured_large,
-/area/centcom/central_command_areas/prison/equipment)
 "WT" = (
 /obj/structure/flora/rock/icy/style_random,
 /obj/machinery/camera/preset/centcom/directional/east{
@@ -23097,16 +23094,6 @@
 /obj/structure/cable,
 /turf/open/floor/wood/tile,
 /area/centcom/central_command_areas/courtroom)
-"XX" = (
-/obj/machinery/door/firedoor,
-/obj/structure/cable,
-/obj/machinery/door/airlock/centcom/standard/glass{
-	name = "CentCom Grand Courtroom"
-	},
-/obj/effect/mapping_helpers/airlock/cutaiwire,
-/obj/effect/mapping_helpers/airlock/access/all/security/general,
-/turf/open/floor/iron/dark/textured_large,
-/area/centcom/central_command_areas/courtroom)
 "XY" = (
 /obj/effect/turf_decal/siding/wideplating_new/dark,
 /obj/effect/turf_decal/siding/dark,
@@ -23563,6 +23550,16 @@
 /obj/effect/turf_decal/tile/neutral/fourcorners,
 /turf/open/floor/iron,
 /area/centcom/central_command_areas/supplypod/loading/two)
+"Ze" = (
+/obj/machinery/door/firedoor,
+/obj/machinery/door/airlock/centcom/cargo/glass{
+	name = "CentCom Logistics Bay"
+	},
+/obj/effect/mapping_helpers/airlock/cutaiwire,
+/obj/structure/cable,
+/obj/effect/mapping_helpers/airlock/access/all/supply/general,
+/turf/open/floor/iron/dark/textured_large,
+/area/centcom/central_command_areas/supply/bay)
 "Zf" = (
 /turf/closed/indestructible/riveted,
 /area/centcom/central_command_areas/evacuation/med)
@@ -23729,16 +23726,6 @@
 	},
 /turf/open/floor/iron/dark/small,
 /area/centcom/central_command_areas/asset)
-"ZB" = (
-/obj/machinery/door/firedoor,
-/obj/structure/cable,
-/obj/machinery/door/airlock/centcom/commander{
-	name = "CentCom Corporate Security Commander's Office"
-	},
-/obj/effect/mapping_helpers/airlock/cutaiwire,
-/obj/effect/mapping_helpers/airlock/access/all/security/hos,
-/turf/open/floor/iron/dark/textured_large,
-/area/centcom/central_command_areas/prison/commander)
 "ZC" = (
 /obj/effect/turf_decal/siding/thinplating_new/dark,
 /obj/effect/turf_decal/trimline/dark_green/filled/line{
@@ -23751,6 +23738,18 @@
 	dir = 1
 	},
 /area/centcom/central_command_areas/ferry/control)
+"ZD" = (
+/obj/machinery/door/firedoor,
+/obj/effect/mapping_helpers/airlock/cyclelink_helper{
+	dir = 4
+	},
+/obj/machinery/door/airlock/centcom/standard/glass{
+	name = "CentCom Executive Operations Wing"
+	},
+/obj/effect/mapping_helpers/airlock/cutaiwire,
+/obj/effect/mapping_helpers/airlock/access/all/command/general,
+/turf/open/floor/iron/dark/textured_large,
+/area/centcom/central_command_areas/ferry)
 "ZE" = (
 /obj/effect/landmark/error,
 /turf/open/misc/ashplanet/wateryrock{
@@ -50124,8 +50123,8 @@ Jy
 ht
 ht
 ht
-sa
-sc
+Vu
+gM
 rz
 Mc
 pc
@@ -59596,7 +59595,7 @@ eQ
 ZZ
 Gq
 yW
-Mt
+pP
 ZS
 tI
 GK
@@ -59604,7 +59603,7 @@ FW
 ZS
 tI
 GK
-tY
+cz
 vk
 ku
 Je
@@ -60106,7 +60105,7 @@ Vk
 bU
 CN
 nc
-Dp
+iQ
 xP
 ou
 Ke
@@ -60384,7 +60383,7 @@ xd
 Gc
 UB
 TG
-RD
+dn
 hR
 kl
 rU
@@ -62179,7 +62178,7 @@ sY
 ku
 pv
 OJ
-zG
+Hl
 fr
 qo
 TP
@@ -62655,9 +62654,9 @@ WZ
 WZ
 QI
 MH
-FY
+Sh
 sW
-FY
+Sh
 rJ
 QI
 WZ
@@ -62948,7 +62947,7 @@ IB
 Ah
 Dn
 lT
-DR
+HG
 OJ
 VU
 op
@@ -63169,9 +63168,9 @@ sQ
 QI
 QI
 nk
-Eb
+rG
 sW
-Eb
+rG
 iP
 QI
 QI
@@ -63203,9 +63202,9 @@ Ej
 Ej
 Ej
 ue
-Js
+ZD
 tx
-Js
+ZD
 OJ
 OJ
 OJ
@@ -63460,9 +63459,9 @@ Ej
 YG
 YG
 ue
-fU
-yh
-jM
+Te
+sa
+Cf
 qe
 YG
 YG
@@ -63717,9 +63716,9 @@ Ej
 Ej
 Ej
 ue
-Ky
+eA
 tx
-Ky
+eA
 ue
 Ej
 Ej
@@ -64468,7 +64467,7 @@ HE
 Se
 dM
 Se
-Gr
+xE
 Se
 cT
 yA
@@ -64980,11 +64979,11 @@ Lm
 fz
 bZ
 SI
-cA
+Ze
 QV
 hz
 UI
-Sk
+VF
 qi
 IN
 Rv
@@ -64992,9 +64991,9 @@ Rv
 Pd
 rp
 Ts
-oy
+cK
 BY
-Qi
+Ga
 ct
 fG
 dH
@@ -65513,7 +65512,7 @@ vt
 lu
 lu
 lh
-bJ
+EG
 ua
 Za
 NC
@@ -66549,7 +66548,7 @@ mz
 mR
 mR
 Ng
-hB
+GW
 lh
 lu
 lu
@@ -67797,7 +67796,7 @@ GN
 GN
 GN
 DH
-VZ
+DA
 PD
 Kj
 Bj
@@ -68297,7 +68296,7 @@ Lr
 Lr
 Lr
 Lr
-WS
+fV
 vD
 Wy
 at
@@ -68314,7 +68313,7 @@ xq
 xq
 Zm
 vg
-ld
+jO
 vg
 Ob
 JA
@@ -68600,9 +68599,9 @@ AL
 QO
 AL
 OA
-JW
-uZ
-jL
+pM
+Li
+JF
 OA
 YG
 YG
@@ -68834,7 +68833,7 @@ vg
 RL
 Kj
 bK
-qa
+zX
 Pn
 nH
 pt
@@ -69082,7 +69081,7 @@ hZ
 GJ
 Qg
 Qg
-ZB
+uC
 qK
 Bj
 LH
@@ -69348,7 +69347,7 @@ vg
 Ra
 Kj
 bK
-qa
+zX
 JG
 sz
 pJ
@@ -69625,7 +69624,7 @@ AL
 Wr
 Ny
 fM
-JH
+lC
 AX
 AK
 su
@@ -69839,7 +69838,7 @@ mI
 Lr
 Lr
 Lr
-WS
+fV
 vD
 lG
 lo
@@ -69856,7 +69855,7 @@ xq
 NI
 Zm
 vg
-ld
+jO
 vg
 Bl
 xT
@@ -69882,7 +69881,7 @@ AL
 FA
 Ny
 vx
-kb
+BK
 AL
 gc
 Oo
@@ -70139,7 +70138,7 @@ AL
 ew
 Ny
 fM
-JH
+lC
 hM
 AK
 su
@@ -70367,7 +70366,7 @@ GN
 GN
 GN
 DH
-VZ
+DA
 PD
 Kj
 Kj
@@ -70920,11 +70919,11 @@ OA
 Zf
 Zf
 Zf
-BJ
+DE
 Zf
 Zf
 cv
-eN
+MB
 sp
 lq
 uG
@@ -71170,15 +71169,15 @@ AL
 YG
 YG
 OA
-JW
-fP
-jL
+pM
+WE
+JF
 OA
 YG
 YG
 OA
 Xr
-bq
+BP
 bP
 Ph
 EF
@@ -71434,7 +71433,7 @@ OA
 OA
 OA
 Hm
-kY
+Cr
 th
 th
 th
@@ -71951,7 +71950,7 @@ lQ
 ch
 RO
 kq
-tp
+sM
 mK
 sp
 Ct
@@ -72690,7 +72689,7 @@ Oj
 qA
 YV
 iY
-Hl
+rQ
 lR
 JX
 Wb
@@ -73457,7 +73456,7 @@ ed
 tb
 xl
 Zk
-Bt
+ie
 Zk
 Zk
 Zk
@@ -73495,7 +73494,7 @@ Ft
 TC
 Jt
 rg
-Vo
+sA
 Dt
 th
 sp
@@ -73749,7 +73748,7 @@ zw
 qj
 qf
 jz
-Ks
+wM
 wZ
 aO
 lb
@@ -74265,7 +74264,7 @@ HD
 th
 ei
 cO
-pL
+lg
 jK
 Ir
 th
@@ -74489,7 +74488,7 @@ Tk
 Tk
 Tk
 dA
-XX
+Eq
 XW
 ge
 TK
