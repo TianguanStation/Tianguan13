@@ -27,6 +27,9 @@
 /// Called when combat mode is toggled.
 #define COMSIG_COMBAT_MODE_TOGGLED "combat_mode_toggled"
 
+// TIANGUAN EDIT ADD - confirmed combat damage, sent to its source: (mob/living/target, damage_dealt)
+#define COMSIG_MOB_DEALT_COMBAT_DAMAGE "mob_dealt_combat_damage"
+
 ///from base of mob/update_transform()
 #define COMSIG_LIVING_POST_UPDATE_TRANSFORM "living_post_update_transform"
 

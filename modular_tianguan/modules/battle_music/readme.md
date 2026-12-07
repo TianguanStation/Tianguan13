@@ -1,55 +1,13 @@
-# 战斗 BGM（battle_music）
+# 战斗 BGM
 
-管理员可以给任意一个 mob 指定一首战斗曲目。被指定的单位**造成伤害**或**受到伤害**时，
-以它为中心播放 15 格范围的 3D 声音；开启战斗模式时会循环，脱战 10 秒后停止。
+管理员可在「趣味」类别使用「设置战斗BGM」，为仍可战斗的单位指定一首曲目。选择「无（移除）」可停播并移除配置。
 
-## 用法
+- 拳脚、近战武器、弹道和投掷物在实际造成伤害后通知攻击者。单位本身受到实际伤害也会触发，耐力伤害不触发。
+- 音源和听众须在同一地图层。15 格内音量随距离衰减，进入范围会从当前进度接上，离开范围会停止。多个音源覆盖同一听众时，只播放最近仍在播放的曲目。
+- 战斗模式开启期间循环。关闭战斗模式或脱战 10 秒后停止，死亡立即停止。
 
-管理面板 → **Fun / 趣味** → **设置战斗BGM**
+模块使用声音子系统分配的独占频道。曲目表在 code/battle_music.dm，可加入仓库允许分发的音频。
 
-- 选单位 → 选曲目
-- 选「无（移除）」等于摘掉；已有曲目会先摘再换
+## 上游文件接线
 
-## 触发条件（都以“真的掉血”为准）
-
-| 来源 | 判定方式 |
-|---|---|
-| 空手打人 | 目标收到**本单位**的 `COMSIG_ATOM_ATTACK_HAND` → 3 分秒内真掉血才触发；帮助意图（拥抱、摇醒）不产生伤害，不会响 |
-| 拿武器打人 | 目标收到**本单位**的 `COMSIG_ATOM_ATTACKBY` → 同样等真实伤害确认 |
-| 开枪 | `COMSIG_PROJECTILE_FIRER_BEFORE_FIRE` 拿到子弹 → 监听该子弹的命中信号；朝地板开枪、子弹随后打中人也算 |
-| 投掷 | 盯住**被丢出去的物品**的 `COMSIG_MOVABLE_IMPACT_ZONE`，确认投掷者是自己 + 未格挡 + `throwforce > 0` |
-| 挨打 | 自己收到 `COMSIG_MOB_APPLY_DAMAGE` 且伤害 > 0 |
-
-第三方打伤你点过的目标、丢无伤害物品砸人、攻击被完全格挡，都不会触发。
-
-## 听者与播放
-
-- **范围**：以单位为圆心的 15 格 3D 声源，音量从 100 线性降到 5
-- **跨层**：不同 z 层按额外 10 格计算距离（同 x/y 的另一层约为 1/3 音量），不会满音量串层
-- **衔接**：走进范围用 `sound.offset` 从当前进度接上，走出去立刻断
-- **多音源**：同一名听众只播放离他最近的 BGM 音源，两个单位范围重叠时不会叠成两首歌
-- **频道**：每个组件实例用 `SSsounds.reserve_sound_channel_for_datum(src)` 独占一个频道，qdel 时释放，不与血矿工的 Boss 音乐互踩
-- **停止**：最后一次战斗事件后 10 秒；死亡立刻停；死亡后打尸体不会重新触发
-- **战斗模式**：`combat_mode` 开启时循环并把计时器对齐到当前这一轮；关闭后 10 秒停
-
-## 添加曲目
-
-曲目列表在 `battle_music.dm` 顶部的 `GLOBAL_LIST_INIT(battle_music_tracks, ...)`：
-
-```dm
-"显示名" = 'sound/music/boss/xxx.ogg',
-```
-
-- 音频放 `sound/music/boss/`，文件名用英文/数字
-- 只添加**你有权使用**的音频（仓库默认 CC BY-SA 3.0 素材；第三方商业音乐不要提交）
-- 改完重新编译
-
-## 依赖
-
-- `/tg/` DCS 信号（`COMSIG_MOB_CLICKON`、`COMSIG_ATOM_ATTACKBY`、`COMSIG_MOB_APPLY_DAMAGE`、`COMSIG_PROJECTILE_FIRER_BEFORE_FIRE`、`COMSIG_MOVABLE_IMPACT_ZONE`、`COMSIG_COMBAT_MODE_TOGGLED` 等）
-- `SSsounds.get_sound_length()`、`SSsounds.reserve_sound_channel_for_datum()`
-- 现代管理框架（`ADMIN_VERB` / `VERB_ARG_TYPED` / `tgui_input_list`）
-
-## 文件
-
-- `code/battle_music.dm`：组件 `/datum/component/battle_music` + 管理动词「设置战斗BGM」
+COMSIG_MOB_DEALT_COMBAT_DAMAGE 在伤害结算后发给攻击者。接线分别位于 code/_onclick/item_attack.dm、code/modules/mob/living/living_defense.dm、code/modules/mob/living/carbon/human/_species.dm 和 modular_skyrat/modules/xenos_skyrat_redo/code/human_defense.dm。受伤方使用现有的 COMSIG_MOB_AFTER_APPLY_DAMAGE。

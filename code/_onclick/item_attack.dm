@@ -376,6 +376,8 @@
 	)
 
 	LAZYSET(attack_modifiers, DAMAGE_DONE, damage_done)
+	if(attacking_item.damtype != STAMINA && damage_done > 0) // TIANGUAN EDIT ADD - Battle music only uses confirmed damage.
+		SEND_SIGNAL(user, COMSIG_MOB_DEALT_COMBAT_DAMAGE, src, damage_done)
 	attack_effects(damage_done, targeting, armor_block, attacking_item, user)
 
 	return damage_done
