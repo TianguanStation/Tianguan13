@@ -39,7 +39,14 @@
 		drinker.apply_status_effect(/datum/status_effect/blood_thirst_satiated)
 		drinker.disgust *= 0.3 //also clears a little bit of disgust too
 
-	drinker.blood_volume = min(drinker.blood_volume + blood_eatable, maximum_gained)
+	var/old_blood_volume = drinker.blood_volume
+	drinker.blood_volume = min(old_blood_volume + blood_eatable, maximum_gained)
+	if(drinker.blood_volume > old_blood_volume && ishuman(victim) && victim != drinker)
+		var/mob/living/carbon/human/donor = victim
+		var/datum/quirk/item_quirk/bloodfledge/bloodfledge = drinker.get_quirk(/datum/quirk/item_quirk/bloodfledge)
+		var/donor_dna = donor.dna?.unique_enzymes
+		if(bloodfledge && donor_dna && donor_dna != drinker.dna?.unique_enzymes && !(donor_dna in bloodfledge.bitten_targets))
+			bloodfledge.add_dna(donor_dna)
 	return FEED_CANCEL_BLOOD_TRANSFER
 
 /obj/item/organ/liver/hemophage/handle_chemical(mob/living/carbon/affected_mob, datum/reagent/chem, seconds_per_tick, times_fired)

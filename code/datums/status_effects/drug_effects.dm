@@ -102,28 +102,32 @@
 
 /datum/status_effect/stacking/saline_glucose_dilution/on_creation(mob/living/new_owner, stacks_to_apply)
 	. = ..()
+	if(!linked_alert)
+		return
+	linked_alert.name = LANG("atom.c3c688cc7aee3b57", null)
+	linked_alert.desc = LANG("atom.264e0f862d143bd0", null)
 	var/blood_type = new_owner.get_bloodtype()
 	if(istype(blood_type, /datum/blood_type/human) || istype(blood_type, /datum/blood_type/animal))
 		return
 	if(istype(blood_type, /datum/blood_type/lizard))
-		linked_alert.name = "Green blood cell deficiency"
+		linked_alert.name = LANG("manual.saline_green_cell_deficiency", null)
 		return
 	if(istype(blood_type, /datum/blood_type/clown))
-		linked_alert.name = "Potassium deficiency"
+		linked_alert.name = LANG("manual.saline_potassium_deficiency", null)
 		return
 	if(istype(blood_type, /datum/blood_type/ethereal))
-		linked_alert.name = "Low specific conductance"
+		linked_alert.name = LANG("manual.saline_low_conductance", null)
 		return
 	if(istype(blood_type, /datum/blood_type/xeno))
-		linked_alert.name = "Alkalosis"
+		linked_alert.name = LANG("manual.saline_alkalosis", null)
 
 /datum/status_effect/stacking/saline_glucose_dilution/tick(seconds_between_ticks)
 	if(owner.has_reagent(/datum/reagent/medicine/salglu_solution))
 		if(owner.stat != DEAD)
 			add_stacks(seconds_between_ticks)
-		linked_alert.desc = initial(linked_alert.desc)
+		linked_alert?.desc = LANG("atom.264e0f862d143bd0", null)
 		return
-	linked_alert.desc = "Saline-Glucose Solution was supporting your bloodstream, and you are now recovering."
+	linked_alert?.desc = LANG("datum.9cfc4c4fb16e719a", null)
 	return ..() // Parent is stack decay, only decay while blood is pure
 
 /datum/status_effect/stacking/saline_glucose_dilution/can_have_status()

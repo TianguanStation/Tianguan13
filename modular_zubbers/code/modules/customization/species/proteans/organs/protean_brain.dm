@@ -1,5 +1,5 @@
 // ZH EDIT - I18N CODEMOD - 玩家可见字符串已改写为 LANG()；请勿手改 key，见 modular_zh/modules/i18n/readme.md
-#define TRANSFORM_TRAITS list(TRAIT_RESISTLOWPRESSURE, TRAIT_RESISTHIGHPRESSURE, TRAIT_RESISTHEAT, TRAIT_RESISTCOLD)
+#define TRANSFORM_TRAITS list(TRAIT_RESISTLOWPRESSURE, TRAIT_RESISTHIGHPRESSURE, TRAIT_RESISTHEAT, TRAIT_RESISTCOLD, TRAIT_INCAPACITATED, TRAIT_IMMOBILIZED, TRAIT_HANDS_BLOCKED)
 
 /**
  * HANDLES ALL OF PROTEAN EXISTENCE CODE.
@@ -72,21 +72,38 @@
 	if(!istype(protean) || owner.loc == protean.species_modsuit)
 		return
 	var/obj/item/mod/control/pre_equipped/protean/suit = protean.species_modsuit
-	if(!forced)
-		if(!do_after(owner, 5 SECONDS))
-			return
+	if(!forced && !do_after(owner, 5 SECONDS))
+		return
+	if(QDELETED(owner) || QDELETED(suit) || owner.loc == suit || (!forced && !isturf(owner.loc)))
+		return
 	owner.visible_message(span_warning(LANG("obj.9af74be901b41912", list(owner, suit))))
 	owner.extinguish_mob()
 	owner.invisibility = 101
 	new /obj/effect/temp_visual/protean_to_suit(owner.loc, owner.dir)
-	owner.Stun(INFINITY, TRUE)
-	owner.add_traits(TRANSFORM_TRAITS, PROTEAN_TRAIT)
 	owner.remove_status_effect(/datum/status_effect/protean_low_power_mode/low_power)
 	suit.drop_suit()
 	owner.forceMove(suit)
-	if(!forced)
-		sleep(12) //Sleep is fine here because I'm not returning anything and if the brain gets deleted within 12 ticks of this being ran, we have some other serious issues.
 	owner.invisibility = initial(owner.invisibility)
+	if(owner.loc != suit)
+		return
+	owner.add_traits(TRANSFORM_TRAITS, PROTEAN_TRAIT)
+	RegisterSignal(owner, COMSIG_MOVABLE_MOVED, PROC_REF(on_folded_owner_moved))
+
+/obj/item/organ/brain/protean/proc/on_folded_owner_moved(mob/living/carbon/moved)
+	SIGNAL_HANDLER
+
+	var/datum/species/protean/protean = moved.dna?.species
+	if(istype(protean) && moved.loc == protean.species_modsuit)
+		return
+	clear_folded_traits(moved)
+
+/obj/item/organ/brain/protean/proc/clear_folded_traits(mob/living/carbon/owner_to_clear)
+	UnregisterSignal(owner_to_clear, COMSIG_MOVABLE_MOVED)
+	owner_to_clear.remove_traits(TRANSFORM_TRAITS, PROTEAN_TRAIT)
+
+/obj/item/organ/brain/protean/on_mob_remove(mob/living/carbon/organ_owner, special, movement_flags)
+	clear_folded_traits(organ_owner)
+	return ..()
 
 /obj/item/organ/brain/protean/proc/leave_modsuit(forced = FALSE)
 	var/datum/species/protean/protean = owner.dna?.species
@@ -96,9 +113,10 @@
 	if(dead)
 		to_chat(owner, span_warning(LANG("obj.e779b31fd4e25fd5", null)))
 		return
-	if(!forced)
-		if(!do_after(owner, 5 SECONDS, suit, IGNORE_INCAPACITATED))
-			return
+	if(!forced && !do_after(owner, 5 SECONDS, suit, IGNORE_INCAPACITATED))
+		return
+	if(QDELETED(owner) || QDELETED(suit) || owner.loc != suit)
+		return
 	if(istype(suit.loc, /obj/item/reagent_containers/cup/soup_pot)) // If protean inside of soup pot
 		var/obj/item/reagent_containers/cup/soup_pot/pot = suit.loc
 		pot.remove_first_ingredient(null)
@@ -111,15 +129,17 @@
 	suit.invisibility = 101
 	new /obj/effect/temp_visual/protean_from_suit(suit.loc, owner.dir)
 	if(!forced)
-		sleep(12) //Same as above
+		sleep(12)
+	if(QDELETED(owner) || QDELETED(suit) || owner.loc != suit)
+		if(!QDELETED(suit))
+			suit.invisibility = initial(suit.invisibility)
+		return
 	suit.drop_suit()
 	owner.forceMove(suit.loc)
 	if(owner.get_item_by_slot(ITEM_SLOT_BACK))
 		owner.dropItemToGround(owner.get_item_by_slot(ITEM_SLOT_BACK), TRUE, TRUE, TRUE)
 	owner.equip_to_slot_if_possible(suit, ITEM_SLOT_BACK, disable_warning = TRUE)
 	suit.invisibility = initial(suit.invisibility)
-	owner.SetStun(0)
-	owner.remove_traits(TRANSFORM_TRAITS, PROTEAN_TRAIT)
 	owner.apply_status_effect(/datum/status_effect/protean_low_power_mode/reform)
 	owner.visible_message(span_warning(LANG("obj.33970ef41b4fade4", list(owner, suit))))
 	if(!HAS_TRAIT(suit, TRAIT_NODROP))

@@ -63,11 +63,13 @@
 		if(try_packing(W, user))
 			take_contents()
 		return TRUE //no afterattack
-	else if(opened && packing_overlay && !iscyborg(user)) //Don't let cyborgs pack things, they lose their modules like that
-		balloon_alert(user, LANG("obj.b46dee7bf8266936", null))
-		if(do_after(user, 1 SECONDS, target = src))
+	var/mob/living/packer = user
+	if(opened && packing_overlay && istype(packer) && !iscyborg(packer) && !packer.combat_mode)
+		balloon_alert(packer, LANG("obj.b46dee7bf8266936", null))
+		if(do_after(packer, 1 SECONDS, target = src) && opened && packing_overlay && !packer.combat_mode && (W in packer.held_items))
 			insert(W)
-			balloon_alert(user, LANG("obj.cd240f65f85348e7", null))
+			if(W.loc == src)
+				balloon_alert(packer, LANG("obj.cd240f65f85348e7", null))
 		return TRUE
 	return ..()
 
@@ -80,7 +82,7 @@
 
 /obj/structure/closet/insert(atom/movable/inserted, mapload = FALSE)
 	. = ..()
-	if(!. || !packing_overlay)
+	if(!. || inserted.loc != src || !packing_overlay)
 		return .
 	packing_overlay.update_contents(src)
 	ADD_TRAIT(inserted, TRAIT_SKIP_BASIC_REACH_CHECK, REF(src))

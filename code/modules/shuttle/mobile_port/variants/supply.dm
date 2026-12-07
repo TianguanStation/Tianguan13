@@ -372,7 +372,8 @@ GLOBAL_LIST_INIT(blacklisted_cargo_types, typecacheof(list(
 				continue
 			empty_turfs += shuttle_floor
 
-	new /obj/structure/closet/crate/mail/economy(pick(empty_turfs))
+	if(length(empty_turfs))
+		new /obj/structure/closet/crate/mail/economy(pick(empty_turfs))
 
 /// Takes a supply pack, returns the amount we currently have on order (or OVER_ORDER_LIMIT if we are over the hardcap on orders of this type)
 /obj/docking_port/mobile/supply/proc/get_order_count(datum/supply_pack/ordering)

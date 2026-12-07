@@ -522,5 +522,10 @@
 	"manual.scan_eye_nearsighted_mutation_tip": "Use medication such as {0}. Prescription glasses will assuage the effects.",
 	"manual.scan_eye_nearsighted_damage_tip": "Repair surgically or use medication such as {0}. Prescription glasses will assuage the effects.",
 	"manual.chameleon_outfit_custom_header": "--- Custom outfits ---",
-	"manual.chameleon_outfit_job_header": "--- Job outfits ---"
+	"manual.chameleon_outfit_job_header": "--- Job outfits ---",
+	"manual.cargo_unpack_mail": "There is mail under the packing. Alt-right-click the crate to unpack it and remove the mail before returning the empty crate.",
+	"manual.saline_green_cell_deficiency": "Green blood cell deficiency",
+	"manual.saline_potassium_deficiency": "Potassium deficiency",
+	"manual.saline_low_conductance": "Low specific conductance",
+	"manual.saline_alkalosis": "Alkalosis"
 }

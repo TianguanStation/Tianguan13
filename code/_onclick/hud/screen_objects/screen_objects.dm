@@ -54,7 +54,7 @@ INITIALIZE_IMMEDIATE(/atom/movable/screen) // I hate this place
 	// ZH EDIT ADDITION - I18N: 类型级字面量 icon 的换图收口（screen_gen 底座、screen_alert、
 	// radial、lobby 按钮、navigate/craft 等）。locale==en 时恒等。经 ui_icon 赋值的路径
 	// 另有 add_screen_object 兜底。
-	icon = lang_hud_icon(icon)
+	icon = lang_hud_icon(icon, icon_state)
 	// ZH EDIT ADDITION END
 	if(isnull(hud_owner)) //some screens set their hud owners on /new, this prevents overriding them with null post atoms init
 		return
