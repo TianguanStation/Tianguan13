@@ -3,6 +3,11 @@
 	packing_icon_state = "mailpacking"
 
 /obj/structure/closet/crate/mail/populate(amount)
-	if(!packing_overlay && packable)
+	. = ..()
+	if(!packing_overlay && packable && (locate(/obj/item/mail) in src))
 		get_packed()
-	return ..()
+
+/obj/structure/closet/crate/mail/after_open(mob/living/user, force)
+	. = ..()
+	if(user && packing_overlay && (locate(/obj/item/mail) in src))
+		to_chat(user, span_notice(LANG("manual.cargo_unpack_mail", null)))

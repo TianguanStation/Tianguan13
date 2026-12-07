@@ -31,45 +31,49 @@
 
 /datum/quirk/equipping/entombed/process(seconds_per_tick)
 	var/mob/living/carbon/human/human_holder = quirk_holder
-	if(human_holder.stat == DEAD)
-		// We don't want to be smacking permanent tox damage if the person is dead. It doesn't make sense, and it's a huge pain in the ass for revival.
-		// This also helps for when the modsuit is out of power, as (to my awareness), there is no way currently to turn on someone else's entombed modsuit.
-		return
-	if (!modsuit || life_support_failed)
-		if (!HAS_TRAIT(human_holder, TRAIT_STASIS))
-			// we've got no modsuit or life support and we're not on stasis. take damage ow
-			human_holder.adjust_tox_loss(ENTOMBED_TICK_DAMAGE * seconds_per_tick, updating_health = TRUE, forced = TRUE)
-			human_holder.set_jitter_if_lower(10 SECONDS)
+	// A powered suit ends the failure before we check the old damage state.
+	if(!QDELETED(modsuit) && modsuit.active)
+		if(!life_support_timer && !life_support_failed)
 			return
-
-	if (!modsuit.active)
-		if (!life_support_timer)
-			//start the timer and let the player know
-			life_support_timer = addtimer(CALLBACK(src, PROC_REF(life_support_failure), human_holder), life_support_failure_threshold, TIMER_STOPPABLE | TIMER_DELETE_ME)
-
-			to_chat(human_holder, span_danger(LANG("datum.6467634a7f40c7c1", null)))
-			human_holder.balloon_alert(human_holder, LANG("datum.de273296d0612433", null))
-			human_holder.set_jitter_if_lower(life_support_failure_threshold) //give us some foley jitter
-			return
-	else
-		if (life_support_timer)
-			// clear our timer and let the player know everything's back to normal
+		if(life_support_timer)
 			deltimer(life_support_timer)
 			life_support_timer = null
-			life_support_failed = FALSE
+		life_support_failed = FALSE
+		to_chat(human_holder, span_notice(LANG("datum.27cc09d663a853ba", null)))
+		human_holder.balloon_alert(human_holder, LANG("datum.aca9c621b1b4c7e1", null))
+		human_holder.adjust_jitter(-(life_support_failure_threshold / 2))
+		return
 
-			to_chat(human_holder, span_notice(LANG("datum.27cc09d663a853ba", null)))
-			human_holder.balloon_alert(human_holder, LANG("datum.aca9c621b1b4c7e1", null))
-			human_holder.adjust_jitter(-(life_support_failure_threshold / 2)) // clear half of it, wow, that was unpleasant
+	if(human_holder.stat == DEAD)
+		return
+	if(QDELETED(modsuit) || life_support_failed)
+		if(!HAS_TRAIT(human_holder, TRAIT_STASIS))
+			human_holder.adjust_tox_loss(ENTOMBED_TICK_DAMAGE * seconds_per_tick, updating_health = TRUE, forced = TRUE)
+			human_holder.set_jitter_if_lower(10 SECONDS)
+		return
+	if(!life_support_timer)
+		life_support_timer = addtimer(CALLBACK(src, PROC_REF(life_support_failure)), life_support_failure_threshold, TIMER_STOPPABLE | TIMER_DELETE_ME)
+		to_chat(human_holder, span_danger(LANG("datum.6467634a7f40c7c1", null)))
+		human_holder.balloon_alert(human_holder, LANG("datum.de273296d0612433", null))
+		human_holder.set_jitter_if_lower(life_support_failure_threshold)
 
 /datum/quirk/equipping/entombed/proc/life_support_failure()
-	// Warn the player and begin the gradual dying process.
+	life_support_timer = null
+	if(QDELETED(quirk_holder) || (!QDELETED(modsuit) && modsuit.active))
+		return
+	life_support_failed = TRUE
 	var/mob/living/carbon/human/human_holder = quirk_holder
-
+	if(human_holder.stat == DEAD)
+		return
 	human_holder.visible_message(span_danger(LANG("datum.727bbb9cf55e6b18", list(human_holder, human_holder.p_their()))), span_userdanger(LANG("datum.dd5fce1e079cf504", null)))
 	human_holder.balloon_alert(human_holder, UNLINT("SUIT LIFE SUPPORT FAILING!"))
-	playsound(human_holder, 'sound/effects/alert.ogg', 25, TRUE, SILENCED_SOUND_EXTRARANGE) // OH GOD THE STRESS NOISE
-	life_support_failed = TRUE
+	playsound(human_holder, 'sound/effects/alert.ogg', 25, TRUE, SILENCED_SOUND_EXTRARANGE)
+
+/datum/quirk/equipping/entombed/Destroy()
+	if(life_support_timer)
+		deltimer(life_support_timer)
+		life_support_timer = null
+	return ..()
 
 /datum/quirk/equipping/entombed/add_unique(client/client_source)
 	. = ..()

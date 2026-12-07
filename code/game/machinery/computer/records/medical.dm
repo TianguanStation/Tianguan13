@@ -89,7 +89,9 @@
 	data["physical_statuses"] = PHYSICAL_STATUSES
 	data["mental_statuses"] = MENTAL_STATUSES
 	for(var/datum/blood_type/blood_path as anything in get_roundstart_blood_types())
-		blood_type_strings += initial(blood_path.name)
+		var/blood_name = initial(blood_path.name)
+		if(blood_name)
+			blood_type_strings |= blood_name
 	data["blood_types"] = blood_type_strings
 
 	return data
@@ -159,9 +161,12 @@
 			return TRUE
 
 		if("set_blood_type")
+			var/blood_name = params["blood_type"]
+			if(!istext(blood_name) || !length(blood_name))
+				return FALSE
 			var/chosen_path
 			for(var/datum/blood_type/blood_path as anything in get_roundstart_blood_types())
-				if(initial(blood_path.name) == params["blood_type"])
+				if(initial(blood_path.name) == blood_name)
 					chosen_path = blood_path
 					break
 			if(!chosen_path)

@@ -166,7 +166,12 @@ export const MedicalRecordView = (props) => {
             <LabeledList.Item color="bad" label="Blood Type">
               <Dropdown
                 selected={blood_type}
-                options={blood_types}
+                options={
+                  blood_types?.filter(
+                    (bloodType): bloodType is string =>
+                      typeof bloodType === 'string' && bloodType.length > 0,
+                  ) ?? []
+                }
                 width="6rem"
                 onSelected={(value) =>
                   act('set_blood_type', {

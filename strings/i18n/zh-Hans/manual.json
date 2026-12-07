@@ -522,5 +522,10 @@
 	"manual.scan_eye_nearsighted_mutation_tip": "可使用{0}之类的药物。戴上近视眼镜可减轻影响。",
 	"manual.scan_eye_nearsighted_damage_tip": "可进行手术或使用{0}之类的药物。戴上近视眼镜可减轻影响。",
 	"manual.chameleon_outfit_custom_header": "--- 自定义套装 ---",
-	"manual.chameleon_outfit_job_header": "--- 职业套装 ---"
+	"manual.chameleon_outfit_job_header": "--- 职业套装 ---",
+	"manual.cargo_unpack_mail": "填充物下有邮件。按住 Alt 并右键点击货箱拆除填充物，取走邮件后再将空箱送回。",
+	"manual.saline_green_cell_deficiency": "绿血细胞不足",
+	"manual.saline_potassium_deficiency": "缺钾",
+	"manual.saline_low_conductance": "比电导率偏低",
+	"manual.saline_alkalosis": "碱中毒"
 }

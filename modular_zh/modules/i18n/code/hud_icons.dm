@@ -62,13 +62,15 @@ GLOBAL_LIST_INIT(zh_hud_icon_variants, list(
 /// 全服非英文时把已登记的 HUD 原图换成中文变体；其余情况原样返回。
 /// 传入 icon 对象（如 mutable_appearance.icon / 运行期 icon(path)）也安全：
 /// assoc 查不到时退化为逐条 `==` 比对兜底。
-/proc/lang_hud_icon(icon_file)
+/proc/lang_hud_icon(icon_file, state)
 	if(isnull(icon_file) || !GLOB.i18n_server_locale || GLOB.i18n_server_locale == DEFAULT_UI_LOCALE)
 		return icon_file
 	var/localized = GLOB.zh_hud_icon_variants[icon_file]
-	if(!isnull(localized))
+	if(isnull(localized))
+		for(var/source in GLOB.zh_hud_icon_variants)
+			if(icon_file == source)
+				localized = GLOB.zh_hud_icon_variants[source]
+				break
+	if(!isnull(localized) && (isnull(state) || icon_exists(localized, state)))
 		return localized
-	for(var/source in GLOB.zh_hud_icon_variants)
-		if(icon_file == source)
-			return GLOB.zh_hud_icon_variants[source]
 	return icon_file

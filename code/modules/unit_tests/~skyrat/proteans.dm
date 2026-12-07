@@ -23,5 +23,16 @@
 	protean.equip_to_storage(iron, ITEM_SLOT_BACK)
 	TEST_ASSERT_EQUAL(iron.loc, p_species.species_modsuit.atom_storage.real_location, "[iron::name] did not enter [p_species.species_modsuit.name] storage. Does it have a storage module?")
 
+	var/obj/item/organ/brain/protean/core_brain = protean.get_organ_slot(ORGAN_SLOT_BRAIN)
+	TEST_ASSERT(istype(core_brain), "The protean should have a core brain.")
+	core_brain.go_into_suit(forced = TRUE)
+	TEST_ASSERT_EQUAL(protean.loc, p_species.species_modsuit, "The protean should fold into its suit.")
+	TEST_ASSERT(HAS_TRAIT_FROM(protean, TRAIT_INCAPACITATED, PROTEAN_TRAIT), "A folded protean should be incapacitated.")
+	var/datum/status_effect/incapacitating/stun = protean.Stun(10 SECONDS, TRUE)
+	protean.forceMove(get_turf(protean))
+	TEST_ASSERT(!HAS_TRAIT_FROM(protean, TRAIT_INCAPACITATED, PROTEAN_TRAIT), "Forced movement out of the suit should clear folding incapacitation.")
+	TEST_ASSERT_EQUAL(protean.IsStun(), stun, "Unfolding should preserve an unrelated stun.")
+	protean.SetStun(0, TRUE)
+
 	protean.set_species(/datum/species/human)
 	TEST_ASSERT(isturf(iron.loc), "[iron::name] has not dropped to a turf after species loss. Location: [isnull(iron.loc) ? "Nullspace" : "[iron.loc]"]")
