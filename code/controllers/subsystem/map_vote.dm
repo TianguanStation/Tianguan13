@@ -165,6 +165,8 @@ SUBSYSTEM_DEF(map_vote)
 	return valid_maps
 
 /datum/controller/subsystem/map_vote/proc/set_next_map(datum/map_config/change_to)
+	if(!istype(change_to))
+		return FALSE
 	if(!change_to.MakeNextMap())
 		message_admins("Failed to set new map with next_map.json for [change_to.map_name]!")
 		return FALSE
