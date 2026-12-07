@@ -26,14 +26,13 @@ type VarEntry = {
 type VarGroup = { name: string; vars: VarEntry[] };
 
 type VarValue = {
-  name: string;
   kind: string;
-  boolish: number;
   value: string;
   editable: number;
   changed: number;
   openable?: number;
-  options?: any[];
+  pick_resource?: number;
+  options?: (string | { value: string; label: string })[];
 };
 
 type Data = {
@@ -42,6 +41,8 @@ type Data = {
   groups: VarGroup[];
   values: Record<string, VarValue>;
   can_edit: number;
+  can_add?: number;
+  list_unavailable?: number;
 };
 
 const KIND_COLOR: Record<string, string> = {
@@ -69,24 +70,17 @@ const KIND_LABEL: Record<string, string> = {
 /** 分组 → 「改完在哪一步生效」的通用说明 */
 const GROUP_SCOPE: Record<string, string> = {
   基础: '引擎层字段：多数在赋值后立刻可见（名字、位置等），少数要等下一次 update_* 调用。',
-  外观:
-    '影响贴图/颜色/图层绘制。赋值后不会自动重绘，需要目标自己调用 update_appearance()/update_icon()（多数对象在你下次触发检视、移动、状态变化时会重绘）。',
-  物理:
-    '影响通行判定（CanPass/Bump）、弹道与爆炸、视线遮挡。移动/碰撞/射线在下一次判定时读取新值。',
-  物品:
-    '影响穿戴槽位、体积限制、伤害与音效。多数在「拿取/穿戴/攻击/播放音效」那一刻读取新值。',
-  生物:
-    '影响 Life() 每 tick 的状态机（血量、营养、姿态、燃烧等）。改完通常 1~2 个 tick 内体现在角色状态上。',
-  机械:
-    '影响 process() 与耗电结算。改完下一 tick / 下一次交互时生效；耗电类改动要等下一次电源结算。',
-  特效:
-    '影响光照、滤镜、粒子与音效。光照/滤镜类改动通常需要对象调用 update_appearance() 或重新 set_light() 才会刷新。',
+  外观: '影响贴图/颜色/图层绘制。赋值后不会自动重绘，需要目标自己调用 update_appearance()/update_icon()（多数对象在你下次触发检视、移动、状态变化时会重绘）。',
+  物理: '影响通行判定（CanPass/Bump）、弹道与爆炸、视线遮挡。移动/碰撞/射线在下一次判定时读取新值。',
+  物品: '影响穿戴槽位、体积限制、伤害与音效。多数在「拿取/穿戴/攻击/播放音效」那一刻读取新值。',
+  生物: '影响 Life() 每 tick 的状态机（血量、营养、姿态、燃烧等）。改完通常 1~2 个 tick 内体现在角色状态上。',
+  机械: '影响 process() 与耗电结算。改完下一 tick / 下一次交互时生效；耗电类改动要等下一次电源结算。',
+  特效: '影响光照、滤镜、粒子与音效。光照/滤镜类改动通常需要对象调用 update_appearance() 或重新 set_light() 才会刷新。',
   地形: '影响地图格：初始气体、抗爆阻挡、可攀爬/传送限制。地图与大气在初始化或下一次扩散时读取。',
   区域: '影响这块区域的供电、背景音与区域规则；改供电类变量后要等下一次电源结算。',
   试剂: '化学物质属性：体积、代谢速率、过量/成瘾阈值、味道。喝下/代谢时读取。',
   组件: '组件系统的去重与兼容标志，改完影响 attach/detach 时能否再挂同类组件。',
-  其它:
-    '未分组的变量：通常由具体代码路径读取，改完在该逻辑下次执行时生效。',
+  其它: '未分组的变量：通常由具体代码路径读取，改完在该逻辑下次执行时生效。',
 };
 
 /** 一行变量 */
@@ -98,13 +92,24 @@ const VarRow = (props: {
   onToggle: () => void;
   onSet: (name: string, value: string) => void;
   onOpen: (name: string) => void;
+  onPickResource: (name: string) => void;
 }) => {
-  const { entry, value, canEdit, expanded, onToggle, onSet, onOpen } = props;
+  const {
+    entry,
+    value,
+    canEdit,
+    expanded,
+    onToggle,
+    onSet,
+    onOpen,
+    onPickResource,
+  } = props;
   const [draft, setDraft] = useState('');
   const current = value?.value ?? 'null';
   const kind = value?.kind ?? 'text';
   const locked = !canEdit || !value?.editable;
-  const hasOptions = Array.isArray(value?.options) && value.options.length > 0;
+  const options = Array.isArray(value?.options) ? value.options : [];
+  const hasOptions = !locked && options.length > 0;
 
   return (
     <Box mb={0.5}>
@@ -129,10 +134,17 @@ const VarRow = (props: {
           </Box>
         </Stack.Item>
         <Stack.Item grow>
-          {hasOptions ? (
+          {value?.pick_resource ? (
+            <Button
+              icon="folder-open"
+              content={current}
+              tooltip="选择资源文件"
+              onClick={() => onPickResource(entry.name)}
+            />
+          ) : hasOptions ? (
             <Dropdown
               fluid
-              options={value!.options!.map((opt) =>
+              options={options.map((opt) =>
                 typeof opt === 'object'
                   ? { value: String(opt.value), displayText: opt.label }
                   : { value: opt, displayText: opt },
@@ -143,10 +155,10 @@ const VarRow = (props: {
           ) : (
             <Input
               fluid
-              value={draft}
+              value={locked ? '' : draft}
               placeholder={
                 locked
-                  ? '（不可编辑）'
+                  ? current
                   : kind === 'null'
                     ? '当前：null（可填 数字 / TRUE / /类型路径 / 文本）'
                     : `当前：${current}`
@@ -158,13 +170,7 @@ const VarRow = (props: {
           )}
         </Stack.Item>
         <Stack.Item>
-          {value?.boolish ? (
-            <>
-              <Button compact content="1" tooltip="设为 TRUE" disabled={locked} onClick={() => onSet(entry.name, '1')} />
-              <Button compact content="0" tooltip="设为 FALSE" disabled={locked} onClick={() => onSet(entry.name, '0')} />
-            </>
-          ) : null}
-          {!hasOptions ? (
+          {!hasOptions && !locked && !value?.pick_resource ? (
             <Button
               icon="check"
               tooltip="应用输入框里的值"
@@ -173,9 +179,17 @@ const VarRow = (props: {
             />
           ) : null}
           {value?.openable ? (
-            <Button icon="arrow-right" tooltip="用原版 VV 打开这个对象/列表" onClick={() => onOpen(entry.name)} />
+            <Button
+              icon="arrow-right"
+              tooltip="打开这个对象或列表"
+              onClick={() => onOpen(entry.name)}
+            />
           ) : null}
-          <Button icon="question" tooltip="这个变量是干什么的、在哪生效" onClick={onToggle} />
+          <Button
+            icon="question"
+            tooltip="这个变量是干什么的、在哪生效"
+            onClick={onToggle}
+          />
         </Stack.Item>
       </Stack>
       {expanded ? (
@@ -190,7 +204,9 @@ const VarRow = (props: {
             </Box>
           </Box>
           <Box color="label" fontSize="0.9em" mt={0.25}>
-            说明：{entry.hint || '未收录这条变量的说明（可直接填值，行为由代码读取）。'}
+            说明：
+            {entry.hint ||
+              '未收录这条变量的说明（可直接填值，行为由代码读取）。'}
           </Box>
           <Box color="label" fontSize="0.9em">
             类型：{KIND_LABEL[kind] ?? kind} · 当前值：{current}
@@ -234,60 +250,81 @@ export const TianGuanVVEditor = () => {
               </Box>
             </Stack.Item>
             <Stack.Item>
-              <Button icon="rotate" content="刷新" onClick={() => act('refresh')} />
-              <Button icon="code" content="原版 VV" onClick={() => act('open_vv')} />
+              <Button
+                icon="rotate"
+                content="刷新"
+                onClick={() => act('refresh')}
+              />
+              <Button
+                icon="code"
+                content={
+                  data.target?.type === '/list'
+                    ? '所属对象的原版 VV'
+                    : '原版 VV'
+                }
+                onClick={() => act('open_vv')}
+              />
             </Stack.Item>
           </Stack>
         </Section>
 
-        {!data.can_edit ? (
-          <NoticeBox color="orange">没有编辑变量的权限，只能查看。</NoticeBox>
+        {data.list_unavailable ? (
+          <NoticeBox color="orange">
+            列表已失效。可刷新或返回所属对象查看。
+          </NoticeBox>
+        ) : !data.can_edit ? (
+          <NoticeBox color="orange">当前只能查看。</NoticeBox>
         ) : null}
 
         <Section>
-          <Input fluid placeholder="搜索变量名 / 中文名…" value={search} onChange={setSearch} />
+          <Input
+            fluid
+            placeholder="搜索变量名 / 中文名…"
+            value={search}
+            onChange={setSearch}
+          />
         </Section>
 
-        <Section title="新增键值">
-          <Stack align="center">
-            <Stack.Item width="16rem">
-              <Input
-                fluid
-                placeholder="键名（如 new_key）"
-                value={newKey}
-                onChange={setNewKey}
-              />
-            </Stack.Item>
-            <Stack.Item grow>
-              <Input
-                fluid
-                placeholder="值（数字 / TRUE / /类型路径 / 文本）"
-                value={newValue}
-                onChange={setNewValue}
-              />
-            </Stack.Item>
-            <Stack.Item>
-              <Button
-                icon="plus"
-                content="添加"
-                disabled={newKey.trim() === ''}
-                onClick={() => {
-                  act('add_var', { key: newKey.trim(), value: newValue });
-                  setNewKey('');
-                  setNewValue('');
-                }}
-              />
-            </Stack.Item>
-          </Stack>
-          {!data.can_edit ? (
-            <Box color="label" fontSize="0.85em" mt={0.5}>
-              没有编辑权限时无法新增。
-            </Box>
-          ) : null}
-        </Section>
+        {data.can_add ? (
+          <Section title="添加或更新列表键值">
+            <Stack align="center">
+              <Stack.Item width="16rem">
+                <Input
+                  fluid
+                  placeholder="键名（如 new_key）"
+                  value={newKey}
+                  onChange={setNewKey}
+                />
+              </Stack.Item>
+              <Stack.Item grow>
+                <Input
+                  fluid
+                  placeholder="值（数字 / TRUE / /类型路径 / 文本）"
+                  value={newValue}
+                  onChange={setNewValue}
+                />
+              </Stack.Item>
+              <Stack.Item>
+                <Button
+                  icon="plus"
+                  content="添加"
+                  disabled={newKey.trim() === ''}
+                  onClick={() => {
+                    act('add_var', { key: newKey.trim(), value: newValue });
+                    setNewKey('');
+                    setNewValue('');
+                  }}
+                />
+              </Stack.Item>
+            </Stack>
+          </Section>
+        ) : null}
 
         {groups.map((group) => {
           const rows = (group.vars ?? []).filter((entry) => {
+            if (!Object.hasOwn(values, entry.name)) {
+              return false;
+            }
             if (!needle) {
               return true;
             }
@@ -316,6 +353,7 @@ export const TianGuanVVEditor = () => {
                   }
                   onSet={(name, value) => act('set_var', { name, value })}
                   onOpen={(name) => act('open_value', { name })}
+                  onPickResource={(name) => act('pick_resource', { name })}
                 />
               ))}
             </Section>

@@ -1,19 +1,4 @@
-/**
- * 模块：admin_vv_editor —— 变量查看器（重构版）
- *
- * 右键任意 datum →「查看变量（重构）」：TGUI 列全部变量，并提供
- *   · 中文名 + 用途 + 可选值说明（词条表，未收录显示原名）
- *   · 稳定的类型判定（只由「当前值的类型」决定，不会再因为把值改成 1 就变成开关）
- *   · 「可填值」查询：icon_state → 该 dmi 的全部 state；icon → 全部 dmi 文件；
- *     音效类 → sound/ 下全部音频；类型路径 → 按关键字搜 typesof()；颜色 → 常用色板
- *   · 「实际值分布」：同类型实例里这个键真实出现过哪些值（各多少次）
- *
- * 与既有 VV 并存，不替换。
- */
-
-#define TIANGUAN_VV_MAX_CANDIDATES 400
-
-/// 变量词条：name = list(中文名, 用途/可选值, 分组)
+/// 天关管理员变量面板。读取和写入沿用原版 VV 的对象与字段保护。
 /proc/tianguan_vv_docs()
 	var/static/list/docs = list(
 		// —— 基础 ——
@@ -29,8 +14,8 @@
 		"type" = list("类型路径", "对象的编译期类型，例如 /obj/item/gun", "基础"),
 		"datum_flags" = list("Datum 标志", "DF_VAR_EDITED / DF_ISPROCESSING 等", "基础"),
 		// —— 外观 ——
-		"icon" = list("图标文件", "dmi 路径，例如 'icons/obj/items.dmi'；可点「可填值」列出全部 dmi", "外观"),
-		"icon_state" = list("图标状态", "该 dmi 里的 state 名；「可填值」会列出这个 dmi 真实存在的全部 state", "外观"),
+		"icon" = list("图标文件", "dmi 路径，例如 'icons/obj/items.dmi'；点击当前路径可选择图标文件", "外观"),
+		"icon_state" = list("图标状态", "该 dmi 里的 state 名；下拉菜单会列出当前 dmi 的图态", "外观"),
 		"icon_angle" = list("图标旋转", "顺时针旋转角度（度）；负数逆时针", "外观"),
 		"base_icon_state" = list("基础图标状态", "update_icon 时拼状态名的前缀", "外观"),
 		"dir" = list("朝向", "1=北 2=南 4=东 5=东北 6=东南 8=西 9=西北 10=西南", "外观"),
@@ -260,32 +245,6 @@
 	)
 	return docs
 
-/// 递归列文件（按扩展名过滤），带全局缓存；用于「可填值」里的 dmi / 音频
-/proc/tianguan_vv_files(root, exts, limit = TIANGUAN_VV_MAX_CANDIDATES)
-	var/static/list/cache = list()
-	var/cache_key = "[root]|[exts]|[limit]"
-	if(cache[cache_key])
-		return cache[cache_key]
-
-	var/list/found = list()
-	var/list/queue = list(root)
-	while(length(queue) && length(found) < limit)
-		var/dir = queue[1]
-		queue.Cut(1, 2)
-		for(var/entry in flist(dir))
-			if(length(found) >= limit)
-				break
-			if(copytext(entry, -1) == "/")
-				queue += dir + entry
-				continue
-			var/low = lowertext(entry)
-			for(var/ext in exts)
-				if(copytext(low, -(length(ext)) ) == ext)
-					found += dir + entry
-					break
-	cache[cache_key] = found
-	return found
-
 /// 全部自动词条的合并表（分块存放，运行期合并一次并缓存）
 /proc/tianguan_vv_auto_lookup()
 	var/static/list/merged
@@ -315,82 +274,52 @@
 		return "datum"
 	return "text"
 
-/// 看起来像布尔的名字（只用来在数字行旁边给 TRUE/FALSE 快捷按钮，不改控件类型）
-/datum/tianguan_vv_editor/proc/boolish(name)
-	if(findtext(name, "_flags") || findtext(name, "_flag") || findtext(name, "_enabled"))
-		return FALSE        // 位标志不是布尔
-	if(findtext(name, "is_") == 1 || findtext(name, "can_") == 1 || findtext(name, "has_") == 1 || findtext(name, "should_") == 1)
-		return TRUE
-	for(var/word in list("density", "anchored", "opacity", "resting", "lying", "crawling", "buckled", "handcuffed",
-			"legcuffed", "combat_mode", "light_on", "is_edible", "invisibility", "stat"))
-		if(name == word)
-			return TRUE
-	return FALSE
+/// 仅通过游戏资源目录挑选图标或音频文件。
+/proc/tianguan_vv_resource_paths(root, list/extensions)
+	var/static/list/cache = list()
+	if(cache[root])
+		return cache[root]
 
-/// icon_state 的可选值 = 该 dmi 里真实存在的全部 state
-/datum/tianguan_vv_editor/proc/icon_state_options()
-	var/icon_file = target.vars["icon"]
-	if(!icon_file || !isfile(icon_file))
-		return list()
-	return icon_states(icon_file) || list()
-
-/// 「这个键还能填什么」：按变量语义给出控件候选项（供下拉框用）
-/datum/tianguan_vv_editor/proc/options_for(name)
-	var/low_name = lowertext(name)
-	var/list/out = list()
-
-	if(name == "icon_state")
-		for(var/state in icon_state_options())
-			out += state
-		return out
-
-	if(name == "dir")
-		return list("1" = "北", "2" = "南", "4" = "东", "5" = "东北", "6" = "东南", "8" = "西", "9" = "西北", "10" = "西南")
-
-	if(name == "icon" || name == "base_icon_state")
-		return tianguan_vv_files("icons/", list(".dmi"), 200)
-
-	// 音效类：*sound / sound_override / *audio
-	if(findtext(low_name, "sound") || findtext(low_name, "audio"))
-		return tianguan_vv_files("sound/", list(".ogg", ".wav", ".mp3"), 200)
-
-	// 颜色
-	if(findtext(low_name, "color") || findtext(low_name, "colour"))
-		return list("#FFFFFF", "#000000", "#FF0000", "#00FF00", "#0000FF",
-			"#FFFF00", "#FF00FF", "#00FFFF", "#FF7F00", "#7F00FF",
-			"#808080", "#C0C0C0", "#8B4513", "#2F4F4F", "#FFC0CB")
-
-	return out
+	var/list/found = list()
+	var/list/directories = list(root)
+	for(var/position = 1, position <= length(directories), position++)
+		var/directory = directories[position]
+		for(var/entry in flist(directory))
+			if(copytext(entry, -1) == "/")
+				directories += directory + entry
+				continue
+			var/lowered = lowertext(entry)
+			for(var/extension in extensions)
+				if(copytext(lowered, -length(extension)) == extension)
+					found += directory + entry
+					break
+	cache[root] = sort_list(found)
+	return cache[root]
 
 /datum/tianguan_vv_editor
-	/// 被查看的对象（datum）
 	var/datum/target
-	/// 被查看的列表（目标本身是 list 时用这个，两者只有一个非空）
-	var/list/target_list
-	/// 列表的键序列（位置 → 键），编辑时按位置回写
-	var/list/list_keys
-	var/client/holder
-	/// 本次会话里改过的键
+	/// A non-null field selects a list belonging to the target. Route entries index nested lists.
+	var/list_field
+	var/list/list_route
+	/// Values in the last list payload. Do not apply delayed actions to a replacement list or row.
+	var/list/displayed_list
+	var/list/displayed_rows
 	var/list/changed = list()
 
-/datum/tianguan_vv_editor/New(target, client/user)
-	if(islist(target))
-		src.target_list = target
-	else
-		src.target = target
-	src.holder = user
+/datum/tianguan_vv_editor/New(datum/target, list_field, list/list_route)
+	src.target = target
+	src.list_field = list_field
+	src.list_route = list_route || list()
 
 /datum/tianguan_vv_editor/Destroy()
 	target = null
-	target_list = null
-	list_keys = null
-	holder = null
+	list_route = null
+	displayed_list = null
+	displayed_rows = null
 	return ..()
 
-/// 与原版 VV 同口径：**任何 admin（holder）都能看**，与具体 rank 权限位无关；
-/// 普通玩家（无 holder）一律 UI_CLOSE，连窗口都开不出来。
 /datum/tianguan_vv_editor/ui_status(mob/user, datum/ui_state/state)
-	if(!user?.client?.holder)
+	if(!user?.client?.holder || QDELETED(target))
 		return UI_CLOSE
 	return UI_INTERACTIVE
 
@@ -407,152 +336,43 @@
 		ui.set_autoupdate(FALSE)
 		ui.open()
 
-/datum/tianguan_vv_editor/ui_static_data(mob/user)
-	var/list/data = list()
-	data["can_edit"] = !!check_rights(R_VAREDIT, FALSE, holder?.mob)
-
-	// —— 列表目标：一个分组，条目是「位置 → 键」 ——
-	if(target_list)
-		list_keys = list()
-		for(var/key in target_list)
-			list_keys += key
-		var/list/entries = list()
-		for(var/i in 1 to length(list_keys))
-			var/key = list_keys[i]
-			entries += list(list(
-				"name" = "[i]",
-				"label" = "[key]",
-				"hint" = "",
-				"known" = TRUE,
-			))
-		data["groups"] = list(list("name" = "列表（[length(list_keys)] 项）", "vars" = entries))
-		data["typepath"] = "/list"
-		return data
-
-	var/list/sections = list(
-		"基础" = list(), "外观" = list(), "物理" = list(), "物品" = list(),
-		"生物" = list(), "机械" = list(), "地形" = list(), "区域" = list(),
-		"试剂" = list(), "组件" = list(), "特效" = list(), "其它" = list(),
-	)
-	var/list/docs = tianguan_vv_docs()
-
-	for(var/varname in target.vars)
-		if(!tianguan_vv_is_visible(varname))
-			continue
-		var/list/doc = docs[varname]
-		var/label = ""
-		var/hint = ""
-		var/group = "其它"
-		var/known = FALSE
-		if(doc)
-			label = doc[1]
-			hint = doc[2]
-			group = doc[3]
-			known = TRUE
-		else if(tianguan_vv_auto_lookup()[varname])
-			label = tianguan_vv_auto_lookup()[varname]
-			hint = "自动组合译名（由变量名拆词拼接，可能不够准确）"
-			known = TRUE
-		if(!sections[group])
-			group = "其它"
-		sections[group] += list(list(
-			"name" = varname,
-			"label" = label,
-			"hint" = hint,
-			"known" = known,
-		))
-
-	var/list/out = list()
-	for(var/group in sections)
-		if(!length(sections[group]))
-			continue
-		out += list(list("name" = group, "vars" = sections[group]))
-	data["groups"] = out
-	data["typepath"] = "[target.type]"
-	return data
-
-/// 变量是否应该在面板里出现（跳过引擎内部变量）
-/proc/tianguan_vv_is_visible(name)
-	if(name in list("vars", "type", "parent_type", "tag"))
+/datum/tianguan_vv_editor/proc/can_read_field(field)
+	if(QDELETED(target) || !istext(field) || !(field in target.vars))
 		return FALSE
-	if(findtext(name, "__") == 1)
+	if(field in list("vars", "type", "parent_type", "tag") || findtext(field, "__") == 1)
 		return FALSE
-	return TRUE
+	return target.can_vv_get(field)
 
-/datum/tianguan_vv_editor/ui_data(mob/user)
-	var/list/data = list()
-	var/list/values = list()
+/datum/tianguan_vv_editor/proc/can_write_field(client/actor, field)
+	return check_rights_for(actor, R_VAREDIT) && can_read_field(field) && vv_varname_lockcheck(field, actor)
 
-	// —— 列表目标 ——
-	if(target_list)
-		data["target"] = list(
-			"name" = "list([length(target_list)])",
-			"type" = "/list",
-			"ref" = REF(target_list),
-		)
-		for(var/i in 1 to length(list_keys))
-			var/key = list_keys[i]
-			var/value = target_list[key]
-			var/kind = value_kind(value)
-			values["[i]"] = list(
-				"name" = "[i]",
-				"kind" = kind,
-				"boolish" = (kind == "num") && boolish("[key]"),
-				"value" = tianguan_vv_value_text(value, kind),
-				"editable" = !(kind in list("icon", "file")),
-				"changed" = FALSE,
-				"openable" = (kind == "datum" || kind == "list"),
-			)
-		data["values"] = values
-		return data
+/datum/tianguan_vv_editor/proc/options_for(field, kind)
+	switch(field)
+		if("dir")
+			if(kind == "num")
+				return list(
+					list("value" = "1", "label" = "北"), list("value" = "2", "label" = "南"),
+					list("value" = "4", "label" = "东"), list("value" = "5", "label" = "东北"),
+					list("value" = "6", "label" = "东南"), list("value" = "8", "label" = "西"),
+					list("value" = "9", "label" = "西北"), list("value" = "10", "label" = "西南"),
+				)
+		if("icon_state")
+			if((kind == "text" || kind == "null") && can_read_field("icon") && target.vars["icon"])
+				return icon_states(target.vars["icon"])
+	if((kind == "text" || kind == "null") && (findtext(field, "color") || findtext(field, "colour")))
+		return list("#FFFFFF", "#000000", "#FF0000", "#00FF00", "#0000FF",
+			"#FFFF00", "#FF00FF", "#00FFFF", "#FF7F00", "#7F00FF",
+			"#808080", "#C0C0C0", "#8B4513", "#2F4F4F", "#FFC0CB")
+	return null
 
-	// —— datum 目标 ——
-	data["target"] = list(
-		"name" = "[target]",
-		"type" = "[target.type]",
-		"ref" = REF(target),
-	)
-	if(isatom(target))
-		var/icon/flat = getFlatIcon(target)
-		if(flat)
-			data["preview"] = icon2base64(flat)
+/datum/tianguan_vv_editor/proc/resource_directory(field, kind)
+	if(field == "icon" && (kind in list("icon", "file", "null")))
+		return "icons/"
+	if((kind == "file" || kind == "null") && (findtext(field, "sound") || findtext(field, "audio")))
+		return "sound/"
+	return null
 
-	var/list/dir_options = list(
-		list("value" = "1", "label" = "北"), list("value" = "2", "label" = "南"),
-		list("value" = "4", "label" = "东"), list("value" = "5", "label" = "东北"),
-		list("value" = "6", "label" = "东南"), list("value" = "8", "label" = "西"),
-		list("value" = "9", "label" = "西北"), list("value" = "10", "label" = "西南"),
-	)
-
-	for(var/varname in target.vars)
-		if(!tianguan_vv_is_visible(varname))
-			continue
-		var/value = target.vars[varname]
-		var/kind = value_kind(value)
-		var/list/row = list(
-			"name" = varname,
-			"kind" = kind,
-			"boolish" = (kind == "num") && boolish(varname),
-			"value" = tianguan_vv_value_text(value, kind),
-			"editable" = !(kind in list("list", "icon", "file")),
-			"changed" = !!changed[varname],
-		)
-		if(varname == "icon_state" && isatom(target))
-			row["options"] = icon_state_options()
-		else if(varname == "dir")
-			row["options"] = dir_options
-		else
-			var/list/opts = options_for(varname)
-			if(length(opts))
-				row["options"] = opts
-		if(kind == "datum" || kind == "list")
-			row["openable"] = TRUE
-		values[varname] = row
-	data["values"] = values
-	return data
-
-/// 值 → 面板里的文本
-/proc/tianguan_vv_value_text(value, kind)
+/datum/tianguan_vv_editor/proc/display_value(value, kind)
 	switch(kind)
 		if("null")
 			return "null"
@@ -561,97 +381,285 @@
 		if("datum")
 			var/datum/as_datum = value
 			return "[as_datum.type]  [REF(as_datum)]"
-		else
-			return "[value]"
+	return "[value]"
+
+/// Resolve each list again through the owner's visible field before accessing the final list.
+/datum/tianguan_vv_editor/proc/list_layers()
+	if(!can_read_field(list_field))
+		return null
+	var/list/current = target.vars[list_field]
+	if(!islist(current))
+		return null
+	var/list/layers = list(current)
+	for(var/index in list_route)
+		if(!isalist(current) && isnum(index) && index > length(current))
+			return null
+		current = current[index]
+		if(!islist(current))
+			return null
+		layers += list(current)
+	return layers
+
+/datum/tianguan_vv_editor/proc/can_write_list(client/actor, list/layers)
+	if(!length(layers) || !can_write_field(actor, list_field))
+		return FALSE
+	for(var/list/layer as anything in layers)
+		if(!IS_NORMAL_LIST(layer) || isalist(layer))
+			return FALSE
+	return TRUE
+
+/datum/tianguan_vv_editor/ui_static_data(mob/user)
+	if(list_field || QDELETED(target))
+		return null
+
+	var/list/sections = list(
+		"基础" = list(), "外观" = list(), "物理" = list(), "物品" = list(),
+		"生物" = list(), "机械" = list(), "地形" = list(), "区域" = list(),
+		"试剂" = list(), "组件" = list(), "特效" = list(), "其它" = list(),
+	)
+	var/list/docs = tianguan_vv_docs()
+	var/list/auto_docs = tianguan_vv_auto_lookup()
+	for(var/field in target.vars)
+		if(!can_read_field(field))
+			continue
+		var/list/doc = docs[field]
+		var/label = doc ? doc[1] : auto_docs[field]
+		var/group = doc ? doc[3] : "其它"
+		var/hint = doc ? doc[2] : (label ? "自动组合译名（由变量名拆词拼接，可能不够准确）" : "")
+		sections[group] += list(list(
+			"name" = field,
+			"label" = label || "",
+			"hint" = hint,
+			"known" = !!label,
+		))
+
+	var/list/groups = list()
+	for(var/group in sections)
+		if(length(sections[group]))
+			groups += list(list("name" = group, "vars" = sections[group]))
+	return list("groups" = groups)
+
+/datum/tianguan_vv_editor/ui_data(mob/user)
+	if(QDELETED(target))
+		return
+	var/client/actor = user?.client
+	if(list_field)
+		return list_data(actor)
+
+	var/list/data = list(
+		"target" = list("name" = "[target]", "type" = "[target.type]", "ref" = REF(target)),
+		"can_edit" = check_rights_for(actor, R_VAREDIT),
+	)
+	if(isatom(target))
+		var/icon/flat = getFlatIcon(target)
+		if(flat)
+			data["preview"] = icon2base64(flat)
+
+	var/list/values = list()
+	for(var/field in target.vars)
+		if(!can_read_field(field))
+			continue
+		var/value = target.vars[field]
+		var/kind = value_kind(value)
+		var/editable = can_write_field(actor, field)
+		values[field] = list(
+			"kind" = kind,
+			"value" = display_value(value, kind),
+			"editable" = editable && !(kind in list("list", "datum", "icon", "file")),
+			"pick_resource" = editable && !!resource_directory(field, kind),
+			"changed" = !!changed[field],
+			"openable" = (kind == "datum" || kind == "list"),
+			"options" = options_for(field, kind),
+		)
+	data["values"] = values
+	return data
+
+/datum/tianguan_vv_editor/proc/list_data(client/actor)
+	var/list/layers = list_layers()
+	var/can_edit = can_write_list(actor, layers)
+	var/list/rows = list()
+	var/list/values = list()
+	var/list/entries = list()
+	displayed_list = length(layers) ? layers[length(layers)] : null
+	if(isalist(displayed_list))
+		for(var/key, value in displayed_list)
+			rows += list(list("index" = key, "value" = value, "label" = "[key]"))
+	else
+		for(var/position in 1 to length(displayed_list))
+			var/key = displayed_list[position]
+			var/value
+			if(IS_NORMAL_LIST(displayed_list) && !isnull(key) && IS_VALID_ASSOC_KEY(key))
+				value = displayed_list[key]
+			var/has_value = !isnull(value)
+			rows += list(list(
+				"index" = has_value ? key : position,
+				"value" = has_value ? value : key,
+				"label" = has_value ? "[position] · [key]" : "#[position]",
+			))
+	for(var/number in 1 to length(rows))
+		var/list/row = rows[number]
+		var/value = row["value"]
+		var/kind = value_kind(value)
+		values["[number]"] = list(
+			"kind" = kind,
+			"value" = display_value(value, kind),
+			"editable" = can_edit && !(kind in list("list", "datum", "icon", "file")),
+			"openable" = (kind == "datum" || kind == "list"),
+		)
+		entries += list(list("name" = "[number]", "label" = row["label"], "known" = TRUE))
+
+	displayed_rows = rows
+	return list(
+		"target" = list("name" = "[target] · [list_field]", "type" = "/list", "ref" = displayed_list ? REF(displayed_list) : null),
+		"groups" = list(list("name" = "列表", "vars" = entries)),
+		"values" = values,
+		"can_edit" = can_edit,
+		"can_add" = can_edit,
+		"list_unavailable" = isnull(displayed_list),
+	)
+
+/datum/tianguan_vv_editor/proc/selected_list_row(list/current, name)
+	if(!istext(name) || current != displayed_list)
+		return null
+	var/position = text2num(name)
+	if(!isnum(position) || position != round(position) || position < 1 || position > length(displayed_rows))
+		return null
+	var/list/row = displayed_rows[position]
+	var/index = row["index"]
+	if((!isalist(current) && isnum(index) && index > length(current)) || current[index] != row["value"])
+		return null
+	return row
+
+/// Replace the changed list through the original field setter. Copying also keeps failed edits atomic.
+/datum/tianguan_vv_editor/proc/write_list(client/actor, list/layers, index, value)
+	if(!can_write_list(actor, layers))
+		return FALSE
+	var/list/current = layers[length(layers)]
+	var/list/replacement = current.Copy()
+	replacement[index] = value
+	for(var/depth in length(list_route) to 1 step -1)
+		var/list/ancestor = layers[depth]
+		var/list/copy = ancestor.Copy()
+		copy[list_route[depth]] = replacement
+		replacement = copy
+	return write_field(actor, list_field, replacement, index)
+
+/datum/tianguan_vv_editor/proc/write_field(client/actor, field, value, index)
+	if(!can_write_field(actor, field))
+		return FALSE
+	var/old_text = index == null ? display_value(target.vars[field], value_kind(target.vars[field])) : null
+	if(target.vv_edit_var(field, value) == FALSE)
+		return FALSE
+
+	changed[field] = TRUE
+	var/description
+	if(!isnull(index))
+		description = "修改了 [target] 的 [field] 列表项 [index]"
+	else
+		var/current = target.vars[field]
+		description = "将 [target] 的 [field] 从 [old_text] 改为 [display_value(current, value_kind(current))]"
+	log_world("### VarEdit by [key_name(actor)]: [description]")
+	log_admin("[key_name(actor)] [html_encode(description)]")
+	var/admin_message = "[key_name_admin(actor)] [html_encode(description)]"
+	message_admins(admin_message)
+	admin_ticket_log(target, admin_message)
+	SEND_GLOBAL_SIGNAL(COMSIG_GLOB_VAR_EDIT, list(target, field, TRUE))
+	return TRUE
 
 /datum/tianguan_vv_editor/ui_act(action, list/params, datum/tgui/ui, datum/ui_state/state)
 	. = ..()
 	if(.)
 		return
 	var/mob/user = ui.user
-	if(!user?.client?.holder)
-		return TRUE
-	if(!check_rights(R_VAREDIT, FALSE, user))   // 视图权限=任意 admin；写入权限=R_VAREDIT（同原版 VV）
-		return TRUE
-	if(!target || QDELETED(target))
-		return TRUE
+	var/client/actor = user?.client
+	if(!actor?.holder || QDELETED(target))
+		return FALSE
 
+	if(action == "refresh")
+		ui.send_full_update()
+		return FALSE
+	if(action == "open_vv")
+		actor.debug_variables(target)
+		return FALSE
+
+	var/field = params["name"]
+	var/list/layers
+	var/list/current_list
+	var/list/row
+	var/current
+	if(list_field)
+		layers = list_layers()
+		if(!length(layers))
+			return TRUE
+		current_list = layers[length(layers)]
+		if(current_list != displayed_list)
+			to_chat(user, span_warning("列表已变化，请刷新后再试。"))
+			return TRUE
+		if(action != "add_var")
+			row = selected_list_row(current_list, field)
+			if(!row)
+				to_chat(user, span_warning("列表已变化，请刷新后再试。"))
+				return TRUE
+			current = row["value"]
+	else if(can_read_field(field))
+		current = target.vars[field]
+	else
+		return FALSE
+
+	if(action == "open_value")
+		var/datum/tianguan_vv_editor/nested
+		if(islist(current))
+			if(list_field)
+				nested = new(target, list_field, list_route + list(row["index"]))
+			else
+				nested = new(target, field)
+		else if(isdatum(current))
+			var/datum/inspected = current
+			if(!QDELETED(inspected))
+				nested = new(inspected)
+		if(nested)
+			nested.ui_interact(user)
+		return FALSE
+
+	if(list_field ? !can_write_list(actor, layers) : !can_write_field(actor, field))
+		return FALSE
+
+	var/succeeded = FALSE
 	switch(action)
 		if("set_var")
-			var/varname = params["name"]
-			if(target_list)
-				var/pos = text2num(varname)
-				if(!pos || pos < 1 || pos > length(list_keys))
-					return TRUE
-				var/key = list_keys[pos]
-				var/list/parsed = tianguan_vv_parse(params["value"], value_kind(target_list[key]))
-				if(parsed)
-					target_list[key] = parsed["value"]
-				return TRUE
-			if(!istext(varname) || !tianguan_vv_is_visible(varname) || !(varname in target.vars))
-				return TRUE
-			var/result = tianguan_vv_apply(varname, params["value"], value_kind(target.vars[varname]))
-			if(result)
-				changed[varname] = TRUE
-				to_chat(user, span_notice("已设置 [varname] = [result]"))
-			else
-				to_chat(user, span_warning("无法设置为该值（类型不匹配）：[varname]"))
-			return TRUE
-
-		if("open_value")
-			var/varname = params["name"]
-			if(!istext(varname))
-				return TRUE
-			var/value
-			if(target_list)
-				var/pos = text2num(varname)
-				if(pos && pos >= 1 && pos <= length(list_keys))
-					value = target_list[list_keys[pos]]
-			else if(target && (varname in target.vars))
-				value = target.vars[varname]
-			if(islist(value) || isdatum(value))
-				var/datum/tianguan_vv_editor/nested = new(value, holder)
-				nested.ui_interact(user)
-			else
-				to_chat(user, span_warning("[varname] 当前不是对象或列表，无法点进去查看。"))
-			return TRUE
-
+			var/list/parsed = tianguan_vv_parse(params["value"], value_kind(current))
+			if(parsed)
+				succeeded = list_field ? write_list(actor, layers, row["index"], parsed["value"]) : write_field(actor, field, parsed["value"])
 		if("add_var")
-			// 新增键值：列表模式加到列表；datum 模式加到 vars（动态变量，等价原版 VV 里对 vars 的直接编辑）
-			var/new_key = params["key"]
-			if(!istext(new_key) || trim(new_key) == "")
-				return TRUE
-			new_key = trim(new_key)
-			var/list/parsed_new = tianguan_vv_parse(params["value"], "null")
-			if(!parsed_new)
-				return TRUE
-			var/new_value = parsed_new["value"]
-			if(target_list)
-				target_list[new_key] = new_value
-				list_keys += new_key
-			else if(target)
-				target.vv_edit_var(new_key, new_value)
-				changed[new_key] = TRUE
-			return TRUE
+			if(!list_field || !istext(params["key"]))
+				return FALSE
+			var/new_key = trim(params["key"])
+			var/list/parsed = tianguan_vv_parse(params["value"], "null")
+			if(new_key && parsed)
+				succeeded = write_list(actor, layers, new_key, parsed["value"])
+		if("pick_resource")
+			if(list_field)
+				return FALSE
+			var/kind = value_kind(current)
+			var/directory = resource_directory(field, kind)
+			if(!directory)
+				return FALSE
+			var/list/candidates = tianguan_vv_resource_paths(directory, directory == "icons/" ? list(".dmi") : list(".ogg", ".wav", ".mp3"))
+			var/selection = tgui_input_list(actor, "选择资源文件", "变量面板", candidates)
+			if(!selection || QDELETED(src) || QDELETED(ui) || !can_write_field(actor, field) || target.vars[field] != current)
+				return FALSE
+			if(selection in candidates)
+				var/resource = fcopy_rsc(file(selection))
+				if(resource)
+					succeeded = write_field(actor, field, kind == "icon" ? icon(resource) : resource)
+		else
+			return FALSE
 
-		if("open_vv")
-			if(target_list)
-				holder?.debug_variables(target_list)
-			else if(target)
-				holder?.debug_variables(target)
-			return TRUE
-
-		if("refresh")
-			return TRUE
+	if(succeeded)
+		to_chat(user, span_notice("变量已更新。"))
+	else
+		to_chat(user, span_warning("未能更新变量，请检查值的类型或字段权限。"))
 	return TRUE
-
-/// 把面板送来的文本按 kind 解析并写回；失败返回 null
-/datum/tianguan_vv_editor/proc/tianguan_vv_apply(varname, raw, kind)
-	var/list/parsed = tianguan_vv_parse(raw, kind)
-	if(!parsed)
-		return null
-	target.vv_edit_var(varname, parsed["value"])
-	return tianguan_vv_value_text(parsed["value"], value_kind(parsed["value"]))
 
 /// 把面板送来的文本按 kind 解析成真实值：返回 list("value" = v)，失败返回 null。
 /// null 类型按内容自动识别（数字 / TRUE / 类型路径 / 文本），否则 null 就永远填不进东西。
@@ -692,20 +700,18 @@
 			if(!ispath(path))
 				return null
 			return list("value" = path)
-		if("icon", "file", "list")
+		if("icon", "file", "list", "datum")
 			return null
 		else
 			return list("value" = raw)
 
-/// 右键菜单入口：查看变量(tgui)
+/// 右键菜单入口和原版 VV 的只读跳转共用此入口。
+/client/proc/open_tianguan_vv(datum/thing)
+	if(!holder || QDELETED(thing) || !mob)
+		return
+	var/datum/tianguan_vv_editor/editor = new(thing)
+	editor.ui_interact(mob)
+
 ADMIN_VERB_ONLY_CONTEXT_MENU(tianguan_vv_editor, R_NONE, "查看变量(tgui)", /datum)
 	VERB_ARG_TYPED(thing, VERB_ARG_TYPE_DATUM, VERB_ARG_SOURCE_WORLD, /datum)
-	// 与原版「查看变量」一致：任何 admin（holder）都能打开查看；普通玩家根本不会看到这个动词
-	// 注意：动词宏注入的 user 是 client（不是 mob）
-	if(!user?.holder)
-		to_chat(user, span_warning("需要管理员权限。"))
-		return
-	var/datum/tianguan_vv_editor/editor = new(thing, user)
-	editor.ui_interact(user.mob)
-
-#undef TIANGUAN_VV_MAX_CANDIDATES
+	user.open_tianguan_vv(thing)

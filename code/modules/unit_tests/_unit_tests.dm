@@ -422,6 +422,7 @@
 #include "~tianguan\sponsor_loadout.dm"
 #include "~tianguan\lanhongqiu_pet.dm"
 #include "~tianguan\research_experiments.dm"
+#include "~tianguan\admin_vv_editor.dm"
 // TIANGUAN EDIT END
 // END_INCLUDE
 #ifdef REFERENCE_TRACKING_DEBUG //Don't try and parse this file if ref tracking isn't turned on. IE: don't parse ref tracking please mr linter

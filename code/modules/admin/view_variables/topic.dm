@@ -2,6 +2,13 @@
 //DO NOT ADD MORE TO THIS FILE.
 //Use vv_do_topic() for datums!
 /client/proc/view_var_Topic(href, href_list, hsrc)
+	// TIANGUAN EDIT ADD - authenticated read-only route, before the regular edit-capable VV actions.
+	if(href_list[VV_HK_TIANGUAN_VV])
+		if(holder?.CheckAdminHref(href, href_list))
+			var/datum/inspected = GET_VV_TARGET
+			if(istype(inspected))
+				open_tianguan_vv(inspected)
+		return
 	if(!check_rights_for(src, R_VAREDIT) || !holder.CheckAdminHref(href, href_list))
 		return
 	var/target = GET_VV_TARGET
