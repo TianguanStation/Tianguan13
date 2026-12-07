@@ -50,7 +50,21 @@
 	TEST_ASSERT(istype(tumor), "Hemophagia should provide a tumor.")
 	var/stamina = hemophage.max_stamina
 	TEST_ASSERT(HAS_TRAIT_FROM(hemophage, TRAIT_NOBREATH, QUIRK_TRAIT), "Hemophagia should initially provide breathing immunity.")
-	hemophage.apply_status_effect(/datum/status_effect/hemophage_master_of_the_house)
+	hemophage.apply_status_effect(/datum/status_effect/blood_regen_active)
+	var/datum/status_effect/hemophage_master_of_the_house/house = hemophage.apply_status_effect(/datum/status_effect/hemophage_master_of_the_house)
+	TEST_ASSERT_NOTNULL(house, "The house effect should be applied.")
+	TEST_ASSERT(!hemophage.has_status_effect(/datum/status_effect/blood_regen_active), "House mode should stop spending blood on tissue repair.")
+	var/baseline_blood = tumor.max_blood_capacity * 0.5
+	hemophage.set_blood_volume(baseline_blood)
+	TEST_ASSERT(!house.try_regenerate_blood(tumor.max_blood_capacity, 2), "Blood should not regenerate before a successful breath.")
+	TEST_ASSERT_EQUAL(hemophage.get_blood_volume(), baseline_blood, "A failed breath should not restore blood.")
+	hemophage.failed_last_breath = FALSE
+	TEST_ASSERT(house.try_regenerate_blood(tumor.max_blood_capacity, 2), "Normal breathing should allow recovery.")
+	TEST_ASSERT_EQUAL(hemophage.get_blood_volume(), baseline_blood + 1, "Normal breathing should restore half a unit per second.")
+	var/blood_limit = tumor.max_blood_capacity * 0.6
+	hemophage.set_blood_volume(blood_limit - 0.5)
+	house.try_regenerate_blood(tumor.max_blood_capacity, 2)
+	TEST_ASSERT_EQUAL(hemophage.get_blood_volume(), blood_limit, "House mode should stop at 60 percent capacity.")
 	TEST_ASSERT(!HAS_TRAIT_FROM(hemophage, TRAIT_NOBREATH, QUIRK_TRAIT), "The active effect should require breathing.")
 	TEST_ASSERT_EQUAL(hemophage.max_stamina, stamina * 0.5, "The active effect should halve stamina.")
 	tumor.Remove(hemophage, special = TRUE)

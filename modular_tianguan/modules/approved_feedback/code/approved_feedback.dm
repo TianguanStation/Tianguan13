@@ -13,7 +13,7 @@
 
 /datum/action/cooldown/hemophage/master_of_the_house
 	name = "屋主"
-	desc = "重新掌控呼吸。你将需要空气，耐力上限减半且移动减慢。正常呼吸时可逐渐恢复血量，最高至肿瘤容量的六成。"
+	desc = "重新掌控呼吸。你将需要空气，耐力上限减半且移动减慢。正常呼吸时可逐渐恢复血量，最高至肿瘤容量的六成。开启期间，肿瘤暂停消耗血液修复伤势。"
 	cooldown_time = 2 SECONDS
 	background_icon = 'modular_zubbers/icons/mob/actions/bloodsucker.dmi'
 	background_icon_state = "vamp_power_off"
@@ -41,7 +41,7 @@
 	duration = STATUS_EFFECT_PERMANENT
 	tick_interval = STATUS_EFFECT_NO_TICK
 	status_type = STATUS_EFFECT_UNIQUE
-	alert_type = null
+	alert_type = /atom/movable/screen/alert/status_effect/hemophage_master_of_the_house
 	/// Whether the hemophagia quirk supplied breathing immunity when this effect began.
 	var/restore_quirk_breathing_immunity = FALSE
 
@@ -53,6 +53,7 @@
 	if(restore_quirk_breathing_immunity)
 		REMOVE_TRAIT(hemophage, TRAIT_NOBREATH, QUIRK_TRAIT)
 	hemophage.failed_last_breath = TRUE
+	hemophage.remove_status_effect(/datum/status_effect/blood_regen_active)
 	hemophage.max_stamina *= 0.5
 	hemophage.set_stamina_loss(hemophage.get_stamina_loss() * 0.5, forced = TRUE)
 	hemophage.add_movespeed_modifier(/datum/movespeed_modifier/hemophage_master_of_the_house)
@@ -67,6 +68,26 @@
 	hemophage.set_stamina_loss(hemophage.get_stamina_loss() * 2, forced = TRUE)
 	if(restore_quirk_breathing_immunity && hemophage.has_quirk(/datum/quirk/hemophage))
 		ADD_TRAIT(hemophage, TRAIT_NOBREATH, QUIRK_TRAIT)
+
+/// Returns whether the owner can regenerate and suspend the tumor's regular blood drain.
+/datum/status_effect/hemophage_master_of_the_house/proc/try_regenerate_blood(max_blood_capacity, seconds_per_tick)
+	var/mob/living/carbon/human/hemophage = owner
+	if(hemophage.failed_last_breath || HAS_TRAIT(hemophage, TRAIT_NOBREATH) || !hemophage.get_organ_slot(ORGAN_SLOT_LUNGS))
+		linked_alert?.desc = "呼吸条件未满足，血量恢复已暂停。肿瘤修复伤势已暂停。"
+		return FALSE
+	var/recovery_limit = max_blood_capacity * 0.6
+	hemophage.adjust_blood_volume(0.5 * seconds_per_tick, maximum = recovery_limit)
+	if(hemophage.get_blood_volume() >= recovery_limit)
+		linked_alert?.desc = "血量已达到肿瘤容量的六成。肿瘤修复伤势已暂停。"
+	else
+		linked_alert?.desc = "呼吸正常，血量正在缓慢恢复。肿瘤修复伤势已暂停。"
+	return TRUE
+
+/atom/movable/screen/alert/status_effect/hemophage_master_of_the_house
+	name = "屋主"
+	desc = "等待正常呼吸后开始恢复血量。肿瘤修复伤势已暂停。"
+	icon = 'icons/effects/bleed.dmi'
+	icon_state = "bleed10"
 
 /datum/movespeed_modifier/hemophage_master_of_the_house
 	blacklisted_movetypes = FLYING | FLOATING

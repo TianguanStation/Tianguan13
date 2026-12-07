@@ -77,16 +77,15 @@
 	if(!owner?.client)
 		return
 
-	if(can_heal_owner_damage())
+	// TIANGUAN EDIT ADDITION START - Feedback #50, #150
+	var/datum/status_effect/hemophage_master_of_the_house/house = owner.has_status_effect(/datum/status_effect/hemophage_master_of_the_house)
+	if(house)
+		if(house.try_regenerate_blood(max_blood_capacity, seconds_per_tick))
+			return
+	else if(can_heal_owner_damage())
 		owner.apply_status_effect(/datum/status_effect/blood_regen_active)
-
 	else
 		owner.remove_status_effect(/datum/status_effect/blood_regen_active)
-
-	// TIANGUAN EDIT ADDITION START - Feedback #50
-	if(owner.has_status_effect(/datum/status_effect/hemophage_master_of_the_house) && !owner.failed_last_breath && !HAS_TRAIT(owner, TRAIT_NOBREATH) && owner.get_organ_slot(ORGAN_SLOT_LUNGS))
-		owner.adjust_blood_volume(0.5 * seconds_per_tick, maximum = max_blood_capacity * 0.6)
-		return
 	// TIANGUAN EDIT ADDITION END
 	if(in_closet(owner)) // No regular bloodloss if you're in a closet
 		return
