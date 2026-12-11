@@ -112,6 +112,8 @@
 	shuffle_inplace(generated_domain.mob_modules)
 
 	for(var/obj/effect/landmark/bitrunning/mob_segment/landmark in GLOB.landmarks_list)
+		if(!is_in_domain_reservation(landmark)) // ZH EDIT - Ignore mob segment landmarks outside this reservation
+			continue
 		if(current_index > length(generated_domain.mob_modules))
 			stack_trace("vdom: mobs segments are set to unique, but there are more landmarks than available segments")
 			return FALSE

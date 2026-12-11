@@ -36,6 +36,10 @@
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/plating,
 /area/virtual_domain/safehouse)
+"w" = (
+/obj/modular_map_connector,
+/turf/closed/wall,
+/area/virtual_domain/safehouse)
 "y" = (
 /obj/effect/mapping_helpers/broken_floor,
 /obj/effect/decal/cleanable/dirt/dust,
@@ -79,7 +83,7 @@ j
 j
 j
 j
-j
+w
 "}
 (2,1,1) = {"
 j
