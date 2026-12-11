@@ -1334,10 +1334,6 @@
 	else
 		update_icon_dropped()
 
-/// Returns TRUE when the head's Anime Eyes (Inner) marking is split into heterochromatic eye overlays.
-/obj/item/bodypart/proc/uses_heterochromatic_anime_eyes()
-	return FALSE
-
 ///Generates an /image for the limb to be used as an overlay
 /obj/item/bodypart/proc/get_limb_icon(dropped)
 	SHOULD_CALL_PARENT(TRUE)
@@ -1463,8 +1459,11 @@
 		override_color = "#888888"
 	// We need to check that the owner exists(could be a placed bodypart) and that it's not a chainsawhand and that they're a human with usable DNA.
 	if(!(bodypart_flags & BODYPART_PSEUDOPART) && (!(bodyshape & BODYSHAPE_TAUR)) && !isnull(owner)) // taur legs never ever render
+		var/obj/item/bodypart/head/as_head = istype(src, /obj/item/bodypart/head) ? src : null
+		var/mob/living/carbon/human/human_owner = istype(owner, /mob/living/carbon/human) ? owner : null
+		var/suppress_anime_inner = as_head && human_owner?.eye_color_heterochromatic && (as_head.head_flags & HEAD_EYECOLOR) && (as_head.head_flags & HEAD_EYESPRITES) && !is_husked
 		for(var/key in markings) // Cycle through all of our currently selected markings.
-			if(key == /datum/body_marking/bubber/anime_inner::name && uses_heterochromatic_anime_eyes())
+			if(suppress_anime_inner && key == /datum/body_marking/bubber/anime_inner::name)
 				continue
 			var/datum/body_marking/body_marking = GLOB.body_markings[key]
 			if (!body_marking) // Edge case prevention.

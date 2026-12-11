@@ -374,7 +374,8 @@
 
 	// BUBBER EDIT ADDITION END
 
-	var/list/anime_marking = my_head.uses_heterochromatic_anime_eyes() ? my_head.markings?[/datum/body_marking/bubber/anime_inner::name] : null
+	var/mob/living/carbon/human/human_owner = my_head.owner
+	var/list/anime_marking = (istype(human_owner) && human_owner.eye_color_heterochromatic && (my_head.head_flags & HEAD_EYECOLOR) && (my_head.head_flags & HEAD_EYESPRITES) && !my_head.is_husked) ? my_head.markings?[/datum/body_marking/bubber/anime_inner::name] : null
 	if(anime_marking)
 		// Anime lower irises align with their body marking and do not use face offsets.
 		var/mutable_appearance/anime_left = mutable_appearance('modular_zubbers/icons/customization/body_markings/markings.dmi', "eyesinner_head_l", -eyes_layer)
