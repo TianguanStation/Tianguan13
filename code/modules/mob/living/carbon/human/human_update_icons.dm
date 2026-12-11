@@ -1106,7 +1106,8 @@ mutant_styles: The mutant style - taur bodytype, STYLE_TESHARI, etc. // SKYRAT E
 		overlay.pixel_w = 0
 		overlay.pixel_z = 0
 		apply_height(overlay, UPPER_BODY)
-		noggin.worn_face_offset.apply_offset(overlay)
+		if(overlay.icon_state != "eyesinner_head_l" && overlay.icon_state != "eyesinner_head_r")
+			noggin.worn_face_offset.apply_offset(overlay)
 
 	overlays_standing[EYES_LAYER] = eye_overlays
 	apply_overlay(EYES_LAYER)

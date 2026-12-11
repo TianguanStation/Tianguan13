@@ -14,6 +14,8 @@
 		. += "-[current_style]"
 
 	for(var/key in markings)
+		if(key == /datum/body_marking/bubber/anime_inner::name && uses_heterochromatic_anime_eyes())
+			continue
 		. += limb_id == "digitigrade" ? ("digitigrade_1_" + body_zone) : body_zone
 		. += "-[key]_[markings[key][MARKING_INDEX_COLOR]]_[markings[key][MARKING_INDEX_EMISSIVE]]"
 

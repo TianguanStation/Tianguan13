@@ -1334,6 +1334,10 @@
 	else
 		update_icon_dropped()
 
+/// Returns TRUE when the head's Anime Eyes (Inner) marking is split into heterochromatic eye overlays.
+/obj/item/bodypart/proc/uses_heterochromatic_anime_eyes()
+	return FALSE
+
 ///Generates an /image for the limb to be used as an overlay
 /obj/item/bodypart/proc/get_limb_icon(dropped)
 	SHOULD_CALL_PARENT(TRUE)
@@ -1460,6 +1464,8 @@
 	// We need to check that the owner exists(could be a placed bodypart) and that it's not a chainsawhand and that they're a human with usable DNA.
 	if(!(bodypart_flags & BODYPART_PSEUDOPART) && (!(bodyshape & BODYSHAPE_TAUR)) && !isnull(owner)) // taur legs never ever render
 		for(var/key in markings) // Cycle through all of our currently selected markings.
+			if(key == /datum/body_marking/bubber/anime_inner::name && uses_heterochromatic_anime_eyes())
+				continue
 			var/datum/body_marking/body_marking = GLOB.body_markings[key]
 			if (!body_marking) // Edge case prevention.
 				continue

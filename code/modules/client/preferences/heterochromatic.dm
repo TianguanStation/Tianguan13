@@ -25,7 +25,9 @@
 
 	var/obj/item/organ/eyes/eyes_of_the_holder = target.get_organ_by_type(/obj/item/organ/eyes)
 	if(!eyes_of_the_holder)
+		target.update_body_parts()
 		return
 
 	eyes_of_the_holder.eye_color_right = value
 	eyes_of_the_holder.refresh()
+	target.update_eyes(refresh = FALSE)
