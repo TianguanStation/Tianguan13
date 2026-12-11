@@ -606,6 +606,8 @@ Then we space some of our heat, and think about if we should stop conducting.
 		return ..()
 	for(var/direction in GLOB.cardinals)
 		var/turf/checked_turf = get_step(src, direction)
+		if(!checked_turf)
+			continue
 		if(!(checked_turf in atmos_adjacent_turfs) && !(atmos_supeconductivity & direction))
 			. |= direction
 
@@ -638,7 +640,7 @@ Then we space some of our heat, and think about if we should stop conducting.
 				continue
 			var/turf/neighbor = get_step(src, direction)
 
-			if(!neighbor.thermal_conductivity)
+			if(!neighbor?.thermal_conductivity)
 				continue
 
 			if(neighbor.archived_cycle < SSair.times_fired)

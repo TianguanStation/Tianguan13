@@ -323,15 +323,8 @@
 		return list()
 
 	var/eye_dir = my_head.owner ? null : SOUTH
-	var/mob/living/carbon/human/human_owner = my_head.owner
-	var/anime_heterochromia = istype(human_owner) && human_owner.eye_color_heterochromatic && (my_head.head_flags & HEAD_EYECOLOR) && !my_head.is_husked && my_head.markings?[/datum/body_marking/bubber/anime_inner::name]
 	var/mutable_appearance/eye_left = mutable_appearance(eye_icon, "[eye_icon_state]_l", -eyes_layer) // SPLURT EDIT - Eyes layer
 	var/mutable_appearance/eye_right = mutable_appearance(eye_icon, "[eye_icon_state]_r", -eyes_layer) // SPLURT EDIT - Eyes layer
-	if(anime_heterochromia)
-		eye_left.icon = 'modular_zubbers/icons/customization/body_markings/markings.dmi'
-		eye_right.icon = eye_left.icon
-		eye_left.icon_state = "eyesinner_head_l"
-		eye_right.icon_state = "eyesinner_head_r"
 	eye_left.dir = eye_dir
 	eye_right.dir = eye_dir
 
@@ -359,13 +352,10 @@
 
 	if(my_head.worn_face_offset)
 		for (var/mutable_appearance/overlay as anything in overlays)
-			// Anime irises are aligned with their body marking, which does not use face offsets.
-			if(anime_heterochromia && (overlay == eye_left || overlay == eye_right))
-				continue
 			my_head.worn_face_offset.apply_offset(overlay)
 
 	// BUBBER EDIT START - Customization (Synths + Emissives)
-	if(eye_icon_state == "None" && !anime_heterochromia)
+	if(eye_icon_state == "None")
 		eye_left.alpha = 0
 		eye_right.alpha = 0
 
@@ -375,7 +365,7 @@
 		emissive_left.appearance_flags &= ~RESET_TRANSFORM
 		emissive_right.appearance_flags &= ~RESET_TRANSFORM
 
-		if(my_head.worn_face_offset && !anime_heterochromia)
+		if(my_head.worn_face_offset)
 			my_head.worn_face_offset.apply_offset(emissive_right)
 			my_head.worn_face_offset.apply_offset(emissive_left)
 
@@ -383,6 +373,33 @@
 		overlays += emissive_right
 
 	// BUBBER EDIT ADDITION END
+
+	var/list/anime_marking = my_head.uses_heterochromatic_anime_eyes() ? my_head.markings?[/datum/body_marking/bubber/anime_inner::name] : null
+	if(anime_marking)
+		// Anime lower irises align with their body marking and do not use face offsets.
+		var/mutable_appearance/anime_left = mutable_appearance('modular_zubbers/icons/customization/body_markings/markings.dmi', "eyesinner_head_l", -eyes_layer)
+		var/mutable_appearance/anime_right = mutable_appearance('modular_zubbers/icons/customization/body_markings/markings.dmi', "eyesinner_head_r", -eyes_layer)
+		anime_left.dir = eye_dir
+		anime_right.dir = eye_dir
+		anime_left.color = eye_left.color
+		anime_right.color = eye_right.color
+		if(!isnull(my_head.markings_alpha))
+			anime_left.alpha = my_head.markings_alpha
+			anime_right.alpha = my_head.markings_alpha
+		overlays += anime_left
+		overlays += anime_right
+
+		if(my_head.owner && !(my_head.owner.obscured_slots & HIDEEYES))
+			overlays += get_emissive_overlays(anime_left, anime_right, my_head)
+
+		var/anime_marking_emissive = islist(anime_marking) && length(anime_marking) >= MARKING_INDEX_EMISSIVE && anime_marking[MARKING_INDEX_EMISSIVE]
+		if(is_emissive || anime_marking_emissive)
+			var/mutable_appearance/anime_emissive_left = emissive_appearance(anime_left.icon, anime_left.icon_state, offset_spokesman = owner || my_head, layer = anime_left.layer, alpha = anime_left.alpha)
+			var/mutable_appearance/anime_emissive_right = emissive_appearance(anime_right.icon, anime_right.icon_state, offset_spokesman = owner || my_head, layer = anime_right.layer, alpha = anime_right.alpha)
+			anime_emissive_left.appearance_flags &= ~RESET_TRANSFORM
+			anime_emissive_right.appearance_flags &= ~RESET_TRANSFORM
+			overlays += anime_emissive_left
+			overlays += anime_emissive_right
 
 	return overlays
 
