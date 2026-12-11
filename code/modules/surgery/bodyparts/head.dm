@@ -200,12 +200,6 @@
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-/obj/item/bodypart/head/uses_heterochromatic_anime_eyes()
-	if(!(head_flags & HEAD_EYECOLOR) || !(head_flags & HEAD_EYESPRITES) || is_husked)
-		return FALSE
-	var/mob/living/carbon/human/human_owner = owner
-	return istype(human_owner) && human_owner.eye_color_heterochromatic
-
 /obj/item/bodypart/head/get_limb_icon(dropped)
 	. = ..()
 	if(dropped) // These overlays are applied as standing overlays so we only need them if dropped
