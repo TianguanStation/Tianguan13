@@ -55,7 +55,7 @@
 		records += list(list(
 			age = target.age,
 			chrono_age = target.chrono_age, // SKYRAT EDIT ADDITION - Chronological age
-			blood_type = initial(target.blood_type:name),
+			blood_type = (ispath(target.blood_type) || isdatum(target.blood_type)) ? initial(target.blood_type:name) : target.blood_type,
 			crew_ref = REF(target),
 			dna = target.dna_string,
 			gender = target.gender,
@@ -89,7 +89,9 @@
 	data["physical_statuses"] = PHYSICAL_STATUSES
 	data["mental_statuses"] = MENTAL_STATUSES
 	for(var/datum/blood_type/blood_path as anything in get_roundstart_blood_types())
-		blood_type_strings += initial(blood_path.name)
+		var/blood_name = ispath(blood_path) ? initial(blood_path.name) : blood_path
+		if(blood_name)
+			blood_type_strings |= blood_name
 	data["blood_types"] = blood_type_strings
 
 	return data
@@ -159,9 +161,13 @@
 			return TRUE
 
 		if("set_blood_type")
+			var/blood_name = params["blood_type"]
+			if(!istext(blood_name) || !length(blood_name))
+				return FALSE
 			var/chosen_path
 			for(var/datum/blood_type/blood_path as anything in get_roundstart_blood_types())
-				if(initial(blood_path.name) == params["blood_type"])
+				var/candidate_name = ispath(blood_path) ? initial(blood_path.name) : blood_path
+				if(candidate_name == blood_name)
 					chosen_path = blood_path
 					break
 			if(!chosen_path)

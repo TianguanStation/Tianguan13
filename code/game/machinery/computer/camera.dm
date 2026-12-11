@@ -145,6 +145,12 @@
 
 	cam_screen.show_camera(visible_turfs, size_x, size_y)
 
+/obj/machinery/computer/security/ui_user_transferred(mob/old_mob, mob/new_mob, datum/tgui/ui)
+	// Camera consoles and entertainment telescreens tie map_view plane masters to the viewer's HUD
+	// and track REF(user) in concurrent_users; close cleanly on mob transfer (e.g. AI <-> cyborg shell).
+	ui.close()
+	return TRUE
+
 /obj/machinery/computer/security/ui_close(mob/user)
 	. = ..()
 	var/user_ref = REF(user)
@@ -176,8 +182,9 @@
 	cam_background.assigned_map = assigned_map
 
 /atom/movable/screen/map_view/camera/display_to_client(client/show_to)
-	show_to.register_map_obj(cam_background)
 	. = ..()
+	if(show_to)
+		show_to.register_map_obj(cam_background)
 
 /atom/movable/screen/map_view/camera/proc/show_camera(list/visible_turfs, size_x, size_y)
 	vis_contents = visible_turfs

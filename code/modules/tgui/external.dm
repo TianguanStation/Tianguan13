@@ -176,6 +176,15 @@
 	SIGNAL_HANDLER
 
 /**
+ * public
+ *
+ * Called on a UI's object when its user transfers to another mob via SStgui.on_transfer().
+ * Return TRUE if the UI was handled (e.g. closed) and should not be transferred to new_mob.
+ */
+/datum/proc/ui_user_transferred(mob/old_mob, mob/new_mob, datum/tgui/ui)
+	return FALSE
+
+/**
  * verb
  *
  * Called by UIs when they are closed.

@@ -27,6 +27,8 @@ GAME_VERB_DESC(/mob/living/silicon/ai, announcement_help, "公告帮助", "Displ
 	<LI>Sound effects begin with an 's' before the actual word, e.g. scensor</LI>
 	<LI>Use Ctrl+F to see if a word exists in the list.</LI></UL><HR>
 	"}
+	if(GLOB.i18n_server_locale != DEFAULT_UI_LOCALE)
+		dat = lang_fallback_apply_html(dat)
 	switch(vox_type)
 		if(VOX_NORMAL)
 			var/index = 0
@@ -57,7 +59,11 @@ GAME_VERB_DESC(/mob/living/silicon/ai, announcement_help, "公告帮助", "Displ
 				if(index != GLOB.vox_sounds_bms.len)
 					dat += " / "
 
-	var/datum/browser/popup = new(src, "announce_help", "Announcement Help", 500, 400)
+	var/popup_title = "Announcement Help"
+	if(GLOB.i18n_server_locale != DEFAULT_UI_LOCALE)
+		popup_title = lang_fallback_apply_html(popup_title)
+	var/datum/browser/popup = new(src, "announce_help", popup_title, 500, 400)
+	popup.skip_i18n_fallback = TRUE
 	popup.set_content(dat)
 	popup.open()
 
@@ -137,7 +143,7 @@ GAME_VERB_DESC(/mob/living/silicon/ai, announcement_help, "公告帮助", "Displ
 		var/turf/player_turf = get_turf(player_mob)
 		if(is_valid_z_level(ai_turf, player_turf))
 			players += player_mob
-	minor_announce(capitalize(message), LANG("mob.e26edfe5c99a7125", list(name)), players = players, should_play_sound = CALLBACK(GLOBAL_PROC_REF(does_target_have_vox_off)))
+	minor_announce(capitalize(message), LANG("mob.e26edfe5c99a7125", list(name)), players = players, should_play_sound = CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(does_target_have_vox_off)))
 
 	for(var/word in words)
 		play_vox_word(word, ai_turf, null, vox_type)

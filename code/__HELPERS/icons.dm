@@ -870,8 +870,9 @@ GLOBAL_LIST_EMPTY(friendly_animal_types)
 	if(!istext(icon_path) || !length(icon_path))
 		return FALSE
 
-	var/is_in_icon_folder = findtextEx(icon_path, "icons/")
-	var/is_dmi_file = findtextEx(icon_path, ".dmi")
+	// Allow compiled icons/ and modular_* .dmi paths while rejecting runtime data/ and tmp/ paths.
+	var/is_in_icon_folder = (findtextEx(icon_path, "icons/") == 1 || findtextEx(icon_path, "modular_") == 1)
+	var/is_dmi_file = findtextEx(icon_path, ".dmi", -4)
 
 	if(is_in_icon_folder && is_dmi_file)
 		return TRUE
