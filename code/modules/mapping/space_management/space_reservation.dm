@@ -34,11 +34,25 @@
 	///Distance away from the cordon where we can put a "sort-cordon" and run some extra code (see make_repel). 0 makes nothing happen
 	var/pre_cordon_distance = 0
 
+	/// Modular map roots currently pending or loading inside this reservation. // ZH EDIT
+	var/list/obj/modular_map_root/pending_modular_roots
+	/// TRUE while a lazy_template is still populating and initializing this reservation. // ZH EDIT
+	var/initializing_template = FALSE
+
 /datum/turf_reservation/transit
 	turf_type = /turf/open/space/transit
 	pre_cordon_distance = 7
 
 /datum/turf_reservation/proc/Release()
+	// ZH EDIT START - Cancel pending modular map roots before releasing reservation turfs
+	initializing_template = FALSE
+	if(length(pending_modular_roots))
+		var/list/roots_to_cancel = pending_modular_roots.Copy()
+		pending_modular_roots = null
+		for(var/obj/modular_map_root/root as anything in roots_to_cancel)
+			if(!QDELETED(root))
+				qdel(root, force = TRUE)
+	// ZH EDIT END
 	bottom_left_turfs.Cut()
 	top_right_turfs.Cut()
 

@@ -131,6 +131,8 @@
 	generated_domain.load_advanced_npcs(lucky_ghosts)
 	RegisterSignal(generated_domain, COMSIG_LAZY_TEMPLATE_LOADED, PROC_REF(on_template_loaded))
 	domain_reservation = generated_domain.lazy_load() // ZH EDIT - Track the reservation for this run
+	if(QDELETED(domain_reservation)) // ZH EDIT - Fail cleanly if reservation was lost during load
+		return FALSE
 
 	return TRUE
 
@@ -141,6 +143,9 @@
 	var/turf/curiosity_turfs = list()
 
 	for(var/obj/effect/landmark/bitrunning/thing in GLOB.landmarks_list)
+		if(!is_in_domain_reservation(thing)) // ZH EDIT - Ignore orphan/other-server landmarks outside this reservation
+			continue
+
 		if(istype(thing, /obj/effect/landmark/bitrunning/hololadder_spawn))
 			exit_turfs += get_turf(thing)
 			qdel(thing) // i'm worried about multiple servers getting confused so lets clean em up
@@ -149,8 +154,7 @@
 		if(istype(thing, /obj/effect/landmark/bitrunning/cache_goal_turf))
 			var/turf/tile = get_turf(thing)
 			goal_turfs += tile
-			RegisterSignal(tile, COMSIG_ATOM_ENTERED, PROC_REF(on_goal_turf_entered))
-			RegisterSignal(tile, COMSIG_ATOM_EXAMINE, PROC_REF(on_goal_turf_examined))
+			register_domain_goal_turf(tile) // ZH EDIT - Track goal turf signals so scrub_vdom() unregisters them
 			qdel(thing)
 			continue
 
