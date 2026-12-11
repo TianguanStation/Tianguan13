@@ -77,6 +77,10 @@
 	var/list/obj/structure/cable/loaded_cables = list()
 	var/list/obj/machinery/atmospherics/loaded_atmospherics = list()
 
+	// ZH EDIT START - Keep modular map roots waiting until parent template initialization finishes
+	reservation.initializing_template = TRUE
+	// ZH EDIT END
+
 	for(var/z_idx in parsed_template.parsed_bounds[MAP_MAXZ] to 1 step -1)
 		var/turf/bottom_left = reservation.bottom_left_turfs[z_idx]
 		var/turf/top_right = reservation.top_right_turfs[z_idx]
@@ -122,6 +126,15 @@
 	SSlighting.setup_static_lighting_if_needed(loaded_turfs)
 	SSmachines.setup_template_powernets(loaded_cables)
 	SSair.setup_template_machinery(loaded_atmospherics)
+
+	// ZH EDIT START - Wait for any modular map roots (e.g. bitrunning safehouses) inside this reservation to finish
+	reservation.initializing_template = FALSE
+	while(!QDELETED(reservation) && length(reservation.pending_modular_roots))
+		stoplag()
+
+	if(QDELETED(reservation))
+		return null
+	// ZH EDIT END
 
 	SEND_SIGNAL(src, COMSIG_LAZY_TEMPLATE_LOADED, loaded_atom_movables, loaded_turfs, loaded_areas)
 	reservations += reservation
