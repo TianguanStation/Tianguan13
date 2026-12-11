@@ -15,10 +15,18 @@ INITIALIZE_IMMEDIATE(/atom/movable/screen/map_view)
 	var/list/datum/weakref/viewers_to_huds = list()
 	// Weakref to the location we are displaying "from", if any
 	var/datum/weakref/display_ref
+	// Weakrefs of clients waiting for a TGUI window to become visible -> weakref to that datum/tgui_window
+	var/list/datum/weakref/pending_windows = list()
 
 /atom/movable/screen/map_view/Destroy()
 	for(var/datum/weakref/client_ref in viewers_to_huds)
 		hide_from_client(client_ref.resolve())
+	for(var/datum/weakref/client_ref in pending_windows)
+		var/datum/weakref/window_ref = pending_windows[client_ref]
+		var/datum/tgui_window/pending_window = window_ref?.resolve()
+		if(pending_window)
+			UnregisterSignal(pending_window, COMSIG_TGUI_WINDOW_VISIBLE)
+	pending_windows.Cut()
 	display_ref = null
 
 	return ..()
@@ -74,18 +82,34 @@ INITIALIZE_IMMEDIATE(/atom/movable/screen/map_view)
  * * window - Optional. TGUI window which needs map view
  */
 /atom/movable/screen/map_view/proc/display_to(mob/show_to, datum/tgui_window/window)
+	if(!show_to?.client)
+		return
+	var/datum/weakref/client_ref = WEAKREF(show_to.client)
+	var/datum/weakref/old_window_ref = pending_windows[client_ref]
+	if(old_window_ref)
+		var/datum/tgui_window/old_window = old_window_ref.resolve()
+		if(old_window && old_window != window)
+			UnregisterSignal(old_window, COMSIG_TGUI_WINDOW_VISIBLE)
+		pending_windows -= client_ref
+
 	if(window && !window.visible)
-		RegisterSignal(window, COMSIG_TGUI_WINDOW_VISIBLE, PROC_REF(display_on_ui_visible))
+		pending_windows[client_ref] = WEAKREF(window)
+		RegisterSignal(window, COMSIG_TGUI_WINDOW_VISIBLE, PROC_REF(display_on_ui_visible), override = TRUE)
 	else
 		display_to_client(show_to.client)
 
 /atom/movable/screen/map_view/proc/display_on_ui_visible(datum/tgui_window/window, client/show_to)
 	SIGNAL_HANDLER
-	display_to_client(show_to)
+	if(show_to)
+		pending_windows -= WEAKREF(show_to)
 	UnregisterSignal(window, COMSIG_TGUI_WINDOW_VISIBLE)
+	if(!show_to)
+		return
+	display_to_client(show_to)
 
 /atom/movable/screen/map_view/proc/display_to_client(client/show_to)
-	show_to.register_map_obj(src)
+	if(!show_to)
+		return
 	// We need to add planesmasters to the popup, otherwise
 	// blending fucks up massively. Any planesmaster on the main screen does
 	// NOT apply to map popups. If there's ever a way to make planesmasters
@@ -98,7 +122,15 @@ INITIALIZE_IMMEDIATE(/atom/movable/screen/map_view)
 	var/datum/weakref/hud_ref = viewers_to_huds[client_ref]
 	var/datum/hud/our_hud = hud_ref?.resolve()
 	if(our_hud)
-		return our_hud.get_plane_group(PLANE_GROUP_POPUP_WINDOW(src))
+		if(our_hud == show_to.mob?.hud_used)
+			show_to.register_map_obj(src)
+			return our_hud.get_plane_group(PLANE_GROUP_POPUP_WINDOW(src))
+		// Client switched mobs/HUDs while still tracked on the old HUD; clean up before re-attaching.
+		hide_from_client(show_to)
+
+	show_to.register_map_obj(src)
+	if(!show_to.mob?.hud_used)
+		return null
 
 	// Generate a new plane group for this case
 	var/datum/plane_master_group/popup/pop_planes = new(PLANE_GROUP_POPUP_WINDOW(src), assigned_map)
@@ -119,9 +151,16 @@ INITIALIZE_IMMEDIATE(/atom/movable/screen/map_view)
 /atom/movable/screen/map_view/proc/hide_from_client(client/hide_from)
 	if(!hide_from)
 		return
+	var/datum/weakref/client_ref = WEAKREF(hide_from)
+	var/datum/weakref/pending_window_ref = pending_windows[client_ref]
+	if(pending_window_ref)
+		pending_windows -= client_ref
+		var/datum/tgui_window/pending_window = pending_window_ref.resolve()
+		if(pending_window)
+			UnregisterSignal(pending_window, COMSIG_TGUI_WINDOW_VISIBLE)
+
 	hide_from.clear_map(assigned_map)
 
-	var/datum/weakref/client_ref = WEAKREF(hide_from)
 	// Make sure we clear the *right* hud
 	var/datum/weakref/hud_ref = viewers_to_huds[client_ref]
 	viewers_to_huds -= client_ref

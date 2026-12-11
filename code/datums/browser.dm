@@ -15,6 +15,8 @@
 	var/body_elements
 	var/head_content = ""
 	var/content = ""
+	/// If TRUE, skip the i18n HTML fallback pass in get_content() so verbatim English keywords are preserved.
+	var/skip_i18n_fallback = FALSE
 
 /datum/browser/New(mob/user, window_id, title = "", width = 0, height = 0, atom/source = null)
 	if(IS_CLIENT_OR_MOCK(user))
@@ -118,7 +120,7 @@
 		[content]
 		[get_footer()]
 	"}
-	if(GLOB.i18n_server_locale != DEFAULT_UI_LOCALE)
+	if(!skip_i18n_fallback && GLOB.i18n_server_locale != DEFAULT_UI_LOCALE)
 		return lang_fallback_apply_html(full_content)
 	return full_content
 	// ZH EDIT ADDITION END

@@ -385,8 +385,16 @@ SUBSYSTEM_DEF(tgui)
 		return FALSE
 	if(isnull(target.tgui_open_uis) || !istype(target.tgui_open_uis, /list))
 		target.tgui_open_uis = list()
+	// Copy before iterating because ui_user_transferred() may close UIs and mutate source.tgui_open_uis.
+	var/list/open_uis = source.tgui_open_uis.Copy()
 	// Transfer all the UIs.
-	for(var/datum/tgui/ui in source.tgui_open_uis)
+	for(var/datum/tgui/ui as anything in open_uis)
+		if(QDELETED(ui) || ui.closing)
+			continue
+		if(ui.src_object?.ui_user_transferred(source, target, ui))
+			continue
+		if(QDELETED(ui) || ui.closing)
+			continue
 		// Inform the UIs of their new owner.
 		ui.user = target
 		target.tgui_open_uis += ui

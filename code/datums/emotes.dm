@@ -564,9 +564,9 @@
 	return (target_turf in eye.get_visible_turfs())
 
 /proc/relay_visual_emote_to_ai_runechat(mob/user, msg)
-	var/turf/user_turf = get_turf(user)
-	if(!user_turf)
+	if(!user || !isturf(user.loc))
 		return
+	var/turf/user_turf = user.loc
 
 	for(var/mob/living/silicon/ai/AI as anything in GLOB.ai_list)
 		if(!AI?.client)

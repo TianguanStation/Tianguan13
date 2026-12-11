@@ -7,7 +7,7 @@
 	var/list/data = list() //"icons/obj/drinks.dmi" => "[0xc000020]"
 
 	//var/start = "0xc000000"
-	var/value = 0
+	var/value = -1
 
 	while(TRUE)
 		value += 1

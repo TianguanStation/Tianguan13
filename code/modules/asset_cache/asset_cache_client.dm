@@ -13,10 +13,18 @@
 /// Process asset cache client topic calls for `"asset_cache_preload_data=[HTML+JSON_STRING]"`
 /client/proc/asset_cache_preload_data(data)
 	var/json = data
-	var/list/preloaded_assets = json_decode(json)
+	if(!istext(json) || !length(json))
+		return
+	var/list/preloaded_assets
+	try
+		preloaded_assets = json_decode(json)
+	catch(var/exception/err)
+		return
+	if(!islist(preloaded_assets))
+		return
 
 	for (var/preloaded_asset in preloaded_assets)
-		if (copytext(preloaded_asset, findlasttext(preloaded_asset, ".")+1) in list("js", "jsm", "htm", "html"))
+		if (!istext(preloaded_asset) || (copytext(preloaded_asset, findlasttext(preloaded_asset, ".")+1) in list("js", "jsm", "htm", "html")))
 			preloaded_assets -= preloaded_asset
 			continue
 	sent_assets |= preloaded_assets
