@@ -24,16 +24,21 @@
 
 	var/obj/item/organ/eyes/eyes_of_the_holder = quirk_holder.get_organ_by_type(/obj/item/organ/eyes)
 	if(!eyes_of_the_holder)
+		human_holder.update_body_parts()
 		return
 
 	eyes_of_the_holder.eye_color_right = color
 	eyes_of_the_holder.refresh()
+	human_holder.update_eyes(refresh = FALSE)
 
 /datum/quirk/heterochromatic/remove()
 	var/mob/living/carbon/human/human_holder = quirk_holder
 	human_holder.eye_color_heterochromatic = FALSE
 	human_holder.eye_color_right = human_holder.eye_color_left
 	UnregisterSignal(human_holder, COMSIG_CARBON_LOSE_ORGAN)
+	if(!QDELETED(human_holder) && human_holder.dna)
+		human_holder.update_body_parts()
+		human_holder.update_eyes(refresh = FALSE)
 
 /datum/quirk/heterochromatic/proc/check_eye_removal(datum/source, obj/item/organ/eyes/removed)
 	SIGNAL_HANDLER
@@ -46,6 +51,8 @@
 	human_holder.eye_color_heterochromatic = FALSE
 	human_holder.eye_color_right = human_holder.eye_color_left
 	UnregisterSignal(human_holder, COMSIG_CARBON_LOSE_ORGAN)
+	if(!QDELETED(human_holder) && human_holder.dna)
+		human_holder.update_body_parts()
 
 /datum/quirk_constant_data/heterochromatic
 	associated_typepath = /datum/quirk/heterochromatic
