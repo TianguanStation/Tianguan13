@@ -221,7 +221,7 @@
 /obj/machinery/smartfridge/update_appearance(updates=ALL)
 	. = ..()
 
-	set_light((!(machine_stat & BROKEN) && powered()) ? MINIMUM_USEFUL_LIGHT_RANGE : 0)
+	set_light((!(machine_stat & BROKEN) && powered() && light_power) ? MINIMUM_USEFUL_LIGHT_RANGE : 0)
 
 /obj/machinery/smartfridge/update_icon_state()
 	icon_state = "[base_icon_state]"
@@ -378,7 +378,7 @@
 
 		var/atom/movable/atom = item
 		if (!QDELETED(atom))
-			var/key = "[atom.type]-[atom.name]"
+			var/key = "[atom.type]-[replacetext(replacetext(atom.name, "\proper", ""), "\improper", "")]"
 			if (listofitems[key])
 				listofitems[key]["amount"]++
 			else
@@ -427,7 +427,8 @@
 				if(!living_mob.put_in_hands(dispensed_item))
 					dispensed_item.forceMove(drop_location())
 					adjust_item_drop_location(dispensed_item)
-				use_energy(active_power_usage)
+				if(use_power != NO_POWER_USE)
+					use_energy(active_power_usage)
 				dispensed_amount++
 				amount--
 			if(dispensed_amount && vend_sound)
@@ -526,7 +527,8 @@
 
 		SStgui.update_uis(src)
 		update_appearance()
-		use_energy(active_power_usage)
+		if(use_power != NO_POWER_USE)
+			use_energy(active_power_usage)
 
 /obj/machinery/smartfridge/drying/accept_check(obj/item/O)
 	return HAS_TRAIT(O, TRAIT_DRYABLE) && !HAS_TRAIT(O, TRAIT_DRIED)
@@ -540,12 +542,18 @@
 	if(drying || forceoff)
 		drying = FALSE
 		current_user = null
-		update_use_power(IDLE_POWER_USE)
+		if(initial(use_power) != NO_POWER_USE)
+			update_use_power(IDLE_POWER_USE)
 	else
 		drying = TRUE
 		if(user?.mind)
 			current_user = WEAKREF(user.mind)
-		update_use_power(ACTIVE_POWER_USE)
+		if(initial(use_power) != NO_POWER_USE)
+			update_use_power(ACTIVE_POWER_USE)
+	if(initial(use_power) == NO_POWER_USE)
+		if(use_power != NO_POWER_USE)
+			update_use_power(NO_POWER_USE)
+		set_machine_stat(machine_stat & ~NOPOWER)
 	update_appearance()
 
 /obj/machinery/smartfridge/drying/emp_act(severity)
@@ -565,7 +573,13 @@
 	base_build_path = /obj/machinery/smartfridge/drying/rack
 	use_power = NO_POWER_USE
 	idle_power_usage = 0
+	active_power_usage = 0
+	light_power = 0
+	light_range = 0
 	custom_materials = list(/datum/material/wood = SHEET_MATERIAL_AMOUNT * 10)
+
+/obj/machinery/smartfridge/drying/rack/powered()
+	return TRUE
 
 /obj/machinery/smartfridge/drying/rack/Initialize(mapload)
 	. = ..()
