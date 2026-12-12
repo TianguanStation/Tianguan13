@@ -579,6 +579,8 @@
 /// Returns the blood_type datum that corresponds to the string id key in GLOB.blood_types
 /proc/get_blood_type(id)
 	RETURN_TYPE(/datum/blood_type)
+	if(istype(id, /datum/blood_type))
+		return id
 	if(ispath(id, /datum/blood_type))
 		var/datum/blood_type/bloodtype_type = id
 		return GLOB.blood_types[bloodtype_type::name]
