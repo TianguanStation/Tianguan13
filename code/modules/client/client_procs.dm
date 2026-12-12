@@ -97,9 +97,13 @@ GLOBAL_LIST_INIT(unrecommended_builds, list(
 	if(tgui_Topic(href_list))
 		return
 	if(href_list["reload_tguipanel"])
+		log_href("[src] (usr:[usr]\[[COORD(usr)]\]) : [hsrc ? "[hsrc] " : ""][href]")
 		nuke_chat()
+		return
 	if(href_list["reload_statbrowser"])
+		log_href("[src] (usr:[usr]\[[COORD(usr)]\]) : [hsrc ? "[hsrc] " : ""][href]")
 		stat_panel.reinitialize()
+		return
 	// Log all hrefs
 	log_href("[src] (usr:[usr]\[[COORD(usr)]\]) : [hsrc ? "[hsrc] " : ""][href]")
 
