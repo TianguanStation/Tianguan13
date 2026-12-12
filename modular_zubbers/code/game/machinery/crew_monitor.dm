@@ -28,6 +28,13 @@
 			GLOB.suit_sensors_list -= mob
 			continue
 
+		if(!pos || HAS_TRAIT(mob, TRAIT_TEMPORARY_BODY))
+			continue
+
+		var/area/target_area = get_area(pos)
+		if(is_reserved_level(pos.z) || is_area_virtual(target_area) || istype(target_area, /area/ruin/space/has_grav/bubbers/persistance))
+			continue
+
 		if(pos.z != z && (!is_station_level(pos.z) || !is_station_level(z)) && !HAS_TRAIT(mob, TRAIT_MULTIZ_SUIT_SENSORS))
 			continue
 

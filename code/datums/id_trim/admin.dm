@@ -16,7 +16,7 @@
 /// Trim for highlander cards, used during the highlander adminbus event.
 /datum/id_trim/highlander
 	assignment = "Highlander"
-	trim_state = "trim_ert_deathcommando"
+	trim_state = "trim_deathcommando"
 	department_color = COLOR_CENTCOM_BLUE
 	subdepartment_color = COLOR_SERVICE_LIME
 

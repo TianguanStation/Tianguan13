@@ -25,6 +25,13 @@
 /obj/effect/mob_spawn/ghost_role/human/persistence/special(mob/living/spawned_mob, mob/mob_possessor)
 	. = ..()
 
+	if(ishuman(spawned_mob))
+		var/mob/living/carbon/human/spawned_human = spawned_mob
+		var/obj/item/clothing/under/uniform = spawned_human.w_uniform
+		if(istype(uniform))
+			uniform.set_has_sensor(NO_SENSORS)
+			uniform.set_sensor_mode(SENSOR_OFF)
+
 	if (give_exploitables)
 		spawned_mob.mind?.has_exploitables_override = TRUE
 		spawned_mob.mind?.handle_exploitables_menu()

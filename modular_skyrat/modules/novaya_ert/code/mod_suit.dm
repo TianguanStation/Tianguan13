@@ -240,3 +240,4 @@
 	display_time = TRUE
 	death_sound = 'modular_skyrat/modules/novaya_ert/sound/flatline.ogg'
 	removable = TRUE
+	sensor_boost = FALSE

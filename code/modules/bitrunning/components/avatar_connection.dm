@@ -131,7 +131,7 @@
 /// Updates our avatar's ID to match our avatar's name.
 /datum/component/avatar_connection/proc/update_avatar_id()
 	var/mob/living/avatar = parent
-	var/obj/item/card/id/our_id = locate() in avatar.get_all_contents()
+	var/obj/item/card/id/our_id = avatar.get_idcard(hand_first = FALSE) || (locate() in avatar.get_all_contents())
 	if(isnull(our_id))
 		return
 
