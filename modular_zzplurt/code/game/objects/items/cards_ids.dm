@@ -11,6 +11,7 @@
 	desc = "An ID made to easily recognize sanguine crew members without requiring medical scans."
 	icon = 'modular_zzplurt/icons/obj/card.dmi'
 	icon_state = "card_bloodfledge"
+	assigned_icon_state = null
 	assignment = "Bloodsucker Fledgling"
 	trim = /datum/id_trim/quirk/bloodfledge
 

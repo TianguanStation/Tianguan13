@@ -238,6 +238,13 @@ GLOBAL_DATUM_INIT(crewmonitor, /datum/crewmonitor, new)
 			stack_trace("Tracked mob has no loc and is likely in nullspace: [tracked_living_mob] ([tracked_living_mob.type])")
 			continue
 
+		if(HAS_TRAIT(tracked_living_mob, TRAIT_TEMPORARY_BODY))
+			continue
+
+		var/area/target_area = get_area(pos)
+		if(is_reserved_level(pos.z) || is_area_virtual(target_area) || istype(target_area, /area/ruin/space/has_grav/bubbers/persistance))
+			continue
+
 		// Machinery and the target should be on the same level or different levels of the same station
 		if(pos.z != z && (!is_station_level(pos.z) || !is_station_level(z)) && !HAS_TRAIT(tracked_living_mob, TRAIT_MULTIZ_SUIT_SENSORS))
 			continue
@@ -287,7 +294,8 @@ GLOBAL_DATUM_INIT(crewmonitor, /datum/crewmonitor, new)
 		// ID and id-related data
 		var/obj/item/card/id/id_card = tracked_living_mob.get_idcard(hand_first = FALSE)
 		if (id_card)
-			entry["name"] = id_card.registered_name
+			if (id_card.registered_name)
+				entry["name"] = id_card.registered_name
 			entry["assignment"] = id_card.assignment
 			var/trim_assignment = id_card.get_trim_assignment()
 			if (jobs[trim_assignment] != null)

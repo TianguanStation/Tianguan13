@@ -83,10 +83,10 @@ const healthSort = (b: CrewSensor, a: CrewSensor) => {
 };
 
 const areaSort = (a: CrewSensor, b: CrewSensor) => {
-  a.area ??= '~';
-  b.area ??= '~';
-  if (a.area < b.area) return -1;
-  if (a.area > b.area) return 1;
+  const areaA = a.area ?? '~';
+  const areaB = b.area ?? '~';
+  if (areaA < areaB) return -1;
+  if (areaA > areaB) return 1;
   return 0;
 };
 
@@ -161,7 +161,7 @@ type CrewConsoleData = {
 
 const CrewTable = () => {
   const { data } = useBackend<CrewConsoleData>();
-  const { sensors } = data;
+  const { sensors = [] } = data;
 
   const [sortAsc, setSortAsc] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -173,14 +173,20 @@ const CrewTable = () => {
     setSortBy(SORT_OPTIONS[idx]);
   };
 
-  const nameSearch = createSearch(searchQuery, (crew: CrewSensor) => crew.name);
+  const nameOf = (crew: CrewSensor) => String(crew.name ?? 'Unknown');
+  const nameSearch = createSearch(searchQuery, nameOf);
 
   const sorted = sensors.filter(nameSearch).sort((a, b) => {
     switch (sortBy) {
       case 'name':
-        return sortAsc ? +(a.name > b.name) : +(b.name > a.name);
+        return sortAsc
+          ? nameOf(a).localeCompare(nameOf(b))
+          : nameOf(b).localeCompare(nameOf(a));
       case 'ijob':
-        return sortAsc ? a.ijob - b.ijob : b.ijob - a.ijob;
+        return (
+          (sortAsc ? a.ijob - b.ijob : b.ijob - a.ijob) ||
+          nameOf(a).localeCompare(nameOf(b))
+        );
       case 'health':
         return sortAsc ? healthSort(a, b) : healthSort(b, a);
       case 'area':

@@ -5,7 +5,7 @@
 /// Trim for the assassin outfit.
 /datum/id_trim/reaper_assassin
 	assignment = "Reaper"
-	trim_state = "trim_ert_deathcommando"
+	trim_state = "trim_deathcommando"
 	department_color = COLOR_DARK
 	subdepartment_color = COLOR_RED // I AM THE VIOLENCE
 

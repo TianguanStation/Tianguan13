@@ -41,8 +41,8 @@
 
 /datum/id_trim/job/security_medic
 	assignment = "Security Medic"
-	trim_icon = 'modular_skyrat/master_files/icons/obj/card.dmi'
-	trim_state = "trim_securitymedic"
+	trim_icon = 'icons/obj/card.dmi'
+	trim_state = "trim_paramedic"
 	department_color = COLOR_SECURITY_RED
 	subdepartment_color = COLOR_SECURITY_RED
 	sechud_icon_state = SECHUD_SYNDICATE_INTERDYNE

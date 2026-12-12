@@ -85,12 +85,19 @@
 	if(load_loadout)
 		avatar.equip_outfit_and_loadout(new /datum/outfit(), prefs) // BUBBER EDIT - LOADOUTS
 
+	var/obj/item/clothing/under/avatar_uniform = avatar.w_uniform
+	if(istype(avatar_uniform))
+		avatar_uniform.set_has_sensor(NO_SENSORS)
+		avatar_uniform.set_sensor_mode(SENSOR_OFF)
+
 	var/obj/item/card/id/outfit_id = avatar.wear_id
 	if(outfit_id)
 		outfit_id.set_account(new /datum/bank_account)
 		outfit_id.registered_account.replaceable = FALSE
 
 		SSid_access.apply_trim_to_card(outfit_id, /datum/id_trim/bit_avatar)
+		outfit_id.registered_name = avatar.real_name
+		outfit_id.update_label()
 
 	avatar.AddComponent( \
 		/datum/component/simple_bodycam, \
