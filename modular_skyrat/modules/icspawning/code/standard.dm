@@ -64,8 +64,9 @@
 			if(istype(circuit))
 				spawn_parts_for_components(user, circuit.req_components)
 
-	if(!attacked_machinery.exchange_parts(user, src))
-		return ITEM_INTERACT_FAILURE
+	. = ..()
+	if(. != ITEM_INTERACT_SUCCESS)
+		return .
 
 	// If auto-clear is in use,
 	if(auto_clear)
