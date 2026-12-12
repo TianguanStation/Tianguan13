@@ -133,7 +133,7 @@
 		/obj/item/mod/module/dna_lock,
 		/obj/item/mod/module/longfall,
 		/obj/item/mod/module/flashlight,
-		/obj/item/mod/module/status_readout,
+		/obj/item/mod/module/status_readout/operational,
 		/obj/item/mod/module/anti_magic,
 		/obj/item/mod/module/thermal_regulator,
 		/obj/item/mod/module/holster,
