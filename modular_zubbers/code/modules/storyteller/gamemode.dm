@@ -512,8 +512,9 @@ SUBSYSTEM_DEF(gamemode)
 
 	if(holidays)
 		holidays = shuffle(holidays)
-		// regenerate station name because holiday prefixes.
-		set_station_name(new_station_name())
+		// regenerate station name because holiday prefixes (unless STATIONNAME is explicitly configured).
+		if(!CONFIG_GET(string/stationname))
+			set_station_name(new_station_name())
 		world.update_status()
 
 /datum/controller/subsystem/gamemode/proc/toggleWizardmode()

@@ -106,8 +106,12 @@ GLOBAL_VAR(command_name)
 	GLOB.station_name = new_name
 
 	var/config_server_name = CONFIG_GET(string/servername)
+	var/config_station_name = CONFIG_GET(string/stationname)
 	if(config_server_name)
-		world.name = config_server_name
+		if(GLOB.station_name == config_server_name || (config_station_name && GLOB.station_name == config_station_name))
+			world.name = config_server_name
+		else
+			world.name = "[config_server_name]: [html_decode(GLOB.station_name)]"
 	else
 		world.name = html_decode(GLOB.station_name)
 

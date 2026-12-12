@@ -211,8 +211,9 @@ GLOBAL_LIST(holidays)
 
 	if(GLOB.holidays.len)
 		shuffle_inplace(GLOB.holidays)
-		// regenerate station name because holiday prefixes.
-		set_station_name(new_station_name())
+		// regenerate station name because holiday prefixes (unless STATIONNAME is explicitly configured).
+		if(!CONFIG_GET(string/stationname))
+			set_station_name(new_station_name())
 		world.update_status()
 
 	return TRUE
