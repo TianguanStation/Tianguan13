@@ -35,4 +35,6 @@ GAME_VERB(/client, refresh_tgui, "刷新 TGUI", "OOC")
 
 	for(var/window_id in tgui_windows)
 		var/datum/tgui_window/window = tgui_windows[window_id]
+		if(window.status == TGUI_WINDOW_CLOSED)
+			continue
 		window.reinitialize()
