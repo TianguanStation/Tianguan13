@@ -123,48 +123,48 @@
 			var/obj/item/pulled_item = pulled_atom
 			switch(direct)
 				if(NORTH)
-					if(pulled_item.pixel_y <= maximum_pixel_shift + pulled_item.base_pixel_y)
+					if(pulled_item.pixel_y < maximum_pixel_shift + pulled_item.base_pixel_y)
 						pulled_item.pixel_y++
 				if(EAST)
-					if(pulled_item.pixel_x <= maximum_pixel_shift + pulled_item.base_pixel_x)
+					if(pulled_item.pixel_x < maximum_pixel_shift + pulled_item.base_pixel_x)
 						pulled_item.pixel_x++
 				if(SOUTH)
-					if(pulled_item.pixel_y >= -maximum_pixel_shift + pulled_item.base_pixel_y)
+					if(pulled_item.pixel_y > -maximum_pixel_shift + pulled_item.base_pixel_y)
 						pulled_item.pixel_y--
 				if(WEST)
-					if(pulled_item.pixel_x >= -maximum_pixel_shift + pulled_item.base_pixel_x)
+					if(pulled_item.pixel_x > -maximum_pixel_shift + pulled_item.base_pixel_x)
 						pulled_item.pixel_x--
 		if(SHIFTING_PARENT)
 			switch(direct)
 				if(NORTH)
-					if(shift_y <= maximum_pixel_shift)
+					if(shift_y < maximum_pixel_shift)
 						shift_y++
-						owner.add_offsets(type, y_add = shift_y)
+						owner.add_offsets(type, z_add = shift_y)
 						is_shifted = TRUE
 				if(EAST)
-					if(shift_x <= maximum_pixel_shift)
+					if(shift_x < maximum_pixel_shift)
 						shift_x++
-						owner.add_offsets(type, x_add = shift_x)
+						owner.add_offsets(type, w_add = shift_x)
 						is_shifted = TRUE
 				if(SOUTH)
-					if(shift_y >= -maximum_pixel_shift)
+					if(shift_y > -maximum_pixel_shift)
 						shift_y--
-						owner.add_offsets(type, y_add = shift_y)
+						owner.add_offsets(type, z_add = shift_y)
 						is_shifted = TRUE
 				if(WEST)
-					if(shift_x >= -maximum_pixel_shift)
+					if(shift_x > -maximum_pixel_shift)
 						shift_x--
-						owner.add_offsets(type, x_add = shift_x)
+						owner.add_offsets(type, w_add = shift_x)
 						is_shifted = TRUE
 		if(TILTING_PARENT)
 			switch(direct)
 				if(EAST)
-					if(how_tilted <= maximum_tilt)
+					if(how_tilted < maximum_tilt)
 						owner.transform = turn(owner.transform, 1)
 						how_tilted++
 						is_shifted = TRUE
 				if(WEST)
-					if(how_tilted >= -maximum_tilt)
+					if(how_tilted > -maximum_tilt)
 						owner.transform = turn(owner.transform, -1)
 						how_tilted--
 						is_shifted = TRUE

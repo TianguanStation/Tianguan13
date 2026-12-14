@@ -6,7 +6,11 @@
 	randomize_by_default = FALSE
 
 /datum/preference/choiced/species/deserialize(input, datum/preferences/preferences)
-	var/datum/species/selected = GLOB.species_list[sanitize_inlist(input, get_choices_serialized(), SPECIES_HUMAN)]
+	var/datum/species/selected
+	if(ispath(input, /datum/species) && (input in get_choices()))
+		selected = input
+	else
+		selected = GLOB.species_list[sanitize_inlist(input, get_choices_serialized(), SPECIES_HUMAN)]
 	if(selected::tianguan_stars_only && !can_choose_star_species(preferences))
 		return /datum/species/human
 	return selected

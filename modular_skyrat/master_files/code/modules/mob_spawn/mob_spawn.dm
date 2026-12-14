@@ -16,7 +16,9 @@
 
 	var/mob/living/carbon/human/spawned_human = ..(mob_possessor, newname, apply_prefs)
 
-	if(!ishuman(spawned_human) || (random_appearance && !apply_prefs))
+	var/species_pref = spawned_human?.client?.prefs?.read_preference(/datum/preference/choiced/species)
+	var/can_transfer_prefs = ishuman(spawned_human) && can_use_spawn_preferences(species_pref) && (apply_prefs || (!random_appearance && !allow_custom_character))
+	if(!can_transfer_prefs)
 		equip(spawned_human)
 		var/datum/language_holder/holder = spawned_human.get_language_holder()
 		holder.get_selected_language() //we need this here so a language starts off selected
@@ -52,9 +54,13 @@
 /// This edit would cause somewhat ugly diffs, so I'm just replacing it.
 /// Original proc in code/modules/mob_spawn/mob_spawn.dm ~line 39.
 /obj/effect/mob_spawn/create(mob/mob_possessor, newname, apply_prefs = FALSE)
-	var/mob/living/spawned_mob = new mob_type(get_turf(src)) //living mobs only
+	var/mob/living/spawned_mob
+	if(ispath(mob_type, /mob/living/carbon/human))
+		spawned_mob = new mob_type(get_turf(src), get_mob_species(mob_possessor, apply_prefs))
+	else
+		spawned_mob = new mob_type(get_turf(src)) //living mobs only
+	special(spawned_mob, mob_possessor, apply_prefs)
 	name_mob(spawned_mob, newname)
-	special(spawned_mob, mob_possessor)
 	// Ghost roles equip once after choosing between their standard outfit and the player's loadout.
 	if(!istype(src, /obj/effect/mob_spawn/ghost_role))
 		equip(spawned_mob)
