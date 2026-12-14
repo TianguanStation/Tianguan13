@@ -69,6 +69,9 @@
 		//If the plane is hidden, unhide it
 		if(weather_conscious.force_hidden)
 			weather_conscious.unhide_plane(viewer)
+		if(istype(weather_conscious, /atom/movable/screen/plane_master/rendering_plate/particle_weather))
+			var/atom/movable/screen/plane_master/rendering_plate/particle_weather/particle_plate = weather_conscious
+			particle_plate.update_state()
 
 		//Now we update the alpha of the plane based on our offset. Weather above us (lower offset) are transparent, weather at or below us (higher offset) are opaque.
 		if(weather_conscious.offset >= our_offset)
