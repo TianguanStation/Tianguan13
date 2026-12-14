@@ -72,6 +72,9 @@ VERB_MANAGER_SUBSYSTEM_DEF(input)
 		moves_this_run += user.focus?.keyLoop(user.client)//only increments if a player moves due to their own input
 
 	movements_per_second = MC_AVG_SECONDS(movements_per_second, moves_this_run, wait TICKS)
+#ifdef DMRUN_CAP_INPUT_OBSERVER_VIEW
+	dmrun_publish_input_observer_views()
+#endif
 
 /datum/controller/subsystem/verb_manager/input/run_verb_queue()
 	var/deferred_clicks_this_run = 0 //acts like current_clicks but doesn't count clicks that don't get processed by SSinput

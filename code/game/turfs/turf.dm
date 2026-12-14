@@ -432,7 +432,11 @@ GLOBAL_LIST_EMPTY(station_turfs)
 	return NONE
 
 //There's a lot of QDELETED() calls here if someone can figure out how to optimize this but not runtime when something gets deleted by a Bump/CanPass/Cross call, lemme know or go ahead and fix this mess - kevinz000
+#ifdef DMRUN
+/turf/Enter(atom/movable/mover, atom/oldloc, leading_edge = FALSE)
+#else
 /turf/Enter(atom/movable/mover)
+#endif
 	// Do not call ..()
 	// Byond's default turf/Enter() doesn't have the behaviour we want with Bump()
 	// By default byond will call Bump() on the first dense object in contents
@@ -446,10 +450,20 @@ GLOBAL_LIST_EMPTY(station_turfs)
 		for(var/atom/movable/thing as anything in contents)
 			if(thing == mover || thing == mover_loc) // Multi tile objects and moving out of other objects
 				continue
+#ifdef DMRUN
+			// The leader already moved by the very displacement now being
+			// copied to its follower. Other occupants still block this edge.
+			if(leading_edge && thing == mover.moving_from_pull && thing.pulling == mover)
+				continue
+#endif
 			if(!thing.Cross(mover))
 				if(QDELETED(mover)) //deleted from Cross() (CanPass is pure so it can't delete, Cross shouldn't be doing this either though, but it can happen)
 					return FALSE
 				if(mover_is_phasing)
+#ifdef DMRUN
+					if(leading_edge && (isliving(thing) || thing == mover.pulling))
+						continue
+#endif
 					mover.Bump(thing)
 					if(QDELETED(mover)) //deleted from Bump()
 						return FALSE
@@ -462,6 +476,13 @@ GLOBAL_LIST_EMPTY(station_turfs)
 	if(!can_pass_self) //Even if mover is unstoppable they need to bump us.
 		first_bump = src
 	if(first_bump)
+#ifdef DMRUN
+		// The center has not crossed. Report the contact to the stepper,
+		// leaving the game's real Bump/Swap/Push for the ensuing Move.
+		if(leading_edge && !(mover.movement_type & PHASING) && (isliving(first_bump) || first_bump == mover.pulling))
+			mover.dmrun_edge_blocker = first_bump
+			return FALSE
+#endif
 		mover.Bump(first_bump)
 		return (mover.movement_type & PHASING)
 	return TRUE

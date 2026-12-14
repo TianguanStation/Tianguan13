@@ -165,6 +165,10 @@
 		return
 	. = buckled_mob
 	buckled_mob.set_buckled(null)
+#ifdef DMRUN
+	if(buckled_mob.step_x || buckled_mob.step_y)
+		dmrun_set_cell_step(buckled_mob, 0, 0)
+#endif
 	buckled_mob.set_anchored(initial(buckled_mob.anchored))
 	buckled_mob.clear_alert(ALERT_BUCKLED)
 	buckled_mob.set_glide_size(DELAY_TO_GLIDE_SIZE(buckled_mob.cached_multiplicative_slowdown))

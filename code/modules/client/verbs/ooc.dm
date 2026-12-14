@@ -371,6 +371,7 @@ GAME_VERB_DESC(/client, fit_viewport, "适应视口", "Fit the width of the map 
 
 	// Apply an ever-lowering offset until we finish or fail
 	var/delta
+	var/previous_width
 	for(var/safety in 1 to 10)
 		var/after_size = winget(src, SKIN_MAPWINDOW, "size")
 		map_size = splittext(after_size, "x")
@@ -379,6 +380,9 @@ GAME_VERB_DESC(/client, fit_viewport, "适应视口", "Fit the width of the map 
 		if (got_width == desired_width)
 			// success
 			return
+		else if(got_width == previous_width)
+			// The splitter has stopped moving, for example at the sidebar minimum.
+			return
 		else if (isnull(delta))
 			// calculate a probable delta value based on the difference
 			delta = 100 * (desired_width - got_width) / split_width
@@ -386,6 +390,7 @@ GAME_VERB_DESC(/client, fit_viewport, "适应视口", "Fit the width of the map 
 			// if we overshot, halve the delta and reverse direction
 			delta = -delta/2
 
+		previous_width = got_width
 		pct += delta
 		winset(src, SKIN_MAINWINDOW_SPLIT, "splitter=[pct]")
 
@@ -395,7 +400,8 @@ GAME_VERB_DESC(/client, fit_viewport, "适应视口", "Fit the width of the map 
 		return
 	// No need to attempt to fit the viewport on non-initialized clients as they'll auto-fit viewport right before finishing init
 	if(fully_created)
-		INVOKE_ASYNC(src, VERB_REF(fit_viewport))
+		// One view update can set both size and zoom before the next tick.
+		addtimer(CALLBACK(src, VERB_REF(fit_viewport)), 0, TIMER_UNIQUE)
 
 GAME_VERB_DESC(/client, policy, "显示政策", "Show special server rules related to your current character.", "OOC")
 	//Collect keywords

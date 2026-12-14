@@ -12,6 +12,12 @@
 		return
 	if(nutrition <= 0 || stat == DEAD)
 		return
+#ifdef DMRUN
+	if(ishuman(src))
+		var/mob/living/carbon/human/human = src
+		if(human.dmrun_suppress_step_effects)
+			return
+#endif
 	var/hunger_loss = HUNGER_FACTOR / 10
 	if(move_intent == MOVE_INTENT_RUN)
 		hunger_loss *= 2

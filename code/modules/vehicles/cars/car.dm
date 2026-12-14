@@ -96,12 +96,26 @@
 /obj/vehicle/sealed/car/vehicle_move(direction)
 	if(!COOLDOWN_FINISHED(src, cooldown_vehicle_move))
 		return FALSE
+#ifdef DMRUN
+	var/previous_deadline = cooldown_vehicle_move
+#endif
 	COOLDOWN_START(src, cooldown_vehicle_move, vehicle_move_delay)
 
 	if(COOLDOWN_FINISHED(src, enginesound_cooldown))
 		COOLDOWN_START(src, enginesound_cooldown, engine_sound_length)
 		playsound(get_turf(src), engine_sound, 100, TRUE)
 
+#ifdef DMRUN
+	var/stride = dmrun_vehicle_stride(direction, vehicle_move_delay)
+	if(stride)
+		set_glide_size(DELAY_TO_GLIDE_SIZE(vehicle_move_delay))
+		after_move(direction)
+		if(!dmrun_step_direction(direction, stride))
+			return FALSE
+		dmrun_continue_drive(vehicle_move_delay, stride, previous_deadline)
+		return TRUE
+	dmrun_clear_drive_offset()
+#endif
 	if(trailer)
 		var/dir_to_move = get_dir(trailer.loc, loc)
 		var/did_move = try_step_multiz(direction)

@@ -1,6 +1,13 @@
 // ZH EDIT - I18N CODEMOD - 玩家可见字符串已改写为 LANG()；请勿手改 key，见 modular_zh/modules/i18n/readme.md
 // For any /obj/vehicle's that can be ridden
 
+#ifdef DMRUN
+/datum/component/riding/vehicle
+	var/tmp/dmrun_drive_fraction = 1
+	var/tmp/dmrun_pixel_accum = 0
+	var/tmp/dmrun_pixel_accum_time = 0
+#endif
+
 /datum/component/riding/vehicle/Initialize(mob/living/riding_mob, force = FALSE, ride_check_flags = (RIDER_NEEDS_LEGS | RIDER_NEEDS_ARMS))
 	if(!isvehicle(parent))
 		return COMPONENT_INCOMPATIBLE
@@ -115,11 +122,53 @@
 	if(!Process_Spacemove(direction) || !isturf(movable_parent.loc))
 		return
 
+#ifdef DMRUN
+	var/obj/vehicle/vehicle = movable_parent
+	dmrun_drive_fraction = 1
+	var/move_delay = vehicle_move_delay
+	if(NSCOMPONENT(direction) && EWCOMPONENT(direction))
+		move_delay = FLOOR(move_delay * sqrt(2), world.tick_lag)
+	if(dmrun_cell_movement_enabled() && movable_parent.dmrun_can_pixel_move() && !vehicle.trailer)
+		var/tile_delay = max(move_delay, world.tick_lag)
+		if(world.time - dmrun_pixel_accum_time > 3 * world.tick_lag)
+			dmrun_pixel_accum = 0
+		var/exact_stride = ICON_SIZE_ALL * world.tick_lag / tile_delay
+		dmrun_pixel_accum = min(dmrun_pixel_accum + exact_stride, ICON_SIZE_ALL / 2 - 1)
+		dmrun_pixel_accum_time = world.time
+		var/stride
+		if(exact_stride >= ICON_SIZE_ALL / 2 - 1)
+			stride = ICON_SIZE_ALL / 2 - 1
+		else if(dmrun_pixel_accum >= 1)
+			stride = clamp(floor(dmrun_pixel_accum), 1, ICON_SIZE_ALL / 2 - 1)
+		else
+			stride = 1
+		dmrun_pixel_accum -= stride
+		movable_parent.set_glide_size(DELAY_TO_GLIDE_SIZE(move_delay))
+		if(movable_parent.dmrun_step_direction(direction, stride))
+			dmrun_drive_fraction = stride / ICON_SIZE_ALL
+			for(var/mob/living/rider as anything in movable_parent.buckled_mobs)
+				if(rider.loc == movable_parent.loc && rider.buckled == movable_parent)
+					dmrun_set_cell_step(rider, movable_parent.step_x, movable_parent.step_y)
+		COOLDOWN_START(src, vehicle_move_cooldown, world.tick_lag)
+		if(QDELETED(src))
+			return
+		update_parent_layer_and_offsets(movable_parent.dir)
+		return TRUE
+	else
+		if(movable_parent.step_x || movable_parent.step_y)
+			dmrun_set_cell_step(movable_parent, 0, 0)
+		step(movable_parent, direction)
+#else
 	step(movable_parent, direction)
 	var/move_delay = vehicle_move_delay
 	if(NSCOMPONENT(direction) && EWCOMPONENT(direction))
 		move_delay = FLOOR(move_delay * sqrt(2), world.tick_lag)
+#endif
+#ifdef DMRUN
 	COOLDOWN_START(src, vehicle_move_cooldown, move_delay)
+#else
+	COOLDOWN_START(src, vehicle_move_cooldown, move_delay)
+#endif
 
 	if(QDELETED(src))
 		return
@@ -492,7 +541,11 @@
 	. = ..()
 	var/obj/vehicle/ridden/wheelchair/motorized/our_chair = parent
 	if(istype(our_chair) && our_chair.power_cell)
+#ifdef DMRUN
+		our_chair.power_cell.use(our_chair.energy_usage / max(our_chair.power_efficiency, 1) * 0.05 * dmrun_drive_fraction)
+#else
 		our_chair.power_cell.use(our_chair.energy_usage / max(our_chair.power_efficiency, 1) * 0.05)
+#endif
 
 /datum/component/riding/vehicle/golfcart
 	ride_check_flags = RIDER_NEEDS_ARMS | UNBUCKLE_DISABLED_RIDER

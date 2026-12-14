@@ -80,6 +80,12 @@
 
 ///Prepares a footstep for living mobs. Determines if it should get played. Returns the turf it should get played on. Note that it is always a /turf/open
 /datum/element/footstep/proc/prepare_step(mob/living/source)
+#ifdef DMRUN
+	if(ishuman(source))
+		var/mob/living/carbon/human/human = source
+		if(human.dmrun_suppress_step_effects)
+			return
+#endif
 	var/turf/open/turf = get_turf(source)
 	if(!istype(turf))
 		return

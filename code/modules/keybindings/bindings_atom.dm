@@ -32,7 +32,13 @@
 		keybind_face_direction(movement_dir)
 	// Null check cause of the signal above
 	else if(user)
+#ifdef DMRUN
+		// A tap queued between input ticks still reaches Move(), but only a
+		// continued held direction qualifies for a full observer step.
+		user.Move(get_step(src, movement_dir), movement_dir, user.intended_direction && !user.next_move_dir_add)
+#else
 		user.Move(get_step(src, movement_dir), movement_dir)
+#endif
 		return !!movement_dir //true if there was actually any player input
 
 	return FALSE
@@ -41,4 +47,8 @@
 	var/movement_dir = NONE
 	for(var/_key in keys_held)
 		movement_dir |= movement_keys[_key]
+#ifdef DMRUN
+	if(intended_direction != movement_dir)
+		dmrun_slow_step_mob = null
+#endif
 	intended_direction = movement_dir

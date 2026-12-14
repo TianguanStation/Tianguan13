@@ -72,10 +72,31 @@
 		return
 	SEND_SIGNAL(user, COMSIG_MOB_DROVE_MECH, src)
 
+#ifdef DMRUN
+/obj/vehicle/sealed/mecha
+	var/tmp/dmrun_drive_fraction = 1
+
+/obj/vehicle/sealed/mecha/proc/dmrun_mech_stride(direction, forcerotate)
+	if((internal_damage & MECHA_INT_CONTROL_LOST) || (!allow_diagonal_movement && ISDIAGONALDIR(direction)))
+		return 0
+	if(dir != direction)
+		if((!strafe || forcerotate) && !pivot_step)
+			return 0
+		if(strafe)
+			for(var/mob/driver as anything in return_drivers())
+				if(driver.client?.keys_held["Alt"])
+					return 0
+	return dmrun_vehicle_stride(direction, movedelay)
+#endif
+
 /obj/vehicle/sealed/mecha/vehicle_move(direction, forcerotate = FALSE)
 	if(!COOLDOWN_FINISHED(src, cooldown_vehicle_move))
 		return FALSE
 
+#ifdef DMRUN
+	var/previous_deadline = cooldown_vehicle_move
+	var/drive_delay = movedelay
+#endif
 	COOLDOWN_START(src, cooldown_vehicle_move, movedelay)
 
 	if(completely_disabled)
@@ -84,8 +105,20 @@
 	if(!direction)
 		return FALSE
 
+#ifdef DMRUN
+	var/stride = dmrun_mech_stride(direction, forcerotate)
+	var/previous_fraction = dmrun_drive_fraction
+	dmrun_drive_fraction = stride ? stride / ICON_SIZE_ALL : 1
+	var/can_drive = can_move(direction)
+	dmrun_drive_fraction = previous_fraction
+	if(!can_drive)
+		return FALSE
+	if(!dmrun_cell_movement_enabled())
+		dmrun_clear_drive_offset()
+#else
 	if(!can_move(direction))
 		return FALSE
+#endif
 
 	if(ismovable(loc)) //Mech is inside an object, tell it we moved
 		var/atom/loc_atom = loc
@@ -121,7 +154,17 @@
 
 	set_glide_size(DELAY_TO_GLIDE_SIZE(movedelay))
 	//Otherwise just walk normally
+#ifdef DMRUN
+	if(stride)
+		. = !!dmrun_step_direction(direction, stride)
+		if(.)
+			dmrun_continue_drive(drive_delay, stride, previous_deadline)
+	else
+		dmrun_clear_drive_offset()
+		. = try_step_multiz(direction)
+#else
 	. = try_step_multiz(direction)
+#endif
 
 	if(strafe)
 		setDir(olddir)
@@ -152,7 +195,11 @@
 			TIMER_COOLDOWN_START(src, COOLDOWN_MECHA_MESSAGE, 2 SECONDS)
 		return FALSE
 
+#ifdef DMRUN
+	if((step_energy_drain != 0) && !use_energy(step_energy_drain * dmrun_drive_fraction))
+#else
 	if((step_energy_drain != 0) && !use_energy(step_energy_drain))
+#endif
 		if(TIMER_COOLDOWN_FINISHED(src, COOLDOWN_MECHA_MESSAGE))
 			to_chat(occupants, "[icon2html(src, occupants)][span_warning("Insufficient power to move!")]")
 			TIMER_COOLDOWN_START(src, COOLDOWN_MECHA_MESSAGE, 2 SECONDS)

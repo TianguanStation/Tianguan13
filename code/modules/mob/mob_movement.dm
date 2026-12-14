@@ -8,6 +8,16 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 	if(!iscyborg(mob) && !IS_UNCONSCIOUS_OR_CRIT(mob))
 		mob.dropItemToGround(mob.get_active_held_item())
 	return
+#ifdef DMRUN
+/client
+	/// Last accepted slow step. A release, failed move or external repositioning ends the sequence.
+	var/tmp/mob/dmrun_slow_step_mob
+	var/tmp/atom/dmrun_slow_step_loc
+	var/tmp/dmrun_slow_step_dir = NONE
+	var/tmp/dmrun_slow_step_x
+	var/tmp/dmrun_slow_step_y
+#endif
+
 /**
  * Move a client in a direction
  *
@@ -44,7 +54,24 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
  * (if you ask me, this should be at the top of the move so you don't dance around)
  *
  */
+#ifdef DMRUN_CAP_EARLY_OBSERVER_VIEW
+/client/var/tmp/mob/dead/observer/dmrun_observer_step_pending
+/client/var/tmp/dmrun_observer_step_at
+/client/var/tmp/dmrun_observer_step_dir
+/client/var/tmp/dmrun_observer_release_at
+#endif
+
+#ifdef DMRUN
+/client/var/tmp/mob/dead/observer/dmrun_previous_observer_step
+
+/client/Move(new_loc, direct, dmrun_continued_hold = null)
+#else
 /client/Move(new_loc, direct)
+#endif
+#ifdef DMRUN_CAP_EARLY_OBSERVER_VIEW
+	var/mob/dead/observer/early_observer = dmrun_observer_step_at == world.time && (direct & dmrun_observer_step_dir) ? dmrun_observer_step_pending : null
+	dmrun_observer_step_pending = null
+#endif
 	if(world.time < move_delay) //do not move anything ahead of this check please
 		return FALSE
 	next_move_dir_add = NONE
@@ -55,11 +82,42 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 		return FALSE
 	if(!mob?.loc)
 		return FALSE
+#ifdef DMRUN
+	var/pixel_motion = dmrun_cell_movement_enabled()
+	var/continues_slow_step = dmrun_slow_step_mob == mob && dmrun_slow_step_dir == direct && dmrun_slow_step_loc == mob.loc && dmrun_slow_step_x == mob.step_x && dmrun_slow_step_y == mob.step_y
+	dmrun_slow_step_mob = null
+	if((mob.step_x || mob.step_y) && (!pixel_motion || (!mob.dmrun_can_pixel_move() && !mob.dmrun_has_riding_step())))
+		dmrun_set_cell_step(mob, 0, 0)
+#endif
 	if(HAS_TRAIT(mob, TRAIT_NO_TRANSFORM))
 		return FALSE //This is sorta the goto stop mobs from moving trait
 	if(!isliving(mob))
 		if(SEND_SIGNAL(mob, COMSIG_MOB_CLIENT_PRE_NON_LIVING_MOVE, new_loc, direct) & COMSIG_MOB_CLIENT_BLOCK_PRE_NON_LIVING_MOVE)
 			return FALSE
+#ifdef DMRUN
+		if(pixel_motion && isobserver(mob) && mob.dmrun_can_pixel_move())
+			var/mob/dead/observer/observer = mob
+			// Continuing keyboard input keeps a full stride across skipped subsystem ticks.
+			// Direct Move() calls still use their original tick-based behavior.
+			var/continued = isnull(dmrun_continued_hold) ? old_move_delay == world.time : dmrun_continued_hold && dmrun_previous_observer_step == observer
+			var/stride = continued ? ICON_SIZE_ALL : ICON_SIZE_ALL / 2
+			observer.set_glide_size(ICON_SIZE_ALL)
+#ifdef DMRUN_CAP_EARLY_OBSERVER_VIEW
+			var/publish_early = early_observer == observer && eye == observer && observer.focus == observer && !movement_locked && !observer.orbiting && !observer.following && !observer.observetarget
+#endif
+			. = !!observer.dmrun_step_direction(direct, stride)
+			if(.)
+				dmrun_previous_observer_step = observer
+#ifdef DMRUN_CAP_INPUT_OBSERVER_VIEW
+				if(!isnull(dmrun_continued_hold))
+					dmrun_queue_input_observer_view(src, observer)
+#endif
+#ifdef DMRUN_CAP_EARLY_OBSERVER_VIEW
+				if(publish_early && mob == observer && eye == observer && observer.focus == observer && !observer.orbiting && !observer.following && !observer.observetarget)
+					dmrun_publish_observer_step(src, observer, direct)
+#endif
+			return
+#endif
 		return mob.Move(new_loc, direct)
 	if(mob.stat == DEAD)
 		mob.ghostize()
@@ -119,16 +177,68 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 	var/old_dir = mob.dir
 	var/old_loc = mob.loc
 
+#ifdef DMRUN
+	var/cardinal_delay = add_delay
+	var/stride = ICON_SIZE_ALL
+	var/slow_step = FALSE
+	var/next_accum = 0
+	if(pixel_motion && L == mob && L.dmrun_can_pixel_move())
+		// Fractional Bresenham pixel accumulator keeps server steps landing on every
+		// world.tick_lag tick at the exact target average tile velocity.
+		var/tile_delay = max(glide_delay, world.tick_lag)
+		if(world.time - L.dmrun_pixel_accum_time > 3 * world.tick_lag)
+			L.dmrun_pixel_accum = 0
+		L.dmrun_pixel_accum = clamp(L.dmrun_pixel_accum, 0, 1)
+		var/exact_stride = ICON_SIZE_ALL * world.tick_lag / tile_delay
+		next_accum = L.dmrun_pixel_accum + exact_stride
+		L.dmrun_pixel_accum_time = world.time
+		if(exact_stride >= ICON_SIZE_ALL / 2 - 1)
+			stride = ICON_SIZE_ALL / 2 - 1
+		else if(next_accum >= 1)
+			stride = clamp(floor(next_accum), 1, ICON_SIZE_ALL / 2 - 1)
+		else
+			stride = 1
+		slow_step = stride < ICON_SIZE_ALL / 4
+		if(slow_step && continues_slow_step)
+			var/step_time = world.tick_lag + world.time - move_delay
+			stride = clamp(floor(ICON_SIZE_ALL * step_time / tile_delay), 1, ICON_SIZE_ALL / 2 - 1)
+	var/pixel_step_direction = NONE
+	if(stride < ICON_SIZE_ALL)
+		pixel_step_direction = L.dmrun_step_direction(direct, stride)
+		. = !!pixel_step_direction
+		if(.)
+			L.dmrun_pixel_accum = clamp(next_accum - stride, 0, 1)
+		else
+			L.dmrun_pixel_accum = 0
+		if(slow_step && pixel_step_direction == direct)
+			dmrun_slow_step_mob = L
+			dmrun_slow_step_loc = L.loc
+			dmrun_slow_step_dir = direct
+			dmrun_slow_step_x = L.step_x
+			dmrun_slow_step_y = L.step_y
+	else
+		. = ..()
+#else
 	. = ..()
+#endif
 
 	if((direct & (direct - 1)) && mob.loc == new_loc) //moved diagonally successfully
 		add_delay = FLOOR(add_delay * sqrt(2), world.tick_lag)
+#ifdef DMRUN
+	var/pixel_step_delay = ISDIAGONALDIR(pixel_step_direction) ? glide_delay : cardinal_delay
+	if(pixel_step_direction)
+		add_delay = world.tick_lag
+#endif
 
 	var/after_glide = 0
 	if(visual_delay)
 		after_glide = visual_delay
 	else
+#ifdef DMRUN
+		after_glide = DELAY_TO_GLIDE_SIZE(pixel_step_direction ? pixel_step_delay : add_delay)
+#else
 		after_glide = DELAY_TO_GLIDE_SIZE(add_delay)
+#endif
 
 	mob.set_glide_size(after_glide)
 
@@ -139,7 +249,12 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 
 		// At this point we've moved the client's attached mob. This is one of the only ways to guess that a move was done
 		// as a result of player input and not because they were pulled or any other magic.
+#ifdef DMRUN
+		if(!pixel_step_direction || mob.loc != old_loc)
+			SEND_SIGNAL(mob, COMSIG_MOB_CLIENT_MOVED, direct, old_dir, old_loc)
+#else
 		SEND_SIGNAL(mob, COMSIG_MOB_CLIENT_MOVED, direct, old_dir, old_loc)
+#endif
 
 	var/atom/movable/P = mob.pulling
 	if(P && !ismob(P) && P.density)
