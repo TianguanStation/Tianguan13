@@ -17753,5 +17753,20 @@
 	"支持 .ogg / .mp3。上传的自动开始传输；曲库里已有的点「传输」才传": "支持 .ogg / .mp3。上传的自动开始传输；曲库里已有的点「传输」才传",
 	"点唱机曲库为空 —— 先用「点唱机上传音乐」上传 .ogg / .mp3": "点唱机曲库为空 —— 先用「点唱机上传音乐」上传 .ogg / .mp3",
 	"键名（如 new_key）": "键名（如 new_key）",
-	"默认关闭。勾选后会立即在左上角 HUD 显示「指南浏览器」快捷按钮并在每回合保留；未开启时随时可通过 OOC 栏「指南浏览器」打开目录。": "默认关闭。勾选后会立即在左上角 HUD 显示「指南浏览器」快捷按钮并在每回合保留；未开启时随时可通过 OOC 栏「指南浏览器」打开目录。"
+	"默认关闭。勾选后会立即在左上角 HUD 显示「指南浏览器」快捷按钮并在每回合保留；未开启时随时可通过 OOC 栏「指南浏览器」打开目录。": "默认关闭。勾选后会立即在左上角 HUD 显示「指南浏览器」快捷按钮并在每回合保留；未开启时随时可通过 OOC 栏「指南浏览器」打开目录。",
+	"Applies to all characters. Round traits can override this choice.": "此选择适用于所有角色。特殊轮次可能覆盖个人选择。",
+	"Audio is muted. Turn on Enable announcement sounds first.": "公告音效已关闭。请先打开「启用公告音效」。",
+	"Bubber uses the classic welcome, distinct from the usual station voice, Lait.": "Bubber 使用经典开局欢迎音，和本站通常使用的 Lait 不同。",
+	"Bubber 使用经典开局欢迎音，和本站通常使用的 Lait 不同。": "Bubber 使用经典开局欢迎音，和本站通常使用的 Lait 不同。",
+	"Choose Bubber for the classic welcome.": "想听经典开局欢迎音？请选择 Bubber。",
+	"Choose your preferred announcer for all characters.": "为所有角色选择你喜欢的播报员。",
+	"First welcome from this voice pack": "试听所选音源的第一段欢迎音",
+	"Follows the station, normally Lait. Choose Bubber for the classic welcome.": "跟随本站，通常使用 Lait。可选 Bubber 找回经典开局欢迎音。",
+	"Hear Bubber": "试听 Bubber",
+	"Hear selection": "试听所选",
+	"Only you hear it. No changes are saved.": "只为你播放，不更改选择",
+	"Stop preview": "停止试听",
+	"想听经典开局欢迎音？请选择 Bubber。": "想听经典开局欢迎音？请选择 Bubber。",
+	"试听 Bubber": "试听 Bubber",
+	"跟随本站，通常使用 Lait。可选 Bubber 找回经典开局欢迎音。": "跟随本站，通常使用 Lait。可选 Bubber 找回经典开局欢迎音。"
 }

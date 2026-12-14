@@ -45,7 +45,7 @@ function AnnouncerInput(
             ? '此选择适用于所有角色。特殊轮次可能覆盖个人选择。'
             : 'Applies to all characters. Round traits can override this choice.'
           : zh
-            ? '公告声音已关闭。请先开启 Enable announcement sounds。'
+            ? '公告音效已关闭。请先打开「启用公告音效」。'
             : 'Audio is muted. Turn on Enable announcement sounds first.'}
       </Box>
       <Box mt={0.5}>

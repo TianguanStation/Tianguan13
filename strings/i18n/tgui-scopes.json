@@ -21793,6 +21793,7 @@
     "tgui:AdminTicketStats"
   ],
   "Next Page": [
+    "tgui:CargoCatalog",
     "tgui:InfuserBook",
     "tgui:Newspaper",
     "tgui:SpellResults"
@@ -22581,6 +22582,7 @@
     "tgui:Interview"
   ],
   "No results found.": [
+    "tgui:CargoCatalog",
     "tgui:GenericUplink"
   ],
   "No robots detected": [
@@ -26031,6 +26033,7 @@
     "tgui:AdminTicketStats"
   ],
   "Previous Page": [
+    "tgui:CargoCatalog",
     "tgui:Newspaper",
     "tgui:SpellResults"
   ],
@@ -29832,6 +29835,7 @@
     "tgui:ChemDispenser"
   ],
   "Search results": [
+    "tgui:CargoCatalog",
     "tgui:index"
   ],
   "Search results of \"{0}\"": [
@@ -42515,5 +42519,50 @@
   ],
   "📊 No data available": [
     "tgui:AdminTicketStats"
+  ],
+  "Applies to all characters. Round traits can override this choice.": [
+    "tgui:sound"
+  ],
+  "Audio is muted. Turn on Enable announcement sounds first.": [
+    "tgui:sound"
+  ],
+  "Bubber uses the classic welcome, distinct from the usual station voice, Lait.": [
+    "tgui:sound"
+  ],
+  "Bubber 使用经典开局欢迎音，和本站通常使用的 Lait 不同。": [
+    "tgui:sound"
+  ],
+  "Choose Bubber for the classic welcome.": [
+    "tgui:sound"
+  ],
+  "Choose your preferred announcer for all characters.": [
+    "tgui:sound"
+  ],
+  "First welcome from this voice pack": [
+    "tgui:sound"
+  ],
+  "Follows the station, normally Lait. Choose Bubber for the classic welcome.": [
+    "tgui:sound"
+  ],
+  "Hear Bubber": [
+    "tgui:sound"
+  ],
+  "Hear selection": [
+    "tgui:sound"
+  ],
+  "Only you hear it. No changes are saved.": [
+    "tgui:sound"
+  ],
+  "Stop preview": [
+    "tgui:sound"
+  ],
+  "想听经典开局欢迎音？请选择 Bubber。": [
+    "tgui:sound"
+  ],
+  "试听 Bubber": [
+    "tgui:sound"
+  ],
+  "跟随本站，通常使用 Lait。可选 Bubber 找回经典开局欢迎音。": [
+    "tgui:sound"
   ]
 }
