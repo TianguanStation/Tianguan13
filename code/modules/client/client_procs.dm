@@ -316,11 +316,13 @@ GLOBAL_LIST_INIT(unrecommended_builds, list(
 	GLOB.requests.client_login(src)
 	//preferences datum - also holds some persistent data for the client (because we may as well keep these datums to a minimum)
 	prefs = GLOB.preferences_datums[ckey]
-	if(prefs)
+	if(prefs && !prefs.profile_read_only())
 		prefs.parent = src
 		prefs.load_savefile() // just to make sure we have the latest data
 		prefs.apply_all_client_preferences()
 	else
+		if(prefs)
+			QDEL_NULL(prefs.character_preview_view)
 		prefs = new /datum/preferences(src)
 		GLOB.preferences_datums[ckey] = prefs
 	prefs.last_ip = address //these are gonna be used for banning
