@@ -133,7 +133,7 @@ GLOBAL_LIST_EMPTY(active_alarms)
 	var/accepting_alarm_changes = TRUE
 
 ///Accepts a list of alarm types to pay attention to, a list of valid z levels, and a list of valid areas. areas and zlevels are ignored if null
-/datum/alarm_listener/New(alarms_to_listen_for, allowed_z_levels, allowed_areas)
+/datum/alarm_listener/New(list/alarms_to_listen_for, allowed_z_levels, allowed_areas)
 	src.listened_alarm_types = islist(alarms_to_listen_for) ? alarms_to_listen_for.Copy() : list()
 	src.allowed_z_levels = allowed_z_levels
 	src.allowed_areas = allowed_areas

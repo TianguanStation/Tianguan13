@@ -56,12 +56,12 @@
 	if(!istype(chosen_config))
 		var/list/fallback_maps = list()
 		for(var/map_id in map_vote.choices)
-			if(istype(config.maplist[map_id]))
+			if(istype(config.maplist[map_id], /datum/map_config))
 				fallback_maps += map_id
 		if(length(fallback_maps))
 			winning_option = pick(fallback_maps)
 			chosen_config = config.maplist[winning_option]
-		else if(istype(config.defaultmap))
+		else if(istype(config.defaultmap, /datum/map_config))
 			chosen_config = config.defaultmap
 			winning_option = chosen_config.map_name
 	if(istype(chosen_config))

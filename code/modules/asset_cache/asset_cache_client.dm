@@ -18,7 +18,7 @@
 	var/list/preloaded_assets
 	try
 		preloaded_assets = json_decode(json)
-	catch(var/exception/err)
+	catch
 		return
 	if(!islist(preloaded_assets))
 		return
