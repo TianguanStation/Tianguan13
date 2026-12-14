@@ -5,7 +5,7 @@
 	icon = 'icons/obj/lighting.dmi'
 	icon_state = "tube-construct-stage1"
 	anchored = TRUE
-	layer = WALL_OBJ_LAYER
+	layer = BELOW_MOB_LAYER
 	max_integrity = 200
 	armor_type = /datum/armor/structure_light_construct
 
