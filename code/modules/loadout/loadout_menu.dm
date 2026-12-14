@@ -122,6 +122,9 @@
 /datum/preference_middleware/loadout/get_constant_data()
 	var/list/data = list()
 	var/list/loadout_tabs = list()
+	#ifdef DMRUN_BATCH_LOADOUT
+	var/list/dmrun_owner = SSassets.dmrun_prefix
+	#endif
 	for(var/datum/loadout_category/category as anything in GLOB.all_loadout_categories)
 		var/list/cat_data = list(
 			"name" = category.category_name,
@@ -129,6 +132,10 @@
 			"category_info" = category.category_info,
 			"contents" = category.items_to_ui_data(),
 		)
+		#ifdef DMRUN_BATCH_LOADOUT
+		if(dmrun_owner && SSassets.dmrun_prefix != dmrun_owner)
+			return
+		#endif
 		UNTYPED_LIST_ADD(loadout_tabs, cat_data)
 
 	data["loadout_tabs"] = loadout_tabs

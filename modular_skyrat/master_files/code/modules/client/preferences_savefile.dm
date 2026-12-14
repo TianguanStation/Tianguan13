@@ -17,6 +17,14 @@
 #define INDEX_UNDERWEAR 1
 #define INDEX_BRA 2
 
+/datum/json_savefile/player_profile/proc/supported_modular_profile(list/slot)
+	var/version = slot["modular_version"]
+	return isnull(version) || (isnum(version) && version >= 0 && version <= MODULAR_SAVEFILE_VERSION_MAX && round(version) == version)
+
+/datum/json_savefile/player_profile/proc/older_modular_profile(list/slot)
+	var/version = slot["modular_version"]
+	return !isnull(version) && version < MODULAR_SAVEFILE_VERSION_MAX
+
 /**
  * Checks if the modular side of the savefile is up to date.
  * If the return value is higher than 0, update_character_skyrat() will be called later.

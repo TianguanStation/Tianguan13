@@ -27,7 +27,14 @@
 			EMPTY_BLOCK_GUARD // Pass
 		if(INITIALIZE_HINT_LATELOAD)
 			if(arguments[1]) //mapload
+				#ifdef DMRUN_BATCH_LATE_INIT
+				if(dmrun_boot_late && dmrun_pending_passes == 1 && !length(initialized_state))
+					dmrun_boot_late += A
+				else
+					late_loaders += A
+				#else
 				late_loaders += A
+				#endif
 			else
 				A.LateInitialize()
 		if(INITIALIZE_HINT_QDEL)

@@ -48,6 +48,7 @@ GAME_VERB_DESC(/client, looc_wallpierce, "LOOC（穿墙）", "Local OOC, seen by
 
 	mob.log_talk(msg,LOG_OOC, tag="LOOC")
 	var/list/heard
+	var/list/looc_mods
 	if(wall_pierce)
 		heard = get_hearers_in_looc_range(mob.get_top_level_mob())
 	else
@@ -56,6 +57,9 @@ GAME_VERB_DESC(/client, looc_wallpierce, "LOOC（穿墙）", "Local OOC, seen by
 	//so the ai can post looc text
 	if(istype(mob, /mob/living/silicon/ai))
 		var/mob/living/silicon/ai/ai = mob
+		var/obj/effect/overlay/holo_pad_hologram/projection = ai.looc_projection()
+		if(projection)
+			looc_mods = list(LOOC_AI_PROJECTION = projection)
 		if(wall_pierce)
 			heard = get_hearers_in_looc_range(ai.eyeobj)
 		else
@@ -84,7 +88,7 @@ GAME_VERB_DESC(/client, looc_wallpierce, "LOOC（穿墙）", "Local OOC, seen by
 		if(mob.runechat_prefs_check(hearing) && hearing.client?.prefs.read_preference(/datum/preference/toggle/enable_looc_runechat))
 			// EMOTE is close enough. We don't want it to treat the raw message with languages.
 			// I wish it didn't include the asterisk but it's modular this way.
-			hearing.create_chat_message(mob, raw_message = "(LOOC: [msg])", runechat_flags = EMOTE_MESSAGE)
+			hearing.create_chat_message(mob, raw_message = "(LOOC: [msg])", runechat_flags = EMOTE_MESSAGE, message_mods = looc_mods)
 
 		if (is_holder)
 			continue //admins are handled afterwards
@@ -101,3 +105,15 @@ GAME_VERB_DESC(/client, looc_wallpierce, "LOOC（穿墙）", "Local OOC, seen by
 			to_chat(cli_client, span_looc("[ADMIN_FLW(usr)] <span class='prefix'>LOOC[pierce_admin_tag]:</span> <EM>[src.key]/[src.mob.name]:</EM> <span class='message'>[msg]</span>"), type = MESSAGE_TYPE_LOOC, skip_i18n_fallback = TRUE)
 		else if (cli_client.prefs.read_preference(/datum/preference/toggle/admin/see_looc))
 			to_chat(cli_client, span_rlooc("[ADMIN_FLW(usr)] <span class='prefix'>(R)LOOC[pierce_admin_tag]:</span> <EM>[src.key]/[src.mob.name]:</EM> <span class='message'>[msg]</span>"), type = MESSAGE_TYPE_LOOC, skip_i18n_fallback = TRUE)
+
+/// Match the real speaker to their own live projection at the existing LOOC origin.
+/mob/living/silicon/ai/proc/looc_projection()
+	var/obj/machinery/holopad/active_pad = current
+	if(!istype(active_pad) || QDELETED(active_pad) || QDELETED(eyeobj))
+		return null
+	var/obj/effect/overlay/holo_pad_hologram/projection = active_pad.masters?[src]
+	if(!istype(projection) || QDELETED(projection) || projection.Impersonation != src)
+		return null
+	if(!isturf(projection.loc) || projection.loc != eyeobj.loc || HAS_TRAIT(projection, TRAIT_RUNECHAT_HIDDEN))
+		return null
+	return projection

@@ -210,8 +210,15 @@ GLOBAL_LIST_INIT(trait_blockers_to_hud, list(
 			next_time_allowed -= former_viewer
 
 		var/turf/their_turf = get_turf(former_viewer)
-		if(their_turf)
-			hud_users[their_turf.z] -= former_viewer
+		// The viewer's eye can be indexed on a different level from their body.
+		for(var/z_index in 1 to length(hud_users))
+			var/list/viewers = hud_users[z_index]
+			if(!viewers[former_viewer])
+				continue
+			viewers -= former_viewer
+			if(z_index != their_turf?.z && !queued_to_see[former_viewer])
+				for(var/atom/extra_atom as anything in get_hud_atoms_for_z_level(z_index))
+					remove_atom_from_single_hud(former_viewer, extra_atom)
 
 		if(queued_to_see[former_viewer])
 			queued_to_see -= former_viewer
@@ -277,7 +284,7 @@ GLOBAL_LIST_INIT(trait_blockers_to_hud, list(
 		return FALSE
 
 	for(var/mob/hud_user as anything in get_hud_users_for_z_level(atom_turf.z))
-		if(!hud_user.client)
+		if(!hud_user?.client)
 			continue
 		if(!hud_exceptions[hud_user] || !(hud_atom in hud_exceptions[hud_user]))
 			hud_user.client.images |= hud_atom.active_hud_list[hud_category_to_add]
@@ -299,7 +306,7 @@ GLOBAL_LIST_INIT(trait_blockers_to_hud, list(
 		return FALSE
 
 	for(var/mob/hud_user as anything in get_hud_users_for_z_level(atom_turf.z))
-		if(!hud_user.client)
+		if(!hud_user?.client)
 			continue
 		hud_user.client.images -= hud_atom.active_hud_list[hud_category_to_remove]//by this point it shouldn't be in active_hud_list
 
@@ -391,7 +398,7 @@ GLOBAL_LIST_INIT(trait_blockers_to_hud, list(
 	// Cache for sonic speed, lists are structs
 	var/list/exceptions = hud_exceptions
 	for(var/mob/requesting_mob as anything in requesting_mobs)
-		if(!requesting_mob.client)
+		if(!requesting_mob?.client)
 			continue
 		if(!exceptions[requesting_mob] || !(hud_atom in exceptions[requesting_mob]))
 			requesting_mob.client.images |= images_to_add
@@ -423,7 +430,7 @@ GLOBAL_LIST_INIT(trait_blockers_to_hud, list(
 		images_to_remove |= atom_to_remove.active_hud_list[hud_image]
 
 	for(var/mob/client_mob as anything in client_mobs)
-		if(!client_mob.client)
+		if(!client_mob?.client)
 			continue
 		client_mob.client.images -= images_to_remove
 

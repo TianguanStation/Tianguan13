@@ -125,6 +125,12 @@ GLOBAL_VAR_INIT(nova_tgui_serial, 0)
 	else
 		window.send_message("ping")
 	send_assets()
+	// browse_queue_flush() can sleep past logout or a mob change, before on_open() tracks us.
+	if(closing || QDELETED(src) || window?.locked_by != src)
+		return FALSE
+	if(!user.client || user.client != window.client)
+		close(can_be_suspended = FALSE)
+		return FALSE
 	window.send_message("update", get_payload(
 		with_data = TRUE,
 		with_static_data = TRUE))

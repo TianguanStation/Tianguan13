@@ -53,6 +53,8 @@
 // to list("socks" = "enabled", "name" = "antag")
 // as well as removing anything that was set to FALSE, as this can be extrapolated.
 /datum/preferences/proc/migrate_randomization()
+	if (!islist(randomise))
+		return
 	var/static/list/random_settings = list(
 		"random_age" = "age",
 		"random_backpack" = "backpack",
@@ -85,7 +87,7 @@
 
 	for (var/old_antag_setting in random_antag_settings)
 		if (randomise[old_antag_setting])
-			new_randomise[random_settings[old_antag_setting]] = RANDOM_ANTAG_ONLY
+			new_randomise[random_antag_settings[old_antag_setting]] = RANDOM_ANTAG_ONLY
 
 	migrate_randomization_to_new_pref(
 		/datum/preference/choiced/random_body,

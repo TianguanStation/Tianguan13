@@ -59,12 +59,34 @@
 
 	var/list/formatted_list = list()
 
+	#ifdef DMRUN_BATCH_LOADOUT
+	var/list/dmrun_owner = SSassets.dmrun_prefix
+	var/list/dmrun_rows = SSassets.dmrun_rows
+	#endif
 	for(var/datum/loadout_item/item as anything in associated_items)
+		#ifdef DMRUN_BATCH_LOADOUT
+		if(!dmrun_owner && dmrun_rows && !isnull(dmrun_rows[item]))
+			if(dmrun_rows[item])
+				UNTYPED_LIST_ADD(formatted_list, dmrun_rows[item])
+			continue
+		#endif
 		if(item.is_disabled())
+			#ifdef DMRUN_BATCH_LOADOUT
+			if(dmrun_owner)
+				dmrun_rows[item] = FALSE
+			#endif
 			continue
 
 		var/list/item_data = item.to_ui_data()
 		UNTYPED_LIST_ADD(formatted_list, item_data)
+		#ifdef DMRUN_BATCH_LOADOUT
+		if(dmrun_owner)
+			dmrun_rows[item] = item_data
+			if((TICK_CHECK || world.tick_usage * world.tick_lag >= 7) && !length(GLOB.clients))
+				stoplag()
+				if(SSassets.dmrun_prefix != dmrun_owner)
+					return list()
+		#endif
 
 	sortTim(formatted_list, /proc/cmp_assoc_list_name) // Alphabetizing
 	return formatted_list

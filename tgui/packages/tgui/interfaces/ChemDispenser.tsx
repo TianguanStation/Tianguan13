@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import '../styles/interfaces/ChemDispenser.scss';
+import { type HTMLAttributes, useState } from 'react';
 import {
   BlockQuote,
   Box,
@@ -24,6 +25,7 @@ import {
 } from '../i18n';
 import { Window } from '../layouts';
 import { type Beaker, BeakerDisplay } from './common/BeakerDisplay';
+import { compactReagentTitle } from './Reagents/compactTitle';
 import { bitflagInfo } from './Reagents/types';
 
 enum DropdownState {
@@ -493,15 +495,32 @@ const ReagentDispenseButton = (props: ReagentDispenseButtonProps) => {
   const { chemical, showPhCol, mainscreen, prefix } = props;
   const { act, data } = useBackend<Data>();
   const { recipeReagents = [] } = data;
+  // Only the narrow main grid needs a compact label. Keep recipe quantities intact.
+  const compactTitle = mainscreen
+    ? compactReagentTitle(chemical.title, chemical.display_title)
+    : undefined;
+  const phHint = mainscreen ? `pH: ${chemical.pH}` : undefined;
+  const fullHint = compactTitle
+    ? `${chemical.display_title} · ${phHint}`
+    : undefined;
+  // tgui-core forwards native attributes to the focusable div.
+  const buttonLabel = fullHint
+    ? ({
+        role: 'button',
+        'aria-label': fullHint,
+      } satisfies HTMLAttributes<HTMLDivElement>)
+    : undefined;
 
-  return (
+  const button = (
     <Button
       key={chemical.id}
       icon="tint"
       fluid
       textColor={showPhCol ? chemical.pHCol : chemical.color}
       lineHeight={1.75}
-      tooltip={mainscreen ? `pH: ${chemical.pH}` : undefined}
+      compact={!!compactTitle}
+      {...buttonLabel}
+      tooltip={fullHint ? undefined : phHint}
       style={{
         textShadow: '1px 1px 0 black',
         textOverflow: 'ellipsis',
@@ -524,9 +543,18 @@ const ReagentDispenseButton = (props: ReagentDispenseButtonProps) => {
       >
         {prefix}
         {/* ZH EDIT - I18N: show translated title, keep chemical.title for matching */}
-        {chemical.display_title || chemical.title}
+        {compactTitle || chemical.display_title || chemical.title}
       </span>
     </Button>
+  );
+
+  // Keep the tooltip's key handlers off the focusable Button.
+  return fullHint ? (
+    <Tooltip content={fullHint}>
+      <div className="ChemDispenser__bilingual">{button}</div>
+    </Tooltip>
+  ) : (
+    button
   );
 };
 

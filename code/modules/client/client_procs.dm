@@ -1220,7 +1220,10 @@ GLOBAL_LIST_INIT(unrecommended_builds, list(
 		if(!SSverbs.verbs_by_verb_path[verb_to_init] && !SSadmin_verbs.admin_verbs_by_verb_path[verb_to_init])
 			continue
 		panel_verbs += list(SSverbs.serialize_verb(verb_to_init))
-	tgui_panel?.window?.send_message("verbs/init", list("verbs" = panel_verbs))
+	var/list/panel_data = list("verbs" = panel_verbs)
+	if(holder && tgui_panel)
+		panel_data["typepaths_url"] = tgui_panel.verb_typepaths_url()
+	tgui_panel?.window?.send_message("verbs/init", panel_data)
 
 /client/proc/check_panel_loaded()
 	if(stat_panel.is_ready())

@@ -213,20 +213,27 @@
 	var/mheight
 	WXH_TO_HEIGHT(owned_by.MeasureText(complete_text, null, CHAT_MESSAGE_WIDTH), mheight)
 
+	var/obj/effect/overlay/holo_pad_hologram/looc_anchor = islist(message_mods) ? message_mods[LOOC_AI_PROJECTION] : null
 
 	if(!VERB_SHOULD_YIELD)
-		return finish_image_generation(mheight, target, owner, complete_text, lifespan)
+		return finish_image_generation(mheight, target, owner, complete_text, lifespan, looc_anchor)
 
-	finish_callback = CALLBACK(src, PROC_REF(finish_image_generation), mheight, target, owner, complete_text, lifespan)
+	finish_callback = CALLBACK(src, PROC_REF(finish_image_generation), mheight, target, owner, complete_text, lifespan, looc_anchor)
 	SSrunechat.message_queue += finish_callback
 	return
 
 ///finishes the image generation after the MeasureText() call in generate_image().
 ///necessary because after that call the proc can resume at the end of the tick and cause overtime.
-/datum/chatmessage/proc/finish_image_generation(mheight, atom/target, mob/owner, complete_text, lifespan)
+/datum/chatmessage/proc/finish_image_generation(mheight, atom/target, mob/owner, complete_text, lifespan, obj/effect/overlay/holo_pad_hologram/looc_anchor)
 	finish_callback = null
 	var/rough_time = REALTIMEOFDAY
 	approx_lines = max(1, mheight / CHAT_MESSAGE_APPROX_LHEIGHT)
+	// Keep the AI as speaker through filtering and formatting. A queued message
+	// must never jump to a different projection created while measuring text.
+	if(looc_anchor && istype(target, /mob/living/silicon/ai))
+		var/mob/living/silicon/ai/ai = target
+		if(ai.looc_projection() == looc_anchor)
+			target = looc_anchor
 	var/starting_height = target.maptext_height
 	// Translate any existing messages upwards, apply exponential decay factors to timers
 	message_loc = isturf(target) ? target : get_atom_on_turf(target)

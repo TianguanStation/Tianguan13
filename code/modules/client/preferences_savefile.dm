@@ -215,6 +215,199 @@ SAVEFILE UPDATING/VERSIONING - 'Simplified', or rather, more coder-friendly ~Car
 		var/datum/keybinding/conflicted = item
 		to_chat(parent, span_danger(LANG("datum.3baf3d70ea8b5d94", list(conflicted.category, conflicted.full_name))))
 
+/// Only player preferences use this policy. A null path is never writable.
+/datum/json_savefile/player_profile
+	var/expected_digest
+	var/hold_writes = FALSE
+	var/preserve_original = FALSE
+	var/current_payload_digest
+	var/freeze_reported = FALSE
+
+/datum/preferences/var/profile_warning_sent = FALSE
+
+/datum/preferences/proc/profile_read_only()
+	return istype(savefile, /datum/json_savefile/player_profile) && !savefile.path
+
+/datum/preferences/proc/warn_read_only()
+	if(!profile_warning_sent && parent && profile_read_only())
+		profile_warning_sent = TRUE
+		to_chat(parent, span_warning("角色档案暂时只读，本次修改无法保存。请通过游戏内管理员求助或反馈中心说明时间和操作步骤。请勿公开账号信息或上传存档。"))
+
+/datum/preferences/proc/commit_profile()
+	var/saved = savefile.save()
+	if(!saved)
+		warn_read_only()
+	return saved
+
+/proc/player_profile_slot(key)
+	var/static/regex/slot_key = regex(@"^character[0-9]+$")
+	if(!istext(key) || !slot_key.Find(key))
+		return null
+	var/index = text2num(copytext(key, 10))
+	return index >= 1 && index == round(index) && "character[index]" == key ? index : 0
+
+
+/datum/json_savefile/player_profile/proc/freeze(reason)
+	path = null
+	if(!freeze_reported)
+		freeze_reported = TRUE
+		// log_world also records LOG_CATEGORY_RUNTIME with the custom error handler.
+		SEND_TEXT(world.log, "\[profile-read-only\] [reason]. Check JSON, SAV, pending copy and backups before reconnecting.")
+	return FALSE
+
+/datum/json_savefile/player_profile/proc/current_source(target)
+	if(!expected_digest)
+		return !fexists(target)
+	return fexists(target) && rustg_hash_file(RUSTG_HASH_SHA256, target) == expected_digest
+
+/datum/json_savefile/player_profile/proc/version_ok(list/data)
+	if(!islist(data))
+		return FALSE
+	var/version = data["version"]
+	return isnum(version) && version == round(version) && version >= SAVEFILE_VERSION_MIN && version <= SAVEFILE_VERSION_MAX
+
+// Some rust-g builds reject valid documents past seven nested containers.
+// Validate deeper inputs one container at a time, leaving strings intact.
+/datum/json_savefile/player_profile/proc/payload_ok(payload)
+	if(rustg_json_is_valid(payload))
+		return TRUE
+	if(!istext(payload))
+		return FALSE
+	var/regex/tokens = regex(@"\x22(?:\\.|[^\x22\\])*\x22|[{}\[\]]", "g")
+	var/list/layers = list("")
+	var/offset = 1
+	var/peak = 0
+	while(tokens.Find(payload))
+		var/token = tokens.match
+		if(length(token) > 1)
+			continue
+		var/depth = length(layers)
+		if(token == "{" || token == "\[")
+			if(depth >= 20)
+				return FALSE
+			peak = max(peak, depth)
+			layers[depth] += copytext(payload, offset, tokens.index) + " null "
+			layers += token
+		else
+			if(depth <= 1 || !rustg_json_is_valid(layers[depth] + copytext(payload, offset, tokens.index + 1)))
+				return FALSE
+			layers.len--
+		offset = tokens.index + 1
+	return peak >= 8 && length(layers) == 1 && rustg_json_is_valid(layers[1] + copytext(payload, offset))
+
+// Both engines collapse duplicate JSON fields. Compare member counts excluding
+// string contents, including escaped quotes, before permitting a rewrite.
+/datum/json_savefile/player_profile/proc/member_count(payload)
+	var/regex/skip = regex(@"\x22(?:\\.|[^\x22\\])*\x22|[^:\x22]+", "g")
+	return length(skip.Replace(payload, ""))
+
+// json_encode can silently replace a deeply nested value with null.
+/datum/json_savefile/player_profile/proc/depth_ok(value, depth = 0)
+	if(depth >= 20)
+		return FALSE
+	if(!islist(value))
+		return TRUE
+	var/list/items = value
+	for(var/key in items)
+		if(islist(key) && !depth_ok(key, depth + 1))
+			return FALSE
+		if(istext(key) && !depth_ok(items[key], depth + 1))
+			return FALSE
+		if(depth == 19)
+			return FALSE
+	return TRUE
+
+/datum/json_savefile/player_profile/proc/profile_ok(list/data)
+	if(!version_ok(data) || !depth_ok(data))
+		return FALSE
+	var/slot = data["default_slot"]
+	if(("default_slot" in data) && (!isnum(slot) || slot != round(slot) || slot < 1))
+		return FALSE
+	for(var/key in data)
+		if(!istext(key))
+			return FALSE
+		var/index = player_profile_slot(key)
+		if(isnull(index))
+			continue
+		var/list/character = data[key]
+		if(!index || !version_ok(character) || !supported_modular_profile(character))
+			return FALSE
+	return TRUE
+
+/datum/json_savefile/player_profile/proc/read_existing(target)
+	expected_digest = rustg_hash_file(RUSTG_HASH_SHA256, target)
+	var/payload = rustg_file_read(target)
+	if(length(expected_digest) != 64 || !payload_ok(payload))
+		return freeze("invalid or unreadable JSON")
+	// rust-g normalizes CRLF. A truncated NUL-terminated prefix is not the whole file.
+	if(rustg_hash_string(RUSTG_HASH_SHA256, payload) != expected_digest && rustg_hash_string(RUSTG_HASH_SHA256, replacetext(payload, "\n", ascii2text(13) + "\n")) != expected_digest)
+		return freeze("invalid or unreadable JSON")
+	// BYOND strings cannot hold an embedded zero without losing the suffix.
+	var/regex/nul = regex(@"(?:^|[^\\])(?:\\\\)*\\u0000")
+	if(nul.Find(payload))
+		return freeze("unsupported embedded zero")
+	path = target
+	hold_writes = TRUE
+	if(!load() || !profile_ok(get_entry()) || !current_source(target) || member_count(payload) != member_count(json_encode(get_entry())))
+		return freeze("invalid schema, unsupported version or changed JSON")
+	var/encoded = json_encode(get_entry(), JSON_PRETTY_PRINT)
+	current_payload_digest = rustg_hash_string(RUSTG_HASH_SHA256, encoded)
+	if(length(current_payload_digest) != 64)
+		return freeze("cannot fingerprint parsed data")
+	// Preserve non-canonical input and older slots before the first rewrite.
+	preserve_original = current_payload_digest != expected_digest
+	for(var/key in get_entry())
+		if(player_profile_slot(key))
+			var/list/slot = get_entry(key)
+			if(slot["version"] < SAVEFILE_VERSION_MAX || older_modular_profile(slot))
+				preserve_original = TRUE
+	hold_writes = FALSE
+	return TRUE
+
+/datum/json_savefile/player_profile/proc/backup_existing()
+	if(!path || !expected_digest || !current_source(path))
+		return freeze("upgrade source unavailable")
+	var/backup = PREFS_BACKUP_PATH(path)
+	if(fexists(backup))
+		backup = "[backup].[expected_digest]"
+	if(!fexists(backup) && !fcopy(path, backup))
+		return freeze("upgrade backup failed")
+	if(rustg_hash_file(RUSTG_HASH_SHA256, backup) != expected_digest)
+		return freeze("upgrade backup mismatch")
+	preserve_original = FALSE
+	return TRUE
+
+/datum/json_savefile/player_profile/save()
+	if(!path || hold_writes || path == DEV_PREFS_PATH)
+		return FALSE
+	// Keep the original generation until the verified successor is visible.
+	// Single writer only. A leftover pending file always requires review.
+	var/pending = "[path].pending"
+	if(fexists(pending) || !current_source(path) || !profile_ok(get_entry()))
+		return freeze("changed source, pending write or invalid output")
+	var/payload = json_encode(get_entry(), JSON_PRETTY_PRINT)
+	if(!payload_ok(payload) || !profile_ok(json_decode(payload)))
+		return freeze("invalid encoded profile")
+	var/digest = rustg_hash_string(RUSTG_HASH_SHA256, payload)
+	if(length(digest) != 64)
+		return freeze("digest unavailable")
+	if(expected_digest && digest == current_payload_digest)
+		return TRUE
+	if(preserve_original && !backup_existing())
+		return FALSE
+	if(expected_digest)
+		if(!fcopy(path, pending) || rustg_hash_file(RUSTG_HASH_SHA256, pending) != expected_digest)
+			return freeze("cannot preserve previous generation")
+	else if(rustg_file_write(payload, pending) || rustg_hash_file(RUSTG_HASH_SHA256, pending) != digest)
+		return freeze("cannot stage first generation")
+	if(!current_source(path) || rustg_file_write(payload, path) || rustg_hash_file(RUSTG_HASH_SHA256, path) != digest)
+		return freeze("write or readback failed")
+	expected_digest = digest
+	current_payload_digest = digest
+	if(!fdel(pending))
+		return freeze("pending copy requires review")
+	return TRUE
+
 /datum/preferences/proc/load_path(ckey, filename="preferences.json")
 	if(!ckey || !load_and_save)
 		return
@@ -223,7 +416,33 @@ SAVEFILE UPDATING/VERSIONING - 'Simplified', or rather, more coder-friendly ~Car
 /datum/preferences/proc/load_savefile()
 	if(load_and_save && !path)
 		CRASH("Attempted to load savefile without first loading a path!")
-	savefile = new /datum/json_savefile(load_and_save ? path : null)
+	if(!load_and_save || path == DEV_PREFS_PATH)
+		savefile = new /datum/json_savefile(load_and_save ? path : null)
+		return
+	profile_warning_sent = FALSE
+	// Reconnect reuses cached preference values without rerunning load_preferences().
+	// Never rebind those values to another file generation.
+	if(istype(savefile, /datum/json_savefile/player_profile))
+		var/datum/json_savefile/player_profile/cached = savefile
+		if(!cached.path || cached.path != path || cached.hold_writes || !cached.expected_digest || fexists("[path].pending") || !cached.current_source(path))
+			cached.freeze("cached profile no longer matches disk")
+			warn_read_only()
+			return FALSE
+		return TRUE
+	var/datum/json_savefile/player_profile/profile = new()
+	savefile = profile
+	var/ready = FALSE
+	if(!fexists("[path].pending"))
+		if(fexists(path))
+			ready = profile.read_existing(path)
+		else
+			ready = try_savefile_type_migration()
+	if(!ready)
+		profile.freeze("initialization did not complete")
+		var/datum/json_savefile/player_profile/readonly_profile = new()
+		readonly_profile.freeze_reported = profile.freeze_reported
+		savefile = readonly_profile
+		warn_read_only()
 
 /datum/preferences/proc/load_preferences()
 	if(!savefile)
@@ -233,12 +452,11 @@ SAVEFILE UPDATING/VERSIONING - 'Simplified', or rather, more coder-friendly ~Car
 			stack_trace("Failed to load the savefile for [parent] after manually calling load_savefile; something is very wrong.")
 			return FALSE
 
+	var/datum/json_savefile/player_profile/profile = savefile
+	if(load_and_save && !savefile.path)
+		return FALSE
 	var/data_validity_integer = check_savedata_version(savefile.get_entry())
-	if(load_and_save && IS_DATA_OBSOLETE(data_validity_integer)) //fatal, can't load any data
-		var/bacpath = PREFS_BACKUP_PATH(path) //todo: if the savefile version is higher then the server, check the backup, and give the player a prompt to load the backup
-		if (fexists(bacpath))
-			fdel(bacpath) //only keep 1 version of backup
-		fcopy(savefile.path, bacpath) //byond helpfully lets you use a savefile for the first arg.
+	if(load_and_save && IS_DATA_OBSOLETE(data_validity_integer))
 		return FALSE
 
 	apply_all_client_preferences()
@@ -271,10 +489,10 @@ SAVEFILE UPDATING/VERSIONING - 'Simplified', or rather, more coder-friendly ~Car
 
 	//try to fix any outdated data if necessary
 	if(SHOULD_UPDATE_DATA(data_validity_integer))
-		var/bacpath = PREFS_BACKUP_PATH(path) //todo: if the savefile version is higher then the server, check the backup, and give the player a prompt to load the backup
-		if (fexists(bacpath))
-			fdel(bacpath) //only keep 1 version of backup
-		fcopy(savefile.path, bacpath) //byond helpfully lets you use a savefile for the first arg.
+		if(path != DEV_PREFS_PATH)
+			if(!profile.backup_existing())
+				return FALSE
+			profile.hold_writes = TRUE
 		update_preferences(data_validity_integer, savefile)
 
 	check_keybindings() // this apparently fails every time and overwrites any unloaded prefs with the default values, so don't load anything after this line or it won't actually save
@@ -295,18 +513,23 @@ SAVEFILE UPDATING/VERSIONING - 'Simplified', or rather, more coder-friendly ~Car
 		var/old_max_save_slots = max_save_slots
 
 		for (var/slot in savefile.get_entry()) //but first, update all current character slots.
-			if (copytext(slot, 1, 10) != "character")
-				continue
-			var/slotnum = text2num(copytext(slot, 10))
+			var/slotnum = player_profile_slot(slot)
 			if (!slotnum)
 				continue
 			max_save_slots = max(max_save_slots, slotnum) //so we can still update byond member slots after they lose memeber status
 			default_slot = slotnum
-			if (load_character())
-				save_character()
+			if(!load_character() || !save_character())
+				default_slot = old_default_slot
+				max_save_slots = old_max_save_slots
+				if(path != DEV_PREFS_PATH)
+					profile.freeze("character upgrade failed")
+				return FALSE
 		default_slot = old_default_slot
 		max_save_slots = old_max_save_slots
-		save_preferences()
+		if(path != DEV_PREFS_PATH)
+			profile.hold_writes = FALSE
+		if(!save_preferences())
+			return FALSE
 
 	return TRUE
 
@@ -316,6 +539,8 @@ SAVEFILE UPDATING/VERSIONING - 'Simplified', or rather, more coder-friendly ~Car
 	if(path == DEV_PREFS_PATH)
 		// Don't save over dev preferences
 		return TRUE
+	if(!savefile.path)
+		return FALSE
 
 	savefile.set_entry("version", SAVEFILE_VERSION_MAX) //updates (or failing that the sanity checks) will ensure data is not invalid at load. Assume up-to-date
 
@@ -342,14 +567,14 @@ SAVEFILE UPDATING/VERSIONING - 'Simplified', or rather, more coder-friendly ~Car
 	savefile.set_entry("hearted_until", (hearted_until > world.realtime ? hearted_until : null))
 	savefile.set_entry("favorite_outfits", favorite_outfits)
 	savefile.set_entry("job_assigned_profiles", job_assigned_profiles)
-	savefile.save()
-	return TRUE
+	return commit_profile()
 
 /datum/preferences/proc/load_character(slot = default_slot)
 	SHOULD_NOT_SLEEP(TRUE)
 	slot = sanitize_integer(slot, 1, max_save_slots, initial(default_slot))
 	var/original_default_slot = default_slot
 	if(slot != default_slot)
+		slot_switch_serial++
 		default_slot = slot
 		savefile.set_entry("default_slot", slot)
 
@@ -410,11 +635,16 @@ SAVEFILE UPDATING/VERSIONING - 'Simplified', or rather, more coder-friendly ~Car
 	custom_emote_panel = SANITIZE_LIST(custom_emote_panel)
 	// SPLURT EDIT END: CUSTOM EMOTE PANEL
 
+	if(needs_update == -3 && istype(savefile, /datum/json_savefile/player_profile))
+		var/datum/json_savefile/player_profile/profile = savefile
+		return profile.freeze("existing character could not be loaded")
 	return needs_update != -3 // BUBBER EDIT
 
 /datum/preferences/proc/save_character(update, override_slot) // Skyrat edit - Choose when to update (This is stupid) //Bubber Edit - duplication support
 	SHOULD_NOT_SLEEP(TRUE)
-	if(!path)
+	if(profile_read_only())
+		warn_read_only()
+	if(!path || !savefile?.path)
 		return FALSE
 	var/tree_key = "character[default_slot]"
 	if(!(tree_key in savefile.get_entry()))
@@ -511,9 +741,11 @@ SAVEFILE UPDATING/VERSIONING - 'Simplified', or rather, more coder-friendly ~Car
 
 /datum/preferences/proc/duplicate_current_slot(target_slot)
 	PRIVATE_PROC(TRUE)
-	if(isnull(target_slot))
-		return
-	save_character(TRUE, target_slot)
+	if(!isnum(target_slot) || target_slot != round(target_slot) || target_slot < 1 || target_slot > max_save_slots || target_slot == default_slot)
+		return FALSE
+	if(default_slot < 1 || default_slot > max_save_slots)
+		return FALSE
+	return save_character(TRUE, target_slot)
 
 /datum/preferences/proc/write_preference_special(datum/preference/preference, preference_value, override_slot)
 	var/save_data = savefile.get_entry("character[override_slot]")

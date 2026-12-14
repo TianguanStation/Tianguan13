@@ -260,6 +260,7 @@ GLOBAL_PROTECT(protected_ranks)
 	for(var/client/C in GLOB.admins)
 		C.remove_admin_verbs()
 		C.holder = null
+		C.tgui_panel?.forget_verb_typepaths()
 	GLOB.admins.Cut()
 	GLOB.protected_admins.Cut()
 	GLOB.deadmins.Cut()

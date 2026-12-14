@@ -41,7 +41,20 @@
 /datum/asset/json/preferences/generate()
 	var/list/preference_data = list()
 
+	#ifdef DMRUN_BATCH_LOADOUT
+	// Consume once. A login during preparation finishes the outstanding
+	// rows synchronously; later refreshes never reuse this data.
+	var/list/dmrun_prepared = SSassets.dmrun_prefix
+	SSassets.dmrun_prefix = null
+	#endif
 	for (var/middleware_type in subtypesof(/datum/preference_middleware))
+		#ifdef DMRUN_BATCH_LOADOUT
+		var/list/dmrun_entry = dmrun_prepared?[middleware_type]
+		if(dmrun_entry)
+			if(!isnull(dmrun_entry[2]))
+				preference_data[dmrun_entry[1]] = dmrun_entry[2]
+			continue
+		#endif
 		var/datum/preference_middleware/middleware = new middleware_type
 		var/data = middleware.get_constant_data()
 		if (!isnull(data))
@@ -49,6 +62,10 @@
 
 		qdel(middleware)
 
+	#ifdef DMRUN_BATCH_LOADOUT
+	if(dmrun_prepared)
+		SSassets.dmrun_rows = null
+	#endif
 	for (var/preference_type in GLOB.preference_entries)
 		var/datum/preference/preference_entry = GLOB.preference_entries[preference_type]
 		var/data = preference_entry.compile_constant_data()

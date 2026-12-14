@@ -10,11 +10,13 @@ import {
 } from 'tgui-core/components';
 import type { BooleanLike } from 'tgui-core/react';
 
+import { displayTextOf } from '../../../i18n/localize';
 import { GroupTitle } from '../GroupTitle';
 import { findIcon } from '../helpers';
 import { type CraftingData, type Diet, MODE, type Recipe } from '../types';
 import { AtomContent } from './AtomContent';
 import { FoodtypeContent } from './FoodtypeContent';
+import { Ingredient } from './Ingredient';
 import { ToolContent } from './ToolContent';
 
 type Props = {
@@ -34,45 +36,31 @@ export function RecipeContentCompact(props: Props) {
         <Stack.Item>
           <Box className={findIcon(item.id, data)} />
         </Stack.Item>
-        <Stack.Item grow>
-          <Stack>
+        <Stack.Item grow className="RecipeBody">
+          <Stack className="RecipeColumns">
             <Stack.Item grow>
               <Box mb={0.5} bold style={{ textTransform: 'capitalize' }}>
                 {item.name}
               </Box>
               <Box style={{ textTransform: 'capitalize' }} color="gray">
-                {Array.from(
-                  Object.keys(item.reqs).map((id) => {
-                    const atom_id = Number(id);
-
-                    const name = data.atom_data[atom_id - 1]?.name;
-                    const is_reagent = data.atom_data[atom_id - 1]?.is_reagent;
-                    const amount = item.reqs[atom_id];
-                    return is_reagent
-                      ? `${name}\xa0${amount}u`
-                      : amount > 1
-                        ? `${name}\xa0${amount}x`
-                        : name;
-                  }),
-                ).join(', ')}
-
-                {item.chem_catalysts &&
-                  ', ' +
-                    Object.keys(item.chem_catalysts)
-                      .map((id) => {
-                        const atom_id = Number(id);
-
-                        const name = data.atom_data[atom_id - 1]?.name;
-                        const is_reagent =
-                          data.atom_data[atom_id - 1]?.is_reagent;
-                        const amount = item.chem_catalysts[atom_id];
-                        return is_reagent
-                          ? `${name}\xa0${amount}u`
-                          : amount > 1
-                            ? `${name}\xa0${amount}x`
-                            : name;
-                      })
-                      .join(', ')}
+                {[
+                  ...Object.entries(item.reqs ?? {}),
+                  ...Object.entries(item.chem_catalysts ?? {}),
+                ].map(([id, amount], i) => {
+                  const atom = data.atom_data[Number(id) - 1];
+                  if (!atom) return null;
+                  return (
+                    <span key={i}>
+                      {i > 0 && ', '}
+                      <Ingredient id={Number(id)}>
+                        {displayTextOf(atom.name)}
+                        {atom.is_reagent
+                          ? `\xa0${amount}u`
+                          : amount > 1 && `\xa0${amount}x`}
+                      </Ingredient>
+                    </span>
+                  );
+                })}
 
                 {item.tool_paths &&
                   ', ' +
@@ -163,6 +151,7 @@ export function RecipeContentCompact(props: Props) {
 }
 
 type FullProps = Props & {
+  readOnly?: boolean;
   diet: Diet;
 };
 
@@ -173,7 +162,7 @@ export function RecipeContent(props: FullProps) {
   return (
     <Section>
       <Stack>
-        <Stack.Item>
+        <Stack.Item className="RecipePreview">
           <Box textAlign="center" minWidth="64px" minHeight="64px" mr={1}>
             <Box
               style={{
@@ -184,8 +173,8 @@ export function RecipeContent(props: FullProps) {
             />
           </Box>
         </Stack.Item>
-        <Stack.Item grow>
-          <Stack>
+        <Stack.Item grow className="RecipeBody">
+          <Stack className="RecipeColumns">
             <Stack.Item grow={5}>
               <Box mb={1} bold style={{ textTransform: 'capitalize' }}>
                 {item.name}
@@ -207,6 +196,7 @@ export function RecipeContent(props: FullProps) {
                     />
                     {Object.keys(item.reqs).map((atom_id) => (
                       <AtomContent
+                        ingredient
                         key={atom_id}
                         atom_id={atom_id}
                         amount={item.reqs[atom_id]}
@@ -219,6 +209,7 @@ export function RecipeContent(props: FullProps) {
                     <GroupTitle title="Catalysts" />
                     {Object.keys(item.chem_catalysts).map((atom_id) => (
                       <AtomContent
+                        ingredient
                         key={atom_id}
                         atom_id={atom_id}
                         amount={item.chem_catalysts[atom_id]}
@@ -268,7 +259,7 @@ export function RecipeContent(props: FullProps) {
             <Stack.Item pl={1} grow={2}>
               <Stack vertical>
                 <Stack.Item>
-                  {!item.non_craftable && (
+                  {!props.readOnly && !item.non_craftable && (
                     <Stack>
                       <Stack.Item grow>
                         <Button

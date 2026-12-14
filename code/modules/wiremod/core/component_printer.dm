@@ -416,9 +416,12 @@
 
 	switch (action)
 		if ("print")
-			var/design_id = text2num(params["design_path"])
+			var/design_path = params["design_path"]
+			if(!istext(design_path))
+				return TRUE
+			var/design_id = text2num(design_path)
 
-			if (design_id < 1 || design_id > length(scanned_designs))
+			if (!isnum(design_id) || design_id < 1 || design_id > length(scanned_designs) || design_id != round(design_id) || "[design_id]" != design_path)
 				return TRUE
 
 			var/list/design = scanned_designs[design_id]
@@ -430,7 +433,8 @@
 				say(LANG("obj.8080461fb8590236", null))
 				return TRUE
 
-			materials.use_materials(design["materials"], efficiency_coeff, 1, design["name"], design["materials"], user_data = user_data)
+			if(!materials.use_materials(design["materials"], efficiency_coeff, 1, "processed", design["name"], user_data = user_data))
+				return TRUE
 			print_module(design)
 			balloon_alert_to_viewers(LANG("obj.618eac2a559fc1ca", list(design["name"])))
 		if ("remove_mat")
@@ -512,6 +516,11 @@
 	return ITEM_INTERACT_SUCCESS
 
 /obj/machinery/module_duplicator/proc/finish_module_scan(mob/user, data)
+	// Another scan may have completed during the scanning delay.
+	for(var/list/existing as anything in scanned_designs)
+		if(existing["name"] == data["name"])
+			balloon_alert(user, LANG("obj.40cb67d40a69173c", null))
+			return
 	scanned_designs += list(data)
 
 	balloon_alert(user, LANG("obj.232e4b3e97c548f6", null))
@@ -535,13 +544,14 @@
 		var/list/cost = list()
 		var/list/materials = design["materials"]
 		for(var/datum/material/mat in materials)
-			cost[mat.name] = OPTIMAL_COST(materials[mat] * efficiency_coeff)
+			cost[initial(mat.name)] = OPTIMAL_COST(materials[mat] * efficiency_coeff)
 
 		designs["[index]"] = list(
 			"name" = design["name"],
 			"desc" = design["desc"],
 			"cost" = cost,
 			"id" = "[index]",
+			"path" = "[index]",
 			"icon" = "integrated_circuit",
 			"categories" = list("/Saved Circuits"),
 		)

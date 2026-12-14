@@ -66,7 +66,11 @@ GENERAL_PROTECT_DATUM(/datum/json_savefile)
 	return tree.Copy()
 
 /// Traverses the entire dir tree of the given savefile and dynamically assembles the tree from it
-/datum/json_savefile/proc/import_byond_savefile(savefile/savefile)
+/datum/json_savefile/proc/import_byond_savefile(savefile/savefile, require_single_value = FALSE)
+	if(require_single_value)
+		savefile.cd = "/"
+		if(!savefile.eof)
+			return FALSE // No JSON field can represent the root stream itself.
 	tree.Cut()
 	var/list/dirs_to_go = list("/" = tree)
 	while(length(dirs_to_go))
@@ -83,7 +87,10 @@ GENERAL_PROTECT_DATUM(/datum/json_savefile)
 				dirs_to_go["[dir]/[entry]"] = region[entry]
 				continue
 			READ_FILE(savefile, entry_value) //we are cd'ed to the entry, so we don't need to specify a path to read from
+			if(require_single_value && (!savefile.eof || length(savefile.dir)))
+				return FALSE
 			region[entry] = entry_value
+	return TRUE
 
 /// Proc that handles generating a JSON file (prettified if 515 and over!) of a user's preferences and showing it to them.
 /// Requester is passed in to the ftp() and tgui_alert() procs, and account_name is just used to generate the filename.

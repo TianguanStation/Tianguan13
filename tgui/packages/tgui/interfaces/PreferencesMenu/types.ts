@@ -283,6 +283,7 @@ export type PreferencesMenuData = {
   selected_antags: string[];
 
   active_slot: number;
+  profile_read_only?: BooleanLike;
   name_to_use: string;
 
   window: PrefsWindow;

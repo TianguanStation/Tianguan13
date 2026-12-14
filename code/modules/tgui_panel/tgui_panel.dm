@@ -12,6 +12,9 @@
 	var/datum/tgui_window/window
 	var/broken = FALSE
 	var/initialized_at
+	/// Only a mounted command bar may request the holder-only completion index.
+	var/verb_index_requested = FALSE
+	var/verb_index_url
 	/// Each client notifies on protected playback, so this prevents spamming admins.
 	var/static/admins_warned = FALSE
 
@@ -19,6 +22,34 @@
 	src.client = client
 	window = new(client, id)
 	window.subscribe(src, PROC_REF(on_message))
+
+/datum/tgui_panel/proc/verb_typepaths_url()
+	if(!verb_index_requested || !client?.holder || !window?.is_ready())
+		return null
+	if(verb_index_url)
+		return verb_index_url
+
+	var/datum/admins/owner = client.holder
+	var/datum/asset/json/spawn_menu/asset = get_asset_datum(/datum/asset/json/spawn_menu)
+	if(!asset || client?.holder != owner || !window?.is_ready())
+		return null
+	var/list/urls = asset.get_url_mappings()
+	var/url = urls["[asset.name].json"]
+	if(!istext(url) || !length(url))
+		return null
+
+	// Keep legacy panel mappings ahead of verbs/init. Do not enlist this
+	// private asset in window.sent_assets for unconditional reloads.
+	asset.send(client)
+	window.send_raw_message(asset.get_serialized_url_mappings())
+	verb_index_url = url
+	return url
+
+/datum/tgui_panel/proc/forget_verb_typepaths()
+	if(!verb_index_url)
+		return
+	verb_index_url = null
+	window?.send_message("verbs/remove", list("names" = list(), "clear_typepaths" = TRUE))
 
 /datum/tgui_panel/Del()
 	window.unsubscribe(src)
@@ -106,11 +137,9 @@
 		return TRUE
 
 	if(type == "verbs/request_verbs")
+		verb_index_requested = TRUE
+		verb_index_url = null
 		client.init_verbs()
-		if(!client?.holder)
-			return TRUE
-
-		window.send_asset(get_asset_datum(/datum/asset/json/spawn_menu))
 		return TRUE
 
 	if(type == "verbs/request_targets")

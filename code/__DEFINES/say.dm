@@ -60,6 +60,9 @@
 #define MODE_HOLOPAD "holopad"
 #define MODE_KEY_HOLOPAD "h"
 
+/// Optional display anchor for an authorized AI LOOC bubble. Never used to select recipients.
+#define LOOC_AI_PROJECTION "looc_ai_projection"
+
 #define MODE_CHANGELING "changeling"
 #define MODE_KEY_CHANGELING "g"
 #define MODE_TOKEN_CHANGELING ":g"

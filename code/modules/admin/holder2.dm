@@ -176,6 +176,7 @@ GLOBAL_PROTECT(href_token)
 		GLOB.admins -= owner
 		owner.remove_admin_verbs()
 		owner.holder = null
+		owner.tgui_panel?.forget_verb_typepaths()
 		owner = null
 
 /// Returns the feedback forum thread for the admin holder's owner, as according to DB.

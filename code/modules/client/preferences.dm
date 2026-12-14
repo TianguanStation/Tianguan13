@@ -9,6 +9,8 @@ GLOBAL_LIST_EMPTY(preferences_datums)
 	var/load_and_save = TRUE
 	/// Ensures that we always load the last used save, QOL
 	var/default_slot = 1
+	/// Discard a delayed duplicate request even after switching away and back.
+	var/tmp/slot_switch_serial = 0
 	/// The maximum number of slots we're allowed to contain
 	var/max_save_slots = 50 // BUBBER EDIT: original is 3
 
@@ -125,8 +127,6 @@ GLOBAL_LIST_EMPTY(preferences_datums)
 				load_and_save = FALSE // guest + not localhost = guest on live, don't save anything
 		else
 			load_path(parent.ckey) // not guest = load their actual savefile
-		if(load_and_save && !fexists(path))
-			try_savefile_type_migration()
 
 		refresh_membership()
 	else
@@ -152,9 +152,8 @@ GLOBAL_LIST_EMPTY(preferences_datums)
 		apply_all_client_preferences()
 		parent.set_macros()
 
-	if(!loaded_preferences_successfully)
+	if(save_character(TRUE))
 		save_preferences()
-	save_character(TRUE) //let's save this new random character so it doesn't keep generating new ones. // BUBBER EDIT
 
 /datum/preferences/ui_interact(mob/user, datum/tgui/ui)
 	// There used to be code here that readded the preview view if you "rejoined"
@@ -201,6 +200,7 @@ GLOBAL_LIST_EMPTY(preferences_datums)
 	data["character_preferences"] = compile_character_preferences(user)
 
 	data["active_slot"] = default_slot
+	data["profile_read_only"] = profile_read_only()
 
 	for (var/datum/preference_middleware/preference_middleware as anything in middleware)
 		data += preference_middleware.get_ui_data(user)
@@ -264,13 +264,24 @@ GLOBAL_LIST_EMPTY(preferences_datums)
 			if(sanitize_languages())
 				save_character()
 			var/list/character_list = create_character_profiles()
+			var/source_slot = default_slot
+			var/source_serial = slot_switch_serial
 			var/list/slot_choices = list()
+			var/list/slot_numbers = list()
 			for(var/i = 1, i <= character_list.len, i++)
+				if(i == source_slot)
+					continue
 				slot_choices += "Slot [i]: [character_list[i]]"
+				slot_numbers += i
+			if(!length(slot_choices))
+				return TRUE
 			var/target_slot = tgui_input_list(ui.user, LANG("datum.72b9dbdb85e4a073", null), LANG("datum.a1c87e3043c34f9d", null), slot_choices, null)
+			if(source_serial != slot_switch_serial || source_slot != default_slot)
+				return TRUE
 			if(!isnull(target_slot))
-				duplicate_current_slot(slot_choices.Find(target_slot))
-				tainted_character_profiles = TRUE
+				var/choice_index = slot_choices.Find(target_slot)
+				if(choice_index && duplicate_current_slot(slot_numbers[choice_index]))
+					tainted_character_profiles = TRUE
 			else
 				tgui_alert(ui.user, LANG("datum.950feabad187e870", null), LANG("datum.a1c87e3043c34f9d", null))
 			return TRUE //BUBBER ADDITION END - Character duplication
@@ -400,6 +411,8 @@ GLOBAL_LIST_EMPTY(preferences_datums)
 	return FALSE
 
 /datum/preferences/ui_close(mob/user)
+	var/datum/preference_middleware/announcer_preview/preview = locate() in middleware
+	preview?.stop_preview()
 	save_character()
 	save_preferences()
 	QDEL_NULL(character_preview_view)

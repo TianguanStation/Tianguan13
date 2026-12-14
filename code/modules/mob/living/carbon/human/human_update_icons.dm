@@ -672,7 +672,10 @@ There are several things that need to be remembered:
 
 		var/icon_file = IS_RIGHT_INDEX(held_index) ? worn_item.righthand_file : worn_item.lefthand_file
 		var/mutable_appearance/hand_overlay = worn_item.build_worn_icon(default_layer = HANDS_LAYER, default_icon_file = icon_file, isinhands = TRUE, bodyshape = bodyshape)
-		apply_height(hand_overlay, LOWER_BODY)
+		// The micro holder intentionally has no item sprite. Keep valid hand sprites and floating effects.
+		var/skip_hand_sprite = isnull(hand_overlay) && HAS_TRAIT(worn_item, TRAIT_NO_WORN_ICON)
+		if(!skip_hand_sprite)
+			apply_height(hand_overlay, LOWER_BODY)
 		var/obj/item/bodypart/arm/held_in_hand = hand_bodyparts[held_index]
 		/* // BUBBER EDIT REMOVAL START - Moved down below psionic holding, after an else block
 		held_in_hand?.held_hand_offset?.apply_offset(hand_overlay)
@@ -737,7 +740,7 @@ There are several things that need to be remembered:
 				animate(held_left, pixel_y = 2, time = 1 SECONDS, loop = -1, flags = ANIMATION_RELATIVE)
 				animate(pixel_y = -2, time = 1 SECONDS, flags = ANIMATION_RELATIVE)
 			hands += hand_overlay_real
-		else
+		else if(!skip_hand_sprite)
 			held_in_hand?.held_hand_offset?.apply_offset(hand_overlay)
 			hands += hand_overlay
 		// BUBBER EDIT ADDITION END

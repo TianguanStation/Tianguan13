@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useState } from 'react';
+import { NoticeBox, Stack } from 'tgui-core/components';
 import { exhaustiveCheck } from 'tgui-core/exhaustive';
 import { fetchRetry } from 'tgui-core/http';
 
@@ -83,7 +84,18 @@ function PrefsWindowInner(props) {
   return (
     <ServerPrefs.Provider value={serverData}>
       <RandomToggleState.Provider value={randomization}>
-        {content}
+        {data.profile_read_only ? (
+          <Stack vertical fill>
+            <Stack.Item>
+              <NoticeBox danger>
+                角色档案暂时只读，本次修改无法保存。请通过游戏内管理员求助或反馈中心说明时间和操作步骤。请勿公开账号信息或上传存档。
+              </NoticeBox>
+            </Stack.Item>
+            <Stack.Item grow>{content}</Stack.Item>
+          </Stack>
+        ) : (
+          content
+        )}
       </RandomToggleState.Provider>
     </ServerPrefs.Provider>
   );

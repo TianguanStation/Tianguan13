@@ -1,0 +1,17 @@
+.ChemDispenser__bilingual {
+  container: reagent-label / inline-size;
+}
+
+// Keep four columns and the normal type size. On narrow buttons the bottom
+// stripe uses the same reagent or pH color as the droplet it replaces.
+@container reagent-label (max-width: 11rem) {
+  .ChemDispenser__bilingual > .Button.Button--hasIcon {
+    padding-inline: 1px;
+    text-align: center;
+    box-shadow: inset 0 -2px currentColor;
+
+    .Button--icon {
+      display: none;
+    }
+  }
+}

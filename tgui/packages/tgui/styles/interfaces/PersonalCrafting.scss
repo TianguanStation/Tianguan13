@@ -1,0 +1,95 @@
+.RecipeResults,
+.RecipeBody {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.RecipeLink,
+.RecipeGuide > header button {
+  color: var(--color-text);
+  font: inherit;
+  background: var(--button-base, #345275);
+  border: 1px solid transparent;
+  border-radius: 3px;
+  cursor: pointer;
+  max-width: 100%;
+  text-align: start;
+  padding: 0.25em 0.45em;
+  overflow-wrap: anywhere;
+  white-space: normal;
+
+  &:hover,
+  &:focus-visible {
+    border-color: currentColor;
+    outline: 1px solid currentColor;
+  }
+}
+
+.RecipeGuide {
+  margin: auto;
+  width: min(94vw, 540px);
+  max-width: 94vw;
+  max-height: 88vh;
+  padding: 0 0.6rem 0.6rem;
+  border: 1px solid var(--color-text, #ddd);
+  border-radius: 6px;
+  color: inherit;
+  background: var(--color-base, #222);
+  overflow: auto;
+  overflow-wrap: anywhere;
+
+  &::backdrop {
+    background: #000a;
+  }
+
+  > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding-block: 0.6rem;
+    background: inherit;
+    gap: 0.5em;
+
+    button {
+      flex-shrink: 0;
+    }
+  }
+
+  .RecipeColumns {
+    flex-direction: column !important;
+  }
+}
+
+@media (max-width: 555px) {
+  .RecipeLayout {
+    flex-direction: column !important;
+  }
+
+  .RecipeLayout > .RecipeSidebar {
+    width: 100% !important;
+    flex-basis: max(190px, 36%);
+    min-height: 0;
+  }
+
+  .RecipeLayout > .RecipeResults {
+    flex-basis: 0;
+    min-height: 0;
+    margin: 0;
+  }
+
+  .RecipePreview {
+    display: none;
+  }
+
+  .RecipeColumns {
+    flex-direction: column !important;
+  }
+
+  .RecipeLink,
+  .RecipeGuide > header button {
+    min-height: 32px;
+  }
+}

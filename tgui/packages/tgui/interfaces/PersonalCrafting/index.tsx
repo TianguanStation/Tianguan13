@@ -1,6 +1,6 @@
 import { sortBy } from 'es-toolkit';
 import { filter } from 'es-toolkit/compat';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Box,
   Button,
@@ -13,16 +13,18 @@ import {
   Tabs,
   VirtualList,
 } from 'tgui-core/components';
-import { createSearch } from 'tgui-core/string';
 
 import { useBackend } from '../../backend';
+import { getCatalogRevision } from '../../i18n/catalog';
 import { Window } from '../../layouts';
 import { CATEGORY_ICONS_COOKING, CATEGORY_ICONS_CRAFTING } from './constants';
 import { FoodtypeContent } from './content/FoodtypeContent';
 import { MaterialContent } from './content/MaterialContent';
 import { RecipeContent, RecipeContentCompact } from './content/RecipeContent';
+import { RecipeGuide } from './content/RecipeGuide';
 import { SubGroupTitle } from './GroupTitle';
 import { getFAIcon, toggleArrayItem } from './helpers';
+import { recipeLookup, usesMaterial } from './recipeLookup';
 import {
   type CraftingData,
   type Material,
@@ -32,7 +34,7 @@ import {
 } from './types';
 
 export function PersonalCrafting(props: any) {
-  const { act, data } = useBackend<CraftingData>();
+  const { act, data, config } = useBackend<CraftingData>();
   const {
     mode,
     busy,
@@ -41,7 +43,6 @@ export function PersonalCrafting(props: any) {
     display_craftable_only,
     craftability,
     diet,
-    atom_data,
   } = data;
 
   const [searchText, setSearchText] = useState('');
@@ -92,34 +93,34 @@ export function PersonalCrafting(props: any) {
   const [activeType, setFoodType] = useState(
     Object.keys(craftability).length ? 'Can Make' : data.foodtypes[0],
   );
-  const material_occurences = sortBy(data.material_occurences, [
-    (material) => -material.occurences,
-  ]);
-  const [activeMaterial, setMaterial] = useState(
-    material_occurences[0].atom_id,
+  const lookup = useMemo(
+    () => recipeLookup(data, searchText),
+    [
+      searchText,
+      data.recipes,
+      data.atom_data,
+      data.material_occurences,
+      display_craftable_only,
+      display_craftable_only && craftability,
+      config?.locale,
+      getCatalogRevision(),
+    ],
   );
+  const [activeMaterial, setMaterial] = useState(lookup.first);
   const [tabMode, setTabMode] = useState(TABS.category);
 
-  const searchName = createSearch(searchText, (item: Recipe) => item.name);
-
-  const getMaterialName = (atomId: string): string => {
-    const idNum = Number(atomId);
-    const atom = atom_data[idNum - 1];
-    return atom?.name || atomId;
-  };
-
-  const searchMaterial = createSearch(searchText, (material: Material) => {
-    return getMaterialName(material.atom_id);
-  });
-
+  // A one-use ingredient selected via search stays available after clearing.
   const filteredMaterials =
-    searchText.length > 0 && tabMode === TABS.material
-      ? filter(material_occurences, searchMaterial)
-      : material_occurences;
+    !lookup.query &&
+    activeMaterial &&
+    !lookup.materials.some((m) => m.atom_id === activeMaterial) &&
+    data.recipes.some((recipe) => usesMaterial(recipe, activeMaterial))
+      ? [...lookup.materials, { atom_id: activeMaterial, occurences: 1 }]
+      : lookup.materials;
 
   function categoryMatch(recipe: Recipe): boolean {
     if (tabMode === TABS.material) {
-      return Object.keys(recipe.reqs).includes(activeMaterial);
+      return usesMaterial(recipe, activeMaterial);
     } else if (tabMode === TABS.category) {
       if (activeCategory === 'Can Make') {
         return Boolean(craftability[recipe.ref]);
@@ -163,7 +164,9 @@ export function PersonalCrafting(props: any) {
       // If craftable only is selected, then filter by craftability
       (!display_craftable_only || Boolean(craftability[recipe.ref])) &&
       // Ignore categories and types when searching
-      (searchText.length > 0 || categoryMatch(recipe)),
+      (lookup.query
+        ? lookup.direct.has(recipe) || lookup.uses.has(recipe)
+        : categoryMatch(recipe)),
   );
   recipes = sortBy(recipes, [
     (recipe) => [
@@ -173,8 +176,8 @@ export function PersonalCrafting(props: any) {
       recipe.name.toLowerCase(),
     ],
   ]);
-  if (searchText.length > 0) {
-    recipes = filter(recipes, searchName);
+  if (lookup.query) {
+    recipes = sortBy(recipes, [(recipe) => Number(!lookup.direct.has(recipe))]);
   }
 
   const canMake = ['Can Make'];
@@ -197,8 +200,8 @@ export function PersonalCrafting(props: any) {
   return (
     <Window width={700} height={720}>
       <Window.Content>
-        <Stack fill>
-          <Stack.Item width="200px">
+        <Stack fill className="RecipeLayout">
+          <Stack.Item width="200px" className="RecipeSidebar">
             <Section fill>
               <Stack fill vertical justify={'space-between'}>
                 <Stack.Item>
@@ -264,7 +267,7 @@ export function PersonalCrafting(props: any) {
                         }
                         setTabMode(TABS.material);
                         setPages(1);
-                        setMaterial(material_occurences[0].atom_id);
+                        setMaterial(lookup.first);
                       }}
                     >
                       {mode === MODE.cooking ? 'Ingredient' : 'Material'}
@@ -560,62 +563,68 @@ export function PersonalCrafting(props: any) {
               </Stack>
             </Section>
           </Stack.Item>
-          <Stack.Item grow my={-1}>
-            <Box
-              height="100%"
-              pr={1}
-              pt={1}
-              mr={-1}
-              style={{ overflowY: 'auto' }}
+          <Stack.Item grow my={-1} className="RecipeResults">
+            <RecipeGuide
+              key={String(config?.uiId) + ':' + mode}
+              products={lookup.products}
             >
-              {recipes.length > 0 ? (
-                <VirtualList>
-                  {recipes
-                    .slice(0, displayLimit)
-                    .map((item) =>
-                      display_compact ? (
-                        <RecipeContentCompact
-                          key={item.ref}
-                          item={item}
-                          craftable={
-                            !item.non_craftable &&
-                            Boolean(craftability[item.ref])
-                          }
-                          busy={busy}
-                          mode={mode}
-                        />
-                      ) : (
-                        <RecipeContent
-                          key={item.ref}
-                          item={item}
-                          craftable={
-                            !item.non_craftable &&
-                            Boolean(craftability[item.ref])
-                          }
-                          busy={busy}
-                          mode={mode}
-                          diet={diet}
-                        />
-                      ),
-                    )}
-                </VirtualList>
-              ) : (
-                <NoticeBox m={1} p={1}>
-                  No recipes found.
-                </NoticeBox>
-              )}
-              {recipes.length > displayLimit && (
-                <Section
-                  mb={1}
-                  textAlign="center"
-                  style={{ cursor: 'pointer' }}
-                  onClick={() => setPages(pages + 1)}
-                >
-                  Load {Math.min(pageSize, recipes.length - displayLimit)}{' '}
-                  more...
-                </Section>
-              )}
-            </Box>
+              <Box
+                height="100%"
+                pr={1}
+                pt={1}
+                mr={-1}
+                style={{ overflowY: 'auto' }}
+                key={lookup.query}
+              >
+                {recipes.length > 0 ? (
+                  <VirtualList>
+                    {recipes
+                      .slice(0, displayLimit)
+                      .map((item) =>
+                        display_compact ? (
+                          <RecipeContentCompact
+                            key={item.ref}
+                            item={item}
+                            craftable={
+                              !item.non_craftable &&
+                              Boolean(craftability[item.ref])
+                            }
+                            busy={busy}
+                            mode={mode}
+                          />
+                        ) : (
+                          <RecipeContent
+                            key={item.ref}
+                            item={item}
+                            craftable={
+                              !item.non_craftable &&
+                              Boolean(craftability[item.ref])
+                            }
+                            busy={busy}
+                            mode={mode}
+                            diet={diet}
+                          />
+                        ),
+                      )}
+                  </VirtualList>
+                ) : (
+                  <NoticeBox m={1} p={1}>
+                    No recipes found.
+                  </NoticeBox>
+                )}
+                {recipes.length > displayLimit && (
+                  <Section
+                    mb={1}
+                    textAlign="center"
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => setPages(pages + 1)}
+                  >
+                    Load {Math.min(pageSize, recipes.length - displayLimit)}{' '}
+                    more...
+                  </Section>
+                )}
+              </Box>
+            </RecipeGuide>
           </Stack.Item>
         </Stack>
       </Window.Content>

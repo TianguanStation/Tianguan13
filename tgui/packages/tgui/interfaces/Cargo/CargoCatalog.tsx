@@ -8,6 +8,7 @@ import {
 } from 'react';
 import {
   BlockQuote,
+  Box,
   Button,
   Icon,
   ImageButton,
@@ -21,7 +22,8 @@ import { formatMoney } from 'tgui-core/format';
 
 import { useBackend, useSharedState } from '../../backend';
 import { SearchBar } from '../common/SearchBar';
-import { searchForSupplies } from './helpers';
+import { getCatalogRevision, getCurrentLocale } from '../../i18n/catalog';
+import { type CatalogSupply, searchForSupplies } from './helpers';
 import type { CargoData, Supply, SupplyCategory } from './types';
 
 type Props = {
@@ -32,7 +34,9 @@ export function CargoCatalog(props: Props) {
   const { data } = useBackend<CargoData>();
   const { express } = props;
 
-  const supplies = Object.values(data.supplies);
+  const supplies = useMemo(() => Object.values(data.supplies), [data.supplies]);
+  const locale = getCurrentLocale();
+  const catalogRevision = getCatalogRevision();
   const [showContents, setShowContents] = useState('');
   const [searchText, setSearchText] = useSharedState('search_text', '');
   const [activeSupplyName, setActiveSupplyName] = useSharedState(
@@ -46,10 +50,11 @@ export function CargoCatalog(props: Props) {
   );
   // BUBBER EDIT END
 
+  const searching = activeSupplyName === 'search_results';
   const basePacks = useMemo(() => {
     let fetched: Supply[] | undefined;
 
-    if (activeSupplyName === 'search_results') {
+    if (searching) {
       fetched = searchForSupplies(supplies, searchText);
     } else {
       fetched = supplies.find(
@@ -62,7 +67,7 @@ export function CargoCatalog(props: Props) {
     fetched = sortBy(fetched, [(pack: Supply) => pack.name]);
 
     return fetched;
-  }, [activeSupplyName, supplies, searchText]);
+  }, [activeSupplyName, supplies, searchText, searching, locale, catalogRevision]);
 
   // BUBBER EDIT START
   const subcategoryOrder = useMemo(() => {
@@ -114,7 +119,7 @@ export function CargoCatalog(props: Props) {
       {showContents && (
         <CatalogPackInfo
           packs={packs}
-          name={showContents}
+          packId={showContents}
           closeContents={setShowContents}
         />
       )}
@@ -140,13 +145,22 @@ export function CargoCatalog(props: Props) {
         </Stack.Item>
         <Stack.Divider />
         <Stack.Item grow={express ? 2 : 3}>
-          <Section fill scrollable>
-            <CatalogList
+          {searching ? (
+            <SearchResults
+              key={searchText}
               packs={packs}
               openContents={setShowContents}
               express={express}
             />
-          </Section>
+          ) : (
+            <Section fill scrollable>
+              <CatalogList
+                packs={packs}
+                openContents={setShowContents}
+                express={express}
+              />
+            </Section>
+          )}
         </Stack.Item>
       </Stack>
     </>
@@ -202,7 +216,7 @@ function CatalogTabs(props: CatalogTabsProps & Props) {
               return;
             }
 
-            if (value.length) {
+            if (value.trim().length) {
               // Start showing results
               setActiveSupplyName('search_results');
             } else if (activeSupplyName === 'search_results') {
@@ -287,9 +301,57 @@ function CatalogTabs(props: CatalogTabsProps & Props) {
 }
 
 type CatalogListProps = {
-  packs: SupplyCategory['packs'];
+  packs: CatalogSupply[];
   openContents: Dispatch<SetStateAction<string>>;
 };
+
+// Keep the current page local to the viewer. Changing the query remounts
+// this section. A live inventory update may also remove the last page.
+function SearchResults({ packs, openContents, express }: CatalogListProps & Props) {
+  const [requested, setRequested] = useState(0);
+  const pageSize = 25;
+  const count = packs.length;
+  if (!count) {
+    return <Section fill>No results found.</Section>;
+  }
+
+  const last = Math.ceil(count / pageSize) - 1;
+  const page = Math.min(requested, last);
+  const start = page * pageSize;
+  const end = Math.min(count, start + pageSize);
+  return (
+    <Stack fill vertical>
+      <Stack.Item>
+        <Section title="Search results">
+          <Stack align="center">
+            <Stack.Item grow>
+              <span role="status">
+                {start + 1}–{end} / {count}
+              </span>
+            </Stack.Item>
+            <Stack.Item>
+              <Button disabled={page === 0} onClick={() => setRequested(page - 1)}>
+                Previous Page
+              </Button>
+              <Button disabled={page === last} onClick={() => setRequested(page + 1)}>
+                Next Page
+              </Button>
+            </Stack.Item>
+          </Stack>
+        </Section>
+      </Stack.Item>
+      <Stack.Item grow>
+        <Section key={page} fill scrollable>
+          <CatalogList
+            packs={packs.slice(start, end)}
+            openContents={openContents}
+            express={express}
+          />
+        </Section>
+      </Stack.Item>
+    </Stack>
+  );
+}
 
 function CatalogList(props: CatalogListProps & Props) {
   const { act, data } = useBackend<CargoData>();
@@ -305,7 +367,7 @@ function CatalogList(props: CatalogListProps & Props) {
   const { packs = [], openContents, express } = props;
 
   // BUBBER EDIT START - Subcategories
-  const renderPacks = (subpacks: SupplyCategory['packs']) => (
+  const renderPacks = (subpacks: CatalogSupply[]) => (
     // BUBBER EDIT END
     <>
       {subpacks.map((pack) => {
@@ -355,7 +417,7 @@ function CatalogList(props: CatalogListProps & Props) {
               <Button
                 color="transparent"
                 icon="info"
-                onClick={() => openContents(pack.name)}
+                onClick={() => openContents(pack.id)}
               />
             }
             onClick={() =>
@@ -367,6 +429,11 @@ function CatalogList(props: CatalogListProps & Props) {
             <Stack fill textAlign="right">
               <Stack.Item grow textAlign="left">
                 {pack.name}
+                {pack.searchGroup && (
+                  <Box inline color="label" ml={0.75} fontSize="0.9em">
+                    {pack.searchGroup}
+                  </Box>
+                )}
               </Stack.Item>
               {(!!pack.small_item || !!pack.access || !!pack.contraband) && (
                 <Stack.Item>
@@ -408,15 +475,16 @@ function CatalogList(props: CatalogListProps & Props) {
 }
 
 type CatalogContentsProps = {
-  name: string;
+  packId: string;
   closeContents: Dispatch<SetStateAction<string>>;
   packs: SupplyCategory['packs'];
 };
 
 function CatalogPackInfo(props: CatalogContentsProps) {
-  const { name, packs, closeContents } = props;
-  const pack = packs.find((pack) => pack.name === name);
-  const contains = pack?.contains;
+  const { packId, packs, closeContents } = props;
+  const pack = packs.find((pack) => pack.id === packId);
+  if (!pack) return null;
+  const contains = pack.contains;
 
   return (
     <Modal p={1} width="50vw" height="50vh">
@@ -424,7 +492,7 @@ function CatalogPackInfo(props: CatalogContentsProps) {
         <Stack.Item>
           <Section
             fill
-            title={name}
+            title={pack.name}
             buttons={
               <Button
                 icon="close"

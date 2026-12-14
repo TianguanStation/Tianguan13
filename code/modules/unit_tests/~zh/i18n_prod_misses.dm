@@ -181,7 +181,7 @@
 	TEST_ASSERT_EQUAL(lang_localize_job_title("Security Medic", locale), "安保医疗兵", "Scoped job title lookup must bypass identifier exclusion")
 	TEST_ASSERT_EQUAL(lang_localize_job_title("Police Officer (Engineering)", locale), "警官 (工程部)", "Job title helper must translate nested department suffix")
 	TEST_ASSERT(findtext(lang_localize_job_title("Intern Medical Doctor", locale), "医疗医生") > 0, "Intern prefix must compose with localized job title")
-	TEST_ASSERT_EQUAL(lang_localize_job_title("Off-Duty Paramedic", locale), "休假中护理员", "Off-Duty prefix must compose with localized job title")
+	TEST_ASSERT_EQUAL(lang_localize_job_title("Off-Duty Paramedic", locale), "休假中急救员（Paramedic）", "Off-Duty prefix must compose with localized job title")
 	TEST_ASSERT_EQUAL(lang_reverse_composed_name("Zxqv (Intern Medical Doctor)", locale), "Zxqv ([lang_localize_job_title("Intern Medical Doctor", locale)])", "Composed name must translate Intern job title inside parens")
 	TEST_ASSERT_EQUAL(lang_reverse_composed_name("Karl (Police Officer (Engineering))", locale), "卡尔 (警官 (工程部))", "Composed name must handle nested department parens")
 	TEST_ASSERT_EQUAL(lang_reverse_composed_name("Zxqv (Police Officer (Engineering))", locale), "Zxqv (警官 (工程部))", "Composed name must preserve untranslated player name with nested department parens")

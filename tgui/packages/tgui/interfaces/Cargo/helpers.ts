@@ -1,39 +1,27 @@
-import { filter } from 'es-toolkit/compat';
-import { flow } from 'tgui-core/fp';
-// ZH EDIT ADDITION - I18N
 import { searchableText } from '../../i18n/search';
-
 import type { Supply, SupplyCategory } from './types';
 
-/**
- * Take entire supplies tree
- * and return a flat supply pack list that matches search,
- * sorted by name and only the first page.
- * @param {Supply[]} supplies Supplies list, aka Object.values(data.supplies)
- * @param {string} search The search term
- * @returns {Supply[]} The flat list of supply packs.
- */
+export type CatalogSupply = Supply & { searchGroup?: string };
+
+/** Only search packs and contents already sent to this console. Page in the view. */
 export function searchForSupplies(
   supplies: SupplyCategory[],
   search: string,
-): Supply[] {
-  const lowerSearch = search.toLowerCase();
+): CatalogSupply[] {
+  const query = search.trim().toLowerCase();
+  if (!query) return [];
 
-  return flow([
-    // Flat categories
-    (initialSupplies: SupplyCategory[]) =>
-      initialSupplies.flatMap((category) => category.packs),
-    // Filter by name or desc
-    (flatMapped: Supply[]) =>
-      filter(
-        flatMapped,
-        (pack: Supply) =>
-          // ZH EDIT CHANGE START - I18N: 也匹配显示译文 - ORIGINAL: pack.name?.toLowerCase() / pack.desc?.toLowerCase()
-          searchableText(pack.name).includes(lowerSearch) ||
-          searchableText(pack.desc).includes(lowerSearch),
-        // ZH EDIT CHANGE END
-      ),
-    // Just the first page
-    (filtered: Supply[]) => filtered.slice(0, 25),
-  ])(supplies);
+  const matches = (value: unknown) => searchableText(value).includes(query);
+  return supplies.flatMap(({ name, packs }) => {
+    const found = matches(name)
+      ? packs
+      : packs.filter(
+          (pack) =>
+            matches(pack.name) ||
+            matches(pack.subcategory) ||
+            matches(pack.desc) ||
+            pack.contains?.some((item) => matches(item.name)),
+        );
+    return found.map((pack) => ({ ...pack, searchGroup: name }));
+  });
 }
