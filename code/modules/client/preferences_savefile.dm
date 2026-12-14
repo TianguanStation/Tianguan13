@@ -39,8 +39,12 @@ SAVEFILE UPDATING/VERSIONING - 'Simplified', or rather, more coder-friendly ~Car
 	if(!save_data)
 		return -3 // BUBBER EDIT - ORIGINAL: return SAVE_DATA_EMPTY
 	var/save_version = save_data["version"]
+	if(isnull(save_version))
+		var/root_version = savefile?.get_entry("version")
+		if(isnum(root_version) && root_version >= SAVEFILE_VERSION_MIN)
+			save_version = root_version
 
-	if(save_version < SAVEFILE_VERSION_MIN)
+	if(!isnum(save_version) || save_version < SAVEFILE_VERSION_MIN)
 		return SAVE_DATA_OBSOLETE
 	if(save_version < SAVEFILE_VERSION_MAX)
 		return save_version
@@ -264,7 +268,7 @@ SAVEFILE UPDATING/VERSIONING - 'Simplified', or rather, more coder-friendly ~Car
 	if(!islist(data))
 		return FALSE
 	var/version = data["version"]
-	return isnum(version) && version == round(version) && version >= SAVEFILE_VERSION_MIN && version <= SAVEFILE_VERSION_MAX
+	return isnum(version) && version == round(version) && version >= SAVEFILE_VERSION_MIN
 
 // Some rust-g builds reject valid documents past seven nested containers.
 // Validate deeper inputs one container at a time, leaving strings intact.
@@ -330,7 +334,9 @@ SAVEFILE UPDATING/VERSIONING - 'Simplified', or rather, more coder-friendly ~Car
 		if(isnull(index))
 			continue
 		var/list/character = data[key]
-		if(!index || !version_ok(character) || !supported_modular_profile(character))
+		if(!index || !islist(character) || !supported_modular_profile(character))
+			return FALSE
+		if(!version_ok(character) && (!isnull(character["version"]) || !length(character)))
 			return FALSE
 	return TRUE
 
@@ -354,12 +360,12 @@ SAVEFILE UPDATING/VERSIONING - 'Simplified', or rather, more coder-friendly ~Car
 	current_payload_digest = rustg_hash_string(RUSTG_HASH_SHA256, encoded)
 	if(length(current_payload_digest) != 64)
 		return freeze("cannot fingerprint parsed data")
-	// Preserve non-canonical input and older slots before the first rewrite.
-	preserve_original = current_payload_digest != expected_digest
+	// Preserve non-canonical input and non-current-version slots before the first rewrite.
+	preserve_original = current_payload_digest != expected_digest || get_entry("version") != SAVEFILE_VERSION_MAX
 	for(var/key in get_entry())
 		if(player_profile_slot(key))
 			var/list/slot = get_entry(key)
-			if(slot["version"] < SAVEFILE_VERSION_MAX || older_modular_profile(slot))
+			if(slot["version"] != SAVEFILE_VERSION_MAX || older_modular_profile(slot))
 				preserve_original = TRUE
 	hold_writes = FALSE
 	return TRUE
@@ -542,7 +548,9 @@ SAVEFILE UPDATING/VERSIONING - 'Simplified', or rather, more coder-friendly ~Car
 	if(!savefile.path)
 		return FALSE
 
-	savefile.set_entry("version", SAVEFILE_VERSION_MAX) //updates (or failing that the sanity checks) will ensure data is not invalid at load. Assume up-to-date
+	var/existing_version = savefile.get_entry("version")
+	if(!isnum(existing_version) || existing_version < SAVEFILE_VERSION_MAX)
+		savefile.set_entry("version", SAVEFILE_VERSION_MAX) //updates (or failing that the sanity checks) will ensure data is not invalid at load. Assume up-to-date
 
 	for (var/preference_type in GLOB.preference_entries)
 		var/datum/preference/preference = GLOB.preference_entries[preference_type]
@@ -672,7 +680,13 @@ SAVEFILE UPDATING/VERSIONING - 'Simplified', or rather, more coder-friendly ~Car
 			else
 				write_preference(preference, preference.serialize(value_cache[preference.type])) //BUBBER EDIT ADDITION END
 
-	save_data["version"] = SAVEFILE_VERSION_MAX //load_character will sanitize any bad data, so assume up-to-date.
+	var/existing_version = save_data["version"]
+	if(!isnum(existing_version) || existing_version < SAVEFILE_VERSION_MAX)
+		var/root_version = savefile.get_entry("version")
+		if(isnull(existing_version) && isnum(root_version) && root_version > SAVEFILE_VERSION_MAX)
+			save_data["version"] = root_version
+		else
+			save_data["version"] = SAVEFILE_VERSION_MAX //load_character will sanitize any bad data, so assume up-to-date.
 
 	// This is the version when the random security department was removed.
 	// When the minimum is higher than that version, it's impossible for someone to have the "Random" department.

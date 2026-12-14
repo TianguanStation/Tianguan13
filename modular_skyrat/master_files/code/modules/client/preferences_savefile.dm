@@ -19,11 +19,11 @@
 
 /datum/json_savefile/player_profile/proc/supported_modular_profile(list/slot)
 	var/version = slot["modular_version"]
-	return isnull(version) || (isnum(version) && version >= 0 && version <= MODULAR_SAVEFILE_VERSION_MAX && round(version) == version)
+	return isnull(version) || (isnum(version) && version >= 0 && round(version) == version)
 
 /datum/json_savefile/player_profile/proc/older_modular_profile(list/slot)
 	var/version = slot["modular_version"]
-	return !isnull(version) && version < MODULAR_SAVEFILE_VERSION_MAX
+	return !isnull(version) && version != MODULAR_SAVEFILE_VERSION_MAX
 
 /**
  * Checks if the modular side of the savefile is up to date.
@@ -274,7 +274,9 @@
 	save_data["food_preferences"] = food_preferences
 	//if(updated) // BUBBER EDIT - This is bullshit, results in newly created characters getting invalid data. Load character should forcefully migrate it, so we can safely assume its up to date
 	//	save_data["modular_version"] = MODULAR_SAVEFILE_VERSION_MAX
-	save_data["modular_version"] = MODULAR_SAVEFILE_VERSION_MAX
+	var/existing_modular_version = save_data["modular_version"]
+	if(!isnum(existing_modular_version) || existing_modular_version < MODULAR_SAVEFILE_VERSION_MAX)
+		save_data["modular_version"] = MODULAR_SAVEFILE_VERSION_MAX
 
 
 /datum/preferences/proc/update_body_parts(datum/preference/preference)
