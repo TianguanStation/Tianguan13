@@ -15,3 +15,28 @@ GAME_VERB_DESC(/client, open_game_preferences, "打开游戏偏好设置", "Open
 	prefs.update_static_data(usr)
 	prefs.ui_interact(usr)
 
+// Skin infobuttons (Character / Settings) invoke Character-Preferences and Game-Preferences.
+/client/verb/character_preferences()
+	set name = "Character Preferences"
+	set hidden = TRUE
+	set popup_menu = FALSE
+	set category = null
+
+	if(!prefs)
+		return
+	prefs.current_window = PREFERENCE_TAB_CHARACTER_PREFERENCES
+	prefs.update_static_data(usr)
+	prefs.ui_interact(usr)
+
+/client/verb/game_preferences()
+	set name = "Game Preferences"
+	set hidden = TRUE
+	set popup_menu = FALSE
+	set category = null
+
+	if(!prefs)
+		return
+	prefs.current_window = PREFERENCE_TAB_GAME_PREFERENCES
+	prefs.update_static_data(usr)
+	prefs.ui_interact(usr)
+
