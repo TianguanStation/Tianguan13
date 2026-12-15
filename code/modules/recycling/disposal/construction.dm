@@ -90,7 +90,7 @@
 	return dpdir
 
 /obj/structure/disposalconstruct/proc/post_rotation(mob/user, degrees)
-	if(degrees == ROTATION_FLIP)
+	if(degrees == ROTATION_FLIP && is_pipe())
 		var/obj/structure/disposalpipe/temp = pipe_type
 		if(initial(temp.flip_type))
 			if(ISDIAGONALDIR(dir)) // Fix RPD-induced diagonal turning

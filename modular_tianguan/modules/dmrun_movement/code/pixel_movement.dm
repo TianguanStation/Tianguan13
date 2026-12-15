@@ -36,6 +36,11 @@
 /datum/dmrun_edge_approach/proc/continues(turf/current, input, offset)
 	return origin == current && direction == input && at_offset == offset && world.time <= last_attempt + 2 * world.tick_lag
 
+/atom/movable/set_anchored(anchorvalue)
+	. = ..()
+	if(anchored && (step_x || step_y))
+		dmrun_set_cell_step(src, 0, 0)
+
 /mob/living/set_buckled(atom/movable/new_buckled)
 	. = ..()
 	if(istype(buckled, /obj/vehicle/ridden))

@@ -194,6 +194,11 @@
 	if(.)
 		disconnect()
 
+/obj/machinery/portable_atmospherics/forceMove(atom/destination)
+	. = ..()
+	if(. && connected_port && get_turf(src) != connected_port.loc)
+		disconnect()
+
 /**
  * Allow the portable machine to be disconnected from the connector
  */

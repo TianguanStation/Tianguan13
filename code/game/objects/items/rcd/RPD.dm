@@ -227,6 +227,7 @@
 				if(TRANSIT_CATEGORY)
 					recipe = first_transit
 			p_dir = NORTH
+			p_flipped = FALSE
 			return TRUE
 
 		if("pipe_layers")
@@ -262,6 +263,7 @@
 				recipes = GLOB.disposal_pipe_recipes + GLOB.atmos_pipe_recipes + GLOB.transit_tube_recipes
 			recipe = recipes[params["category"]][text2num(params["pipe_type"])]
 			p_dir = NORTH
+			p_flipped = FALSE
 
 		if("setdir")
 			p_dir = text2dir(params["dir"])

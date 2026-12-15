@@ -143,6 +143,8 @@ GLOBAL_LIST_EMPTY(i18n_reverse_norm_ambiguities)
 /// 每个 locale 下来自**显式 global_reverse 补充表**（`_map_names`/`ui`/`_crafting`…）的英文源串。
 /// 精确表里它们本来就能覆盖自动候选；归一化表也要知道谁是补充表，才能按同一优先级处理。
 GLOBAL_LIST_EMPTY(i18n_reverse_supplements)
+/// 每个 locale 下来自补充表的归一化键集合，供运行期 \improper/\proper 精确查表避让显式补充表。
+GLOBAL_LIST_EMPTY(i18n_reverse_norm_supplements)
 
 /proc/lang_runtime_is_ready()
 	return GLOB.i18n_runtime_state == I18N_RUNTIME_READY
@@ -546,6 +548,19 @@ GLOBAL_LIST_EMPTY(i18n_reverse_supplements)
 				// 由 lang_process_text_escapes 剥），中文不需要冠词，走显示边界拿到的就是干净的名字。
 				var/atom/atom_arg = arg
 				arg = atom_arg.lang_localize_name_for_display(atom_arg.name)
+			else if(isdatum(arg))
+				// 非 atom 的 /datum（如 /datum/antagonist/ashwalker 传给 LANG(..., list(src))）：
+				// 优先取原始 name 变量（保留 \improper/\proper 标记以便精确匹配目录宏键），
+				// 否则退回 "[datum_arg]"；跳过 /datum/mind（角色人名）与未命名类型路径（/datum/...）。
+				if(!lang_placeholder_is_quoted(template, brace, close) && !istype(arg, /datum/mind))
+					var/datum/datum_arg = arg
+					var/datum_text = ("name" in datum_arg.vars) ? datum_arg.vars["name"] : null
+					if(!istext(datum_text) || !length(datum_text))
+						datum_text = "[datum_arg]"
+					if(length(datum_text) && text2ascii(datum_text, 1) != 47)
+						var/localized_datum = lang_localize_arg(datum_text, origin, index - 1)
+						if(localized_datum != datum_text)
+							arg = localized_datum
 		output += "[arg]"
 		cursor = close + 1
 	output += copytext(template, cursor)
@@ -734,19 +749,22 @@ GLOBAL_LIST_EMPTY(i18n_arg_cache)
 	translated = lang_reverse_text(arg)
 	if(translated != arg)
 		return translated
-	translated = lang_reverse_counted_label(arg, GLOB.i18n_server_locale)
+	var/lookup_arg = (findtext(arg, "\improper") || findtext(arg, "\proper")) ? lang_strip_grammar_macros(arg) : arg
+	if(!length(lookup_arg) || (lookup_arg != arg && GLOB.i18n_identity_names?[lookup_arg]))
+		return arg
+	translated = lang_reverse_counted_label(lookup_arg, GLOB.i18n_server_locale)
 	if(translated)
 		return translated
-	var/lowered_arg = LOWER_TEXT(arg)
-	if(lowered_arg != arg && capitalize(lowered_arg) == arg && !GLOB.i18n_identity_names?[arg])
+	var/lowered_arg = LOWER_TEXT(lookup_arg)
+	if(lowered_arg != lookup_arg && capitalize(lowered_arg) == lookup_arg && !GLOB.i18n_identity_names?[lookup_arg])
 		translated = state_words[lowered_arg]
 		if(translated)
 			return translated
-		if(findtext(arg, " ") || findtext(arg, "-"))
+		if(findtext(lookup_arg, " ") || findtext(lookup_arg, "-"))
 			translated = lang_reverse_text(lowered_arg)
 			if(translated != lowered_arg)
 				return translated
-	var/stripped = lang_strip_article(arg)
+	var/stripped = lang_strip_article(lookup_arg)
 	if(stripped)
 		translated = lang_reverse_text(stripped)
 		if(translated != stripped)
@@ -758,17 +776,17 @@ GLOBAL_LIST_EMPTY(i18n_arg_cache)
 				return translated
 	// 「类型名 + 编号」的字符串形态（见 lang_localize_chain 同名一段）：名字先被拼成字符串再进实参时，
 	// 类型信息已经丢了，只能按形状拆。
-	translated = lang_reverse_serial_suffixed(stripped || arg, GLOB.i18n_server_locale)
+	translated = lang_reverse_serial_suffixed(stripped || lookup_arg, GLOB.i18n_server_locale)
 	if(translated)
 		return translated
 	// 组合名（`X (Y)` / `X - Y` / `X's Y` / `broken X`）同理，见 lang_reverse_composed_name。
-	translated = lang_reverse_composed_name(stripped || arg, GLOB.i18n_server_locale)
+	translated = lang_reverse_composed_name(stripped || lookup_arg, GLOB.i18n_server_locale)
 	if(translated)
 		return translated
 	// 小写形实参（"The [special_role_text] has failed!" 的 LOWER_TEXT 角色名等）：目录按原始
 	// 大写形收录（"Traitor"）→ 首字母大写后再试一次。
-	var/capped = capitalize(arg)
-	if(capped != arg)
+	var/capped = capitalize(lookup_arg)
+	if(capped != lookup_arg)
 		translated = lang_reverse_text(capped)
 		if(translated != capped)
 			return translated
@@ -781,14 +799,14 @@ GLOBAL_LIST_EMPTY(i18n_arg_cache)
 	// `plural_form = "[name]\s"` → `Voxs`/`Akulae`、各种 `"[x]s"`）整串永远不是目录键，而单数
 	// 早就在目录里 —— 采集里 `Golems`/`Ethereals`/`Skrells` 一整排都是这一类。
 	// 安全线是「**单数必须整串精确命中目录**」：碰不上就原样返回，不做任何形态猜测。
-	var/length_of_arg = length(arg)
-	if(length_of_arg > 2 && text2ascii(arg, length_of_arg) == 115) // 以 s 结尾
-		var/singular = copytext(arg, 1, length_of_arg)
+	var/length_of_arg = length(lookup_arg)
+	if(length_of_arg > 2 && text2ascii(lookup_arg, length_of_arg) == 115) // 以 s 结尾
+		var/singular = copytext(lookup_arg, 1, length_of_arg)
 		translated = lang_reverse_text(singular)
 		if(translated != singular)
 			return translated
-		if(copytext(arg, -2) == "es")
-			singular = copytext(arg, 1, length_of_arg - 1)
+		if(copytext(lookup_arg, -2) == "es")
+			singular = copytext(lookup_arg, 1, length_of_arg - 1)
 			translated = lang_reverse_text(singular)
 			if(translated != singular)
 				return translated
@@ -1354,6 +1372,7 @@ GLOBAL_LIST_EMPTY(i18n_reverse_norm)
 		GLOB.i18n_reverse_norm_ambiguities[locale] = norm_ambiguous
 	GLOB.i18n_reverse[locale] = reverse
 	GLOB.i18n_reverse_norm[locale] = reverse_norm
+	GLOB.i18n_reverse_norm_supplements[locale] = norm_from_supplement
 	return reverse
 
 /// 把一段英文整串反查为全服 locale 的译文；查不到/缺省 locale 时原样返回。
@@ -1391,6 +1410,26 @@ GLOBAL_LIST_EMPTY(i18n_reverse_norm)
 	if(!isnull(.))
 		lang_count_layer_hit(I18N_LAYER_EXACT)
 		return lang_display_value(.)
+	// 运行期 name 里的 \improper/\proper 是编译期标记字节，目录反查表存的是源码字面形态
+	// （"\\improper Ash Walker" → "\\improper 灰烬行者"）。若无显式补充表覆盖，先还原字面宏前缀
+	// 查精确表，避免在归一表里被无宏同名条目或单字歧义覆盖。
+	var/static/improper_len = length("\improper")
+	var/static/proper_len = length("\proper")
+	var/macro_prefix
+	if(improper_len && length(text) > improper_len && findtextEx(text, "\improper", 1, improper_len + 1))
+		macro_prefix = "\\improper "
+	else if(proper_len && length(text) > proper_len && findtextEx(text, "\proper", 1, proper_len + 1))
+		macro_prefix = "\\proper "
+	if(macro_prefix)
+		var/macro_bare = lang_strip_grammar_macros(text)
+		if(length(macro_bare))
+			var/list/supplements = GLOB.i18n_reverse_supplements[locale]
+			var/list/norm_supplements = GLOB.i18n_reverse_norm_supplements[locale]
+			if(!supplements?[macro_bare] && !norm_supplements?[lang_normalize_lookup(macro_bare)])
+				. = reverse["[macro_prefix][macro_bare]"]
+				if(!isnull(.))
+					lang_count_layer_hit(I18N_LAYER_EXACT)
+					return lang_display_value(.)
 	// 精确 miss → 归一化后再查一次。归一表把「同一句话的各种运行期形态」（文法宏 / 源码转义 /
 	// 续行空白 / 首尾空白 / 成对单引号 / capitalize 过的首字母）压到同一个键上；从前这里是五段
 	// 各自为政的重试、建表侧还有四条变体登记，且**变体之间不能组合**。
