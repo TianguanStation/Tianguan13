@@ -102,7 +102,14 @@
   "AntiMech-Miners TD": "AntiMech-Miners TD",
   "Antihol": "安替霍尔",
   "Antimov AI Core Module": "反阿西莫夫AI核心模块",
-  "Antinoblium": "反铌",
+  "Antinoblium": {
+    "alts": [
+      "安提诺布利姆",
+      "反贵气体",
+      "反诺布利姆"
+    ],
+    "zh": "反铌"
+  },
   "Antyphun Corp": "安提丰公司",
   "Apadyne": "阿帕丁",
   "Apadyne Technologies": "阿帕丁科技",
@@ -1124,6 +1131,12 @@
   "HDS-3": "HDS-3",
   "HDS5": "HDS5",
   "HDS6": "HDS6",
+  "health scanner": {
+    "alts": [
+      "生命值扫描仪"
+    ],
+    "zh": "健康扫描仪"
+  },
   "HEAP": "HEAP",
   "HFR": "HFR",
   "HMX-2001": "HMX-2001",
@@ -1168,8 +1181,18 @@
   "Heckin Bnuuy": "萌兔兔",
   "Helbital": "赫比妥",
   "Helen Weinstein": "Helen Weinstein",
-  "Heliostatic Coalition": "日衡联盟",
-  "Heliostatic Compact": "日衡协议",
+  "Heliostatic Coalition": {
+    "alts": [
+      "日衡联盟"
+    ],
+    "zh": "静日联盟国"
+  },
+  "Heliostatic Compact": {
+    "alts": [
+      "日衡协议"
+    ],
+    "zh": "静日协议"
+  },
   "Hell Water": "Hell Water",
   "Hellfire Gun": "地狱火枪",
   "Helmsman": "舵手",
@@ -1234,11 +1257,13 @@
   "Hyperfractal Gigashuttle": "超分形巨型穿梭机",
   "Hypernob": "超贵金",
   "Hypernoblium": {
-    "zh": "超铌",
     "alts": [
-      "超铌"
+      "超提诺布利姆",
+      "超贵气体",
+      "铌"
     ],
-    "note": "大小写/连字符变体已并入本条（原有 4 条：Hyper-Noblium, Hyper-noblium, Hypernoblium, hyper-noblium）"
+    "note": "大小写/连字符变体已并入本条（原有 4 条：Hyper-Noblium, Hyper-noblium, Hypernoblium, hyper-noblium）",
+    "zh": "超铌"
   },
   "Hypertorus Fusion Reactor": {
     "zh": "超环面聚变反应堆",
