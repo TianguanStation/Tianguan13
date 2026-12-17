@@ -34,7 +34,11 @@
 
 	var/minimum_distance = controller.blackboard[min_dist_key] || 4
 	var/maximum_distance = controller.blackboard[max_dist_key] || 6
+#ifdef DMRUN
+	var/range = dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(controller.pawn, target) : get_dist(controller.pawn, target)
+#else
 	var/range = get_dist(controller.pawn, target)
+#endif
 
 	if(range >= minimum_distance && range <= maximum_distance)
 		return AI_BEHAVIOR_INSTANT | AI_BEHAVIOR_SUCCEEDED
@@ -62,6 +66,12 @@
 	if(face_target)
 		pawn.face_atom(target)
 	var/turf/next_step = get_step_away(pawn, target)
+#ifdef DMRUN
+	if(!next_step && dmrun_cell_movement_enabled() && pawn.loc == target.loc)
+		var/toward_dir = dmrun_pixel_dir(pawn, target)
+		if(toward_dir)
+			next_step = get_step(pawn, REVERSE_DIR(toward_dir))
+#endif
 	if(!isnull(next_step) && !next_step.is_blocked_turf(exclude_mobs = TRUE))
 		controller.ai_movement.start_moving_towards(controller, next_step, 0, controller.movement_delay * 2)
 		return TRUE
@@ -81,13 +91,21 @@
 
 /datum/bt_node/ai_behavior/maintain_distance/cover_minimum_distance/retreat(datum/ai_controller/controller, atom/target, minimum_distance)
 	var/atom/movable/pawn = controller.pawn
+#ifdef DMRUN
+	var/required_distance = dmrun_cell_movement_enabled() ? max(1, ceil(minimum_distance - dmrun_pixel_dist_tiles(pawn, target))) : (minimum_distance - get_dist(pawn, target))
+#else
 	var/required_distance = minimum_distance - get_dist(pawn, target)
+#endif
 	var/best_distance = 0
 	var/turf/chosen_turf
 	for(var/turf/open/potential_turf in oview(required_distance, pawn))
 		if(potential_turf.is_blocked_turf())
 			continue
+#ifdef DMRUN
+		var/new_distance = dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(potential_turf, target) : get_dist(potential_turf, target)
+#else
 		var/new_distance = get_dist(potential_turf, target)
+#endif
 		if(new_distance > best_distance)
 			chosen_turf = potential_turf
 			best_distance = new_distance

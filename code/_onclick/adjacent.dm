@@ -31,6 +31,17 @@
 	if(T0 == src) //same turf
 		return TRUE
 
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		if(!T0 || z != T0.z || get_dist(src, T0) > 2)
+			return FALSE
+		var/atom/atom_a = (mover && get_turf(mover) == src) ? mover : ((target && get_turf(target) == src) ? target : src)
+		var/atom/atom_b = neighbor
+		if(dmrun_pixel_dist(atom_a, atom_b) > DMRUN_MELEE_REACH_PX)
+			return FALSE
+		return dmrun_pixel_path_clear(T0, src, target, mover)
+#endif
+
 	if(get_dist(src, T0) > 1 || z != T0.z) //too far
 		return FALSE
 

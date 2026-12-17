@@ -332,6 +332,23 @@
 /proc/get_dist_euclidean(atom/first_location, atom/second_location)
 	var/dx = first_location.x - second_location.x
 	var/dy = first_location.y - second_location.y
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		var/step_dx = 0
+		var/step_dy = 0
+		if(ismovable(first_location) && isturf(first_location.loc))
+			var/atom/movable/first_movable = first_location
+			step_dx += first_movable.step_x
+			step_dy += first_movable.step_y
+		if(ismovable(second_location) && isturf(second_location.loc))
+			var/atom/movable/second_movable = second_location
+			step_dx -= second_movable.step_x
+			step_dy -= second_movable.step_y
+		if(step_dx)
+			dx += step_dx / ICON_SIZE_X
+		if(step_dy)
+			dy += step_dy / ICON_SIZE_Y
+#endif
 
 	var/dist = sqrt(dx ** 2 + dy ** 2)
 

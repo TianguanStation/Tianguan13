@@ -326,7 +326,11 @@
 		if(target.z != T.z)
 			LoseTarget()
 			return 0
+#ifdef DMRUN
+		var/target_distance = dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(target_from, target) : get_dist(target_from, target)
+#else
 		var/target_distance = get_dist(target_from,target)
+#endif
 		if(ranged) //We ranged? Shoot at em
 			if(!target.Adjacent(target_from) && ranged_cooldown <= world.time) //But make sure they're not in range for a melee attack and our range attack is off cooldown
 				OpenFire(target)
@@ -335,7 +339,11 @@
 			return 1
 		if(retreat_distance != null) //If we have a retreat distance, check if we need to run from our target
 			if(target_distance <= retreat_distance) //If target's closer than our retreat distance, run
+#ifdef DMRUN
+				GLOB.move_manager.move_away(src, target, retreat_distance, move_to_delay, flags = dmrun_cell_movement_enabled() ? NONE : MOVEMENT_LOOP_IGNORE_GLIDE)
+#else
 				GLOB.move_manager.move_away(src, target, retreat_distance, move_to_delay, flags = MOVEMENT_LOOP_IGNORE_GLIDE)
+#endif
 			else
 				Goto(target,move_to_delay,minimum_distance) //Otherwise, get to our minimum distance so we chase them
 		else
@@ -370,7 +378,11 @@
 		approaching_target = TRUE
 	else
 		approaching_target = FALSE
+#ifdef DMRUN
+	GLOB.move_manager.move_to(src, target, minimum_distance, delay, flags = dmrun_cell_movement_enabled() ? NONE : MOVEMENT_LOOP_IGNORE_GLIDE)
+#else
 	GLOB.move_manager.move_to(src, target, minimum_distance, delay, flags = MOVEMENT_LOOP_IGNORE_GLIDE)
+#endif
 	return TRUE
 
 /mob/living/simple_animal/hostile/toggle_ai_on_damage(health_change)
@@ -519,7 +531,11 @@
 	if(environment_smash)
 		EscapeConfinement()
 		var/atom/target_from = GET_TARGETS_FROM(src)
+#ifdef DMRUN
+		var/dir_to_target = (dmrun_cell_movement_enabled() && target) ? (dmrun_pixel_dir(target_from, target) || get_dir(target_from, target)) : get_dir(target_from, target)
+#else
 		var/dir_to_target = get_dir(target_from, target)
+#endif
 		var/dir_list = list()
 		if(ISDIAGONALDIR(dir_to_target)) //it's diagonal, so we need two directions to hit
 			for(var/direction in GLOB.cardinals)

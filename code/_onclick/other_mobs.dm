@@ -147,7 +147,11 @@
 	if(.)
 		return
 
+#ifdef DMRUN
+	if(isturf(A) && (dmrun_cell_movement_enabled() ? dmrun_in_pixel_reach(src, A, DMRUN_PULL_MAX_PX, A, src) : (get_dist(src, A) <= 1)))
+#else
 	if(isturf(A) && get_dist(src,A) <= 1)
+#endif
 		Move_Pulled(A)
 		return TRUE
 

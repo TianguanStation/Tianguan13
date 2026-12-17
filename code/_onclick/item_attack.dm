@@ -306,7 +306,12 @@
 	if(final_force <= 0)
 		return 0
 
-	var/damage = take_damage(final_force, attacking_item.damtype, MELEE, 1, get_dir(src, user))
+#ifdef DMRUN
+	var/attack_dir = dmrun_cell_movement_enabled() ? dmrun_pixel_dir(src, user) : get_dir(src, user)
+#else
+	var/attack_dir = get_dir(src, user)
+#endif
+	var/damage = take_damage(final_force, attacking_item.damtype, MELEE, 1, attack_dir)
 	//only witnesses close by and the victim see a hit message.
 	user.visible_message(span_danger(LANG("atom.5050bf458ae5a4d9", list(user, src, attacking_item, damage ? "." : ", without leaving a mark!"))), \
 		span_danger(LANG("atom.e7f90c291a69ade9", list(src, attacking_item, damage ? "." : ", without leaving a mark!"))), null, COMBAT_MESSAGE_RANGE)
@@ -363,6 +368,11 @@
 		SSblackbox.record_feedback("nested tally", "item_used_for_combat", 1, list("[attacking_item.force]", "[attacking_item.type]"))
 		SSblackbox.record_feedback("tally", "zone_targeted", 1, user.zone_selected)
 
+#ifdef DMRUN
+	var/attack_dir = dmrun_cell_movement_enabled() ? dmrun_pixel_dir(user, src) : get_dir(user, src)
+#else
+	var/attack_dir = get_dir(user, src)
+#endif
 	var/damage_done = apply_damage(
 		damage = final_force,
 		damagetype = attacking_item.damtype,
@@ -371,7 +381,7 @@
 		wound_bonus = wounding,
 		exposed_wound_bonus = attacking_item.exposed_wound_bonus,
 		sharpness = attacking_item.get_sharpness(),
-		attack_direction = get_dir(user, src),
+		attack_direction = attack_dir,
 		attacking_item = attacking_item,
 	)
 
@@ -393,7 +403,11 @@
 
 	attacking_item.add_mob_blood(src)
 	add_splatter_floor(get_turf(src))
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() ? (dmrun_pixel_dist(attacker, src) > DMRUN_MELEE_REACH_PX) : (get_dist(attacker, src) > 1))
+#else
 	if(get_dist(attacker, src) > 1)
+#endif
 		return TRUE
 
 	if(!ishuman(attacker))

@@ -237,16 +237,34 @@
 /datum/move_loop/proc/dmrun_directional_move(turf/destination, direction)
 	// Sequences at the tick floor cannot fit multiple positions per tile.
 	// Homing/throwing/forced loops choose their own path and do not call this.
-	if(!destination || !direction || (direction & (UP|DOWN)) || priority > MOVEMENT_DEFAULT_PRIORITY || (flags & MOVEMENT_LOOP_OUTSIDE_CONTROL) || delay < 2 * world.tick_lag || istype(moving, /obj/effect) || istype(moving, /obj/projectile) || !dmrun_cell_movement_enabled() || !moving.dmrun_can_pixel_move())
+	if(!moving || !destination || !direction || (direction & (UP|DOWN)) || priority > MOVEMENT_DEFAULT_PRIORITY || (flags & MOVEMENT_LOOP_OUTSIDE_CONTROL) || delay < 2 * world.tick_lag || istype(moving, /obj/effect) || istype(moving, /obj/projectile) || !dmrun_cell_movement_enabled() || !moving.dmrun_can_pixel_move())
 		return null
 	var/atom/origin = moving.loc
-	var/steps_per_tile = clamp(round(delay / world.tick_lag), 1, 4)
+	var/steps_per_tile = clamp(round(delay / world.tick_lag), 1, 8)
 	var/next_accum = dmrun_pixel_accum + ICON_SIZE_ALL / steps_per_tile
 	var/stride = clamp(round(next_accum), 1, ICON_SIZE_ALL / 2)
+	if(!(flags & MOVEMENT_LOOP_IGNORE_GLIDE) || moving.glide_size <= 0)
+		moving.set_glide_size(DELAY_TO_GLIDE_SIZE(delay))
 	if(!moving.dmrun_step_direction(direction, stride, !(flags & MOVEMENT_LOOP_NO_DIR_UPDATE)))
 		return MOVELOOP_FAILURE
 	dmrun_pixel_accum = next_accum - stride
 	dmrun_interval = delay / steps_per_tile
+	dmrun_partial = moving?.loc == origin
+	return MOVELOOP_SUCCESS
+
+/// Closes the final sub-tile gap into melee reach even for fast loops whose full stride would skip the quarter-tile contact edge.
+/datum/move_loop/proc/dmrun_close_subtile(direction)
+	if(!moving || !direction || (direction & (UP|DOWN)) || priority > MOVEMENT_DEFAULT_PRIORITY || (flags & MOVEMENT_LOOP_OUTSIDE_CONTROL) || istype(moving, /obj/effect) || istype(moving, /obj/projectile) || !dmrun_cell_movement_enabled() || !moving.dmrun_can_pixel_move())
+		return null
+	if(delay >= 3 * world.tick_lag)
+		var/turf/dest = get_step(moving, direction) || moving.loc
+		return dmrun_directional_move(dest, direction)
+	var/atom/origin = moving.loc
+	if(!(flags & MOVEMENT_LOOP_IGNORE_GLIDE) || moving.glide_size <= 0)
+		moving.set_glide_size(DELAY_TO_GLIDE_SIZE(delay))
+	if(!moving.dmrun_step_direction(direction, ICON_SIZE_ALL / 4, !(flags & MOVEMENT_LOOP_NO_DIR_UPDATE)))
+		return MOVELOOP_FAILURE
+	dmrun_interval = max(world.tick_lag, delay / 4)
 	dmrun_partial = moving?.loc == origin
 	return MOVELOOP_SUCCESS
 #endif
@@ -493,10 +511,25 @@
 	if(!length(movement_path))
 		if(is_pathing)
 			return MOVELOOP_NOT_READY
-		else
-			EVLOG_TEXT(moving, EVLOG_CATEGORY_JPS, "Path recalculating due to lack of path")
-			INVOKE_ASYNC(src, PROC_REF(recalculate_path))
-			return MOVELOOP_FAILURE
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && moving && target && !QDELETED(target) && !isarea(target))
+			var/needs_close = FALSE
+			if(minimum_distance == 1 && get_dist(moving, target) == 1 && !target.Adjacent(moving) && dmrun_pixel_dist(moving, target) > DMRUN_MELEE_REACH_PX)
+				needs_close = TRUE
+			else if(minimum_distance <= 0 && get_dist(moving, target) == 0 && dmrun_pixel_dist(moving, target) > 8)
+				needs_close = TRUE
+			if(needs_close)
+				var/pdir = dmrun_pixel_dir(moving, target)
+				if(pdir)
+					var/close_result = dmrun_close_subtile(pdir)
+					if(close_result == MOVELOOP_SUCCESS)
+						return MOVELOOP_SUCCESS
+					if(QDELETED(src) || QDELETED(moving))
+						return MOVELOOP_FAILURE
+#endif
+		EVLOG_TEXT(moving, EVLOG_CATEGORY_JPS, "Path recalculating due to lack of path")
+		INVOKE_ASYNC(src, PROC_REF(recalculate_path))
+		return MOVELOOP_FAILURE
 
 	var/turf/next_step = movement_path[1]
 	var/atom/old_loc = moving.loc
@@ -663,6 +696,16 @@
 /datum/move_loop/has_target/dist_bound/move_to
 
 /datum/move_loop/has_target/dist_bound/move_to/check_dist()
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && moving && target && !QDELETED(target))
+		if(distance <= 0)
+			if(!moving.dmrun_can_pixel_move())
+				return get_dist(moving, target) > 0
+			return get_dist(moving, target) > 0 || dmrun_pixel_dist(moving, target) > 8
+		if(distance == 1 && !isarea(target))
+			return !target.Adjacent(moving)
+		return dmrun_pixel_dist(moving, target) > distance * ICON_SIZE_ALL + 12
+#endif
 	return (get_dist(moving, target) > distance) //If you get too close, stop moving closer
 
 /datum/move_loop/has_target/dist_bound/move_to/move()
@@ -670,8 +713,25 @@
 	if(!.)
 		return
 	var/atom/old_loc = moving.loc
+#ifdef DMRUN
+	var/tried_pdir = NONE
+	if(dmrun_cell_movement_enabled() && moving && target && !QDELETED(target) && get_dist(moving, target) <= 1)
+		var/needs_pixel_close = (distance <= 0) || (distance == 1 && dmrun_pixel_dist(moving, target) > DMRUN_MELEE_REACH_PX) || (distance > 1 && dmrun_pixel_dist(moving, target) > distance * ICON_SIZE_ALL + 12)
+		if(needs_pixel_close)
+			var/pdir = dmrun_pixel_dir(moving, target)
+			if(pdir)
+				var/close_result = dmrun_close_subtile(pdir)
+				if(close_result == MOVELOOP_SUCCESS)
+					return MOVELOOP_SUCCESS
+				if(QDELETED(src) || QDELETED(moving))
+					return MOVELOOP_FAILURE
+				if(close_result == MOVELOOP_FAILURE)
+					tried_pdir = pdir
+#endif
 	var/turf/next = get_step_to(moving, target)
 #ifdef DMRUN
+	if(tried_pdir && (!next || next == moving.loc || get_dir(moving, next) == tried_pdir))
+		return MOVELOOP_FAILURE
 	var/pixel_result = dmrun_directional_move(next, get_dir(moving, next))
 	if(!isnull(pixel_result))
 		return pixel_result
@@ -702,6 +762,12 @@
 /datum/move_loop/has_target/dist_bound/move_away
 
 /datum/move_loop/has_target/dist_bound/move_away/check_dist()
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && moving && target && !QDELETED(target))
+		if(distance <= 0)
+			return FALSE
+		return dmrun_pixel_dist(moving, target) < distance * ICON_SIZE_ALL
+#endif
 	return (get_dist(moving, target) < distance) //If you get too far out, stop moving away
 
 /datum/move_loop/has_target/dist_bound/move_away/move()
@@ -711,6 +777,16 @@
 	var/atom/old_loc = moving.loc
 	var/turf/next = get_step_away(moving, target)
 #ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && moving && target && !QDELETED(target) && moving.loc == target.loc)
+		var/toward_dir = dmrun_pixel_dir(moving, target)
+		if(toward_dir)
+			var/away_dir = REVERSE_DIR(toward_dir)
+			var/turf/away_turf = get_step(moving, away_dir)
+			var/same_tile_result = dmrun_directional_move(away_turf || moving.loc, away_dir)
+			if(!isnull(same_tile_result))
+				return same_tile_result
+			if(away_turf)
+				next = away_turf
 	var/pixel_result = dmrun_directional_move(next, get_dir(moving, next))
 	if(!isnull(pixel_result))
 		return pixel_result
@@ -773,6 +849,10 @@
 	//So doing all our operations with absolute values then multiplying them is easier
 	var/x_sign = 0
 	var/y_sign = 0
+#ifdef DMRUN
+	/// Next turf currently being approached via sub-tile pixel steps, avoiding double-advancing tickers.
+	var/tmp/turf/dmrun_pending_turf
+#endif
 
 /datum/move_loop/has_target/move_towards/setup(delay, timeout, atom/chasing, home = FALSE)
 	. = ..()
@@ -792,6 +872,9 @@
 	return FALSE
 
 /datum/move_loop/has_target/move_towards/Destroy()
+#ifdef DMRUN
+	dmrun_pending_turf = null
+#endif
 	if(home)
 		if(ismovable(target))
 			UnregisterSignal(target, COMSIG_MOVABLE_MOVED)
@@ -800,6 +883,34 @@
 	return ..()
 
 /datum/move_loop/has_target/move_towards/move()
+	var/atom/old_loc = moving.loc
+#ifdef DMRUN
+	if(dmrun_pending_turf)
+		if(moving && dmrun_pending_turf.z == moving.z && get_dist(moving, dmrun_pending_turf) == 1)
+			moving_towards = dmrun_pending_turf
+			var/pending_result = dmrun_directional_move(moving_towards, get_dir(moving, moving_towards))
+			if(!isnull(pending_result))
+				if(QDELETED(src))
+					return MOVELOOP_FAILURE
+				if(pending_result == MOVELOOP_SUCCESS && dmrun_partial)
+					return MOVELOOP_SUCCESS
+				dmrun_pending_turf = null
+				if(home && target && get_turf(moving) == get_turf(target))
+					x_rate = 0
+					y_rate = 0
+					return
+				return pending_result
+			dmrun_pending_turf = null
+			moving.Move(moving_towards, get_dir(moving, moving_towards), FALSE, !(flags & MOVEMENT_LOOP_NO_DIR_UPDATE))
+			if(QDELETED(src))
+				return MOVELOOP_FAILURE
+			if(home && target && get_turf(moving) == get_turf(target))
+				x_rate = 0
+				y_rate = 0
+				return
+			return old_loc != moving?.loc ? MOVELOOP_SUCCESS : MOVELOOP_FAILURE
+		dmrun_pending_turf = null
+#endif
 	//Move our tickers forward a step, we're guaranteed at least one step forward because of how the code is written
 	if(x_rate) //Did you know that rounding by 0 throws a divide by 0 error?
 		x_ticker = FLOOR(x_ticker + x_rate, x_rate)
@@ -816,7 +927,21 @@
 		x_ticker = MODULUS(x_ticker, 1) //I swear to god if you somehow go up by one then one in a tick I'm gonna go mad
 	if(y_ticker >= 1)
 		y_ticker = MODULUS(x_ticker, 1)
-	var/atom/old_loc = moving.loc
+#ifdef DMRUN
+	if(moving_towards && moving_towards != moving.loc && get_dist(moving, moving_towards) == 1)
+		var/pixel_result = dmrun_directional_move(moving_towards, get_dir(moving, moving_towards))
+		if(!isnull(pixel_result))
+			if(QDELETED(src))
+				return MOVELOOP_FAILURE
+			if(pixel_result == MOVELOOP_SUCCESS && dmrun_partial)
+				dmrun_pending_turf = moving_towards
+				return MOVELOOP_SUCCESS
+			if(home && target && get_turf(moving) == get_turf(target))
+				x_rate = 0
+				y_rate = 0
+				return
+			return pixel_result
+#endif
 	moving.Move(moving_towards, get_dir(moving, moving_towards), FALSE, !(flags & MOVEMENT_LOOP_NO_DIR_UPDATE))
 
 	//YOU FOUND THEM! GOOD JOB
@@ -853,6 +978,9 @@
 	SIGNAL_HANDLER
 	if(QDELETED(src))
 		return
+#ifdef DMRUN
+	dmrun_pending_turf = null
+#endif
 
 	//You'll notice this is rise over run, except we flip the formula upside down depending on the larger number
 	//This is so we never move more then one tile at once
@@ -964,6 +1092,10 @@
 **/
 /datum/move_loop/move_rand
 	var/list/potential_directions
+#ifdef DMRUN
+	/// Direction currently being stepped across sub-tile pixels.
+	var/tmp/dmrun_active_dir = NONE
+#endif
 
 /datum/move_loop/move_rand/setup(delay, timeout, list/directions)
 	. = ..()
@@ -977,11 +1109,43 @@
 	return MOVELOOP_FAILURE
 
 /datum/move_loop/move_rand/move()
+#ifdef DMRUN
+	var/failed_dir = NONE
+	if(dmrun_active_dir)
+		var/turf/active_dest = get_step(moving, dmrun_active_dir)
+		var/active_result = dmrun_directional_move(active_dest, dmrun_active_dir)
+		if(!isnull(active_result))
+			if(QDELETED(src))
+				return MOVELOOP_FAILURE
+			if(active_result == MOVELOOP_SUCCESS)
+				if(!dmrun_partial)
+					dmrun_active_dir = NONE
+				return MOVELOOP_SUCCESS
+			failed_dir = dmrun_active_dir
+			dmrun_active_dir = NONE
+		else
+			dmrun_active_dir = NONE
+#endif
 	var/list/potential_dirs = potential_directions.Copy()
+#ifdef DMRUN
+	if(failed_dir)
+		potential_dirs -= failed_dir
+#endif
 	while(potential_dirs.len)
 		var/testdir = pick(potential_dirs)
 		var/turf/moving_towards = get_step(moving, testdir)
 		var/atom/old_loc = moving.loc
+#ifdef DMRUN
+		var/pixel_result = dmrun_directional_move(moving_towards, testdir)
+		if(!isnull(pixel_result))
+			if(QDELETED(src))
+				return MOVELOOP_FAILURE
+			if(pixel_result == MOVELOOP_SUCCESS)
+				dmrun_active_dir = dmrun_partial ? testdir : NONE
+				return MOVELOOP_SUCCESS
+			potential_dirs -= testdir
+			continue
+#endif
 		moving.Move(moving_towards, testdir, FALSE, !(flags & MOVEMENT_LOOP_NO_DIR_UPDATE))
 		if(old_loc != moving?.loc)  //If it worked, we're done
 			return MOVELOOP_SUCCESS
@@ -1007,10 +1171,45 @@
 
 ///Wrapper around step_rand
 /datum/move_loop/move_to_rand
+#ifdef DMRUN
+	/// Direction currently being stepped across sub-tile pixels.
+	var/tmp/dmrun_active_dir = NONE
+#endif
 
 /datum/move_loop/move_to_rand/move()
 	var/atom/old_loc = moving.loc
+#ifdef DMRUN
+	var/turf/failed_dest
+	if(dmrun_active_dir)
+		var/turf/active_dest = get_step(moving, dmrun_active_dir)
+		var/active_result = dmrun_directional_move(active_dest, dmrun_active_dir)
+		if(!isnull(active_result))
+			if(QDELETED(src))
+				return MOVELOOP_FAILURE
+			if(active_result == MOVELOOP_SUCCESS)
+				if(!dmrun_partial)
+					dmrun_active_dir = NONE
+				return MOVELOOP_SUCCESS
+			failed_dest = active_dest
+			dmrun_active_dir = NONE
+		else
+			dmrun_active_dir = NONE
+#endif
 	var/turf/next = get_step_rand(moving)
+#ifdef DMRUN
+	if(failed_dest && next == failed_dest)
+		return MOVELOOP_FAILURE
+	var/testdir = get_dir(moving, next)
+	var/pixel_result = dmrun_directional_move(next, testdir)
+	if(!isnull(pixel_result))
+		if(QDELETED(src))
+			return MOVELOOP_FAILURE
+		if(pixel_result == MOVELOOP_SUCCESS)
+			dmrun_active_dir = dmrun_partial ? testdir : NONE
+			return MOVELOOP_SUCCESS
+		dmrun_active_dir = NONE
+		return MOVELOOP_FAILURE
+#endif
 	moving.Move(next, get_dir(moving, next), FALSE, !(flags & MOVEMENT_LOOP_NO_DIR_UPDATE))
 	return old_loc != moving?.loc ? MOVELOOP_SUCCESS : MOVELOOP_FAILURE
 
@@ -1087,6 +1286,12 @@
 	var/y_sign = 1
 	/// Actual move delay, as delay will be modified by move() depending on what direction we move in
 	var/saved_delay
+#ifdef DMRUN
+	/// Next turf currently being approached via sub-tile pixel steps, avoiding double-advancing tickers.
+	var/tmp/turf/dmrun_pending_turf
+	/// Whether the pending step is diagonal, for preserving the 1.4x diagonal delay adjustment.
+	var/tmp/dmrun_pending_diag = FALSE
+#endif
 
 /datum/move_loop/smooth_move/setup(delay, timeout, angle)
 	. = ..()
@@ -1094,6 +1299,13 @@
 		return FALSE
 	set_angle(angle)
 	saved_delay = delay
+
+/datum/move_loop/smooth_move/Destroy()
+#ifdef DMRUN
+	dmrun_pending_turf = null
+	dmrun_pending_diag = FALSE
+#endif
+	return ..()
 
 /datum/move_loop/smooth_move/set_delay(new_delay)
 	new_delay = round(new_delay, world.tick_lag)
@@ -1107,6 +1319,37 @@
 
 /datum/move_loop/smooth_move/move()
 	var/atom/old_loc = moving.loc
+#ifdef DMRUN
+	if(dmrun_pending_turf)
+		if(moving && dmrun_pending_turf.z == moving.z && get_dist(moving, dmrun_pending_turf) == 1)
+			var/turf/pending_turf = dmrun_pending_turf
+			var/pending_diag = dmrun_pending_diag
+			var/prev_delay = delay
+			delay = pending_diag ? (saved_delay * 1.4) : saved_delay
+			var/pending_result = dmrun_directional_move(pending_turf, get_dir(moving, pending_turf))
+			if(!isnull(pending_result))
+				if(QDELETED(src))
+					return MOVELOOP_FAILURE
+				if(pending_result == MOVELOOP_SUCCESS)
+					if(!dmrun_partial)
+						dmrun_pending_turf = null
+						dmrun_pending_diag = FALSE
+					return MOVELOOP_SUCCESS
+				delay = prev_delay
+				dmrun_pending_turf = null
+				dmrun_pending_diag = FALSE
+				return MOVELOOP_FAILURE
+			delay = prev_delay
+			dmrun_pending_turf = null
+			dmrun_pending_diag = FALSE
+			moving.Move(pending_turf, get_dir(moving, pending_turf), FALSE, !(flags & MOVEMENT_LOOP_NO_DIR_UPDATE))
+			if(QDELETED(src) || old_loc == moving?.loc)
+				return MOVELOOP_FAILURE
+			delay = pending_diag ? (saved_delay * 1.4) : saved_delay
+			return MOVELOOP_SUCCESS
+		dmrun_pending_turf = null
+		dmrun_pending_diag = FALSE
+#endif
 	// Defaulting to 2 because if one rate is 0 the other is guaranteed to be 1, so maxing out at 1 to_move
 	var/x_to_move = x_rate > 0 ? (1 - x_ticker) / x_rate : 2
 	var/y_to_move = y_rate > 0 ? (1 - y_ticker) / y_rate : 2
@@ -1123,6 +1366,24 @@
 		y_ticker = 0
 
 	var/turf/next_turf = locate(moving.x + (move_x ? x_sign : 0), moving.y + (move_y ? y_sign : 0), moving.z)
+#ifdef DMRUN
+	if(next_turf && next_turf != moving.loc && get_dist(moving, next_turf) == 1)
+		var/prev_delay = delay
+		var/is_diag = (move_x && move_y)
+		delay = is_diag ? (saved_delay * 1.4) : saved_delay
+		var/pixel_result = dmrun_directional_move(next_turf, get_dir(moving, next_turf))
+		if(!isnull(pixel_result))
+			if(QDELETED(src))
+				return MOVELOOP_FAILURE
+			if(pixel_result == MOVELOOP_SUCCESS)
+				if(dmrun_partial)
+					dmrun_pending_turf = next_turf
+					dmrun_pending_diag = is_diag
+				return MOVELOOP_SUCCESS
+			delay = prev_delay
+			return MOVELOOP_FAILURE
+		delay = prev_delay
+#endif
 	moving.Move(next_turf, get_dir(moving, next_turf), FALSE, !(flags & MOVEMENT_LOOP_NO_DIR_UPDATE))
 
 	if (old_loc == moving?.loc)
@@ -1144,3 +1405,7 @@
 	y_rate = abs(y_rate)
 	x_ticker = 0
 	y_ticker = 0
+#ifdef DMRUN
+	dmrun_pending_turf = null
+	dmrun_pending_diag = FALSE
+#endif

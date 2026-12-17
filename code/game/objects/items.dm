@@ -1683,7 +1683,19 @@ GAME_VERB_SRC(/obj/item, verb_pickup, oview(1), "拾取", null)
 	var/matrix/copy_transform = new(attacker.transform)
 	var/x_sign = 0
 	var/y_sign = 0
+#ifdef DMRUN
+	var/direction = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(attacker, attacked_atom) || get_dir(attacker, attacked_atom)) : get_dir(attacker, attacked_atom)
+	var/has_pixel_angle = FALSE
+	var/base_pixel_angle = 0
+	if(dmrun_cell_movement_enabled())
+		var/pdx = dmrun_pixel_dx(attacker, attacked_atom)
+		var/pdy = dmrun_pixel_dy(attacker, attacked_atom)
+		if(isnum(pdx) && isnum(pdy) && (pdx || pdy))
+			base_pixel_angle = dmrun_pixel_angle(attacker, attacked_atom)
+			has_pixel_angle = TRUE
+#else
 	var/direction = get_dir(attacker, attacked_atom)
+#endif
 	if (direction & NORTH)
 		y_sign = -1
 	else if (direction & SOUTH)
@@ -1712,7 +1724,11 @@ GAME_VERB_SRC(/obj/item, verb_pickup, oview(1), "拾取", null)
 			animate(alpha = 0, time = 0.1 SECONDS, easing = CIRCULAR_EASING|EASE_OUT)
 
 		if (ATTACK_ANIMATION_PIERCE)
+#ifdef DMRUN
+			var/attack_angle = (has_pixel_angle ? base_pixel_angle : dir2angle(direction)) + rand(-7, 7)
+#else
 			var/attack_angle = dir2angle(direction) + rand(-7, 7)
+#endif
 			// Deducting 90 because we're assuming that icon_angle of 0 means an east-facing sprite
 			var/anim_angle = attack_angle - 90 - used_icon_angle
 			var/angle_mult = 1
@@ -1752,7 +1768,11 @@ GAME_VERB_SRC(/obj/item, verb_pickup, oview(1), "拾取", null)
 			var/x_rot_sign = 0
 			var/y_rot_sign = 0
 			var/attack_dir = (prob(50) ? 1 : -1)
+#ifdef DMRUN
+			var/anim_angle = (has_pixel_angle ? base_pixel_angle : dir2angle(direction)) - 90 - used_icon_angle
+#else
 			var/anim_angle = dir2angle(direction) - 90 - used_icon_angle
+#endif
 
 			if (x_sign)
 				y_rot_sign = attack_dir

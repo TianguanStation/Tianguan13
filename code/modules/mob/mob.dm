@@ -1141,6 +1141,14 @@ GAME_VERB_NATIVE(/mob, DisDblClick, ".dblclick", null, argu = null as anything, 
 	var/turf/their_turf = get_turf(A)
 	if (!our_turf || !their_turf)
 		return FALSE
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		if(our_turf.z != their_turf.z)
+			return FALSE
+		if(interaction_range >= INFINITY)
+			return TRUE
+		return dmrun_pixel_dist(src, A) <= interaction_range * ICON_SIZE_ALL + 16
+#endif
 	return ISINRANGE(their_turf.x, our_turf.x - interaction_range, our_turf.x + interaction_range) && ISINRANGE(their_turf.y, our_turf.y - interaction_range, our_turf.y + interaction_range)
 
 /**

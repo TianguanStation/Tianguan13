@@ -20,6 +20,16 @@
 	var/timed_action_flags = NONE
 	/// Status of the action to pass into the main wait loop
 	var/status = ACTION_WORKING
+#ifdef DMRUN
+	/// Initial pixel coordinates of the user when DMRun pixel movement is active
+	var/dmrun_start_user_x
+	var/dmrun_start_user_y
+	var/dmrun_start_user_z
+	/// Initial pixel coordinates of non-user targets when DMRun pixel movement is active
+	var/list/dmrun_start_target_x
+	var/list/dmrun_start_target_y
+	var/list/dmrun_start_target_z
+#endif
 
 /datum/timed_action/New(atom/movable/user, list/targets, delay, show_progress = TRUE, timed_action_flags = NONE, datum/callback/extra_checks = null, cog_icon = null, cog_iconstate = null, mob/bar_override = null)
 	. = ..()
@@ -52,11 +62,29 @@
 	start_time = world.time
 	end_time = world.time + delay
 
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		dmrun_start_user_x = dmrun_pixel_x(user)
+		dmrun_start_user_y = dmrun_pixel_y(user)
+		dmrun_start_user_z = get_turf(user)?.z
+		for(var/atom/target as anything in src.targets)
+			if(!target || target == user)
+				continue
+			LAZYSET(dmrun_start_target_x, target, dmrun_pixel_x(target))
+			LAZYSET(dmrun_start_target_y, target, dmrun_pixel_y(target))
+			LAZYSET(dmrun_start_target_z, target, get_turf(target)?.z)
+#endif
+
 	register_signals()
 
 /datum/timed_action/Destroy(force)
 	user = null
 	targets = null
+#ifdef DMRUN
+	dmrun_start_target_x = null
+	dmrun_start_target_y = null
+	dmrun_start_target_z = null
+#endif
 	// Only qdel these two in case of an await() runtime/early deletion/whatever, otherwise let them play out their animation and self-delete
 	if (status == ACTION_WORKING)
 		qdel(progressbar)
@@ -120,6 +148,21 @@
 	qdel(src)
 
 /datum/timed_action/process(seconds_per_tick)
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		if(user && !(timed_action_flags & IGNORE_USER_LOC_CHANGE) && isturf(user.loc) && isnull(user.drift_handler))
+			if(!isnull(dmrun_start_user_z) && dmrun_moved_too_far(user, dmrun_start_user_x, dmrun_start_user_y, dmrun_start_user_z))
+				cancel()
+				return
+		if(!(timed_action_flags & IGNORE_TARGET_LOC_CHANGE))
+			for(var/atom/target as anything in targets)
+				if(!target || target == user || !ismovable(target))
+					continue
+				var/atom/movable/MT = target
+				if(isturf(MT.loc) && isnull(MT.drift_handler) && !isnull(LAZYACCESS(dmrun_start_target_z, MT)) && dmrun_moved_too_far(MT, LAZYACCESS(dmrun_start_target_x, MT), LAZYACCESS(dmrun_start_target_y, MT), LAZYACCESS(dmrun_start_target_z, MT)))
+					cancel()
+					return
+#endif
 	if (extra_checks && !extra_checks.InvokeAsync())
 		cancel()
 		return
@@ -131,6 +174,22 @@
 		status = ACTION_SUCCEEDED
 		return PROCESS_KILL
 
+#ifdef DMRUN
+/datum/timed_action/proc/dmrun_moved_too_far(atom/A, start_x, start_y, start_z)
+	if(isnull(start_x) || isnull(start_y) || isnull(start_z))
+		return TRUE
+	var/turf/T = get_turf(A)
+	if(!T || T.z != start_z)
+		return TRUE
+	var/cur_x = dmrun_pixel_x(A)
+	var/cur_y = dmrun_pixel_y(A)
+	if(isnull(cur_x) || isnull(cur_y))
+		return TRUE
+	var/dx = cur_x - start_x
+	var/dy = cur_y - start_y
+	return (dx * dx + dy * dy) > (DMRUN_DO_AFTER_MOVE_PX * DMRUN_DO_AFTER_MOVE_PX)
+#endif
+
 /datum/timed_action/proc/on_user_deleted(datum/source)
 	SIGNAL_HANDLER
 	user = null
@@ -139,6 +198,11 @@
 /datum/timed_action/proc/on_target_deleted(datum/source)
 	SIGNAL_HANDLER
 	targets -= source
+#ifdef DMRUN
+	LAZYREMOVE(dmrun_start_target_x, source)
+	LAZYREMOVE(dmrun_start_target_y, source)
+	LAZYREMOVE(dmrun_start_target_z, source)
+#endif
 	cancel()
 
 /datum/timed_action/proc/on_user_incapacitated(datum/source)
@@ -173,6 +237,16 @@
 		return
 
 	if (isnull(user.drift_handler))
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && isturf(old_loc) && isturf(user.loc) && !dmrun_moved_too_far(user, dmrun_start_user_x, dmrun_start_user_y, dmrun_start_user_z))
+			for (var/atom/target as anything in targets)
+				if (target == user || dmrun_pixel_carrier(target) == user)
+					continue
+				if (!target.Adjacent(user))
+					cancel()
+					return
+			return
+#endif
 		cancel()
 		return
 
@@ -187,6 +261,11 @@
 	if (source.loc == old_loc)
 		return
 
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && isnull(source.drift_handler) && isturf(old_loc) && isturf(source.loc))
+		if(!dmrun_moved_too_far(source, LAZYACCESS(dmrun_start_target_x, source), LAZYACCESS(dmrun_start_target_y, source), LAZYACCESS(dmrun_start_target_z, source)) && source.Adjacent(user))
+			return
+#endif
 	if (isnull(source.drift_handler) || !source.Adjacent(user))
 		cancel()
 

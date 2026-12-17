@@ -53,7 +53,11 @@
 		return AI_BEHAVIOR_INSTANT | AI_BEHAVIOR_FAILED
 
 	var/mob/pawn = controller.pawn
+#ifdef DMRUN
+	var/distance = dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(pawn, target) : get_dist(pawn, target)
+#else
 	var/distance = get_dist(pawn, target)
+#endif
 
 	if(wait_after_attack && isliving(pawn))
 		var/mob/living/living_pawn = pawn
@@ -113,6 +117,12 @@
 	var/mob/pawn = controller.pawn
 	pawn.face_atom(target)
 	var/turf/next_step = get_step_away(pawn, target)
+#ifdef DMRUN
+	if(!next_step && dmrun_cell_movement_enabled() && pawn.loc == target.loc)
+		var/toward_dir = dmrun_pixel_dir(pawn, target)
+		if(toward_dir)
+			next_step = get_step(pawn, REVERSE_DIR(toward_dir))
+#endif
 	if(!isnull(next_step) && !next_step.is_blocked_turf(exclude_mobs = TRUE))
 		controller.ai_movement.start_moving_towards(controller, next_step, 0, controller.movement_delay)
 		return TRUE
@@ -138,7 +148,11 @@
 		var/turf/step_turf = get_step(pawn, direction)
 		if(isnull(step_turf) || step_turf.is_blocked_turf(exclude_mobs = TRUE))
 			continue
+#ifdef DMRUN
+		var/step_distance = dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(step_turf, target) : get_dist(step_turf, target)
+#else
 		var/step_distance = get_dist(step_turf, target)
+#endif
 		if(step_distance < standoff_min || step_distance > standoff_max)
 			continue
 		candidates += step_turf

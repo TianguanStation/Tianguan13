@@ -531,7 +531,11 @@
 			offset = GRAB_PIXEL_SHIFT_NECK
 		if(GRAB_KILL)
 			offset = GRAB_PIXEL_SHIFT_NECK
+#ifdef DMRUN
+	mob_to_set.setDir(dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(mob_to_set, src) || get_dir(mob_to_set, src)) : get_dir(mob_to_set, src))
+#else
 	mob_to_set.setDir(get_dir(mob_to_set, src))
+#endif
 	var/dir_filter = mob_to_set.dir
 	if(ISDIAGONALDIR(dir_filter))
 		dir_filter = EWCOMPONENT(dir_filter)

@@ -795,7 +795,11 @@
 	if (!log_override && firer && original && !do_not_log)
 		log_combat(firer, original, "fired at", src, "from [get_area_name(src, TRUE)]")
 			//note: mecha projectile logging is handled in /obj/item/mecha_parts/mecha_equipment/weapon/action(). try to keep these messages roughly the sameish just for consistency's sake.
+#ifdef DMRUN
+	if (direct_target && (dmrun_cell_movement_enabled() ? dmrun_in_pixel_reach(firer || src, direct_target, DMRUN_MELEE_REACH_PX, direct_target, firer || src) : (get_dist(direct_target, get_turf(src)) <= 1))) // point blank shots
+#else
 	if (direct_target && (get_dist(direct_target, get_turf(src)) <= 1)) // point blank shots
+#endif
 		impact(direct_target)
 		if (QDELETED(src))
 			return

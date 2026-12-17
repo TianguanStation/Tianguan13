@@ -45,8 +45,10 @@
 	if(dmrun_pixel_tether_handled)
 		// Defer checking src's own pull until dmrun_step_direction finishes stepping the pulled
 		// atom (prevents diagonal Move()'s second cardinal step from prematurely breaking pull).
-		if(!only_pulling && pulledby && moving_diagonally != FIRST_DIAG_STEP && (get_dist(src, pulledby) > 1 || (z != pulledby.z && !z_allowed)))
-			pulledby.stop_pulling()
+		if(!only_pulling && pulledby && moving_diagonally != FIRST_DIAG_STEP)
+			var/too_far = (z != pulledby.z) ? (!z_allowed || get_dist(src, pulledby) > 1) : (dmrun_cell_movement_enabled() ? (dmrun_pixel_dist(src, pulledby) > DMRUN_PULL_MAX_PX) : (get_dist(src, pulledby) > 1))
+			if(too_far)
+				pulledby.stop_pulling()
 		return
 	return ..()
 
@@ -222,7 +224,7 @@
 /atom/movable/proc/dmrun_step_direction(direction, stride, update_direction = TRUE)
 	var/turf/origin = loc
 	var/atom/movable/dragged = pulling
-	var/tether_eligible = isturf(origin) && !moving_from_pull && dragged?.pulledby == src && !dragged.anchored && dragged.move_resist <= move_force && dragged.dmrun_can_pixel_move() && dragged.z == z && dragged.Adjacent(src, src, dragged)
+	var/tether_eligible = isturf(origin) && !moving_from_pull && dragged?.pulledby == src && !dragged.anchored && dragged.move_resist <= move_force && dragged.dmrun_can_pixel_move() && dragged.z == z && dmrun_in_pixel_reach(src, dragged, DMRUN_PULL_MAX_PX, src, dragged)
 	var/delta_x = stride * (!!(direction & EAST) - !!(direction & WEST))
 	var/delta_y = stride * (!!(direction & NORTH) - !!(direction & SOUTH))
 	if(tether_eligible)
@@ -267,7 +269,7 @@
 	var/rx = puller_px - drag_px
 	var/ry = puller_py - drag_py
 	var/dist = sqrt(rx * rx + ry * ry)
-	if(dist <= ICON_SIZE_ALL && get_dist(src, dragged) <= 1)
+	if(dist <= ICON_SIZE_ALL)
 		if(loc != origin)
 			check_pulling()
 		return
@@ -361,21 +363,24 @@
 						dragged.dmrun_step_pull_pixels(src, fin_dx, fin_dy, avoid_puller_turf)
 		if(!QDELETED(dragged))
 			dragged.moving_from_pull = null
-	// Breadcrumb safety net: if pixel steps left dragged more than 1 tile behind (e.g. tight
+	// Breadcrumb safety net: if pixel steps left dragged stretched past melee/pull reach (e.g. tight
 	// corner or obstacle edge), step dragged toward the vacated breadcrumb turf before check_pulling().
-	if(!QDELETED(src) && !QDELETED(dragged) && isturf(loc) && isturf(dragged.loc) && dragged.z == z && dragged.pulledby == src && pulling == dragged && !dragged.anchored && dragged.move_resist <= move_force && get_dist(src, dragged) > 1 && !dragged.pulling?.moving_from_pull)
-		var/turf/fallback_turf
-		if(origin != loc && dragged.loc != origin && get_dist(src, origin) <= 1)
-			fallback_turf = origin
-		else
-			var/turf/toward_turf = get_step(dragged, get_dir(dragged, src))
-			if(toward_turf && toward_turf != dragged.loc && !(avoid_puller_turf && toward_turf == loc))
-				fallback_turf = toward_turf
-		if(fallback_turf)
-			if(get_dist(dragged, fallback_turf) > 1)
-				fallback_turf = get_step(dragged, get_dir(dragged, fallback_turf))
-			if(fallback_turf && fallback_turf != dragged.loc && !(avoid_puller_turf && fallback_turf == loc))
-				dragged.move_from_pull(src, fallback_turf, glide_size)
+	if(!QDELETED(src) && !QDELETED(dragged) && isturf(loc) && isturf(dragged.loc) && dragged.z == z && dragged.pulledby == src && pulling == dragged && !dragged.anchored && dragged.move_resist <= move_force && !dragged.pulling?.moving_from_pull)
+		var/drag_tile_dist = get_dist(src, dragged)
+		var/drag_px_dist = dmrun_pixel_dist(src, dragged)
+		if(drag_px_dist > DMRUN_PULL_MAX_PX || drag_tile_dist > 2 || (drag_tile_dist > 1 && drag_px_dist > DMRUN_MELEE_REACH_PX))
+			var/turf/fallback_turf
+			if(origin != loc && dragged.loc != origin && get_dist(src, origin) <= 1)
+				fallback_turf = origin
+			else
+				var/turf/toward_turf = get_step(dragged, get_dir(dragged, src))
+				if(toward_turf && toward_turf != dragged.loc && !(avoid_puller_turf && toward_turf == loc))
+					fallback_turf = toward_turf
+			if(fallback_turf)
+				if(get_dist(dragged, fallback_turf) > 1)
+					fallback_turf = get_step(dragged, get_dir(dragged, fallback_turf))
+				if(fallback_turf && fallback_turf != dragged.loc && !(avoid_puller_turf && fallback_turf == loc))
+					dragged.move_from_pull(src, fallback_turf, glide_size)
 	if(!QDELETED(src))
 		check_pulling()
 

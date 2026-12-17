@@ -833,7 +833,11 @@
 		human_target.w_uniform?.add_fingerprint(src)
 
 	SEND_SIGNAL(target, COMSIG_LIVING_DISARM_HIT, src, zone_selected, weapon)
+#ifdef DMRUN
+	var/shove_dir = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(src, target) || get_dir(loc, target.loc)) : get_dir(loc, target.loc)
+#else
 	var/shove_dir = get_dir(loc, target.loc)
+#endif
 	var/turf/target_shove_turf = get_step(target.loc, shove_dir)
 	var/turf/target_old_turf = target.loc
 

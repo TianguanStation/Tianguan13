@@ -24,6 +24,17 @@
 
 /datum/ai_movement/basic_avoidance/allowed_to_move(datum/move_loop/has_target/dist_bound/source)
 	var/turf/target_turf = get_step_towards(source.moving, source.target)
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && source.moving && source.target && !QDELETED(source.target))
+		var/turf/moving_turf = get_turf(source.moving)
+		var/turf/goal_turf = get_turf(source.target)
+		if(moving_turf && moving_turf == goal_turf)
+			var/pdir = dmrun_pixel_dir(source.moving, source.target)
+			target_turf = (pdir ? get_step(moving_turf, pdir) : null) || moving_turf
+		else if(moving_turf && get_dist(source.moving, source.target) == 1 && target_turf == goal_turf && !isarea(source.target) && !source.target.Adjacent(source.moving))
+			if(moving_turf.can_cross_safely(source.moving))
+				return ..()
+#endif
 	if(!target_turf?.can_cross_safely(source.moving))
 		return FALSE
 	return ..()

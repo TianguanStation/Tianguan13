@@ -41,8 +41,24 @@
 		tracked_target = target
 	else if(!controller.ai_movement.moving_controllers[controller])
 		controller.ai_movement.start_moving_towards(controller, target, required_dist)
-	if(finish_on_arrival && get_dist(controller.pawn, target) <= required_dist)
-		return AI_BEHAVIOR_INSTANT | AI_BEHAVIOR_SUCCEEDED
+	if(finish_on_arrival)
+		var/arrived = FALSE
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled())
+			if(required_dist == 1 && !isarea(target))
+				arrived = target.Adjacent(controller.pawn)
+			else if(required_dist <= 0)
+				var/atom/movable/movable_pawn = ismovable(controller.pawn) ? controller.pawn : null
+				arrived = (get_dist(controller.pawn, target) == 0) && (!movable_pawn?.dmrun_can_pixel_move() || dmrun_pixel_dist(controller.pawn, target) <= 8)
+			else
+				arrived = dmrun_pixel_dist(controller.pawn, target) <= required_dist * ICON_SIZE_ALL + 12
+		else
+			arrived = get_dist(controller.pawn, target) <= required_dist
+#else
+		arrived = get_dist(controller.pawn, target) <= required_dist
+#endif
+		if(arrived)
+			return AI_BEHAVIOR_INSTANT | AI_BEHAVIOR_SUCCEEDED
 	return AI_BEHAVIOR_INSTANT
 
 /datum/bt_node/ai_behavior/move_to_target/finish_action(datum/ai_controller/controller, succeeded)

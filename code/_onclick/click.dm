@@ -263,6 +263,44 @@
 	if(istype(here, /obj/effect/abstract/reach_checker))
 		return FALSE
 
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		if(dmrun_pixel_dist(here, there) > reach * ICON_SIZE_ALL + 16)
+			return FALSE
+		var/turf/start_turf = get_turf(here)
+		var/turf/target_turf = get_turf(there)
+		if(!start_turf || !target_turf || start_turf.z != target_turf.z)
+			return FALSE
+		var/atom/reach_target = there
+		if(!isturf(reach_target) && !isturf(reach_target.loc))
+			var/hops = 0
+			while(reach_target && !isturf(reach_target) && !isturf(reach_target.loc) && hops < 8)
+				if(!reach_target.loc || isarea(reach_target.loc))
+					return FALSE
+				if(!HAS_TRAIT(reach_target, TRAIT_SKIP_BASIC_REACH_CHECK) && !reach_target.loc.IsContainedAtomAccessible(reach_target, here))
+					return FALSE
+				reach_target = reach_target.loc
+				hops++
+			if(!reach_target || (!isturf(reach_target) && !isturf(reach_target.loc)))
+				return FALSE
+		. = FALSE
+		var/obj/effect/abstract/reach_checker/pixel_dummy = new(start_turf)
+		for(var/step_idx in 1 to reach + 1)
+			var/turf/dummy_turf = get_turf(pixel_dummy)
+			if(!dummy_turf)
+				break
+			if(dummy_turf == target_turf || (get_dist(dummy_turf, target_turf) <= 1 && dmrun_pixel_path_clear(dummy_turf, target_turf, reach_target, pixel_dummy)))
+				. = TRUE
+				break
+			if(step_idx == reach + 1)
+				break
+			var/turf/step_turf = get_step(pixel_dummy, get_dir(pixel_dummy, target_turf))
+			if(!step_turf || !pixel_dummy.Move(step_turf)) //we're blocked!
+				break
+		qdel(pixel_dummy)
+		return .
+#endif
+
 	var/obj/effect/abstract/reach_checker/dummy = new(get_turf(here))
 	for(var/i in 1 to reach) //Limit it to that many tries
 		var/turf/T = get_step(dummy, get_dir(dummy, there))
@@ -312,6 +350,44 @@
 		if(1)
 			return FALSE //here.Adjacent(there)
 		if(2 to INFINITY)
+#ifdef DMRUN
+			if(dmrun_cell_movement_enabled())
+				if(dmrun_pixel_dist(here, there) > reach * ICON_SIZE_ALL + 16)
+					return FALSE
+				var/turf/target_turf = get_turf(there)
+				if(!turf || !target_turf || turf.z != target_turf.z)
+					return FALSE
+				var/atom/reach_target = there
+				if(!isturf(reach_target) && !isturf(reach_target.loc))
+					var/hops = 0
+					while(reach_target && !isturf(reach_target) && !isturf(reach_target.loc) && hops < 8)
+						if(!reach_target.loc || isarea(reach_target.loc))
+							return FALSE
+						if(!HAS_TRAIT(reach_target, TRAIT_SKIP_BASIC_REACH_CHECK) && !reach_target.loc.IsContainedAtomAccessible(reach_target, here))
+							return FALSE
+						reach_target = reach_target.loc
+						hops++
+					if(!reach_target || (!isturf(reach_target) && !isturf(reach_target.loc)))
+						return FALSE
+				var/obj/pixel_dummy = new(turf)
+				pixel_dummy.pass_flags |= PASSTABLE
+				pixel_dummy.SetInvisibility(INVISIBILITY_ABSTRACT)
+				for(var/step_idx in 1 to reach + 1)
+					var/turf/dummy_turf = get_turf(pixel_dummy)
+					if(!dummy_turf)
+						break
+					if(dummy_turf == target_turf || (get_dist(dummy_turf, target_turf) <= 1 && dmrun_pixel_path_clear(dummy_turf, target_turf, reach_target, pixel_dummy)))
+						qdel(pixel_dummy)
+						return TRUE
+					if(step_idx == reach + 1)
+						break
+					var/turf/step_turf = get_step(pixel_dummy, get_dir(pixel_dummy, target_turf))
+					if(!step_turf || !pixel_dummy.Move(step_turf)) //we're blocked!
+						qdel(pixel_dummy)
+						return FALSE
+				qdel(pixel_dummy)
+				return FALSE
+#endif
 			var/obj/dummy = new(turf)
 			dummy.pass_flags |= PASSTABLE
 			dummy.SetInvisibility(INVISIBILITY_ABSTRACT)
@@ -425,6 +501,13 @@
 /mob/proc/face_atom(atom/atom_to_face)
 	if( buckled || IS_UNCONSCIOUS_OR_CRIT(src) || !atom_to_face || !x || !y || !atom_to_face.x || !atom_to_face.y )
 		return
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		var/face_dir = dmrun_pixel_cardinal_dir(src, atom_to_face)
+		if(face_dir)
+			setDir(face_dir)
+		return
+#endif
 	var/dx = atom_to_face.x - x
 	var/dy = atom_to_face.y - y
 	if(!dx && !dy) // Wall items are graphically shifted but on the floor

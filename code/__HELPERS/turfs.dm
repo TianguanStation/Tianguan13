@@ -219,6 +219,16 @@ Turf and target are separate in case you want to teleport some distance from a t
 		return atom_turf
 
 	var/list/offsets = get_visual_offset(checked_atom)
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && ismovable(checked_atom) && isturf(checked_atom.loc))
+		var/atom/movable/checked_movable = checked_atom
+		if(checked_movable.step_x || checked_movable.step_y)
+			var/shift_x = floor((offsets[1] + checked_movable.step_x + ICON_SIZE_X * 0.5) / ICON_SIZE_X)
+			var/shift_y = floor((offsets[2] + checked_movable.step_y + ICON_SIZE_Y * 0.5) / ICON_SIZE_Y)
+			var/final_x = clamp(atom_turf.x + shift_x, 1, world.maxx)
+			var/final_y = clamp(atom_turf.y + shift_y, 1, world.maxy)
+			return locate(final_x, final_y, atom_turf.z)
+#endif
 	return pixel_offset_turf(atom_turf, offsets)
 
 /**
@@ -275,6 +285,19 @@ Turf and target are separate in case you want to teleport some distance from a t
 	var/click_turf_py = text2num(click_turf_y[2])
 	click_turf_x = origin.x + text2num(click_turf_x[1]) - round(actual_view[1] / 2) - 1
 	click_turf_y = origin.y + text2num(click_turf_y[1]) - round(actual_view[2] / 2) - 1
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && viewing_client && ismovable(viewing_client.eye))
+		var/atom/movable/eye_atom = viewing_client.eye
+		if(eye_atom.step_x || eye_atom.step_y)
+			click_turf_px += eye_atom.step_x
+			click_turf_py += eye_atom.step_y
+			var/carry_x = floor((click_turf_px - 1) / ICON_SIZE_X)
+			var/carry_y = floor((click_turf_py - 1) / ICON_SIZE_Y)
+			click_turf_x += carry_x
+			click_turf_px -= carry_x * ICON_SIZE_X
+			click_turf_y += carry_y
+			click_turf_py -= carry_y * ICON_SIZE_Y
+#endif
 
 	var/turf/click_turf = locate(clamp(click_turf_x, 1, world.maxx), clamp(click_turf_y, 1, world.maxy), click_turf_z)
 	LAZYSET(modifiers, ICON_X, "[(click_turf_px - click_turf.pixel_x) + ((click_turf_x - click_turf.x) * ICON_SIZE_X)]")
@@ -340,6 +363,13 @@ Turf and target are separate in case you want to teleport some distance from a t
 	//relative to bottom left corner of turf in the middle of the screen
 	var/relative_x = mousepos_x - (screen_width / 2) + (ICON_SIZE_X/2) + viewing_client.pixel_x + viewing_client.pixel_w
 	var/relative_y = -(mousepos_y - (screen_height / 2))+ (ICON_SIZE_Y/2) - 1 + viewing_client.pixel_y + viewing_client.pixel_z
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && viewing_client && ismovable(viewing_client.eye))
+		var/atom/movable/eye_atom = viewing_client.eye
+		if(eye_atom.step_x || eye_atom.step_y)
+			relative_x += eye_atom.step_x
+			relative_y += eye_atom.step_y
+#endif
 	var/turf_x_diff = FLOOR(relative_x / ICON_SIZE_X, 1)
 	var/turf_y_diff = FLOOR(relative_y / ICON_SIZE_Y, 1)
 

@@ -165,17 +165,31 @@ SUBSYSTEM_DEF(throwing)
 	//calculate how many tiles to move, making up for any missed ticks.
 	var/tilestomove = CEILING(min(((((world.time+world.tick_lag) - start_time + delayed_time) * speed) - (dist_travelled ? dist_travelled : -1)), speed*MAX_TICKS_TO_MAKE_UP) * (world.tick_lag * SSthrowing.wait), 1)
 	while (tilestomove-- > 0)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && !dist_travelled && AM.loc == target_turf && ismovable(actual_target) && actual_target != AM && actual_target != thrower && actual_target.loc == AM.loc && !(actual_target.pass_flags_self & LETPASSTHROW))
+			finalize(TRUE, actual_target)
+			return
+#endif
 		if ((dist_travelled >= maxrange || AM.loc == target_turf) && AM.has_gravity(AM.loc))
 			finalize()
 			return
 
+#ifdef DMRUN
+		if ((!dmrun_cell_movement_enabled() || AM.loc != target_turf) && dist_travelled <= max(dist_x, dist_y)) //if we haven't reached the target yet we home in on it, otherwise we use the initial direction
+#else
 		if (dist_travelled <= max(dist_x, dist_y)) //if we haven't reached the target yet we home in on it, otherwise we use the initial direction
+#endif
 			step = get_step(AM, get_dir(AM, target_turf))
 		else
 			step = get_step(AM, init_dir)
 
 		if (!pure_diagonal && !diagonals_first) // not a purely diagonal trajectory and we don't want all diagonal moves to be done first
+#ifdef DMRUN
+			var/remaining_dist = dmrun_cell_movement_enabled() ? (round(max(dist_x, dist_y), 1) - dist_travelled) : (max(dist_x, dist_y) - dist_travelled)
+			if (diagonal_error >= 0 && remaining_dist != 1) //we do a step forward unless we're right before the target
+#else
 			if (diagonal_error >= 0 && max(dist_x,dist_y) - dist_travelled != 1) //we do a step forward unless we're right before the target
+#endif
 				step = get_step(AM, dx)
 			diagonal_error += (diagonal_error < 0) ? dist_x/2 : -dist_y
 

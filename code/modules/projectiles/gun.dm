@@ -357,7 +357,11 @@
 	return fired
 
 /obj/item/gun/interact_with_atom_secondary(atom/interacting_with, mob/living/user, list/modifiers)
+#ifdef DMRUN
+	if(user.combat_mode && isliving(interacting_with) && (dmrun_cell_movement_enabled() ? dmrun_in_pixel_reach(user, interacting_with, DMRUN_MELEE_REACH_PX, interacting_with, user) : (get_dist(user, interacting_with) < 2))) //Bubber edit - ORIGINAL: if(user.combat_mode && isliving(interacting_with)) - distance check so you can hold up in combat mode
+#else
 	if(user.combat_mode && isliving(interacting_with) && get_dist(user, interacting_with) < 2) //Bubber edit - ORIGINAL: if(user.combat_mode && isliving(interacting_with)) - distance check so you can hold up in combat mode
+#endif
 		return ITEM_INTERACT_SKIP_TO_ATTACK // Gun bash / bayonet attack
 
 	if(!can_hold_up || !isliving(interacting_with))
@@ -503,7 +507,11 @@
 		shoot_with_empty_chamber(user)
 		firing_burst = FALSE
 		return FALSE
+#ifdef DMRUN
+	shoot_live_shot(user, dmrun_cell_movement_enabled() ? dmrun_in_pixel_reach(user, target, DMRUN_MELEE_REACH_PX, target, user) : (get_dist(user, target) <= 1), target, message)
+#else
 	shoot_live_shot(user, get_dist(user, target) <= 1, target, message)
+#endif
 	if (iteration >= burst_size)
 		firing_burst = FALSE
 
@@ -592,7 +600,11 @@
 			shoot_with_empty_chamber(user)
 			return user.combat_mode ? ITEM_INTERACT_SKIP_TO_ATTACK : NONE
 
+#ifdef DMRUN
+		shoot_live_shot(user, dmrun_cell_movement_enabled() ? dmrun_in_pixel_reach(user, target, DMRUN_MELEE_REACH_PX, target, user) : (get_dist(user, target) <= 1), target, message)
+#else
 		shoot_live_shot(user, get_dist(user, target) <= 1, target, message)
+#endif
 		// If gun gets destroyed as a result of firing
 		if (!QDELETED(src))
 			process_chamber()

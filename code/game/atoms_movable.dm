@@ -621,7 +621,11 @@
 /atom/movable/proc/Move_Pulled(atom/moving_atom)
 	if(!pulling)
 		return FALSE
+#ifdef DMRUN
+	if(pulling.anchored || pulling.move_resist > move_force || (dmrun_cell_movement_enabled() ? !dmrun_in_pixel_reach(src, pulling, DMRUN_PULL_MAX_PX, src, pulling) : !pulling.Adjacent(src, src, pulling)))
+#else
 	if(pulling.anchored || pulling.move_resist > move_force || !pulling.Adjacent(src, src, pulling))
+#endif
 		stop_pulling()
 		return FALSE
 	if(isliving(pulling))
@@ -650,7 +654,12 @@
  */
 /atom/movable/proc/check_pulling(only_pulling = FALSE, z_allowed = FALSE)
 	if(pulling)
+#ifdef DMRUN
+		var/too_far = (z != pulling.z) ? (!z_allowed || get_dist(src, pulling) > 1) : (dmrun_cell_movement_enabled() ? (dmrun_pixel_dist(src, pulling) > DMRUN_PULL_MAX_PX) : (get_dist(src, pulling) > 1))
+		if(too_far)
+#else
 		if(get_dist(src, pulling) > 1 || (z != pulling.z && !z_allowed))
+#endif
 			stop_pulling()
 		else if(!isturf(loc))
 			stop_pulling()
@@ -659,7 +668,11 @@
 			stop_pulling()
 		else if(pulling.anchored || pulling.move_resist > move_force)
 			stop_pulling()
+#ifdef DMRUN
+	if(!only_pulling && pulledby && moving_diagonally != FIRST_DIAG_STEP && ((z != pulledby.z) ? (!z_allowed || get_dist(src, pulledby) > 1) : (dmrun_cell_movement_enabled() ? (dmrun_pixel_dist(src, pulledby) > DMRUN_PULL_MAX_PX) : (get_dist(src, pulledby) > 1)))) //separated from our puller and not in the middle of a diagonal move.
+#else
 	if(!only_pulling && pulledby && moving_diagonally != FIRST_DIAG_STEP && (get_dist(src, pulledby) > 1 || (z != pulledby.z && !z_allowed))) //separated from our puller and not in the middle of a diagonal move.
+#endif
 		pulledby.stop_pulling()
 
 /atom/movable/proc/set_glide_size(target = 8)
@@ -1431,12 +1444,23 @@
 
 			user_momentum = 1 / user_momentum // convert from ds to the tiles per ds that throw_at uses.
 
+#ifdef DMRUN
+			var/toward_dir = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(thrower_mob, target) || get_dir(thrower_mob, target)) : get_dir(thrower_mob, target)
+			var/away_dir = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(target, thrower_mob) || get_dir(target, thrower_mob)) : get_dir(target, thrower_mob)
+			if (toward_dir & last_move)
+				user_momentum = user_momentum //basically a noop, but needed
+			else if (away_dir & last_move)
+				user_momentum = -user_momentum //we are moving away from the target, lets slowdown the throw accordingly
+			else
+				user_momentum = 0
+#else
 			if (get_dir(thrower_mob, target) & last_move)
 				user_momentum = user_momentum //basically a noop, but needed
 			else if (get_dir(target, thrower_mob) & last_move)
 				user_momentum = -user_momentum //we are moving away from the target, lets slowdown the throw accordingly
 			else
 				user_momentum = 0
+#endif
 
 			if (user_momentum)
 				//first lets add that momentum to range.
@@ -1455,14 +1479,33 @@
 		var/mob/thrower_mob = thrower
 		target_zone = thrower_mob.zone_selected
 
+#ifdef DMRUN
+	var/throw_init_dir = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(src, target) || get_dir(src, target)) : get_dir(src, target)
+	var/datum/thrownthing/thrown_thing = new throw_datum_typepath(src, target, throw_init_dir, range, speed, thrower, diagonals_first, force, gentle, callback, target_zone)
+#else
 	var/datum/thrownthing/thrown_thing = new throw_datum_typepath(src, target, get_dir(src, target), range, speed, thrower, diagonals_first, force, gentle, callback, target_zone)
+#endif
 
 	var/dist_x = abs(target.x - src.x)
 	var/dist_y = abs(target.y - src.y)
 	var/dx = (target.x > src.x) ? EAST : WEST
 	var/dy = (target.y > src.y) ? NORTH : SOUTH
+#ifdef DMRUN
+	var/dmrun_fractional_throw = FALSE
+	if(dmrun_cell_movement_enabled())
+		var/px_dx = dmrun_pixel_dx(src, target)
+		var/px_dy = dmrun_pixel_dy(src, target)
+		if(isnum(px_dx) && isnum(px_dy) && (px_dx || px_dy))
+			dist_x = abs(px_dx) / ICON_SIZE_X
+			dist_y = abs(px_dy) / ICON_SIZE_Y
+			dx = (px_dx >= 0) ? EAST : WEST
+			dy = (px_dy >= 0) ? NORTH : SOUTH
+			dmrun_fractional_throw = TRUE
 
+	if (dmrun_fractional_throw ? (dist_x == dist_y || abs(dist_x - dist_y) < min(0.05, 0.05 * max(dist_x, dist_y))) : (dist_x == dist_y))
+#else
 	if (dist_x == dist_y)
+#endif
 		thrown_thing.pure_diagonal = 1
 
 	else if(dist_x <= dist_y)
@@ -1582,7 +1625,23 @@
 	var/pixel_y_diff = 0
 	var/turn_dir = 1
 
-	var/direction = get_dir(src, attacked_atom)
+	var/direction = NONE
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		var/pdx = dmrun_pixel_dx(src, attacked_atom)
+		var/pdy = dmrun_pixel_dy(src, attacked_atom)
+		if(isnum(pdx) && isnum(pdy) && (pdx || pdy))
+			var/plen = sqrt(pdx * pdx + pdy * pdy)
+			pixel_x_diff = round(8 * pdx / plen, 1)
+			pixel_y_diff = round(8 * pdy / plen, 1)
+			turn_dir = (pdx < 0) ? -1 : ((pdx == 0 && prob(50)) ? -1 : 1)
+		else
+			direction = get_dir(src, attacked_atom)
+	else
+		direction = get_dir(src, attacked_atom)
+#else
+	direction = get_dir(src, attacked_atom)
+#endif
 	if(direction & NORTH)
 		pixel_y_diff = 8
 		turn_dir = prob(50) ? -1 : 1
