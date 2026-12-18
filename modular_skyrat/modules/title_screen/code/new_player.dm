@@ -129,7 +129,7 @@
  * Shows the titlescreen to a new player.
  */
 /mob/dead/new_player/proc/show_title_screen()
-	if (client?.interviewee)
+	if (!client || client.interviewee)
 		return
 
 	winset(src, "title_browser", "is-disabled=false;is-visible=true")

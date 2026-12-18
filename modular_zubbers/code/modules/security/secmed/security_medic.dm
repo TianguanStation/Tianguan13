@@ -106,7 +106,7 @@
 
 /obj/item/radio/headset/headset_medsec/Initialize(mapload)
 	. = ..()
-	AddComponent(/datum/component/wearertargeting/earprotection, list(ITEM_SLOT_EARS))
+	AddComponent(/datum/component/wearertargeting/earprotection)
 
 /obj/item/clothing/glasses/hud/medsechud
 	icon = 'modular_skyrat/master_files/icons/obj/clothing/glasses.dmi'

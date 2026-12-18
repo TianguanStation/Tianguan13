@@ -165,7 +165,7 @@
 	register_user(user_to_buckle)
 
 	layer = ABOVE_MOB_LAYER
-	plane = ABOVE_GAME_PLANE
+	SET_PLANE_IMPLICIT(src, ABOVE_GAME_PLANE)
 	setDir(SOUTH)
 	playsound(src,'sound/vehicles/mecha/mechmove01.ogg', 50, TRUE)
 	set_anchored(TRUE)
@@ -415,42 +415,42 @@
 	switch(dir)
 		if(NORTH)
 			layer = BELOW_MOB_LAYER
-			plane = GAME_PLANE
+			SET_PLANE_IMPLICIT(src, GAME_PLANE)
 			user.pixel_x = 0
 			user.pixel_y = -14
 		if(NORTHEAST)
 			layer = BELOW_MOB_LAYER
-			plane = GAME_PLANE
+			SET_PLANE_IMPLICIT(src, GAME_PLANE)
 			user.pixel_x = -18
 			user.pixel_y = -8
 		if(EAST)
 			layer = ABOVE_MOB_LAYER
-			plane = ABOVE_GAME_PLANE
+			SET_PLANE_IMPLICIT(src, ABOVE_GAME_PLANE)
 			user.pixel_x = -22
 			user.pixel_y = 0
 		if(SOUTHEAST)
 			layer = BELOW_MOB_LAYER
-			plane = GAME_PLANE
+			SET_PLANE_IMPLICIT(src, GAME_PLANE)
 			user.pixel_x = -18
 			user.pixel_y = 14
 		if(SOUTH)
 			layer = ABOVE_MOB_LAYER
-			plane = ABOVE_GAME_PLANE
+			SET_PLANE_IMPLICIT(src, ABOVE_GAME_PLANE)
 			user.pixel_x = 0
 			user.pixel_y = 22
 		if(SOUTHWEST)
 			layer = BELOW_MOB_LAYER
-			plane = GAME_PLANE
+			SET_PLANE_IMPLICIT(src, GAME_PLANE)
 			user.pixel_x = 18
 			user.pixel_y = 14
 		if(WEST)
 			layer = ABOVE_MOB_LAYER
-			plane = ABOVE_GAME_PLANE
+			SET_PLANE_IMPLICIT(src, ABOVE_GAME_PLANE)
 			user.pixel_x = 22
 			user.pixel_y = 0
 		if(NORTHWEST)
 			layer = BELOW_MOB_LAYER
-			plane = GAME_PLANE
+			SET_PLANE_IMPLICIT(src, GAME_PLANE)
 			user.pixel_x = 18
 			user.pixel_y = -8
 

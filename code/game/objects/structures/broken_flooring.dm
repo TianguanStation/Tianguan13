@@ -19,7 +19,7 @@
 /obj/structure/broken_flooring/LateInitialize()
 	var/turf/turf = get_turf(src)
 	if(!isplatingturf(turf) && !always_floorplane) // Render as trash if not on plating
-		plane = GAME_PLANE
+		SET_PLANE_IMPLICIT(src, GAME_PLANE)
 		layer = LOW_OBJ_LAYER
 		return
 	for(var/obj/object in turf)

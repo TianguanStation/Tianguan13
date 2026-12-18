@@ -61,6 +61,9 @@
 	if(used_up)
 		to_chat(user, span_warning(LANG("obj.b6ad0498d5588ce8", list(src))))
 		return FALSE
+	if(!reagents?.total_volume)
+		to_chat(user, span_warning(LANG("obj.02d482cc1aef0cef", list(src))))
+		return FALSE
 	if(!iscarbon(affected_mob))
 		return FALSE
 
@@ -77,14 +80,13 @@
 		to_chat(user, span_notice(LANG("obj.db3ac45ef61a1c08", list(affected_mob, src))))
 		if(!stealthy)
 			playsound(affected_mob, 'sound/items/hypospray.ogg', 50, TRUE)
-		var/fraction = min(amount_per_transfer_from_this/reagents.total_volume, 1)
-
 
 		if(affected_mob.reagents)
 			var/trans = 0
 			if(!infinite)
 				trans = reagents.trans_to(affected_mob, amount_per_transfer_from_this, transferred_by = user, methods = INJECT)
 			else
+				var/fraction = min(amount_per_transfer_from_this / reagents.total_volume, 1)
 				reagents.expose(affected_mob, INJECT, fraction)
 				trans = reagents.trans_to(affected_mob, amount_per_transfer_from_this, methods = INJECT, copy_only = TRUE)
 			to_chat(user, span_notice(LANG("obj.243f7312730a3e05", list(trans, reagents.total_volume, src))))

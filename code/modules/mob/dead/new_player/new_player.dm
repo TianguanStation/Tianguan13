@@ -86,7 +86,8 @@
 	var/this_is_like_playing_right = alert(usr, LANG("mob.7659283eddbb393e", list(less_input_message)), LANG("mob.3697893f9724f4ed", null), "Yes", "No") //SKYRAT EDIT CHANGE
 	if(QDELETED(src) || !src.client || this_is_like_playing_right != "Yes")
 		ready = PLAYER_NOT_READY
-		show_title_screen() // SKYRAT EDIT ADDITION
+		if(!QDELETED(src) && src.client)
+			show_title_screen() // SKYRAT EDIT ADDITION
 		return FALSE
 
 	hide_title_screen() // SKYRAT EDIT ADDITION - Skyrat Titlescreen

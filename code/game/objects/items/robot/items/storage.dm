@@ -141,14 +141,8 @@ GAME_VERB(/obj/item/borg/apparatus, verb_dropHeld, "丢下", null)
 	. = ..()
 	var/mutable_appearance/arm = mutable_appearance(icon = icon, icon_state = "borg_beaker_apparatus_arm")
 	if(stored)
-		stored.pixel_w = 0
-		stored.pixel_z = 0
-		var/mutable_appearance/stored_copy = new /mutable_appearance(stored)
 		if(istype(stored, /obj/item/reagent_containers/cup/beaker))
 			arm.pixel_z -= 3
-		stored_copy.layer = FLOAT_LAYER
-		stored_copy.plane = FLOAT_PLANE
-		. += stored_copy
 	else
 		arm.pixel_z -= 5
 	. += arm
@@ -212,23 +206,6 @@ GAME_VERB(/obj/item/borg/apparatus, verb_dropHeld, "丢下", null)
 	item_flags = SURGICAL_TOOL
 	storable = list(/obj/item/organ,
 					/obj/item/bodypart)
-	/// Underlay of whatever we have stored
-	var/image/stored_underlay
-
-/obj/item/borg/apparatus/organ_storage/update_overlays()
-	. = ..()
-	if(stored_underlay)
-		underlays -= stored_underlay
-	if(!stored)
-		return
-	stored_underlay = image(stored)
-	stored_underlay.layer = FLOAT_LAYER
-	stored_underlay.plane = FLOAT_PLANE
-	stored_underlay.pixel_w = 0
-	stored_underlay.pixel_x = 0
-	stored_underlay.pixel_y = 0
-	stored_underlay.pixel_z = 0
-	underlays += stored_underlay
 
 /obj/item/borg/apparatus/organ_storage/examine()
 	. = ..()
@@ -309,20 +286,10 @@ GAME_VERB(/obj/item/borg/apparatus, verb_dropHeld, "丢下", null)
 /obj/item/borg/apparatus/engineering/update_overlays()
 	. = ..()
 	var/mutable_appearance/arm = mutable_appearance(icon, "borg_hardware_apparatus_arm1")
-	if(stored)
-		stored.pixel_w = -3
-		stored.pixel_z = 0
-		if(!istype(stored, /obj/item/circuitboard))
-			arm.icon_state = "borg_hardware_apparatus_arm2"
-		else if(istype(stored, /obj/item/circuitboard || /obj/item/stock_parts/power_store))
-			stored.pixel_w = -5
-			stored.pixel_z = 2
-			arm.icon_state = "borg_hardware_apparatus_arm1"
-		var/mutable_appearance/stored_copy = new /mutable_appearance(stored)
-		stored_copy.layer = FLOAT_LAYER
-		stored_copy.plane = FLOAT_PLANE
-		. += stored_copy
-	. += arm
+	if(stored && !istype(stored, /obj/item/circuitboard) && !istype(stored, /obj/item/stock_parts/power_store))
+		arm.icon_state = "borg_hardware_apparatus_arm2"
+	if(icon_exists(icon, arm.icon_state))
+		. += arm
 
 /obj/item/borg/apparatus/engineering/examine()
 	. = ..()
@@ -365,14 +332,8 @@ GAME_VERB(/obj/item/borg/apparatus, verb_dropHeld, "丢下", null)
 	. = ..()
 	var/mutable_appearance/arm = mutable_appearance(icon, "borg_hardware_apparatus_arm1")
 	if(stored)
-		stored.pixel_w = -3
-		stored.pixel_z = 0
 		if((!istype(stored, /obj/item/plate/oven_tray)) || (!istype(stored, /obj/item/food)))
 			arm.icon_state = "borg_hardware_apparatus_arm2"
-		var/mutable_appearance/stored_copy = new /mutable_appearance(stored)
-		stored_copy.layer = FLOAT_LAYER
-		stored_copy.plane = FLOAT_PLANE
-		. += stored_copy
 	. += arm
 
 /obj/item/borg/apparatus/service/examine()

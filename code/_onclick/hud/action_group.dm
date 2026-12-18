@@ -154,20 +154,26 @@
 
 /datum/action_group/palette/insert_action(atom/movable/screen/action, index)
 	. = ..()
-	var/atom/movable/screen/button_palette/palette = owner.screen_objects[HUD_MOB_TOGGLE_PALETTE]
-	palette.play_item_added()
+	var/atom/movable/screen/button_palette/palette = owner?.screen_objects?[HUD_MOB_TOGGLE_PALETTE]
+	palette?.play_item_added()
 
 /datum/action_group/palette/remove_action(atom/movable/screen/action)
 	. = ..()
-	var/atom/movable/screen/button_palette/palette = owner.screen_objects[HUD_MOB_TOGGLE_PALETTE]
+	var/atom/movable/screen/button_palette/palette = owner?.screen_objects?[HUD_MOB_TOGGLE_PALETTE]
+	if(!palette)
+		return
 	palette.play_item_removed()
 	if(!length(actions))
 		palette.set_expanded(FALSE)
 
 /datum/action_group/palette/refresh_actions()
-	var/atom/movable/screen/button_palette/palette = owner.screen_objects[HUD_MOB_TOGGLE_PALETTE]
-	var/atom/movable/screen/palette_scroll/scroll_down = owner.screen_objects[HUD_MOB_PALETTE_DOWN]
-	var/atom/movable/screen/palette_scroll/scroll_up = owner.screen_objects[HUD_MOB_PALETTE_UP]
+	if(!owner)
+		return
+	var/atom/movable/screen/button_palette/palette = owner.screen_objects?[HUD_MOB_TOGGLE_PALETTE]
+	var/atom/movable/screen/palette_scroll/scroll_down = owner.screen_objects?[HUD_MOB_PALETTE_DOWN]
+	var/atom/movable/screen/palette_scroll/scroll_up = owner.screen_objects?[HUD_MOB_PALETTE_UP]
+	if(!palette || !scroll_down || !scroll_up || !owner.listed_actions)
+		return
 
 	var/actions_above = round((owner.listed_actions.size() - 1) / owner.listed_actions.column_max)
 	north_offset = initial(north_offset) + actions_above
@@ -188,8 +194,8 @@
 	return ..()
 
 /datum/action_group/palette/ButtonNumberToScreenCoords(number, landing)
-	var/atom/movable/screen/button_palette/palette = owner.screen_objects[HUD_MOB_TOGGLE_PALETTE]
-	if(palette.expanded)
+	var/atom/movable/screen/button_palette/palette = owner?.screen_objects?[HUD_MOB_TOGGLE_PALETTE]
+	if(palette?.expanded)
 		return ..()
 
 	if(!landing)

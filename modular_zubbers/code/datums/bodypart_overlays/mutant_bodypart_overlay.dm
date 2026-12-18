@@ -283,7 +283,7 @@
 		return overlays
 
 	var/list/mutable_appearance/emissives
-	var/max = min(MAX_MATRIXED_COLORS, length(overlays)) // only care about the first 3 indexes
+	var/max = min(MAX_MATRIXED_COLORS, length(overlays), length(emissive_eligibility_by_color_index)) // only care about the first 3 indexes
 	for(var/index = 1 to max)
 		if(emissive_eligibility_by_color_index[index])
 			var/mutable_appearance/overlay = overlays[index]

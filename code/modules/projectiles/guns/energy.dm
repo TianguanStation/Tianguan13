@@ -62,14 +62,15 @@
 
 	var/obj/item/ammo_casing/energy/shot = ammo_type[select]
 	// What percentage of the full battery a shot will expend
-	var/shot_cost_percent = round(clamp(shot.e_cost / cell.maxcharge, 0, 1) * 100)
+	var/shot_cost_percent = cell?.maxcharge ? round(clamp(shot.e_cost / cell.maxcharge, 0, 1) * 100) : 0
 	// Ignore this on oversized/infinite cells or ammo without cost
 	if(shot_cost_percent > 0 && shot_cost_percent < 100)
 		// The total amount of shots the fully charged energy gun can fire before running out
 		var/max_shots = round(100/shot_cost_percent) - 1
-		// How many shots left before the energy gun's current battery runs out of energy
-		var/shots_left = round((round(clamp(cell.charge / cell.maxcharge, 0, 1) * 100))/shot_cost_percent) - 1
-		pitch_to_use = LERP(1, 0.3, (1 - (shots_left/max_shots)) ** 2)
+		if(max_shots > 0)
+			// How many shots left before the energy gun's current battery runs out of energy
+			var/shots_left = round((round(clamp(cell.charge / cell.maxcharge, 0, 1) * 100))/shot_cost_percent) - 1
+			pitch_to_use = LERP(1, 0.3, (1 - (shots_left/max_shots)) ** 2)
 
 	var/sound/playing_sound = sound(suppressed ? suppressed_sound : fire_sound)
 	playing_sound.pitch = pitch_to_use

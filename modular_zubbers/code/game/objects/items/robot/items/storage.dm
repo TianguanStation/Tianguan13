@@ -107,15 +107,8 @@
 
 /obj/item/borg/apparatus/tank_manipulator/update_overlays()
 	. = ..()
-	var/mutable_appearance/arm = mutable_appearance(icon = icon, icon_state = "borg_beaker_apparatus")
-	if(stored)
-		stored.pixel_x = 0
-		stored.pixel_y = 0
-		var/mutable_appearance/stored_copy = new /mutable_appearance(stored)
-		stored_copy.layer = FLOAT_LAYER
-		stored_copy.plane = FLOAT_PLANE
-		. += stored_copy
-	else
+	var/mutable_appearance/arm = mutable_appearance(icon = icon, icon_state = "borg_beaker_apparatus_arm")
+	if(!stored)
 		arm.pixel_y = arm.pixel_y - 5
 	. += arm
 

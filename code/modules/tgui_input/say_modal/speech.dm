@@ -32,16 +32,31 @@
  * Returns:
  *  boolean - on success or failure
  */
-/datum/tgui_say/proc/delegate_speech(entry, channel)
+/datum/tgui_say/proc/delegate_speech(entry, channel, immediate = FALSE)
+	if(!client?.mob)
+		return FALSE
 	switch(channel)
 		if(SAY_CHANNEL)
-			client.mob.say_verb(entry)
+			if(immediate)
+				if(!GLOB.say_disabled && entry)
+					INVOKE_ASYNC(client.mob, TYPE_PROC_REF(/atom/movable, say), entry)
+			else
+				client.mob.say_verb(entry)
 			return TRUE
 		if(RADIO_CHANNEL)
-			client.mob.say_verb(";" + entry)
+			if(immediate)
+				if(!GLOB.say_disabled && entry)
+					INVOKE_ASYNC(client.mob, TYPE_PROC_REF(/atom/movable, say), ";" + entry)
+			else
+				client.mob.say_verb(";" + entry)
 			return TRUE
 		if(ME_CHANNEL)
-			client.mob.me_verb(entry)
+			if(immediate)
+				if(!GLOB.say_disabled)
+					var/sanitized = trim(copytext_char(html_encode(entry), 1, MAX_MESSAGE_LEN))
+					INVOKE_ASYNC(client.mob, TYPE_PROC_REF(/mob, emote), "me", NONE, sanitized, TRUE)
+			else
+				client.mob.me_verb(entry)
 			return TRUE
 		if(OOC_CHANNEL)
 			ASYNC
@@ -55,7 +70,11 @@
 			INVOKE_ASYNC(client, TYPE_PROC_REF(/client, looc_message), entry)
 			return TRUE
 		if(WHIS_CHANNEL)
-			client.mob.whisper_verb(entry)
+			if(immediate)
+				if(!GLOB.say_disabled && entry)
+					INVOKE_ASYNC(client.mob, TYPE_PROC_REF(/mob, whisper), entry)
+			else
+				client.mob.whisper_verb(entry)
 			return TRUE
 		// BUBBER EDIT - ADDITION - END
 		if(PRAY_CHANNEL)
@@ -78,7 +97,7 @@
 			if(!saved_channel)
 				saved_channel = SAY_CHANNEL
 
-		handle_entry("force", list("type" = "force", "entry" = saved_text, "channel" = saved_channel))
+		handle_entry("force", list("type" = "force", "entry" = saved_text, "channel" = saved_channel), immediate = TRUE)
 		window.send_message("close")
 	else
 		window.send_message("force")
@@ -131,19 +150,19 @@
  * Returns:
  *  boolean - success or failure
  */
-/datum/tgui_say/proc/handle_entry(type, payload)
+/datum/tgui_say/proc/handle_entry(type, payload, immediate = FALSE)
 	if(!payload?["channel"] || isnull(payload["entry"]))
 		CRASH("[usr] entered in a null payload to the chat window.")
 	if(length(payload["entry"]) > max_length)
 		CRASH("[usr] has entered more characters than allowed into a TGUI-Say")
 	if(type == "entry")
-		delegate_speech(payload["entry"], payload["channel"])
+		delegate_speech(payload["entry"], payload["channel"], immediate)
 		return TRUE
 	if(type == "force")
 		var/target_channel = payload["channel"]
-		if(target_channel == ME_CHANNEL || target_channel == OOC_CHANNEL || target_channel == PRAY_CHANNEL)
+		if(target_channel == ME_CHANNEL || target_channel == OOC_CHANNEL || target_channel == PRAY_CHANNEL || target_channel == LOOC_CHANNEL || target_channel == ADMIN_CHANNEL)
 			target_channel = SAY_CHANNEL // No ooc leaks
-		delegate_speech(alter_entry(payload), target_channel)
+		delegate_speech(alter_entry(payload), target_channel, immediate)
 		return TRUE
 	if(type == "save")
 		saved_text = "" // so we can differentiate null (nothing saved) and empty (nothing typed)

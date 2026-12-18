@@ -899,7 +899,7 @@ GAME_VERB_PROC(/mob/living, mob_sleep, "睡眠", "IC")
 /mob/living/update_health_hud(healthpercent)
 	var/severity = 0
 	if(!healthpercent)
-		healthpercent = (health/maxHealth) * 100
+		healthpercent = maxHealth ? (health / maxHealth) * 100 : 100
 	var/atom/movable/screen/healthdoll/living/livingdoll = hud_used?.screen_objects[HUD_MOB_HEALTHDOLL]
 	if(istype(livingdoll)) //to really put you in the boots of a simplemob
 		switch(healthpercent)

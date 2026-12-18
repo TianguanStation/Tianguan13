@@ -95,7 +95,7 @@
 	. = ..()
 	SSvis_overlays.remove_vis_overlay(src, managed_vis_overlays)
 	SSvis_overlays.add_vis_overlay(src, icon, "blob_core_overlay", layer, plane, dir, alpha)
-	SSvis_overlays.add_vis_overlay(src, icon, "blob_core_overlay", 0, EMISSIVE_PLANE, dir, alpha)
+	SSvis_overlays.add_vis_overlay(src, icon, "blob_core_overlay", 0, MUTATE_PLANE(EMISSIVE_PLANE, src), dir, alpha)
 	var/obj/effect/overlay/vis/overlay1 = managed_vis_overlays[1]
 	var/obj/effect/overlay/vis/overlay2 = managed_vis_overlays[2]
 	overlay1.appearance_flags = PIXEL_SCALE | TILE_BOUND | RESET_COLOR
@@ -147,7 +147,7 @@
 	SSvis_overlays.remove_vis_overlay(src, managed_vis_overlays)
 	if(blooming)
 		SSvis_overlays.add_vis_overlay(src, icon, "[icon_state]_overlay", layer, plane, dir, alpha)
-		SSvis_overlays.add_vis_overlay(src, icon, "[icon_state]_overlay", 0, EMISSIVE_PLANE, dir, alpha)
+		SSvis_overlays.add_vis_overlay(src, icon, "[icon_state]_overlay", 0, MUTATE_PLANE(EMISSIVE_PLANE, src), dir, alpha)
 		var/obj/effect/overlay/vis/overlay1 = managed_vis_overlays[1]
 		var/obj/effect/overlay/vis/overlay2 = managed_vis_overlays[2]
 		overlay1.appearance_flags = PIXEL_SCALE | TILE_BOUND | RESET_COLOR
@@ -192,7 +192,7 @@
 				if(WEST)
 					pixel_x = -32
 			icon_state = "blob_wall"
-			plane = GAME_PLANE
+			SET_PLANE_IMPLICIT(src, GAME_PLANE)
 			layer = LOW_SIGIL_LAYER
 
 	if(prob(7))
@@ -291,7 +291,7 @@
 	SSvis_overlays.remove_vis_overlay(src, managed_vis_overlays)
 	if(is_full)
 		SSvis_overlays.add_vis_overlay(src, icon, "blob_bulb_overlay", layer, plane, dir, MOLD_BULB_ALPHA)
-		SSvis_overlays.add_vis_overlay(src, icon, "blob_bulb_overlay", 0, EMISSIVE_PLANE, dir, alpha)
+		SSvis_overlays.add_vis_overlay(src, icon, "blob_bulb_overlay", 0, MUTATE_PLANE(EMISSIVE_PLANE, src), dir, alpha)
 		var/obj/effect/overlay/vis/overlay1 = managed_vis_overlays[1]
 		var/obj/effect/overlay/vis/overlay2 = managed_vis_overlays[2]
 		overlay1.appearance_flags = PIXEL_SCALE | TILE_BOUND | RESET_COLOR

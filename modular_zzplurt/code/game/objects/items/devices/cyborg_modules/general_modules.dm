@@ -1,5 +1,5 @@
 // ZH EDIT - I18N CODEMOD - 玩家可见字符串已改写为 LANG()；请勿手改 key，见 modular_zh/modules/i18n/readme.md
-/obj/item/borg/apparatus/update_appearance()
+/obj/item/borg/apparatus/update_appearance(updates = ALL)
 	. = ..()
 	vis_contents = list()
 	if(stored)
@@ -20,13 +20,18 @@
 		item.transform = new_transform
 		item.pixel_x = 8
 		item.pixel_y = -8
+		item.pixel_w = 0
+		item.pixel_z = 0
 		item.plane = FLOAT_PLANE
 	else
 		new_transform.Scale(1, 1)
 		item.transform = new_transform
 		item.pixel_x = initial(item.pixel_x)
 		item.pixel_y = initial(item.pixel_y)
-		item.plane = initial(item.plane)
+		item.pixel_w = initial(item.pixel_w)
+		item.pixel_z = initial(item.pixel_z)
+		var/atom/plane_source = get_turf(item) || src
+		SET_PLANE_EXPLICIT(item, initial(item.plane), plane_source)
 
 /obj/item/borg/apparatus/sheet_manipulator/modify_appearance(obj/item, minify = FALSE)
 	var/matrix/new_transform = new
@@ -35,14 +40,19 @@
 		item.transform = new_transform
 		item.pixel_y = 2
 		item.pixel_x = 0
-		item.plane = FLOAT_PLANE -1
+		item.pixel_w = 0
+		item.pixel_z = 0
+		item.plane = FLOAT_PLANE
 		item.layer = FLOAT_LAYER
 	else
 		new_transform.Scale(1, 1)
 		item.transform = new_transform
 		item.pixel_y = initial(item.pixel_y)
 		item.pixel_x = initial(item.pixel_x)
-		item.plane = initial(item.plane)
+		item.pixel_w = initial(item.pixel_w)
+		item.pixel_z = initial(item.pixel_z)
+		var/atom/plane_source = get_turf(item) || src
+		SET_PLANE_EXPLICIT(item, initial(item.plane), plane_source)
 		item.layer = initial(item.layer)
 
 /obj/item/borg/apparatus/sheet_manipulator/update_overlays()

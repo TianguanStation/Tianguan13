@@ -83,7 +83,7 @@
 			if(old_modifier == 0)
 				previous_armor_modifier = new /datum/armor/none
 			else
-				previous_armor_modifier = indexed_armor.generate_new_with_modifiers(list(ARMOR_ALL = new_modifier))
+				previous_armor_modifier = indexed_armor.generate_new_with_multipliers(list(ARMOR_ALL = old_modifier))
 
 			var/datum/armor/newarmor = item.get_armor()
 			newarmor = newarmor.add_other_armor(new_armor_modifier)

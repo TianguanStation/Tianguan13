@@ -18,5 +18,5 @@
 
 /obj/item/radio/headset/vitezstvi/Initialize(mapload)
 	. = ..()
-	AddComponent(/datum/component/wearertargeting/earprotection, list(ITEM_SLOT_EARS))
+	AddComponent(/datum/component/wearertargeting/earprotection)
 	update_icon(UPDATE_OVERLAYS)

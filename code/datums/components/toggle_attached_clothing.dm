@@ -113,7 +113,7 @@
 /// Apply an overlay while the item is not deployed
 /datum/component/toggle_attached_clothing/proc/on_checked_overlays(obj/item/source, list/overlays, mutable_appearance/standing, isinhands, icon_file, bodyshape)
 	SIGNAL_HANDLER
-	if (isinhands || currently_deployed)
+	if (isinhands || currently_deployed || !undeployed_overlay)
 		return
 	overlays += undeployed_overlay
 

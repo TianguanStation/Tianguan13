@@ -431,10 +431,12 @@
 	update_stamina()
 
 	/// The amount of burn damage needed to be done for this mob to be husked
-	var/husk_threshold = get_bodypart(BODY_ZONE_CHEST).max_damage * -1
+	var/obj/item/bodypart/chest = get_bodypart(BODY_ZONE_CHEST)
+	if(chest)
+		var/husk_threshold = chest.max_damage * -1
 
-	if(((maxHealth - total_burn) < husk_threshold) && stat == DEAD )
-		become_husk(BURN)
+		if(((maxHealth - total_burn) < husk_threshold) && stat == DEAD )
+			become_husk(BURN)
 	med_hud_set_health()
 	if(stat == SOFT_CRIT)
 		add_movespeed_modifier(/datum/movespeed_modifier/carbon_softcrit)

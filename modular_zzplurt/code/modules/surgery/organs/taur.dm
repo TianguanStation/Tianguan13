@@ -14,6 +14,8 @@
 
 	if (special)
 		spawn(1)
+			if(QDELETED(src) || QDELETED(mermaid_toggle) || QDELETED(receiver))
+				return
 			mermaid_toggle.cast(receiver) // visual bug fix dumb
 			mermaid_toggle.cast(receiver) // fuck
 

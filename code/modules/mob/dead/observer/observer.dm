@@ -379,7 +379,7 @@ GAME_VERB(/mob/dead/observer, reenter_corpse, "重新进入尸体", null)
 	if(mind.current.key && !IS_FAKE_KEY(mind.current.key)) //makes sure we don't accidentally kick any clients
 		to_chat(usr, span_warning(LANG("mob.52af4c22d64f1be3", null)))
 		return
-	client.view_size.resetToDefault()//Let's reset so people can't become allseeing gods
+	client.view_size?.resetToDefault()//Let's reset so people can't become allseeing gods
 	SStgui.on_transfer(src, mind.current) // Transfer NanoUIs.
 	if(mind.current.stat == DEAD && SSlag_switch.measures[DISABLE_DEAD_KEYLOOP] && !client.holder)
 		to_chat(src, span_warning(LANG("mob.cfa3d68d27615426", null)))

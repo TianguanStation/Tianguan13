@@ -19,10 +19,13 @@
 			worn_icon = custom_accessory_icon
 			appearance = ..()
 			worn_icon = prev_worn_icon // put it back how it was, so we don't break anything for whoever wears this next
+		else
+			appearance = ..()
 	else
 		appearance = ..()
 
 	var/obj/item/bodypart/chest/my_chest = human_wearer.get_bodypart(BODY_ZONE_CHEST)
-	my_chest?.worn_accessory_offset?.apply_offset(appearance)
+	if(appearance)
+		my_chest?.worn_accessory_offset?.apply_offset(appearance)
 
 	return appearance

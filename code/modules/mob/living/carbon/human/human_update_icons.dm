@@ -1144,7 +1144,7 @@ mutant_styles: The mutant style - taur bodytype, STYLE_TESHARI, etc. // SKYRAT E
 	return
 
 /mob/living/carbon/human/apply_height(image/appearance, body_area)
-	if(mob_height == HUMAN_HEIGHT_MEDIUM)
+	if(!appearance || mob_height == HUMAN_HEIGHT_MEDIUM)
 		return // default, no handling needed
 
 	switch(body_area)
@@ -1164,6 +1164,8 @@ mutant_styles: The mutant style - taur bodytype, STYLE_TESHARI, etc. // SKYRAT E
  */
 /mob/living/carbon/human/proc/apply_height_filter(image/appearance)
 	PRIVATE_PROC(TRUE)
+	if(!appearance)
+		return
 
 	var/static/icon/cut_torso_mask = icon('icons/effects/cut.dmi', "Cut1")
 	var/static/icon/cut_legs_mask = icon('icons/effects/cut.dmi', "Cut2")

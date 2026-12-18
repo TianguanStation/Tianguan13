@@ -176,7 +176,7 @@
 			ui.open()
 	else
 		to_chat(user, span_notice(LANG("obj.8876470cb834dd42", null)))
-		ui.close()
+		ui?.close()
 
 /obj/machinery/hypertorus/interface/proc/gas_list_to_gasid_list(list/gas_list)
 	var/list/gasid_list = list()

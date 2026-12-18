@@ -24,7 +24,11 @@
 
 /datum/action/cooldown/mob_cooldown/blood_worm/cocoon/update_button_status(atom/movable/screen/movable/action_button/button, force = FALSE)
 	. = ..()
+	if (total_blood_required <= 0)
+		return
 	var/mob/living/basic/blood_worm/worm = owner
+	if (!istype(worm))
+		return
 	var/percentage_shown = "[round((worm.get_consumed_blood() / total_blood_required) * 100, 0.1)]"
 	button.maptext_x = (length(percentage_shown) >= 3) ? 0 : 1
 	button.maptext = MAPTEXT_TINY_UNICODE("<span style='text-align: center'>[percentage_shown]%</span>")
