@@ -11440,6 +11440,7 @@
 #include "modular_tianguan\modules\uplink_item\code\uplink_override.dm"
 #include "modular_tianguan\modules\sponsor_loadout_items\code\sponsor_loadout_items.dm"
 #include "modular_tianguan\modules\sponsor_loadout_items\code\sponsor_plushies.dm"
+#include "modular_tianguan\modules\sponsor_loadout_items\code\sponsor_paint_chain.dm"
 #include "modular_tianguan\modules\tg_lobby\code\lobby_card.dm"
 #include "modular_tianguan\modules\crew_species\body_size.dm"
 #include "modular_tianguan\modules\crew_species\golemweak.dm"
