@@ -7,6 +7,10 @@
 
 /datum/job/nanotrasen_consultant
 	tianguan_stars_only = TRUE
+	exp_required_type = EXP_TYPE_CREW
+	exp_required_type_department = EXP_TYPE_COMMAND
+	exp_granted_type = EXP_TYPE_CREW
+	human_authority = JOB_AUTHORITY_NON_HUMANS_ALLOWED
 
 /datum/job/clown
 	tianguan_stars_only = TRUE
