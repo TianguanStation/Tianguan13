@@ -593,5 +593,6 @@
 	"_root.10d5bee82e3df77e": "反应释放的能量，可能会也可能不会导致线性的温度变化，取决于诸多其他因素。",
 	"_root.7fd15502a8b6d401": "<font color='red' size='2'>嘟！</font>",
 	"_root.e96ea543797c7f59": "<font color='red' size='8'>嘟！</font>",
-	"_root.fa169faa9a58e5e6": "<font color='red' size='5'>嘟！</font>"
+	"_root.fa169faa9a58e5e6": "<font color='red' size='5'>嘟！</font>",
+	"_root.416d2a29e93e68de": "你需要成为导师才能以{0}身份加入。"
 }
