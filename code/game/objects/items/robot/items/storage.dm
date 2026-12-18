@@ -206,6 +206,14 @@ GAME_VERB(/obj/item/borg/apparatus, verb_dropHeld, "丢下", null)
 	item_flags = SURGICAL_TOOL
 	storable = list(/obj/item/organ,
 					/obj/item/bodypart)
+	/// Legacy underlay retained for hot-reload compatibility (vis_contents renders stored items)
+	var/image/stored_underlay
+
+/obj/item/borg/apparatus/organ_storage/update_overlays()
+	. = ..()
+	if(stored_underlay)
+		underlays -= stored_underlay
+		stored_underlay = null
 
 /obj/item/borg/apparatus/organ_storage/examine()
 	. = ..()
