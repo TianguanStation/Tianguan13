@@ -47,8 +47,4 @@
 	var/movement_dir = NONE
 	for(var/_key in keys_held)
 		movement_dir |= movement_keys[_key]
-#ifdef DMRUN
-	if(intended_direction != movement_dir)
-		dmrun_slow_step_mob = null
-#endif
 	intended_direction = movement_dir

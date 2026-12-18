@@ -83,7 +83,7 @@
 
 /obj/item/radio/headset/heads/uar_inspector/alt/Initialize(mapload)
 	. = ..()
-	AddComponent(/datum/component/wearertargeting/earprotection, list(ITEM_SLOT_EARS))
+	AddComponent(/datum/component/wearertargeting/earprotection)
 
 // ———————————————————————————————— 行政 PDA
 /obj/item/modular_computer/pda/uar_inspector

@@ -5,6 +5,31 @@
 	armor_type = /datum/armor/reinforced_samurai
 	resistance_flags = FIRE_PROOF
 	slowdown = 0.5
+	material_flags = MATERIAL_EFFECTS | MATERIAL_ADD_PREFIX | MATERIAL_COLOR | MATERIAL_AFFECT_STATISTICS
+
+/obj/item/clothing/suit/costume/samurai/reinforced/Initialize(mapload)
+	. = ..()
+	allowed = allowed + list(/obj/item/melee/forged_reagent_weapon, /obj/item/katana)
+	AddComponent(/datum/component/reagent_imbued/clothing, \
+		list(FORGE_EFFECT_ARMOR = /datum/armor/smithing_oil_armor_bonus), \
+		integrity = REAGENT_INJECT_ARMOR_FAILURE_PERCENT, \
+		set_slot = ITEM_SLOT_OCLOTHING, \
+		reagent_integrity_loss_factor = REAGENT_INTEGRITY_DAMAGE_ARMOR_AMOUNT, \
+		reagent_integrity_loss_random = REAGENT_INTEGRITY_DAMAGE_WEARABLE_RANDOM)
+	AddComponent(/datum/component/forge_smithable, \
+		FORGING_CLOTHING_REFORGING_MAX_QUALITY, \
+		TRUE, \
+		FORGING_CLOTHING_REFORGING_MAX_PERFECT_HITS, \
+		FORGING_CLOTHING_REFORGING_MAX_BAD_HITS, \
+		FORGING_CLOTHING_REFORGING_AVERAGE_WAIT, \
+		perfection_effects = list(FORGE_EFFECT_ARMOR = /datum/armor/perfect_forged_armor_bonus), \
+		incompletion_effects = list(FORGE_EFFECT_ARMOR, FORGE_EFFECT_DURABILITY))
+
+/obj/item/clothing/suit/costume/samurai/reinforced/change_material_integrity(datum/material/material, amount, multiplier, removing = FALSE)
+	blacksmithing_change_material_integrity(src, material, amount, multiplier, removing)
+
+/obj/item/clothing/suit/costume/samurai/reinforced/change_material_strength(datum/material/material, mat_amount, multiplier, remove = FALSE)
+	blacksmithing_change_material_strength(src, material, mat_amount, multiplier, remove)
 
 /datum/armor/reinforced_samurai
 	melee = 30

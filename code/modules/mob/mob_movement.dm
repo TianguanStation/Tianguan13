@@ -8,15 +8,6 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 	if(!iscyborg(mob) && !IS_UNCONSCIOUS_OR_CRIT(mob))
 		mob.dropItemToGround(mob.get_active_held_item())
 	return
-#ifdef DMRUN
-/client
-	/// Last accepted slow step. A release, failed move or external repositioning ends the sequence.
-	var/tmp/mob/dmrun_slow_step_mob
-	var/tmp/atom/dmrun_slow_step_loc
-	var/tmp/dmrun_slow_step_dir = NONE
-	var/tmp/dmrun_slow_step_x
-	var/tmp/dmrun_slow_step_y
-#endif
 
 /**
  * Move a client in a direction
@@ -84,8 +75,6 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 		return FALSE
 #ifdef DMRUN
 	var/pixel_motion = dmrun_cell_movement_enabled()
-	var/continues_slow_step = dmrun_slow_step_mob == mob && dmrun_slow_step_dir == direct && dmrun_slow_step_loc == mob.loc && dmrun_slow_step_x == mob.step_x && dmrun_slow_step_y == mob.step_y
-	dmrun_slow_step_mob = null
 	if((mob.step_x || mob.step_y) && (!pixel_motion || (!mob.dmrun_can_pixel_move() && !mob.dmrun_has_riding_step())))
 		dmrun_set_cell_step(mob, 0, 0)
 #endif
@@ -180,7 +169,6 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 #ifdef DMRUN
 	var/cardinal_delay = add_delay
 	var/stride = ICON_SIZE_ALL
-	var/slow_step = FALSE
 	var/next_accum = 0
 	if(pixel_motion && L == mob && L.dmrun_can_pixel_move())
 		// Fractional Bresenham pixel accumulator keeps server steps landing on every
@@ -192,16 +180,15 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 		var/exact_stride = ICON_SIZE_ALL * world.tick_lag / tile_delay
 		next_accum = L.dmrun_pixel_accum + exact_stride
 		L.dmrun_pixel_accum_time = world.time
-		if(exact_stride >= ICON_SIZE_ALL / 2 - 1)
-			stride = ICON_SIZE_ALL / 2 - 1
+		if(exact_stride >= ICON_SIZE_ALL / 2)
+			// Fast movement (>= half a tile per tick): fall back to standard whole-tile movement
+			// instead of capping sub-tile stride below advertised glide speed.
+			stride = ICON_SIZE_ALL
+			L.dmrun_pixel_accum = 0
 		else if(next_accum >= 1)
-			stride = clamp(floor(next_accum), 1, ICON_SIZE_ALL / 2 - 1)
+			stride = clamp(floor(next_accum), 1, ICON_SIZE_ALL / 2)
 		else
 			stride = 1
-		slow_step = stride < ICON_SIZE_ALL / 4
-		if(slow_step && continues_slow_step)
-			var/step_time = world.tick_lag + world.time - move_delay
-			stride = clamp(floor(ICON_SIZE_ALL * step_time / tile_delay), 1, ICON_SIZE_ALL / 2 - 1)
 	var/pixel_step_direction = NONE
 	if(stride < ICON_SIZE_ALL)
 		pixel_step_direction = L.dmrun_step_direction(direct, stride)
@@ -210,12 +197,6 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 			L.dmrun_pixel_accum = clamp(next_accum - stride, 0, 1)
 		else
 			L.dmrun_pixel_accum = 0
-		if(slow_step && pixel_step_direction == direct)
-			dmrun_slow_step_mob = L
-			dmrun_slow_step_loc = L.loc
-			dmrun_slow_step_dir = direct
-			dmrun_slow_step_x = L.step_x
-			dmrun_slow_step_y = L.step_y
 	else
 		. = ..()
 #else
