@@ -25,6 +25,9 @@
 		/obj/item/toy/plush/tianguan/lanhongqiu,
 		/obj/item/toy/plush/tianguan/mona,
 		/obj/item/toy/plush/tianguan/pope_cat,
+		/obj/item/clothing/glasses/lhq_glasses,
+		/obj/item/clothing/shoes/lhq_shoes,
+		/obj/item/clothing/suit/lhq_coat,
 	)
 	for(var/path in own_items)
 		var/datum/loadout_item/entry = GLOB.all_loadout_datums[path]
@@ -35,6 +38,29 @@
 			TEST_FAIL("天关赞助者配装条目 [entry.type] 应为 donator_only")
 		if(LAZYLEN(entry.ckeywhitelist))
 			TEST_FAIL("天关赞助者配装条目 [entry.type] 不应保留 ckeywhitelist")
+
+	// 第一届绘画接龙的获奖者专属奖品：ckey 白名单是真实私人限定，赞助者解锁不得清空它
+	var/list/reward_items = list(
+		/obj/item/toy/plush/tianguan/ap = list("lv19874900"),
+		/obj/item/toy/plush/tianguan/wenyi = list("wytbqn"),
+		/obj/item/toy/plush/tianguan/sage = list("wytbqn"),
+		/obj/item/clothing/suit/bankai_suit = list("lv19874900"),
+	)
+	for(var/reward_path in reward_items)
+		var/datum/loadout_item/reward_entry = GLOB.all_loadout_datums[reward_path]
+		if(isnull(reward_entry))
+			TEST_FAIL("缺少绘画接龙奖品配装条目：[reward_path]")
+			continue
+		if(!reward_entry.private_ckey_lock)
+			TEST_FAIL("绘画接龙奖品 [reward_entry.type] 应标记 private_ckey_lock，否则赞助者解锁会清空它的 ckeywhitelist")
+		if(reward_entry.donator_only)
+			TEST_FAIL("绘画接龙奖品 [reward_entry.type] 不应被赞助者解锁改成 donator_only")
+		if(!LAZYLEN(reward_entry.ckeywhitelist))
+			TEST_FAIL("绘画接龙奖品 [reward_entry.type] 的 ckeywhitelist 不应为空")
+			continue
+		for(var/owner in reward_items[reward_path])
+			if(!(owner in reward_entry.ckeywhitelist))
+				TEST_FAIL("绘画接龙奖品 [reward_entry.type] 的 ckeywhitelist 缺少 [owner]：实为 [jointext(reward_entry.ckeywhitelist, ", ")]")
 
 	for(var/path in GLOB.all_loadout_datums)
 		var/datum/loadout_item/entry = GLOB.all_loadout_datums[path]
