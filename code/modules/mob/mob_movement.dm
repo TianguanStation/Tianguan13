@@ -8,6 +8,15 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 	if(!iscyborg(mob) && !IS_UNCONSCIOUS_OR_CRIT(mob))
 		mob.dropItemToGround(mob.get_active_held_item())
 	return
+#ifdef DMRUN
+/client
+	/// Legacy slow-step tracking vars retained for hot-reload compatibility.
+	var/tmp/mob/dmrun_slow_step_mob
+	var/tmp/atom/dmrun_slow_step_loc
+	var/tmp/dmrun_slow_step_dir = NONE
+	var/tmp/dmrun_slow_step_x
+	var/tmp/dmrun_slow_step_y
+#endif
 
 /**
  * Move a client in a direction
