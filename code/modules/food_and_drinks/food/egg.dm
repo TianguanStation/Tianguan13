@@ -42,10 +42,16 @@ GLOBAL_VAR_INIT(chicks_from_eggs, 0)
 #ifdef DMRUN
 /obj/item/food/egg/Initialize(mapload)
 	. = ..()
-	var/static/list/loc_connections = list(
-		COMSIG_ATOM_ENTERED = PROC_REF(dmrun_on_entered),
-	)
-	AddElement(/datum/element/connect_loc, loc_connections)
+	RegisterSignal(src, COMSIG_MOVABLE_MOVED, PROC_REF(dmrun_update_egg_loc))
+	if(isturf(loc))
+		RegisterSignal(loc, COMSIG_ATOM_ENTERED, PROC_REF(dmrun_on_entered), override = TRUE)
+
+/obj/item/food/egg/proc/dmrun_update_egg_loc(datum/source, atom/old_loc)
+	SIGNAL_HANDLER
+	if(isturf(old_loc))
+		UnregisterSignal(old_loc, COMSIG_ATOM_ENTERED)
+	if(isturf(loc))
+		RegisterSignal(loc, COMSIG_ATOM_ENTERED, PROC_REF(dmrun_on_entered), override = TRUE)
 
 /obj/item/food/egg/proc/dmrun_on_entered(datum/source, atom/movable/AM)
 	SIGNAL_HANDLER

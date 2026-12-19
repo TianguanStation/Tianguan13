@@ -400,13 +400,9 @@
 	if(my_scale < obj_scale * 2.0)
 		return
 	if(istype(O, /obj/structure/window) || istype(O, /obj/structure/grille) || istype(O, /obj/structure/table/wood) || istype(O, /obj/structure/table/glass) || istype(O, /obj/structure/barricade/wooden))
-		var/static/list/giant_bump_cd = list()
-		var/cd_key = REF(src)
-		if(giant_bump_cd[cd_key] && world.time < giant_bump_cd[cd_key])
+		if(TIMER_COOLDOWN_RUNNING(src, "dmrun_giant_bump"))
 			return
-		if(length(giant_bump_cd) > 256)
-			giant_bump_cd.Cut()
-		giant_bump_cd[cd_key] = world.time + (combat_mode ? 0.6 SECONDS : 1.0 SECONDS)
+		TIMER_COOLDOWN_START(src, "dmrun_giant_bump", combat_mode ? 0.6 SECONDS : 1.0 SECONDS)
 		var/impact_dmg = clamp(round(12 * (my_scale / max(1, obj_scale)) * (combat_mode ? 1.5 : 1), 1), 15, 75)
 		do_attack_animation(O, ATTACK_EFFECT_SMASH)
 		visible_message(span_danger("[src] crashes into [O]!"), span_warning("You crash into [O]!"), vision_distance = COMBAT_MESSAGE_RANGE)
