@@ -642,14 +642,103 @@ var/global/list/dmrun_nondense_blocker_typecache
 				else
 					return list(cx - 16, cy - 16, cx + 16, cy + 16)
 	if(isliving(A))
-		return dmrun_foot_box(A, cx, cy)
+		return dmrun_living_nav_box(A, cx, cy)
 	var/half = dmrun_base_half(A)
+	var/list/raw_box
 	if(dmrun_has_native_pixel_ops())
-		return dmrun_native_atom_transform_box(A, -half, -half, half, half, 0, 256, cx, cy)
-	var/matrix/XM = A.transform
-	if(dmrun_transform_is_non_identity(XM))
-		return dmrun_transform_aabb(cx, cy, -half, -half, half, half, XM, 256)
-	return list(cx - half, cy - half, cx + half, cy + half)
+		raw_box = dmrun_native_atom_transform_box(A, -half, -half, half, half, 0, 256, cx, cy)
+	else
+		var/matrix/XM = A.transform
+		if(dmrun_transform_is_non_identity(XM))
+			raw_box = dmrun_transform_aabb(cx, cy, -half, -half, half, half, XM, 256)
+		else
+			return list(cx - half, cy - half, cx + half, cy + half)
+	if(!raw_box)
+		return null
+	return list(floor(raw_box[1]), floor(raw_box[2]), ceil(raw_box[3]), ceil(raw_box[4]))
+
+/// Returns full physical body collision AABB list(x1, y1, x2, y2) for a /mob/living (integer-quantized outward).
+/// Matches the actual visible sprite (feet, arms, and head) across 1x, update_transform() bottom-anchored scaling,
+/// raw VV centered scaling, rotation/lying, and naturally large 64x64/96x96 mobs — preventing feet, arms, or head
+/// from clipping into walls while keeping ground-hazard queries separated in dmrun_foot_box().
+/proc/dmrun_living_nav_box(mob/living/L, cx_override = null, cy_override = null)
+	if(!L)
+		return null
+	var/cx = isnum(cx_override) ? cx_override : dmrun_pixel_x(L)
+	var/cy = isnum(cy_override) ? cy_override : dmrun_pixel_y(L)
+	if(isnull(cx) || isnull(cy))
+		return null
+	var/use_native = dmrun_has_native_pixel_ops()
+	if(ishuman(L))
+		var/mob/living/carbon/human/H = L
+		var/matrix/HM = H.transform
+		var/has_xf = dmrun_transform_is_non_identity(HM)
+		if(!has_xf)
+			// 1x upright human: 16x26px [-8,-14,+8,+12] prevents feet/head/arms clipping walls while leaving
+			// 16px horizontal doorway leeway and 6px vertical 1-tile corridor clearance.
+			return list(cx - 8, cy - 14, cx + 8, cy + 12)
+		var/sx = sqrt(HM.a * HM.a + HM.d * HM.d)
+		var/sy = sqrt(HM.b * HM.b + HM.e * HM.e)
+		var/s = max(sx, sy)
+		if(s <= 0.01)
+			s = 1
+		var/lx1 = -8
+		var/ly1 = -14
+		var/lx2 = 8
+		var/ly2 = 12
+		if(s > 1)
+			// Smoothly expand from 1x [-8,-14,+8,+12] to full armored silhouette [-9,-15,+9,+14] by s >= 1.25.
+			var/t = clamp((s - 1) * 4, 0, 1)
+			lx1 = -8 - t
+			ly1 = -14 - t
+			lx2 = 8 + t
+			ly2 = 12 + 2 * t
+		var/list/hbox
+		if(use_native)
+			hbox = dmrun_native_atom_transform_box(H, lx1, ly1, lx2, ly2, 0, 256, cx, cy)
+		else
+			hbox = dmrun_transform_aabb(cx, cy, lx1, ly1, lx2, ly2, HM, 256)
+		if(!hbox)
+			return list(cx - 8, cy - 14, cx + 8, cy + 12)
+		var/bx1 = floor(hbox[1])
+		var/by1 = floor(hbox[2])
+		var/bx2 = ceil(hbox[3])
+		var/by2 = ceil(hbox[4])
+		// Enforce minimum 6px span for extreme micro shrinks so tiny mobs remain solid and catchable.
+		if(bx2 - bx1 < 6)
+			var/mx = round((bx1 + bx2) * 0.5, 1)
+			bx1 = mx - 3
+			bx2 = mx + 3
+		if(by2 - by1 < 6)
+			var/my = round((by1 + by2) * 0.5, 1)
+			by1 = my - 3
+			by2 = my + 3
+		return list(bx1, by1, bx2, by2)
+	var/half = dmrun_base_half(L)
+	var/l_ly1 = (half > 14) ? -14 : -half
+	var/matrix/LM = L.transform
+	if(!dmrun_transform_is_non_identity(LM))
+		return list(cx - half, cy + l_ly1, cx + half, cy + half)
+	var/list/lbox
+	if(use_native)
+		lbox = dmrun_native_atom_transform_box(L, -half, l_ly1, half, half, 0, 256, cx, cy)
+	else
+		lbox = dmrun_transform_aabb(cx, cy, -half, l_ly1, half, half, LM, 256)
+	if(!lbox)
+		return list(cx - half, cy + l_ly1, cx + half, cy + half)
+	var/lbx1 = floor(lbox[1])
+	var/lby1 = floor(lbox[2])
+	var/lbx2 = ceil(lbox[3])
+	var/lby2 = ceil(lbox[4])
+	if(lbx2 - lbx1 < 6)
+		var/lmx = round((lbx1 + lbx2) * 0.5, 1)
+		lbx1 = lmx - 3
+		lbx2 = lmx + 3
+	if(lby2 - lby1 < 6)
+		var/lmy = round((lby1 + lby2) * 0.5, 1)
+		lby1 = lmy - 3
+		lby2 = lmy + 3
+	return list(lbx1, lby1, lbx2, lby2)
 
 /// Returns list(x1, y1, x2, y2) world-pixel navigation AABB for atom A (backwards-compatible alias for dmrun_nav_box).
 /proc/dmrun_pixel_box(atom/A, cx_override = null, cy_override = null)

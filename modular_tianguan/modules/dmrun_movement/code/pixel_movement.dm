@@ -681,8 +681,8 @@
 		var/scan_y2 = max(swept_y2, full_sy2)
 		var/min_tx = clamp(min(origin.x - 1, floor(scan_x1 / ICON_SIZE_X) + 1), max(1, origin.x - 10), min(world.maxx, origin.x + 10))
 		var/min_ty = clamp(min(origin.y - 1, floor(scan_y1 / ICON_SIZE_Y) + 1), max(1, origin.y - 10), min(world.maxy, origin.y + 10))
-		var/max_tx = clamp(max(origin.x + 1, floor((scan_x2 + ICON_SIZE_X) / ICON_SIZE_X) + 1), max(1, origin.x - 10), min(world.maxx, origin.x + 10))
-		var/max_ty = clamp(max(origin.y + 1, floor((scan_y2 + ICON_SIZE_Y) / ICON_SIZE_Y) + 1), max(1, origin.y - 10), min(world.maxy, origin.y + 10))
+		var/max_tx = clamp(max(origin.x + 1, floor((scan_x2 + ICON_SIZE_X + 16) / ICON_SIZE_X) + 1), max(1, origin.x - 10), min(world.maxx, origin.x + 10))
+		var/max_ty = clamp(max(origin.y + 1, floor((scan_y2 + ICON_SIZE_Y + 16) / ICON_SIZE_Y) + 1), max(1, origin.y - 10), min(world.maxy, origin.y + 10))
 		var/list/nearby_turfs = block(min_tx, min_ty, origin.z, max_tx, max_ty, origin.z)
 		var/eps_axis = horizontal ? (positive ? min(1, axis_dx) : max(-1, axis_dx)) : (positive ? min(1, axis_dy) : max(-1, axis_dy))
 		var/bcx = (cur_box[1] + cur_box[3]) * 0.5
@@ -709,12 +709,11 @@
 							if(cur_overlap)
 								var/cur_pen_x = min(cur_box[3], tx2) - max(cur_box[1], tx1)
 								var/probe_pen_x = max(0, min(cur_box[3] + eps_axis, tx2) - max(cur_box[1] + eps_axis, tx1))
+								var/cur_pen_y = min(cur_box[4], ty2) - max(cur_box[2], ty1)
 								if(probe_pen_x < cur_pen_x)
 									allow_escape = TRUE
-								else if(probe_pen_x == cur_pen_x)
-									var/cur_pen_y = min(cur_box[4], ty2) - max(cur_box[2], ty1)
-									if((bcx - tcx) * axis_dx > 0 || (bcx == tcx && cur_pen_y >= cur_pen_x))
-										allow_escape = TRUE
+								else if(probe_pen_x <= cur_pen_x && (cur_pen_y < cur_pen_x || (bcx - tcx) * axis_dx > 0))
+									allow_escape = TRUE
 								if(!allow_escape)
 									limit_t = cx
 							else
@@ -723,12 +722,11 @@
 							if(cur_overlap)
 								var/cur_pen_y = min(cur_box[4], ty2) - max(cur_box[2], ty1)
 								var/probe_pen_y = max(0, min(cur_box[4] + eps_axis, ty2) - max(cur_box[2] + eps_axis, ty1))
+								var/cur_pen_x = min(cur_box[3], tx2) - max(cur_box[1], tx1)
 								if(probe_pen_y < cur_pen_y)
 									allow_escape = TRUE
-								else if(probe_pen_y == cur_pen_y)
-									var/cur_pen_x = min(cur_box[3], tx2) - max(cur_box[1], tx1)
-									if((bcy - tcy) * axis_dy > 0 || (bcy == tcy && cur_pen_x >= cur_pen_y))
-										allow_escape = TRUE
+								else if(probe_pen_y <= cur_pen_y && (cur_pen_x < cur_pen_y || (bcy - tcy) * axis_dy > 0))
+									allow_escape = TRUE
 								if(!allow_escape)
 									limit_t = cy
 							else
@@ -803,12 +801,11 @@
 							else
 								var/cur_pen_x = min(cur_box[3], ox2) - max(cur_box[1], ox1)
 								var/probe_pen_x = max(0, min(cur_box[3] + eps_axis, ox2) - max(cur_box[1] + eps_axis, ox1))
+								var/cur_pen_y = min(cur_box[4], oy2) - max(cur_box[2], oy1)
 								if(probe_pen_x < cur_pen_x)
 									allow_escape = TRUE
-								else if(!is_border && probe_pen_x == cur_pen_x)
-									var/cur_pen_y = min(cur_box[4], oy2) - max(cur_box[2], oy1)
-									if((bcx - ocx) * axis_dx > 0 || (bcx == ocx && cur_pen_y >= cur_pen_x))
-										allow_escape = TRUE
+								else if(probe_pen_x <= cur_pen_x && (cur_pen_y < cur_pen_x || (!is_border && (bcx - ocx) * axis_dx > 0)))
+									allow_escape = TRUE
 								if(!allow_escape)
 									limit_t = cx
 						else
@@ -825,12 +822,11 @@
 							else
 								var/cur_pen_y = min(cur_box[4], oy2) - max(cur_box[2], oy1)
 								var/probe_pen_y = max(0, min(cur_box[4] + eps_axis, oy2) - max(cur_box[2] + eps_axis, oy1))
+								var/cur_pen_x = min(cur_box[3], ox2) - max(cur_box[1], ox1)
 								if(probe_pen_y < cur_pen_y)
 									allow_escape = TRUE
-								else if(!is_border && probe_pen_y == cur_pen_y)
-									var/cur_pen_x = min(cur_box[3], ox2) - max(cur_box[1], ox1)
-									if((bcy - ocy) * axis_dy > 0 || (bcy == ocy && cur_pen_x >= cur_pen_y))
-										allow_escape = TRUE
+								else if(probe_pen_y <= cur_pen_y && (cur_pen_x < cur_pen_y || (!is_border && (bcy - ocy) * axis_dy > 0)))
+									allow_escape = TRUE
 								if(!allow_escape)
 									limit_t = cy
 						else
@@ -908,12 +904,11 @@
 							else
 								var/cur_pen_x = min(cur_box[3], ox2) - max(cur_box[1], ox1)
 								var/probe_pen_x = max(0, min(cur_box[3] + eps_axis, ox2) - max(cur_box[1] + eps_axis, ox1))
+								var/cur_pen_y = min(cur_box[4], oy2) - max(cur_box[2], oy1)
 								if(probe_pen_x < cur_pen_x)
 									allow_escape = TRUE
-								else if(!om_is_border && probe_pen_x == cur_pen_x)
-									var/cur_pen_y = min(cur_box[4], oy2) - max(cur_box[2], oy1)
-									if((bcx - ocx) * axis_dx > 0 || (bcx == ocx && cur_pen_y >= cur_pen_x))
-										allow_escape = TRUE
+								else if(probe_pen_x <= cur_pen_x && (cur_pen_y < cur_pen_x || (!om_is_border && (bcx - ocx) * axis_dx > 0)))
+									allow_escape = TRUE
 								if(!allow_escape)
 									limit_t = cx
 						else
@@ -930,12 +925,11 @@
 							else
 								var/cur_pen_y = min(cur_box[4], oy2) - max(cur_box[2], oy1)
 								var/probe_pen_y = max(0, min(cur_box[4] + eps_axis, oy2) - max(cur_box[2] + eps_axis, oy1))
+								var/cur_pen_x = min(cur_box[3], ox2) - max(cur_box[1], ox1)
 								if(probe_pen_y < cur_pen_y)
 									allow_escape = TRUE
-								else if(!om_is_border && probe_pen_y == cur_pen_y)
-									var/cur_pen_x = min(cur_box[3], ox2) - max(cur_box[1], ox1)
-									if((bcy - ocy) * axis_dy > 0 || (bcy == ocy && cur_pen_x >= cur_pen_y))
-										allow_escape = TRUE
+								else if(probe_pen_y <= cur_pen_y && (cur_pen_x < cur_pen_y || (!om_is_border && (bcy - ocy) * axis_dy > 0)))
+									allow_escape = TRUE
 								if(!allow_escape)
 									limit_t = cy
 						else
@@ -955,8 +949,10 @@
 						blocker = OM
 						blocker_is_border = om_is_border
 
-	var/final_x = horizontal ? round(best_t, 1) : cx
-	var/final_y = horizontal ? cy : round(best_t, 1)
+	// Directional safe integer rounding: floor when moving + (never cross past limit_t into east/north wall),
+	// ceil when moving - (never cross past limit_t into west/south wall — in DM round(x,1) is floor()!).
+	var/final_x = horizontal ? (positive ? floor(best_t) : ceil(best_t)) : cx
+	var/final_y = horizontal ? cy : (positive ? floor(best_t) : ceil(best_t))
 	if(squeeze_engaged)
 		if(horizontal && abs(final_x - cx) > 1)
 			final_x = cx + (final_x > cx ? max(1, round((final_x - cx) * 0.65, 1)) : min(-1, round((final_x - cx) * 0.65, 1)))
@@ -1187,8 +1183,8 @@
 		return list(FALSE, 0, 0, 8, 8)
 	var/min_tx = clamp(min(cur_tx - 1, floor(box[1] / ICON_SIZE_X) + 1), max(1, cur_tx - 10), min(world.maxx, cur_tx + 10))
 	var/min_ty = clamp(min(cur_ty - 1, floor(box[2] / ICON_SIZE_Y) + 1), max(1, cur_ty - 10), min(world.maxy, cur_ty + 10))
-	var/max_tx = clamp(max(cur_tx + 1, floor((box[3] + ICON_SIZE_X) / ICON_SIZE_X) + 1), max(1, cur_tx - 10), min(world.maxx, cur_tx + 10))
-	var/max_ty = clamp(max(cur_ty + 1, floor((box[4] + ICON_SIZE_Y) / ICON_SIZE_Y) + 1), max(1, cur_ty - 10), min(world.maxy, cur_ty + 10))
+	var/max_tx = clamp(max(cur_tx + 1, floor((box[3] + ICON_SIZE_X + 16) / ICON_SIZE_X) + 1), max(1, cur_tx - 10), min(world.maxx, cur_tx + 10))
+	var/max_ty = clamp(max(cur_ty + 1, floor((box[4] + ICON_SIZE_Y + 16) / ICON_SIZE_Y) + 1), max(1, cur_ty - 10), min(world.maxy, cur_ty + 10))
 	var/list/scan_turfs = block(min_tx, min_ty, z, max_tx, max_ty, z)
 	var/is_living_am = isliving(AM)
 	var/mob/living/L_am = is_living_am ? AM : null
