@@ -341,12 +341,21 @@
 		GLOB.deathmatch_game.modifiers[modifier_path].on_map_changed(src)
 
 /datum/deathmatch_lobby/proc/clear_reservation()
+	set waitfor = FALSE
 	if(isnull(location) || isnull(map))
 		return
-	for(var/turf/victimized_turf as anything in location.reserved_turfs) //remove this once clearing turf reservations is actually reliable
-		victimized_turf.empty()
-	map.reservations -= location
-	qdel(location)
+	var/datum/turf_reservation/reservation = location
+	var/datum/lazy_template/deathmatch/old_map = map
+	location = null
+	var/list/turfs = reservation.reserved_turfs?.Copy()
+	if(length(turfs))
+		for(var/turf/victimized_turf as anything in turfs) //remove this once clearing turf reservations is actually reliable
+			victimized_turf.empty()
+			CHECK_TICK
+	if(!QDELETED(old_map))
+		old_map.reservations -= reservation
+	if(!QDELETED(reservation))
+		qdel(reservation)
 
 /datum/deathmatch_lobby/Topic(href, href_list) //This handles the chat Join button href, supposedly
 	var/mob/dead/observer/ghost = usr

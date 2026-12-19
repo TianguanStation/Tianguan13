@@ -10,12 +10,25 @@
 	/// 上一次的监听指纹，只在变化时才重算头像
 	var/tg_last_watch_fingerprint
 
-/// 生成侧边栏角色头像（复用角色设置预览渲染，并缩放到 64x64 降低锯齿）。
+/// 生成侧边栏角色头像（优先复用角色设置预览人偶，避免重复建删 dummy 导致单 tick 卡顿）。
 /datum/preferences/proc/tg_lobby_avatar_icon()
-	var/mob/living/carbon/human/dummy/mannequin = new
-	var/mannequin_appearance = render_new_preview_appearance(mannequin)
-	var/icon/avatar = getFlatIcon(mannequin_appearance, TG_LOBBY_AVATAR_DIRS, no_anim = TRUE)
-	SSatoms.prepare_deletion(mannequin)
+	var/icon/avatar
+	if(!QDELETED(character_preview_view?.body))
+		CHECK_TICK
+		if(QDELETED(src))
+			return null
+		if(!QDELETED(character_preview_view?.body))
+			avatar = getFlatIcon(character_preview_view.body, TG_LOBBY_AVATAR_DIRS, no_anim = TRUE)
+	if(!avatar)
+		CHECK_TICK
+		if(QDELETED(src))
+			return null
+		var/mob/living/carbon/human/dummy/mannequin = new
+		var/mannequin_appearance = render_new_preview_appearance(mannequin)
+		CHECK_TICK
+		if(!QDELETED(mannequin))
+			avatar = getFlatIcon(mannequin_appearance, TG_LOBBY_AVATAR_DIRS, no_anim = TRUE)
+			SSatoms.prepare_deletion(mannequin)
 	avatar?.Scale(64, 64)
 	return avatar
 
@@ -57,9 +70,9 @@
 	tg_start_lobby_watch()
 
 	var/datum/preferences/prefs = client.prefs
-	var/icon/avatar = prefs.tg_lobby_avatar_icon()
-	var/avatar_tag = {"<img id="tg_avatar" class="tg_avatar" src="data:image/png;base64,[icon2base64(avatar)]" alt="">"}
+	var/avatar_tag = {"<img id="tg_avatar" class="tg_avatar" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="">"}
 	var/name_text = html_encode(uppertext(prefs.read_preference(/datum/preference/name/real_name)))
+	addtimer(CALLBACK(client, TYPE_PROC_REF(/client, tg_push_lobby_card), "debounced"), 0.2 SECONDS, TIMER_UNIQUE | TIMER_OVERRIDE)
 
 	return {"
 		<div class="tg_card">
@@ -73,7 +86,7 @@
 /mob/dead/new_player/proc/tg_on_job_pref_updated(datum/source, ...)
 	SIGNAL_HANDLER
 	if(client)
-		INVOKE_ASYNC(client, TYPE_PROC_REF(/client, tg_push_lobby_card), "job_pref_signal")
+		addtimer(CALLBACK(client, TYPE_PROC_REF(/client, tg_push_lobby_card), "debounced"), 0.5 SECONDS, TIMER_UNIQUE | TIMER_OVERRIDE)
 
 /mob/dead/new_player/proc/tg_start_lobby_watch()
 	if(tg_lobby_watch_running)
@@ -91,7 +104,7 @@
 		if(fingerprint == tg_last_watch_fingerprint)
 			continue
 		tg_last_watch_fingerprint = fingerprint
-		INVOKE_ASYNC(client, TYPE_PROC_REF(/client, tg_push_lobby_card), "watch_poll")
+		addtimer(CALLBACK(client, TYPE_PROC_REF(/client, tg_push_lobby_card), "debounced"), 0.5 SECONDS, TIMER_UNIQUE | TIMER_OVERRIDE)
 
 /// 监听指纹：多套配装预设、当前选用预设名、职业优先级。
 /datum/preferences/proc/tg_lobby_watch_fingerprint()
@@ -109,14 +122,16 @@
 
 	var/name_text = uppertext(prefs.read_preference(/datum/preference/name/real_name))
 	var/prefs_html = prefs.tg_lobby_prefs_html()
-	var/icon/avatar = prefs.tg_lobby_avatar_icon()
 
-	src << output(icon2base64(avatar), "title_browser:tg_set_avatar")
 	src << output(tg_escape_output_amp(prefs_html), "title_browser:tg_set_prefs")
 	src << output(tg_escape_output_amp(name_text), "title_browser:tg_set_name")
 	src << output(tg_escape_output_amp("ID: [key] · 槽位 [prefs.default_slot]"), "title_browser:tg_set_pid")
 	src << output(tg_escape_output_amp(name_text), "title_browser:update_current_character")
 	player.tg_last_watch_fingerprint = prefs.tg_lobby_watch_fingerprint()
+
+	var/icon/avatar = prefs.tg_lobby_avatar_icon()
+	if(!QDELETED(src) && istype(mob, /mob/dead/new_player) && avatar)
+		src << output(icon2base64(avatar), "title_browser:tg_set_avatar")
 
 /datum/preference_middleware/tianguan_lobby
 
@@ -125,7 +140,7 @@
 	if(!istype(user, /mob/dead/new_player))
 		return
 	if(user.client)
-		INVOKE_ASYNC(user.client, TYPE_PROC_REF(/client, tg_push_lobby_card), "new_character")
+		addtimer(CALLBACK(user.client, TYPE_PROC_REF(/client, tg_push_lobby_card), "debounced"), 0.5 SECONDS, TIMER_UNIQUE | TIMER_OVERRIDE)
 
 /datum/preference_middleware/tianguan_lobby/post_set_preference(mob/user, preference, value)
 	. = ..()
@@ -134,7 +149,7 @@
 	var/datum/preference/pref_entry = GLOB.preference_entries_by_key?[preference]
 	if(pref_entry && pref_entry.savefile_identifier != PREFERENCE_CHARACTER)
 		return
-	INVOKE_ASYNC(user.client, TYPE_PROC_REF(/client, tg_push_lobby_card), "pref:[preference]")
+	addtimer(CALLBACK(user.client, TYPE_PROC_REF(/client, tg_push_lobby_card), "debounced"), 0.5 SECONDS, TIMER_UNIQUE | TIMER_OVERRIDE)
 
 #undef TG_LOBBY_AVATAR_DIRS
 #undef TG_LOBBY_WATCH_INTERVAL
