@@ -334,7 +334,11 @@ GLOBAL_LIST_EMPTY(i18n_reverse_norm_supplements)
 		return
 	for(var/key in localized)
 		if(isnull(english?[key]))
+#ifdef UNIT_TESTS
 			CRASH("i18n: locale [locale] domain '[domain]' contains key '[key]' with no English source")
+#else
+			stack_trace("i18n: locale [locale] domain '[domain]' contains key '[key]' with no English source (skipping)")
+#endif
 
 /proc/lang_validate_manual_forward(locale)
 	var/list/manual_by_locale = GLOB.i18n_catalogs[I18N_CATALOG_MANUAL_BUCKET]
@@ -468,6 +472,24 @@ GLOBAL_LIST_EMPTY(i18n_reverse_norm_supplements)
 		lang_tpl_setup(configured_locale)
 		lang_relocalize_early_string_lists()
 	GLOB.i18n_runtime_state = I18N_RUNTIME_READY
+
+/// Finishes i18n index initialization if a boot-time validation crash interrupted lang_initialize_runtime().
+/proc/lang_recover_interrupted_init()
+	if(GLOB.i18n_runtime_state != I18N_RUNTIME_INITIALIZING)
+		return FALSE
+	var/configured_locale = GLOB.i18n_server_locale || DEFAULT_UI_LOCALE
+	if(!lang_catalog_locale_is_loaded(configured_locale))
+		lang_load_catalog_locale(configured_locale, GLOB.i18n_catalogs)
+	lang_validate_manual_forward(configured_locale)
+	lang_prewarm_runtime_domains(configured_locale)
+	lang_prewarm_scoped_tables()
+	if(configured_locale != DEFAULT_UI_LOCALE)
+		lang_build_reverse(configured_locale)
+		lang_type_name_keys()
+		lang_tpl_setup(configured_locale)
+		lang_relocalize_early_string_lists()
+	GLOB.i18n_runtime_state = I18N_RUNTIME_READY
+	return TRUE
 
 /// Pure exact lookup: automatic v2 forward wins, then manual named LANG keys. Manual entries never
 /// feed reverse/template/AC indexes.

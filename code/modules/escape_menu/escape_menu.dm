@@ -108,6 +108,8 @@ GAME_VERB_NATIVE_INSTANT(/client, reset_held_keys_verb, "Reset Held Keys", null)
 	))
 
 /datum/escape_menu/proc/send_init()
+	if(GLOB.i18n_runtime_state == I18N_RUNTIME_INITIALIZING)
+		lang_recover_interrupted_init()
 	var/list/resources = list()
 
 	var/githuburl = CONFIG_GET(string/githuburl)
@@ -205,7 +207,9 @@ GAME_VERB_NATIVE_INSTANT(/client, reset_held_keys_verb, "Reset Held Keys", null)
 			if(!version_warned && client.byond_build < 1680)
 				to_chat(client, span_warning(LANG("datum.c24a320a56caa810", null)))
 				version_warned = TRUE
-
+			// Re-send init (including i18n labels) when opened so clients that missed the initial queued init
+			// during React mount / Byond.subscribeTo flushQueue still receive localized labels and resources.
+			send_init()
 			START_PROCESSING(SSescape_menu, src)
 		if("closed")
 			STOP_PROCESSING(SSescape_menu, src)
