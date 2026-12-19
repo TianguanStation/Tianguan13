@@ -218,20 +218,22 @@
 /datum/action/innate/camera_off/Activate()
 	if(!owner || !isliving(owner))
 		return
-	var/mob/eye/camera/remote/remote_eye = owner.remote_control
+	var/mob/living/user = owner
+	var/mob/eye/camera/remote/remote_eye = user.remote_control
 	if(!remote_eye)
-		Remove(owner)
+		Remove(user)
 		return
 	var/obj/machinery/computer/camera_advanced/console = remote_eye.origin_ref?.resolve()
 	if(console)
-		console.remove_eye_control(owner)
+		console.remove_eye_control(user)
 		return
 	remote_eye.assign_user(null)
-	owner.client?.view_size?.unsupress()
-	for(var/datum/action/innate/A as anything in owner.actions.Copy())
+	user.client?.view_size?.unsupress()
+	for(var/datum/action/innate/A as anything in user.actions.Copy())
 		if(istype(A, /datum/action/innate/camera_off) || istype(A, /datum/action/innate/camera_jump) || istype(A, /datum/action/innate/camera_multiz_up) || istype(A, /datum/action/innate/camera_multiz_down))
-			A.Remove(owner)
-	Remove(owner)
+			A.Remove(user)
+	if(owner == user)
+		Remove(user)
 
 /datum/action/innate/camera_jump
 	name = "Jump To Camera"
