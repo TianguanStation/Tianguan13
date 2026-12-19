@@ -304,7 +304,7 @@
 		for(var/atom/movable/M as anything in dmrun_atoms_overlapping_door(src, -1))
 			if(M.density && M != src && !(M.pass_flags & pass_flags_self) && (!M.anchored || isliving(M)))
 				if(autoclose)
-					autoclose_in(DOOR_CLOSE_WAIT)
+					autoclose_in(60)
 				return FALSE
 #endif
 

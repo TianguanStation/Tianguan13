@@ -219,8 +219,19 @@
 	if(!owner || !isliving(owner))
 		return
 	var/mob/eye/camera/remote/remote_eye = owner.remote_control
-	var/obj/machinery/computer/camera_advanced/console = remote_eye.origin_ref.resolve()
-	console.remove_eye_control(owner)
+	if(!remote_eye)
+		Remove(owner)
+		return
+	var/obj/machinery/computer/camera_advanced/console = remote_eye.origin_ref?.resolve()
+	if(console)
+		console.remove_eye_control(owner)
+		return
+	remote_eye.assign_user(null)
+	owner.client?.view_size?.unsupress()
+	for(var/datum/action/innate/A as anything in owner.actions.Copy())
+		if(istype(A, /datum/action/innate/camera_off) || istype(A, /datum/action/innate/camera_jump) || istype(A, /datum/action/innate/camera_multiz_up) || istype(A, /datum/action/innate/camera_multiz_down))
+			A.Remove(owner)
+	Remove(owner)
 
 /datum/action/innate/camera_jump
 	name = "Jump To Camera"
@@ -231,7 +242,11 @@
 	if(!owner || !isliving(owner))
 		return
 	var/mob/eye/camera/remote/remote_eye = owner.remote_control
-	var/obj/machinery/computer/camera_advanced/origin = remote_eye.origin_ref.resolve()
+	if(!remote_eye)
+		return
+	var/obj/machinery/computer/camera_advanced/origin = remote_eye.origin_ref?.resolve()
+	if(!origin)
+		return
 
 	var/list/cameras_by_tag = SScameras.get_available_camera_by_tag_list(origin.networks, origin.z_lock)
 

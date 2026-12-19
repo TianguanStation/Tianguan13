@@ -7,8 +7,19 @@ ADMIN_VERB_ONLY_CONTEXT_MENU(debug_variables, R_NONE, "查看变量", /datum)
 	user.debug_variables(thing)
 // This is kept as a separate proc because admins are able to show VV to non-admins
 
-/client/proc/debug_variables(datum/thing)
+/client/proc/debug_variables(datum/thing, dmrun_vv_lookup_ref = null)
 	var/static/cookieoffset = rand(1, 9999) //to force cookies to reset after the round.
+	var/static/list/dmi_nullstate_checklist = list()
+
+	if(dmrun_vv_lookup_ref)
+		var/list/vv_refs = islist(dmi_nullstate_checklist) ? dmi_nullstate_checklist["__dmrun_vv_refs__"] : null
+		if(!islist(vv_refs))
+			return null
+		var/cached = vv_refs[dmrun_vv_lookup_ref]
+		if(isdatum(cached) && QDELETED(cached))
+			vv_refs -= dmrun_vv_lookup_ref
+			return null
+		return cached
 
 	if(!usr.client || !usr.client.holder) //This is usr because admins can call the proc on other clients, even if they're not admins, to show them VVs.
 		to_chat(usr, span_danger(LANG("client.e2f0bb8e856ac513", null)), confidential = TRUE)
@@ -29,6 +40,16 @@ ADMIN_VERB_ONLY_CONTEXT_MENU(debug_variables, R_NONE, "查看变量", /datum)
 
 	var/title = ""
 	var/refid = REF(thing)
+	if(refid && isnull(locate(refid)))
+		if(!islist(dmi_nullstate_checklist))
+			dmi_nullstate_checklist = list()
+		var/list/vv_refs = dmi_nullstate_checklist["__dmrun_vv_refs__"]
+		if(!islist(vv_refs))
+			vv_refs = list()
+			dmi_nullstate_checklist["__dmrun_vv_refs__"] = vv_refs
+		vv_refs[refid] = thing
+		while(length(vv_refs) > 64)
+			vv_refs.Cut(1, 2)
 	var/icon/sprite
 	var/hash
 
@@ -44,7 +65,6 @@ ADMIN_VERB_ONLY_CONTEXT_MENU(debug_variables, R_NONE, "查看变量", /datum)
 		// icon_state=null shows first image even if dmi has no icon_state for null name.
 		// This list remembers which dmi has null icon_state, to determine if icon_state=null should display a sprite
 		// (NOTE: icon_state="" is correct, but saying null is obvious)
-		var/static/list/dmi_nullstate_checklist = list()
 		var/image/image_object = thing
 		var/icon_filename_text = "[image_object.icon]" // "icon(null)" type can exist. textifying filters it.
 		if(icon_filename_text)

@@ -5,13 +5,13 @@
 	// TIANGUAN EDIT ADD - authenticated read-only route, before the regular edit-capable VV actions.
 	if(href_list[VV_HK_TIANGUAN_VV])
 		if(holder?.CheckAdminHref(href, href_list))
-			var/datum/inspected = GET_VV_TARGET
+			var/datum/inspected = GET_VV_TARGET || debug_variables(null, href_list[VV_HK_TARGET])
 			if(istype(inspected))
 				open_tianguan_vv(inspected)
 		return
 	if(!check_rights_for(src, R_VAREDIT) || !holder.CheckAdminHref(href, href_list))
 		return
-	var/target = GET_VV_TARGET
+	var/target = GET_VV_TARGET || debug_variables(null, href_list[VV_HK_TARGET])
 	vv_do_basic(target, href_list, href)
 	if(isdatum(target))
 		var/datum/D = target
@@ -19,8 +19,8 @@
 	else if(islist(target))
 		vv_do_list(target, href_list)
 	if(href_list["Vars"])
-		var/datum/vars_target = locate(href_list["Vars"])
-		if(href_list["special_varname"]) // Some special vars can't be located even if you have their ref, you have to use this instead
+		var/datum/vars_target = locate(href_list["Vars"]) || debug_variables(null, href_list["Vars"])
+		if(href_list["special_varname"] && isdatum(vars_target)) // Some special vars can't be located even if you have their ref, you have to use this instead
 			vars_target = vars_target.vars[href_list["special_varname"]]
 		debug_variables(vars_target)
 
@@ -49,7 +49,7 @@
 
 	else if(href_list["rotatedatum"])
 
-		var/atom/A = locate(href_list["rotatedatum"])
+		var/atom/A = locate(href_list["rotatedatum"]) || debug_variables(null, href_list["rotatedatum"])
 		if(!istype(A))
 			to_chat(usr, LANG("client.c4e296918ace7905", null), confidential = TRUE)
 			return
@@ -112,7 +112,7 @@
 
 	else if(href_list["item_to_tweak"] && href_list["var_tweak"])
 
-		var/obj/item/editing = locate(href_list["item_to_tweak"])
+		var/obj/item/editing = locate(href_list["item_to_tweak"]) || debug_variables(null, href_list["item_to_tweak"])
 		if(!istype(editing) || QDELING(editing))
 			return
 
@@ -153,6 +153,6 @@
 
 	//Finally, refresh if something modified the list.
 	if(href_list["datumrefresh"])
-		var/datum/DAT = locate(href_list["datumrefresh"])
+		var/datum/DAT = locate(href_list["datumrefresh"]) || debug_variables(null, href_list["datumrefresh"])
 		if(isdatum(DAT) || istype(DAT, /client) || islist(DAT))
 			debug_variables(DAT)

@@ -293,6 +293,9 @@ GLOBAL_PROTECT(VVpixelmovement)
 /client/proc/modify_variables(atom/O, param_var_name = null, autodetect_class = 0)
 	if(!check_rights(R_VAREDIT))
 		return
+	if(isnull(O))
+		to_chat(src, span_warning("VV target reference could not be resolved; please reopen the View Variables window on the target."), confidential = TRUE)
+		return
 
 	var/class
 	var/variable
