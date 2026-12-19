@@ -531,12 +531,14 @@ ADMIN_VERB(check_bomb_impacts, R_DEBUG, "检查炸弹威力", "See what the effe
 			held_throwturf += explode
 
 #ifdef DMRUN
-	var/list/atom/movable/oversized_targets = dmrun_get_oversized_atoms(z0)
+	var/blast_rad = max(devastation_range, heavy_impact_range, light_impact_range)
+	var/ov_rad = ceil(blast_rad) + 1
+	var/list/atom/movable/oversized_targets = (blast_rad > 0) ? dmrun_get_oversized_atoms(z0, x0 - ov_rad, y0 - ov_rad, x0 + ov_rad, y0 + ov_rad, 0) : null
 	if(length(oversized_targets))
 		var/blast_px = isnum(origin_px) ? origin_px : (x0 - 1) * ICON_SIZE_X
 		var/blast_py = isnum(origin_py) ? origin_py : (y0 - 1) * ICON_SIZE_Y
 		for(var/atom/movable/oversized_atom as anything in oversized_targets)
-			if(QDELETED(oversized_atom) || !isturf(oversized_atom.loc) || dmrun_turf_severity[oversized_atom.loc])
+			if(QDELETED(oversized_atom) || !isturf(oversized_atom.loc) || oversized_atom.z != z0 || dmrun_turf_severity[oversized_atom.loc])
 				continue
 			var/list/vbox = dmrun_visual_box(oversized_atom)
 			if(!vbox)

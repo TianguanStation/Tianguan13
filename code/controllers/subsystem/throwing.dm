@@ -334,10 +334,15 @@ SUBSYSTEM_DEF(throwing)
 				best_hx = hit[2]
 				best_hy = hit[3]
 
-	var/list/atom/movable/oversized_atoms = dmrun_get_oversized_atoms(T0.z)
+	var/ov_pad = pad + 6
+	var/ov_min_tx = min(T0.x, t1x, clamp(floor((min(x0, x1) - ov_pad + ICON_SIZE_X / 2) / ICON_SIZE_X) + 1, 1, world.maxx))
+	var/ov_min_ty = min(T0.y, t1y, clamp(floor((min(y0, y1) - ov_pad + ICON_SIZE_Y / 2) / ICON_SIZE_Y) + 1, 1, world.maxy))
+	var/ov_max_tx = max(T0.x, t1x, clamp(floor((max(x0, x1) + ov_pad + ICON_SIZE_X / 2) / ICON_SIZE_X) + 1, 1, world.maxx))
+	var/ov_max_ty = max(T0.y, t1y, clamp(floor((max(y0, y1) + ov_pad + ICON_SIZE_Y / 2) / ICON_SIZE_Y) + 1, 1, world.maxy))
+	var/list/atom/movable/oversized_atoms = dmrun_get_oversized_atoms(T0.z, ov_min_tx, ov_min_ty, ov_max_tx, ov_max_ty, 0)
 	if(length(oversized_atoms))
 		for(var/atom/movable/obstacle as anything in oversized_atoms)
-			if(obstacle == AM || QDELETED(obstacle) || (obstacle.loc in scan_turfs))
+			if(obstacle == AM || QDELETED(obstacle) || !isturf(obstacle.loc) || obstacle.z != T0.z || (obstacle.loc in scan_turfs))
 				continue
 			if(obstacle == thrower && (!ismob(AM) || dmrun_px_travelled < thrower_grace))
 				continue

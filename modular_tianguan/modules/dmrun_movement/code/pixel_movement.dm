@@ -356,7 +356,7 @@
 			if(hazard_radius <= 0)
 				continue
 			var/oversized = dmrun_is_oversized_transform(hazard)
-			if(oversized)
+			if(oversized && !dmrun_has_native_pixel_ops() && (!dmrun_scaled_atoms || !dmrun_scaled_atoms[REF(hazard)]))
 				dmrun_register_scaled_atom(hazard)
 			var/cur_hit = dmrun_box_hits_hazard(cur_hbox, hazard, hazard_radius)
 			if(!cur_hit)
@@ -380,10 +380,10 @@
 				return
 
 	// 3. Globally tracked oversized transformed hazards (arbitrarily large scale spanning many tiles).
-	var/list/oversized_atoms = dmrun_get_oversized_atoms(T.z)
+	var/list/oversized_atoms = dmrun_get_oversized_atoms(T.z, T.x - adj_rad, T.y - adj_rad, T.x + adj_rad, T.y + adj_rad, 2)
 	if(length(oversized_atoms))
 		for(var/atom/movable/hazard as anything in oversized_atoms)
-			if(hazard == src || QDELETED(hazard) || !isturf(hazard.loc) || hazard.loc == T)
+			if(hazard == src || QDELETED(hazard) || !isturf(hazard.loc) || hazard.loc == T || hazard.z != T.z)
 				continue
 			var/key = REF(hazard)
 			if(checked_refs && checked_refs[key])
@@ -847,7 +847,7 @@
 						blocker_is_border = is_border
 
 		// 3. Check oversized transformed dense/blocking movables located outside the scanned turf block.
-		var/list/oversized_blockers = dmrun_get_oversized_atoms(origin.z)
+		var/list/oversized_blockers = dmrun_get_oversized_atoms(origin.z, min_tx, min_ty, max_tx, max_ty, 1)
 		if(length(oversized_blockers))
 			for(var/atom/movable/OM as anything in oversized_blockers)
 				if(OM == src || QDELETED(OM) || !isturf(OM.loc) || OM.z != origin.z)
@@ -1264,7 +1264,7 @@
 				else
 					push_pos_y = max(push_pos_y, d_up)
 
-	var/list/oversized = dmrun_get_oversized_atoms(z)
+	var/list/oversized = dmrun_get_oversized_atoms(z, min_tx, min_ty, max_tx, max_ty, 1)
 	if(length(oversized))
 		for(var/atom/movable/OM as anything in oversized)
 			if(OM == AM || QDELETED(OM) || !isturf(OM.loc) || OM.z != z)

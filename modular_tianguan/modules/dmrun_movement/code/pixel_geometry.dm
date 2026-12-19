@@ -20,6 +20,33 @@ var/global/list/dmrun_nondense_blocker_typecache
 		dmrun_native_pixel_ops_state = (dmrun_pixel_movement_enabled("pixel_ops_version") >= 2) ? 1 : -1
 	return dmrun_native_pixel_ops_state == 1
 
+/// Lazily probes whether the running DMRun server binary exposes v3 native spatial AABB oversized queries.
+/proc/dmrun_has_native_pixel_ops_v3()
+	if(!dmrun_icon_cache)
+		dmrun_icon_cache = list()
+	var/state = dmrun_icon_cache["__dmrun_ov_v3"]
+	if(!state)
+		state = (dmrun_pixel_movement_enabled("pixel_ops_version") >= 3) ? 1 : -1
+		dmrun_icon_cache["__dmrun_ov_v3"] = state
+	return state == 1
+
+/// Returns TRUE only when AM can physically extend beyond its own 1x1 turf.
+/// Filters out standard 1-tile 32x48 sprites (railings, closets, crates, fancy tables, etc.) with identity transform.
+/proc/dmrun_is_truly_oversized(atom/movable/AM)
+	if(!AM || QDELETED(AM))
+		return FALSE
+	if(AM.bound_width > ICON_SIZE_X || AM.bound_height > ICON_SIZE_Y)
+		return TRUE
+	if(dmrun_is_oversized_transform(AM))
+		return TRUE
+	if(istype(AM, /obj/vehicle/sealed/car/speedwagon) || istype(AM, /obj/energy_ball))
+		return TRUE
+	if(isliving(AM) && !ishuman(AM) && AM.icon && AM.icon_state)
+		var/list/abox = dmrun_icon_alpha_box(AM.icon, AM.icon_state, AM.dir)
+		if(abox && (abox[5] > ICON_SIZE_X || abox[6] > ICON_SIZE_Y))
+			return TRUE
+	return FALSE
+
 /// Walk up an atom's containment chain (up to 8 hops) to find the top-level atom sitting on a turf.
 /proc/dmrun_pixel_carrier(atom/A)
 	if(!A || isturf(A))
@@ -405,10 +432,11 @@ var/global/list/dmrun_nondense_blocker_typecache
 		return 10
 	if(istype(hazard, /obj/effect/decal/cleanable/fuel_pool))
 		return 10
-	if(hazard.GetComponent(/datum/component/caltrop))
-		return 12
-	if(hazard.GetComponent(/datum/component/slippery))
-		return 10
+	if(length(hazard._datum_components))
+		if(hazard.GetComponent(/datum/component/caltrop))
+			return 12
+		if(hazard.GetComponent(/datum/component/slippery))
+			return 10
 	return 0
 
 /// Registers or removes ANY oversized transformed movable in the unified global weakref registry
@@ -423,6 +451,12 @@ var/global/list/dmrun_nondense_blocker_typecache
 			dmrun_scaled_atoms -= key
 		if(dmrun_scaled_hazards)
 			dmrun_scaled_hazards -= key
+		var/list/ov_cache_rm = dmrun_icon_cache?["__dmrun_ov_cache"]
+		if(islist(ov_cache_rm))
+			if(AM.z)
+				ov_cache_rm -= "[AM.z]"
+			else
+				ov_cache_rm.Cut()
 		return
 	if(!dmrun_scaled_atoms)
 		dmrun_scaled_atoms = dmrun_scaled_hazards ? dmrun_scaled_hazards.Copy() : list()
@@ -434,37 +468,183 @@ var/global/list/dmrun_nondense_blocker_typecache
 		dmrun_scaled_hazards[key] = wr
 	else if(dmrun_scaled_hazards)
 		dmrun_scaled_hazards -= key
+	var/list/ov_cache_add = dmrun_icon_cache?["__dmrun_ov_cache"]
+	if(islist(ov_cache_add))
+		if(AM.z)
+			ov_cache_add -= "[AM.z]"
+		else
+			ov_cache_add.Cut()
 
 /// Registers or removes an oversized transformed floor hazard (backwards-compatible alias for dmrun_register_scaled_atom).
 /proc/dmrun_register_scaled_hazard(atom/A)
 	dmrun_register_scaled_atom(A)
 
-/// Returns live oversized transformed /atom/movable instances on z-level z.
-/// Delegates to Rust engine tracking in O(1) when v2 native ops are active, else resolves & prunes dmrun_scaled_atoms.
-/proc/dmrun_get_oversized_atoms(z)
+/// Returns live truly-oversized /atom/movable instances on z-level z overlapping tile AABB [min_tx..max_tx, min_ty..max_ty].
+/// filter_mode: 0 = all oversized atoms, 1 = solid/blocking oversized atoms, 2 = floor hazards.
+/// Uses Rust v3 spatial AABB query when available, otherwise a 0.2s per-Z 16x16 spatial chunk cache over v2/pure-DM tracking.
+/proc/dmrun_get_oversized_atoms(z, min_tx = null, min_ty = null, max_tx = null, max_ty = null, filter_mode = 0)
 	if(!z)
-		return list()
-	if(dmrun_has_native_pixel_ops())
-		return dmrun_native_oversized_atoms(z) || list()
-	if(!dmrun_scaled_atoms && length(dmrun_scaled_hazards))
-		dmrun_scaled_atoms = dmrun_scaled_hazards.Copy()
-	var/list/result = list()
-	if(!length(dmrun_scaled_atoms))
-		return result
-	var/list/stale_keys
-	for(var/key in dmrun_scaled_atoms)
-		var/datum/weakref/wr = dmrun_scaled_atoms[key]
-		var/atom/movable/AM = wr?.resolve()
-		if(!AM || QDELETED(AM) || !isturf(AM.loc) || !dmrun_is_oversized_transform(AM))
-			LAZYADD(stale_keys, key)
-			continue
-		if(AM.z == z)
-			result += AM
-	if(stale_keys)
-		dmrun_scaled_atoms -= stale_keys
-		if(dmrun_scaled_hazards)
-			dmrun_scaled_hazards -= stale_keys
-	return result
+		return null
+	var/has_aabb = isnum(min_tx) && isnum(min_ty) && isnum(max_tx) && isnum(max_ty)
+	if(has_aabb)
+		if(min_tx > max_tx)
+			var/swap_x = min_tx
+			min_tx = max_tx
+			max_tx = swap_x
+		if(min_ty > max_ty)
+			var/swap_y = min_ty
+			min_ty = max_ty
+			max_ty = swap_y
+		if(max_tx < 1 || min_tx > world.maxx || max_ty < 1 || min_ty > world.maxy)
+			return null
+
+	// Path A: Rust v3 spatial AABB query directly returns only local candidates.
+	if(has_aabb && dmrun_has_native_pixel_ops_v3())
+		var/list/raw_v3 = dmrun_native_oversized_atoms(z, min_tx, min_ty, max_tx, max_ty)
+		if(!length(raw_v3))
+			return null
+		var/list/filtered
+		for(var/atom/movable/AM as anything in raw_v3)
+			if(!AM || QDELETED(AM) || !isturf(AM.loc) || AM.z != z)
+				continue
+			if(!dmrun_is_truly_oversized(AM))
+				continue
+			if(filter_mode == 1)
+				if(!AM.density && !(AM.flags_1 & ON_BORDER_1) && !dmrun_is_nondense_blocker(AM))
+					continue
+			else if(filter_mode == 2)
+				if(dmrun_hazard_radius(AM) <= 0)
+					continue
+			LAZYADD(filtered, AM)
+		return filtered
+
+	// Path B: Per-Z 16x16 spatial chunk cache (0.2s TTL) for v2 native engine, 1-arg callers, or pure-DM fallback.
+	if(!dmrun_icon_cache)
+		dmrun_icon_cache = list()
+	var/list/ov_cache = dmrun_icon_cache["__dmrun_ov_cache"]
+	if(!islist(ov_cache))
+		ov_cache = list()
+		dmrun_icon_cache["__dmrun_ov_cache"] = ov_cache
+	var/zkey = "[z]"
+	var/list/entry = ov_cache[zkey]
+	if(!entry || world.time >= entry[1])
+		var/list/raw
+		if(dmrun_has_native_pixel_ops())
+			raw = dmrun_native_oversized_atoms(z)
+		else
+			if(!dmrun_scaled_atoms && length(dmrun_scaled_hazards))
+				dmrun_scaled_atoms = dmrun_scaled_hazards.Copy()
+			if(length(dmrun_scaled_atoms))
+				raw = list()
+				var/list/stale_keys
+				for(var/key in dmrun_scaled_atoms)
+					var/datum/weakref/wr = dmrun_scaled_atoms[key]
+					var/atom/movable/cand = wr?.resolve()
+					if(!cand || QDELETED(cand) || !isturf(cand.loc) || !dmrun_is_oversized_transform(cand))
+						LAZYADD(stale_keys, key)
+						continue
+					if(cand.z == z)
+						raw += cand
+				if(stale_keys)
+					dmrun_scaled_atoms -= stale_keys
+					if(dmrun_scaled_hazards)
+						dmrun_scaled_hazards -= stale_keys
+		var/list/all_list = list()
+		var/list/all_chunks = list()
+		var/list/blocker_chunks = list()
+		var/list/hazard_chunks = list()
+		if(length(raw))
+			for(var/atom/movable/AM as anything in raw)
+				if(!AM || QDELETED(AM) || !isturf(AM.loc) || AM.z != z)
+					continue
+				if(!dmrun_is_truly_oversized(AM))
+					continue
+				all_list += AM
+				var/base_px = 16
+				var/pivot_shift = 0
+				if(AM.bound_width > ICON_SIZE_X || AM.bound_height > ICON_SIZE_Y)
+					base_px = max(base_px, AM.bound_width + abs(AM.bound_x), AM.bound_height + abs(AM.bound_y))
+				if(istype(AM, /obj/vehicle/sealed/car/speedwagon))
+					base_px = max(base_px, 48)
+				else if(istype(AM, /obj/energy_ball))
+					base_px = max(base_px, 40)
+				if(!ishuman(AM) && AM.icon && AM.icon_state)
+					var/list/abox = dmrun_icon_alpha_box(AM.icon, AM.icon_state, AM.dir)
+					if(abox)
+						var/icon_half = max(abox[5], abox[6]) * 0.5
+						if(icon_half > base_px)
+							base_px = icon_half
+						if(icon_half > 16)
+							pivot_shift = icon_half - 16
+				var/reach_px = base_px
+				var/matrix/M = AM.transform
+				if(istype(M))
+					var/mscale = max(1, abs(M.a) + abs(M.b), abs(M.d) + abs(M.e))
+					var/mshift = max(abs(M.c), abs(M.f))
+					reach_px = reach_px * mscale + mshift
+				reach_px += pivot_shift + max(abs(AM.pixel_x + AM.pixel_w), abs(AM.pixel_y + AM.pixel_z))
+				var/reach_tiles = clamp(ceil(reach_px / ICON_SIZE_ALL) + 2, 1, 16)
+				var/is_blocker = (AM.density || (AM.flags_1 & ON_BORDER_1) || dmrun_is_nondense_blocker(AM))
+				var/is_hazard = (dmrun_hazard_radius(AM) > 0)
+				var/c_min_x = floor(max(1, AM.x - reach_tiles) / 16)
+				var/c_max_x = floor(min(world.maxx, AM.x + reach_tiles) / 16)
+				var/c_min_y = floor(max(1, AM.y - reach_tiles) / 16)
+				var/c_max_y = floor(min(world.maxy, AM.y + reach_tiles) / 16)
+				for(var/cx = c_min_x to c_max_x)
+					for(var/cy = c_min_y to c_max_y)
+						var/ckey = "[cx],[cy]"
+						var/list/abucket = all_chunks[ckey]
+						if(!abucket)
+							abucket = list()
+							all_chunks[ckey] = abucket
+						abucket += AM
+						if(is_blocker)
+							var/list/bbucket = blocker_chunks[ckey]
+							if(!bbucket)
+								bbucket = list()
+								blocker_chunks[ckey] = bbucket
+							bbucket += AM
+						if(is_hazard)
+							var/list/hbucket = hazard_chunks[ckey]
+							if(!hbucket)
+								hbucket = list()
+								hazard_chunks[ckey] = hbucket
+							hbucket += AM
+		entry = list(world.time + 2, all_list, all_chunks, blocker_chunks, hazard_chunks)
+		ov_cache[zkey] = entry
+
+	if(!has_aabb)
+		return entry[2]
+	var/list/target_chunks = (filter_mode == 2) ? entry[5] : ((filter_mode == 1) ? entry[4] : entry[3])
+	if(!length(target_chunks))
+		return null
+	var/q_min_cx = floor(max(1, min_tx) / 16)
+	var/q_max_cx = floor(min(world.maxx, max_tx) / 16)
+	var/q_min_cy = floor(max(1, min_ty) / 16)
+	var/q_max_cy = floor(min(world.maxy, max_ty) / 16)
+	if(q_min_cx == q_max_cx && q_min_cy == q_max_cy)
+		return target_chunks["[q_min_cx],[q_min_cy]"]
+	var/list/first_bucket
+	var/list/result
+	var/list/seen
+	for(var/cx = q_min_cx to q_max_cx)
+		for(var/cy = q_min_cy to q_max_cy)
+			var/list/bucket = target_chunks["[cx],[cy]"]
+			if(!bucket)
+				continue
+			if(!first_bucket)
+				first_bucket = bucket
+				continue
+			if(!result)
+				result = first_bucket.Copy()
+				seen = list()
+				for(var/atom/movable/prev as anything in result)
+					seen[prev] = TRUE
+			for(var/atom/movable/AM as anything in bucket)
+				if(!seen[AM])
+					seen[AM] = TRUE
+					result += AM
+	return result || first_bucket
 
 /// Returns a cached /icon handle for icon_file so GetPixel queries avoid repeated /icon allocations.
 /proc/dmrun_get_cached_icon(icon_file)
@@ -481,7 +661,13 @@ var/global/list/dmrun_nondense_blocker_typecache
 		if(!istype(I))
 			return null
 		if(length(dmrun_icon_cache) >= 256)
+			var/saved_ov_cache = dmrun_icon_cache["__dmrun_ov_cache"]
+			var/saved_ov_v3 = dmrun_icon_cache["__dmrun_ov_v3"]
 			dmrun_icon_cache.Cut()
+			if(saved_ov_cache)
+				dmrun_icon_cache["__dmrun_ov_cache"] = saved_ov_cache
+			if(saved_ov_v3)
+				dmrun_icon_cache["__dmrun_ov_v3"] = saved_ov_v3
 		dmrun_icon_cache[icon_key] = I
 	return I
 
@@ -1193,7 +1379,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 	var/t_max_x = dx > 0 ? ((cur_x * ICON_SIZE_X - 16 - x0) / dx) : (dx < 0 ? (((cur_x - 1) * ICON_SIZE_X - 16 - x0) / dx) : INFINITY)
 	var/t_max_y = dy > 0 ? ((cur_y * ICON_SIZE_Y - 16 - y0) / dy) : (dy < 0 ? (((cur_y - 1) * ICON_SIZE_Y - 16 - y0) / dy) : INFINITY)
 	var/max_steps = min(64, abs(end_x - cur_x) + abs(end_y - cur_y) + 2)
-	var/list/oversized_atoms = !mover_phasing ? dmrun_get_oversized_atoms(z) : null
+	var/list/oversized_atoms = !mover_phasing ? dmrun_get_oversized_atoms(z, min(cur_x, end_x), min(cur_y, end_y), max(cur_x, end_x), max(cur_y, end_y), 1) : null
 	var/list/visited_turfs = length(oversized_atoms) ? list() : null
 
 	for(var/iter = 0; iter < max_steps; iter++)
@@ -1256,7 +1442,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 		var/ray_x2 = max(x0, x1)
 		var/ray_y2 = max(y0, y1)
 		for(var/atom/movable/OM as anything in oversized_atoms)
-			if(!isobj(OM) || OM == target || OM == mover || !OM.density || QDELETED(OM))
+			if(!isobj(OM) || OM == target || OM == mover || !OM.density || QDELETED(OM) || !isturf(OM.loc) || OM.z != z)
 				continue
 			if(visited_turfs && visited_turfs[OM.loc])
 				continue
@@ -1292,10 +1478,11 @@ var/global/list/dmrun_nondense_blocker_typecache
 		return results
 	var/tile_rad = clamp(ceil((radius_px + ICON_SIZE_ALL) / ICON_SIZE_ALL), 1, 12)
 	var/list/seen = list()
-	var/list/scan_turfs = block(
-		max(1, T0.x - tile_rad), max(1, T0.y - tile_rad), T0.z,
-		min(world.maxx, T0.x + tile_rad), min(world.maxy, T0.y + tile_rad), T0.z,
-	)
+	var/min_tx = max(1, T0.x - tile_rad)
+	var/min_ty = max(1, T0.y - tile_rad)
+	var/max_tx = min(world.maxx, T0.x + tile_rad)
+	var/max_ty = min(world.maxy, T0.y + tile_rad)
+	var/list/scan_turfs = block(min_tx, min_ty, T0.z, max_tx, max_ty, T0.z)
 	var/list/candidates = list()
 	for(var/turf/T as anything in scan_turfs)
 		for(var/mob/living/L in T.contents)
@@ -1303,12 +1490,24 @@ var/global/list/dmrun_nondense_blocker_typecache
 				continue
 			seen[L] = TRUE
 			candidates += L
-	var/list/oversized = dmrun_get_oversized_atoms(T0.z)
-	for(var/atom/movable/AM as anything in oversized)
-		if(!isliving(AM) || AM == origin || QDELETED(AM) || seen[AM])
-			continue
-		seen[AM] = TRUE
-		candidates += AM
+	var/ov_min_tx = min_tx
+	var/ov_min_ty = min_ty
+	var/ov_max_tx = max_tx
+	var/ov_max_ty = max_ty
+	if(!isturf(origin) && dmrun_is_oversized_transform(origin))
+		var/list/obox = dmrun_visual_box(origin)
+		if(obox)
+			ov_min_tx = min(ov_min_tx, max(1, floor((obox[1] - radius_px + 16) / ICON_SIZE_X) + 1))
+			ov_min_ty = min(ov_min_ty, max(1, floor((obox[2] - radius_px + 16) / ICON_SIZE_Y) + 1))
+			ov_max_tx = max(ov_max_tx, min(world.maxx, floor((obox[3] + radius_px + 16) / ICON_SIZE_X) + 1))
+			ov_max_ty = max(ov_max_ty, min(world.maxy, floor((obox[4] + radius_px + 16) / ICON_SIZE_Y) + 1))
+	var/list/oversized = dmrun_get_oversized_atoms(T0.z, ov_min_tx, ov_min_ty, ov_max_tx, ov_max_ty, 0)
+	if(length(oversized))
+		for(var/atom/movable/AM as anything in oversized)
+			if(!isliving(AM) || AM == origin || QDELETED(AM) || !isturf(AM.loc) || AM.z != T0.z || seen[AM])
+				continue
+			seen[AM] = TRUE
+			candidates += AM
 	var/atom/movable/origin_mover = ismovable(origin) ? origin : null
 	for(var/mob/living/L as anything in candidates)
 		if(dmrun_pixel_dist(origin, L) > radius_px)
@@ -1470,10 +1669,10 @@ var/global/list/dmrun_nondense_blocker_typecache
 				if(dx1 < dx2 && dy1 < dy2 && dx1 < mbox[3] && dx2 > mbox[1] && dy1 < mbox[4] && dy2 > mbox[2])
 					results += M
 					break
-	var/list/oversized = dmrun_get_oversized_atoms(door_turf.z)
+	var/list/oversized = dmrun_get_oversized_atoms(door_turf.z, min_tx, min_ty, max_tx, max_ty, 0)
 	if(length(oversized))
 		for(var/atom/movable/OM as anything in oversized)
-			if(OM == door_obj || OM == filler_obj || QDELETED(OM) || seen_movables[OM] || !isturf(OM.loc))
+			if(OM == door_obj || OM == filler_obj || QDELETED(OM) || seen_movables[OM] || !isturf(OM.loc) || OM.z != door_turf.z)
 				continue
 			seen_movables[OM] = TRUE
 			var/list/ombox = dmrun_composite_nav_box(OM)

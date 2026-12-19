@@ -1061,14 +1061,14 @@
 		var/pscale = max(psx, psy)
 		if(pscale > 1.05)
 			proj_pad = clamp(round(2 * pscale, 1), 2, 24)
+	var/min_rx = min(x0, x1) - proj_pad
+	var/max_rx = max(x0, x1) + proj_pad
+	var/min_ry = min(y0, y1) - proj_pad
+	var/max_ry = max(y0, y1) + proj_pad
 	var/list/turf/scan_turfs = list(scan_turf)
 	if(check_neighbors)
 		var/scan_cx = (scan_turf.x - 1) * ICON_SIZE_X
 		var/scan_cy = (scan_turf.y - 1) * ICON_SIZE_Y
-		var/min_rx = min(x0, x1) - proj_pad
-		var/max_rx = max(x0, x1) + proj_pad
-		var/min_ry = min(y0, y1) - proj_pad
-		var/max_ry = max(y0, y1) + proj_pad
 		var/edge_x = ICON_SIZE_X / 2 - 10
 		var/edge_y = ICON_SIZE_Y / 2 - 10
 		var/near_e = (max_rx >= scan_cx + edge_x)
@@ -1108,7 +1108,11 @@
 			if(sw_t && !sw_t.density)
 				scan_turfs += sw_t
 
-	var/list/atom/movable/oversized_atoms = dmrun_get_oversized_atoms(scan_turf.z)
+	var/ov_min_tx = min(scan_turf.x, clamp(floor((min_rx + 16) / ICON_SIZE_X) + 1, 1, world.maxx))
+	var/ov_min_ty = min(scan_turf.y, clamp(floor((min_ry + 16) / ICON_SIZE_Y) + 1, 1, world.maxy))
+	var/ov_max_tx = max(scan_turf.x, clamp(floor((max_rx + 16) / ICON_SIZE_X) + 1, 1, world.maxx))
+	var/ov_max_ty = max(scan_turf.y, clamp(floor((max_ry + 16) / ICON_SIZE_Y) + 1, 1, world.maxy))
+	var/list/atom/movable/oversized_atoms = dmrun_get_oversized_atoms(scan_turf.z, ov_min_tx, ov_min_ty, ov_max_tx, ov_max_ty, 0)
 	var/seg_dx = x1 - x0
 	var/seg_dy = y1 - y0
 	var/hit_anything = FALSE
@@ -1168,7 +1172,7 @@
 
 		if(length(oversized_atoms))
 			for(var/atom/movable/M as anything in oversized_atoms)
-				if(M == src || QDELETED(M) || impacted[M.weak_reference] || (M.loc in scan_turfs))
+				if(M == src || QDELETED(M) || !isturf(M.loc) || M.z != scan_turf.z || impacted[M.weak_reference] || (M.loc in scan_turfs))
 					continue
 				if(dmrun_is_directional_border(M))
 					continue

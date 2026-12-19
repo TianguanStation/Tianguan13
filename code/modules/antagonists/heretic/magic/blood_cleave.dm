@@ -35,11 +35,26 @@
 			continue
 		victims += victim
 	if(pixel_mode && cast_on.z)
-		for(var/atom/movable/big_atom as anything in dmrun_get_oversized_atoms(cast_on.z))
-			if(!ishuman(big_atom) || (big_atom in victims))
-				continue
-			if(dmrun_pixel_dist_tiles(cast_on, big_atom) <= cleave_radius + 0.4)
-				victims += big_atom
+		var/cleave_pad = ceil(cleave_radius + 1)
+		var/ov_min_tx = cast_on.x - cleave_pad
+		var/ov_min_ty = cast_on.y - cleave_pad
+		var/ov_max_tx = cast_on.x + cleave_pad
+		var/ov_max_ty = cast_on.y + cleave_pad
+		if(dmrun_is_oversized_transform(cast_on))
+			var/list/cbox = dmrun_visual_box(cast_on)
+			if(cbox)
+				var/cleave_px = (cleave_radius + 0.5) * ICON_SIZE_ALL
+				ov_min_tx = min(ov_min_tx, floor((cbox[1] - cleave_px + 16) / ICON_SIZE_X) + 1)
+				ov_min_ty = min(ov_min_ty, floor((cbox[2] - cleave_px + 16) / ICON_SIZE_Y) + 1)
+				ov_max_tx = max(ov_max_tx, floor((cbox[3] + cleave_px + 16) / ICON_SIZE_X) + 1)
+				ov_max_ty = max(ov_max_ty, floor((cbox[4] + cleave_px + 16) / ICON_SIZE_Y) + 1)
+		var/list/atom/movable/oversized = dmrun_get_oversized_atoms(cast_on.z, ov_min_tx, ov_min_ty, ov_max_tx, ov_max_ty, 0)
+		if(length(oversized))
+			for(var/atom/movable/big_atom as anything in oversized)
+				if(!ishuman(big_atom) || QDELETED(big_atom) || !isturf(big_atom.loc) || big_atom.z != cast_on.z || (big_atom in victims))
+					continue
+				if(dmrun_pixel_dist_tiles(cast_on, big_atom) <= cleave_radius + 0.4)
+					victims += big_atom
 #else
 	for(var/mob/living/carbon/human/victim in range(cleave_radius, cast_on))
 		victims += victim
