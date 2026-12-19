@@ -125,6 +125,8 @@
 	playsound(user, 'sound/items/tools/crowbar.ogg', 70)
 
 	if(do_after(user, delay = deconstruct_time, target = src))
+		if(QDELETED(src))
+			return ITEM_INTERACT_SUCCESS
 		new /obj/item/stack/sheet/mineral/adamantine(get_turf(src))
 		if(initial_type)
 			new initial_type(get_turf(src), 5)

@@ -28,8 +28,12 @@
 
 
 /obj/item/reagent_containers/hashbrick/attack_self(mob/user)
+	if(DOING_INTERACTION_WITH_TARGET(user, src))
+		return
 	user.visible_message(span_notice(LANG("obj.2c94b9cac2485db3", list(user, src))))
-	if(do_after(user,10))
+	if(do_after(user, 10, target = src))
+		if(QDELETED(src))
+			return
 		to_chat(user, span_notice(LANG("obj.eb1bbccb3849e180", list(src))))
 		for(var/i = 1 to 4)
 			new /obj/item/reagent_containers/hash(user.loc)

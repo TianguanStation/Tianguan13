@@ -73,9 +73,14 @@ GLOBAL_LIST_INIT(spider_web_loc_connections, list(
 		return
 	if(!HAS_TRAIT(user, TRAIT_WEB_WEAVER))
 		return
-	loc.balloon_alert_to_viewers(LANG("obj.6802656f24e70053", null))
-	if(!do_after(user, 2 SECONDS))
-		loc.balloon_alert(user, LANG("obj.c67b5d274d6e724b", null))
+	if(DOING_INTERACTION_WITH_TARGET(user, src))
+		return
+	var/atom/web_loc = loc
+	web_loc?.balloon_alert_to_viewers(LANG("obj.6802656f24e70053", null))
+	if(!do_after(user, 2 SECONDS, target = src))
+		web_loc?.balloon_alert(user, LANG("obj.c67b5d274d6e724b", null))
+		return
+	if(QDELETED(src))
 		return
 	qdel(src)
 	var/obj/item/stack/sheet/cloth/woven_cloth = new /obj/item/stack/sheet/cloth

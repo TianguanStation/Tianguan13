@@ -5,6 +5,7 @@
 	icon_state = "sop_general"
 	starting_author = "Tianguan SOP Committee"
 	starting_title = "Standard Operating Procedure"
+	abstract_type = /obj/item/book/manual/wiki/sop
 	var/direct_wiki_url = ""
 
 /obj/item/book/manual/wiki/sop/display_content(mob/living/user)
@@ -29,7 +30,7 @@
 	name = "指挥SOP手册"
 	icon_state = "sop_command"
 	starting_title = "Command SOP"
-	direct_wiki_url = "https://tianguanstation.miraheze.org/wiki/%E6%8C%87%E6%8C%A5%E6%A0%87%E5%87%86%E6%93%8D%E4%BD%9C%E7%A8%8B%E5%BA%8F#%E4%BA%BA%E4%BA%8B%E9%83%A8%E9%95%BF"
+	direct_wiki_url = "https://tianguanstation.miraheze.org/wiki/%E6%8C%87%E6%8C%A5%E6%A0%87%E5%87%86%E6%93%8D%E4%BD%9C%E7%A8%8B%E5%BA%8F"
 /obj/item/book/manual/wiki/sop/security
 	name = "安全SOP手册"
 	icon_state = "sop_security"

@@ -48,8 +48,12 @@
 	var/product = /obj/item/food/grown/rockfruit
 
 /obj/item/grown/rockfruit/attack_self(mob/user, modifiers)
+	if(DOING_INTERACTION_WITH_TARGET(user, src))
+		return
 	user.show_message(span_notice("You begin peeling the rocky exterior..."))
-	if(!(do_after(user, 2 SECONDS)))
+	if(!do_after(user, 2 SECONDS, target = src))
+		return
+	if(QDELETED(src))
 		return
 	user.show_message(span_notice("You peel off the rocky shell of the rockfruit, revealing the fruity goodness inside!"))
 	balloon_alert(user, LANG("obj.9dd7278b7572e02f", null))

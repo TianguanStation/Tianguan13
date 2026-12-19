@@ -146,6 +146,7 @@ GLOBAL_LIST_EMPTY(antagonists)
 	data["antag_name"] = name
 	data["objectives"] = get_objectives()
 	data["can_change_objective"] = can_assign_self_objectives
+	data["rules_url"] = CONFIG_GET(string/rulesurl)
 	return data
 
 //button for antags to review their descriptions/info

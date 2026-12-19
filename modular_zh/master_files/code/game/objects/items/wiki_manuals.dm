@@ -2,6 +2,7 @@
 /// Their page names are /tg/ wiki titles, so this can point at a wiki that has them while WIKIURL
 /// (the `wiki` verb, the escape menu) stays the server's own wiki. Unset means WIKIURL.
 /datum/config_entry/string/manual_wikiurl
+	default = "https://tgwiki.spacestation14cn.com/index.php"
 
 /// Link to a page of the guides' wiki (MANUAL_WIKIURL, else WIKIURL), or null when neither is set.
 ///

@@ -7,11 +7,19 @@ import type { Objective } from './common/Objectives';
 type Info = {
   antag_name: string;
   objectives: Objective[];
+  rules_url?: string | null;
 };
+
+const DEFAULT_RULES_URL =
+  'https://tianguanstation.miraheze.org/wiki/%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%A7%84%E5%88%99';
 
 export const Rules = (props) => {
   const { data } = useBackend<Info>();
-  const { antag_name } = data;
+  const { antag_name, rules_url } = data;
+  const rulesUrl =
+    typeof rules_url === 'string' && rules_url.trim().length > 0
+      ? rules_url.trim()
+      : DEFAULT_RULES_URL;
   switch (antag_name) {
     case 'Abductor Agent':
     case 'Abductor Scientist':
@@ -22,7 +30,7 @@ export const Rules = (props) => {
           <Stack.Item bold>Special Rules:</Stack.Item>
           <Stack.Item>
             {
-              <a href="http://wiki.splurt.space/Rules">
+              <a href={rulesUrl}>
                 Special Rules and Metaprotections!
               </a>
             }
@@ -36,7 +44,7 @@ export const Rules = (props) => {
           <Stack.Item bold>Special Rules:</Stack.Item>
           <Stack.Item>
             {
-              <a href="http://wiki.splurt.space/Rules">
+              <a href={rulesUrl}>
                 Special Rules and Metaprotections!
               </a>
             }
@@ -50,7 +58,7 @@ export const Rules = (props) => {
           <Stack.Item bold>Special Rules:</Stack.Item>
           <Stack.Item>
             {
-              <a href="http://wiki.splurt.space/Rules">
+              <a href={rulesUrl}>
                 Special Rules and Metaprotections!
               </a>
             }
@@ -64,7 +72,7 @@ export const Rules = (props) => {
           <Stack.Item bold>Special Rules:</Stack.Item>
           <Stack.Item>
             {
-              <a href="http://wiki.splurt.space/Rules">
+              <a href={rulesUrl}>
                 Special Rules and Metaprotections!
               </a>
             }
@@ -78,7 +86,7 @@ export const Rules = (props) => {
           <Stack.Item bold>Special Rules:</Stack.Item>
           <Stack.Item>
             {
-              <a href="http://wiki.splurt.space/Rules">
+              <a href={rulesUrl}>
                 Special Rules and Metaprotections!
               </a>
             }
@@ -92,7 +100,7 @@ export const Rules = (props) => {
           <Stack.Item bold>Special Rules:</Stack.Item>
           <Stack.Item>
             {
-              <a href="http://wiki.splurt.space/Rules">
+              <a href={rulesUrl}>
                 Special Rules and Metaprotections!
               </a>
             }
@@ -106,7 +114,7 @@ export const Rules = (props) => {
           <Stack.Item bold>Special Rules:</Stack.Item>
           <Stack.Item>
             {
-              <a href="http://wiki.splurt.space/Rules">
+              <a href={rulesUrl}>
                 Special Rules and Metaprotections!
               </a>
             }
@@ -120,7 +128,7 @@ export const Rules = (props) => {
           <Stack.Item bold>Special Rules:</Stack.Item>
           <Stack.Item>
             {
-              <a href="http://wiki.splurt.space/Rules">
+              <a href={rulesUrl}>
                 Special Rules and Metaprotections!
               </a>
             }
@@ -134,7 +142,7 @@ export const Rules = (props) => {
           <Stack.Item bold>Special Rules:</Stack.Item>
           <Stack.Item>
             {
-              <a href="http://wiki.splurt.space/Rules">
+              <a href={rulesUrl}>
                 Special Rules and Metaprotections!
               </a>
             }
@@ -148,7 +156,7 @@ export const Rules = (props) => {
           <Stack.Item bold>Special Rules:</Stack.Item>
           <Stack.Item>
             {
-              <a href="http://wiki.splurt.space/Rules">
+              <a href={rulesUrl}>
                 Special Rules and Metaprotections!
               </a>
             }
@@ -162,7 +170,7 @@ export const Rules = (props) => {
           <Stack.Item bold>Special Rules:</Stack.Item>
           <Stack.Item>
             {
-              <a href="http://wiki.splurt.space/Rules">
+              <a href={rulesUrl}>
                 Special Rules and Metaprotections!
               </a>
             }
@@ -176,7 +184,7 @@ export const Rules = (props) => {
           <Stack.Item bold>Special Rules:</Stack.Item>
           <Stack.Item>
             {
-              <a href="http://wiki.splurt.space/Rules">
+              <a href={rulesUrl}>
                 Special Rules and Metaprotections!
               </a>
             }
@@ -190,7 +198,7 @@ export const Rules = (props) => {
           <Stack.Item bold>Special Rules:</Stack.Item>
           <Stack.Item>
             {
-              <a href="http://wiki.splurt.space/Rules">
+              <a href={rulesUrl}>
                 Special Rules and Metaprotections!
               </a>
             }
@@ -204,7 +212,7 @@ export const Rules = (props) => {
           <Stack.Item bold>Special Rules:</Stack.Item>
           <Stack.Item>
             {
-              <a href="http://wiki.splurt.space/Rules">
+              <a href={rulesUrl}>
                 Special Rules and Metaprotections!
               </a>
             }
@@ -218,7 +226,7 @@ export const Rules = (props) => {
           <Stack.Item bold>Special Rules:</Stack.Item>
           <Stack.Item>
             {
-              <a href="http://wiki.splurt.space/Rules">
+              <a href={rulesUrl}>
                 Special Rules and Metaprotections!
               </a>
             }
@@ -232,7 +240,7 @@ export const Rules = (props) => {
           <Stack.Item bold>Special Rules:</Stack.Item>
           <Stack.Item>
             {
-              <a href="http://wiki.splurt.space/Rules">
+              <a href={rulesUrl}>
                 Special Rules and Metaprotections!
               </a>
             }
@@ -246,7 +254,7 @@ export const Rules = (props) => {
           <Stack.Item bold>Special Rules:</Stack.Item>
           <Stack.Item>
             {
-              <a href="http://wiki.splurt.space/Rules">
+              <a href={rulesUrl}>
                 Special Rules and Metaprotections!
               </a>
             }
@@ -260,7 +268,7 @@ export const Rules = (props) => {
           <Stack.Item bold>Special Rules:</Stack.Item>
           <Stack.Item>
             {
-              <a href="http://wiki.splurt.space/Rules">
+              <a href={rulesUrl}>
                 Special Rules and Metaprotections!
               </a>
             }
@@ -274,7 +282,7 @@ export const Rules = (props) => {
           <Stack.Item bold>Special Rules:</Stack.Item>
           <Stack.Item>
             {
-              <a href="http://wiki.splurt.space/Rules">
+              <a href={rulesUrl}>
                 Special Rules and Metaprotections!
               </a>
             }

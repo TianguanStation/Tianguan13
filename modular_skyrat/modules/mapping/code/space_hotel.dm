@@ -43,13 +43,22 @@
 		balloon_alert(user, LANG("obj.68287953524ee291", null))
 		return
 
+	if(DOING_INTERACTION_WITH_TARGET(user, src))
+		return
+
 	if(tgui_alert(user, LANG("obj.b1598ee9afdde8af", null), LANG("obj.773441628de640b4", null), list("Yes", "No")) != "Yes")
+		return
+
+	if(DOING_INTERACTION_WITH_TARGET(user, src) || QDELETED(src) || QDELETED(portal_anchor) || !get_turf(portal_anchor))
 		return
 
 	balloon_alert(user, LANG("obj.8b733ed3ee432e83", null))
 
-	if(!do_after(user, 5 SECONDS))
+	if(!do_after(user, 5 SECONDS, target = src))
 		balloon_alert(user, LANG("obj.c7faa60a8a84796b", null))
+		return
+
+	if(QDELETED(src) || QDELETED(portal_anchor) || !get_turf(portal_anchor))
 		return
 
 	var/list/obj/effect/portal/created_portals = create_portal_pair(get_turf(src), get_turf(portal_anchor), _lifespan = NONE)
@@ -97,10 +106,16 @@
 	if(!ishuman(user))
 		return
 
+	if(DOING_INTERACTION_WITH_TARGET(user, src))
+		return
+
 	balloon_alert(user, LANG("obj.617d0336aeeefc63", null))
 
-	if(!do_after(user, 5 SECONDS))
+	if(!do_after(user, 5 SECONDS, target = src))
 		balloon_alert(user, LANG("obj.38267bbe63733817", null))
+		return
+
+	if(QDELETED(src))
 		return
 
 	deploy(user)

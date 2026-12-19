@@ -50,6 +50,8 @@
 	user.visible_message(span_boldnotice(LANG("obj.9912c4774db40b0e", list(user, src))))
 	if (!do_after(user, 2 SECONDS, target = src))
 		return
+	if (QDELETED(src))
+		return
 	var/turf/toiletbong_location = loc
 	toiletbong_location.hotspot_expose(1000, 5)
 	for (var/obj/item/item in contents)
@@ -90,9 +92,13 @@
 /obj/structure/toiletbong/crowbar_act(mob/living/user, obj/item/tool)
 	if(anchored)
 		return FALSE
+	if(DOING_INTERACTION_WITH_TARGET(user, src))
+		return FALSE
 	tool.play_tool_sound(src)
 	to_chat(user, span_notice(LANG("obj.6cb50b2d21a79b41", list(src))))
 	if (!do_after(user, 10 SECONDS, target = src))
+		return FALSE
+	if (QDELETED(src) || anchored)
 		return FALSE
 	new /obj/item/flamethrower(get_turf(src))
 	var/obj/item/tank/internals/plasma/ptank = new /obj/item/tank/internals/plasma(get_turf(src))

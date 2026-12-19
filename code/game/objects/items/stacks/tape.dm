@@ -41,12 +41,15 @@
 	if(user.get_inactive_held_item() == src)
 		if(is_zero_amount(delete_if_zero = TRUE))
 			return
-		playsound(user, 'sound/items/duct_tape/duct_tape_rip.ogg', 50, TRUE)
-		if(!do_after(user, 1 SECONDS))
+		if(DOING_INTERACTION_WITH_TARGET(user, src))
 			return
-		var/new_tape_gag = new tape_gag(src)
+		playsound(user, 'sound/items/duct_tape/duct_tape_rip.ogg', 50, TRUE)
+		if(!do_after(user, 1 SECONDS, target = src))
+			return
+		if(QDELETED(src) || !use(1))
+			return
+		var/new_tape_gag = new tape_gag(get_turf(user))
 		user.put_in_hands(new_tape_gag)
-		use(1)
 		to_chat(user, span_notice(LANG("obj.575861a59e75bd16", null)))
 		playsound(user, 'sound/items/duct_tape/duct_tape_snap.ogg', 50, TRUE)
 		return TRUE
@@ -70,8 +73,10 @@
 	if(!do_after(user, 3 SECONDS, target=target))
 		return ITEM_INTERACT_BLOCKING
 
+	if(QDELETED(src) || QDELETED(target) || !use(1))
+		return ITEM_INTERACT_BLOCKING
+
 	playsound(user, 'sound/items/duct_tape/duct_tape_snap.ogg', 50, TRUE)
-	use(1)
 	if(istype(target, /obj/item/clothing/gloves/fingerless))
 		var/obj/item/clothing/gloves/tackler/offbrand/O = new /obj/item/clothing/gloves/tackler/offbrand
 		to_chat(user, span_notice(LANG("obj.d1ab6cd77f7ca734", list(target, O, src))))

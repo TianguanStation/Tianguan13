@@ -125,9 +125,13 @@
 	if(anchored)
 		balloon_alert(user, LANG("obj.3670b291a581ff60", null))
 		return FALSE
+	if(DOING_INTERACTION_WITH_TARGET(user, src))
+		return FALSE
 	tool.play_tool_sound(src)
 	balloon_alert(user, LANG("obj.44f0e678d88c8044", null))
 	if (!do_after(user, 10 SECONDS, target = src))
+		return FALSE
+	if (QDELETED(src) || anchored)
 		return FALSE
 	new /obj/item/stack/sheet/iron(get_turf(src), 5)
 	new /obj/item/stack/rods(get_turf(src), 2)
@@ -143,7 +147,7 @@
 	user.balloon_alert_to_viewers("[pick(more_weight)]")
 	START_PROCESSING(SSobj, src)
 
-	if(do_after(user, 8 SECONDS, src) && user.has_gravity())
+	if(do_after(user, 8 SECONDS, src) && !QDELETED(src) && user.has_gravity())
 		// with enough dedication, even clowns can overcome their handicaps
 		var/clumsy_chance = 30 - (user.mind.get_skill_level(/datum/skill/athletics) * 5)
 		if(HAS_TRAIT(user, TRAIT_CLUMSY) && prob(clumsy_chance))
@@ -174,7 +178,8 @@
 			user.mind.adjust_experience(/datum/skill/athletics, WORKOUT_XP * gravity_modifier)
 			user.apply_status_effect(/datum/status_effect/exercised, EXERCISE_STATUS_DURATION)
 
-	end_workout()
+	if(!QDELETED(src))
+		end_workout()
 
 /obj/structure/weightmachine/proc/end_workout()
 	playsound(src, 'sound/machines/click.ogg', 60, TRUE)

@@ -186,7 +186,7 @@
 	return data
 
 /datum/antagonist/malf_ai/ui_static_data(mob/living/silicon/ai/malf_ai)
-	var/list/data = list()
+	var/list/data = ..()
 	//antag panel data
 	data["has_codewords"] = should_give_codewords
 	if(should_give_codewords)
@@ -195,8 +195,6 @@
 	data["intro"] = malfunction_flavor["introduction"]
 	data["allies"] = malfunction_flavor["allies"]
 	data["goal"] = malfunction_flavor["goal"]
-	data["objectives"] = get_objectives()
-	data["can_change_objective"] = can_assign_self_objectives
 	return data
 
 /datum/antagonist/malf_ai/roundend_report()

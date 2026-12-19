@@ -130,9 +130,13 @@
 	if(ammo_box)
 		balloon_alert_to_viewers(LANG("obj.bd9a7a4fff6fcc58", null))
 		return TRUE
+	if(DOING_INTERACTION_WITH_TARGET(user, src))
+		return TRUE
 	used_wrench.play_tool_sound(user)
 	balloon_alert_to_viewers(LANG("obj.d8917abe3239fc3a", null))
-	if(!do_after(user, undeploy_time))
+	if(!do_after(user, undeploy_time, target = src))
+		return TRUE
+	if(QDELETED(src) || ammo_box)
 		return TRUE
 	var/obj/undeployed_object = new undeployed_type(src)
 	//Keeps the health the same even if you redeploy the gun

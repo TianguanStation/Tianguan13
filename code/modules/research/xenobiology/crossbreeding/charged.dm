@@ -269,7 +269,7 @@ Charged extracts:
 
 /obj/item/slimecross/charged/adamantine/do_effect(mob/user)
 	user.visible_message(span_notice(LANG("obj.1644af48e0f3f44a", list(src))))
-	new /obj/effect/mob_spawn/ghost_role/human/golem/servant(get_turf(src), /datum/species/golem, user)
+	new /obj/effect/mob_spawn/ghost_role/human/golem/servant(get_turf(src), user)
 	..()
 
 /obj/item/slimecross/charged/rainbow

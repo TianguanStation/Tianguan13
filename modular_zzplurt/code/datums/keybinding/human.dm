@@ -67,7 +67,7 @@
 	return TRUE
 
 /mob/living/carbon/human/Initialize(mapload)
-	. = ..(mapload)
+	. = ..()
 	RegisterSignal(src, COMSIG_KB_HUMAN_INTERACTION_SHIFT, PROC_REF(kb_interaction_shift_down))
 	RegisterSignal(src, DEACTIVATE_KEYBIND(COMSIG_KB_HUMAN_INTERACTION_SHIFT), PROC_REF(kb_interaction_shift_up))
 

@@ -24,7 +24,7 @@
 
 // Override the nearby‑farm check logic inside Initialize()
 /obj/structure/antfarm/Initialize(mapload)
-	. = ..(INITIALIZE_HINT_LATELOAD)
+	. = ..(TRUE) // Bypass modular_skyrat's range(2) !mapload check while running parent Initialize
 	if(!mapload)
 		var/turf/src_turf = get_turf(src)
 		if(!src_turf.GetComponent(/datum/component/simple_farm))

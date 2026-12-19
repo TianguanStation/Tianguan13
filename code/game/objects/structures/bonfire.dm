@@ -95,6 +95,8 @@
 		to_chat(user, span_warning(LANG("obj.903f3e66721d74d3", list(src))))
 		return
 	if(!has_buckled_mobs() && do_after(user, 5 SECONDS, target = src))
+		if(QDELETED(src) || burning || has_buckled_mobs())
+			return
 		for(var/obj/item/grown/log/bonfire_log in contents)
 			bonfire_log.forceMove(drop_location())
 			bonfire_log.pixel_x += rand(1,4)

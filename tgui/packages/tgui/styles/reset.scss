@@ -60,3 +60,22 @@ th {
   vertical-align: baseline;
   text-align: left;
 }
+
+@supports not (width: calc(200px / 12px * 1em)) {
+  :root {
+    --dropdown-menu-max-height: 16.667em;
+    --dropdown-entry-line-height: 1.333em;
+  }
+}
+
+.Floating,
+.Dropdown__menu,
+.Dropdown__menu--wrapper,
+.MenuBar__menu,
+.Floating .Section__content {
+  overscroll-behavior: contain;
+}
+
+.Dropdown__menu {
+  max-height: min(var(--dropdown-menu-max-height), calc(100vh - 48px));
+}

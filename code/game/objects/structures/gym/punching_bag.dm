@@ -81,9 +81,13 @@
 	if(anchored)
 		balloon_alert(user, LANG("obj.3670b291a581ff60", null))
 		return FALSE
+	if(DOING_INTERACTION_WITH_TARGET(user, src))
+		return FALSE
 	tool.play_tool_sound(src)
 	balloon_alert(user, LANG("obj.44f0e678d88c8044", null))
 	if (!do_after(user, 10 SECONDS, target = src))
+		return FALSE
+	if (QDELETED(src) || anchored)
 		return FALSE
 	new /obj/item/stack/sheet/iron(get_turf(src), 2)
 	new /obj/item/stack/rods(get_turf(src))

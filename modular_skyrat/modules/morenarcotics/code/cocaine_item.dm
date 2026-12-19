@@ -62,8 +62,12 @@
 			to_chat(user, span_warning(LANG("obj.725be70e424818d6", list(lang_pronoun("your")))))
 		// ZH EDIT CHANGE END
 		return
+	if(DOING_INTERACTION_WITH_TARGET(user, src))
+		return
 	user.visible_message(span_notice(LANG("obj.3a5b305fa6690ee4", list(user, src))))
-	if(do_after(user, 30))
+	if(do_after(user, 30, target = src))
+		if(QDELETED(src))
+			return
 		to_chat(user, span_notice(LANG("obj.88742f4661dfff78", list(src))))
 		if(reagents.total_volume)
 			reagents.trans_to(user, reagents.total_volume, transferred_by = user, methods = INGEST)
@@ -98,8 +102,12 @@
 
 
 /obj/item/reagent_containers/cocainebrick/attack_self(mob/user)
+	if(DOING_INTERACTION_WITH_TARGET(user, src))
+		return
 	user.visible_message(span_notice(LANG("obj.2c94b9cac2485db3", list(user, src))))
-	if(do_after(user,10))
+	if(do_after(user, 10, target = src))
+		if(QDELETED(src))
+			return
 		to_chat(user, span_notice(LANG("obj.eb1bbccb3849e180", list(src))))
 		for(var/i = 1 to 5)
 			new /obj/item/reagent_containers/cocaine(user.loc)

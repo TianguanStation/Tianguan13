@@ -205,9 +205,7 @@ GLOBAL_LIST_EMPTY(wizard_spellbook_purchases_by_key)
 	H.equipOutfit(outfit_type)
 
 /datum/antagonist/wizard/ui_static_data(mob/user)
-	var/list/data = list()
-	data["objectives"] = get_objectives()
-	data["can_change_objective"] = can_assign_self_objectives
+	var/list/data = ..()
 	return data
 
 /datum/antagonist/wizard/ui_data(mob/user)
