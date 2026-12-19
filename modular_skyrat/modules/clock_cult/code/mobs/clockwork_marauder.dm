@@ -130,7 +130,10 @@ GLOBAL_LIST_EMPTY(clockwork_marauders)
 
 /obj/item/nullrod/Initialize(mapload)
 	. = ..()
-	AddComponent(/datum/component/bane, /mob/living/basic/clockwork_marauder, 1, 15, FALSE)
+	AddComponent(/datum/component/bane, added_damage = 15, should_bane_callback = CALLBACK(src, PROC_REF(clockwork_marauder_bane_check)), label_text = "clockwork marauders")
+
+/obj/item/nullrod/proc/clockwork_marauder_bane_check(mob/living/target)
+	return istype(target, /mob/living/basic/clockwork_marauder)
 
 #undef MARAUDER_SHIELD_MAX
 #undef WELDER_REPAIR_AMOUNT

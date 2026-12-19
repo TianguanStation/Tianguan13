@@ -54,7 +54,7 @@
 		data["output_direction"] = dir2text(machine.output_dir)
 		for(var/stack_type in machine.stack_list)
 			var/obj/item/stack/stored_sheet = machine.stack_list[stack_type]
-			if(stored_sheet.amount <= 0)
+			if(!stored_sheet || stored_sheet.amount <= 0)
 				continue
 			data["contents"] += list(list(
 				"type" = stored_sheet.type,
@@ -74,6 +74,8 @@
 			if(!released_type || !(initial(released_type.merge_type) in machine.stack_list))
 				return //someone tried to spawn materials by spoofing hrefs
 			var/obj/item/stack/inp = machine.stack_list[initial(released_type.merge_type)]
+			if(!inp || inp.amount <= 0)
+				return
 			var/obj/item/stack/out = new inp.type(null, inp.amount)
 			inp.amount = 0
 			machine.unload_mineral(out)

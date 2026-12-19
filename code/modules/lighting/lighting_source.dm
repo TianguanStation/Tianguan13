@@ -181,7 +181,12 @@ GLOBAL_LIST_EMPTY(lighting_sheets)
 	var/_applied_lum_b = lighting_source.applied_lum_b;                                                    \
 	var/_lum_r = lighting_source.lum_r;                                                                    \
 	var/_lum_g = lighting_source.lum_g;                                                                    \
-	var/_lum_b = lighting_source.lum_b;
+	var/_lum_b = lighting_source.lum_b;                                                                    \
+	var/_lx;                                                                                               \
+	var/_ly;                                                                                               \
+	var/_lz;                                                                                               \
+	var/list/_target_sheet;                                                                                \
+	var/list/_target_row;
 
 #define SETUP_CORNERS_REMOVAL_CACHE(lighting_source)    \
 	var/_applied_lum_r = lighting_source.applied_lum_r; \
@@ -198,11 +203,24 @@ GLOBAL_LIST_EMPTY(lighting_sheets)
 // As such this all gets counted as a single line.
 // The braces and semicolons are there to be able to do this on a single line.
 #define APPLY_CORNER(C)                          \
+	_lx = C.x - _turf_x + _range_offset;         \
+	_ly = C.y - _turf_y + _range_offset;         \
+	_target_sheet = null;                        \
 	if(C.z == _turf_z) {                         \
-		. = LUM_FALLOFF(C);                      \
+		_target_sheet = _sheet;                  \
 	}                                            \
 	else {                                       \
-		. = LUM_FALLOFF_MULTIZ(C)                \
+		_lz = GET_Z_PLANE_OFFSET(C.z) - GET_Z_PLANE_OFFSET(_turf_z) + _multiz_offset; \
+		if(_lz >= 1 && _lz <= length(_multiz_sheet)) { \
+			_target_sheet = _multiz_sheet[_lz];  \
+		}                                        \
+	}                                            \
+	if(_target_sheet && _lx >= 1 && _lx <= length(_target_sheet)) { \
+		_target_row = _target_sheet[_lx];        \
+		. = (_ly >= 1 && _ly <= length(_target_row)) ? _target_row[_ly] : 0; \
+	}                                            \
+	else {                                       \
+		. = 0;                                   \
 	}                                            \
 	. *= _light_power;                           \
 	var/OLD = effect_str[C];                     \
@@ -228,7 +246,7 @@ GLOBAL_LIST_EMPTY(lighting_sheets)
 /// otherwise it's just two, x then y
 /datum/light_source/proc/get_sheet(multiz = FALSE)
 	var/range = max(1, light_range);
-	var/key = "[range]-[visual_offset]-[offset_x]-[offset_y]-[light_dir]-[light_angle]-[light_height]-[multiz]"
+	var/key = "[range]-[visual_offset]-[offset_x]-[offset_y]-[light_dir]-[light_angle]-[light_height]-[multiz ? SSmapping.max_plane_offset : 0]"
 	var/list/hand_back = GLOB.lighting_sheets[key]
 	if(!hand_back)
 		if(multiz)

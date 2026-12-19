@@ -131,7 +131,7 @@
 	var/offset_x = viewing_from.x - current_turf.x
 	var/offset_y = viewing_from.y - current_turf.y
 
-	var/glide_rate = round(ICON_SIZE_ALL / perspective.glide_size * world.tick_lag, world.tick_lag)
+	var/glide_rate = (ismovable(perspective) && perspective.glide_size) ? round(ICON_SIZE_ALL / perspective.glide_size * world.tick_lag, world.tick_lag) : 0
 	current_turf = viewing_from
 
 	var/largest_change = max(abs(offset_x), abs(offset_y))
@@ -245,19 +245,23 @@
 	if(perspective == new_perspective)
 		return
 	var/old_perspective = perspective
-	if(old_perspective)
+	if(old_perspective && ismovable(old_perspective))
 		UnregisterSignal(old_perspective, list(COMSIG_MOVABLE_MOVED, COMSIG_MOVABLE_Z_CHANGED))
 	perspective = new_perspective
 
 	if(!perspective)
+		qdel(GetComponent(/datum/component/connect_containers))
 		SEND_SIGNAL(src, COMSIG_PARALLAX_PERSPECTIVE_CHANGED, old_perspective, new_perspective)
 		return
 	var/static/list/container_connections = list(
 		COMSIG_MOVABLE_MOVED = PROC_REF(perspective_loc_moved),
 	)
-	AddComponent(/datum/component/connect_containers, perspective, container_connections)
-	RegisterSignal(perspective, COMSIG_MOVABLE_MOVED, PROC_REF(perspective_moved))
-	RegisterSignal(perspective, COMSIG_MOVABLE_Z_CHANGED, PROC_REF(perspective_z_changed))
+	if(ismovable(perspective))
+		AddComponent(/datum/component/connect_containers, perspective, container_connections)
+		RegisterSignal(perspective, COMSIG_MOVABLE_MOVED, PROC_REF(perspective_moved))
+		RegisterSignal(perspective, COMSIG_MOVABLE_Z_CHANGED, PROC_REF(perspective_z_changed))
+	else
+		qdel(GetComponent(/datum/component/connect_containers))
 	SEND_SIGNAL(src, COMSIG_PARALLAX_PERSPECTIVE_CHANGED, old_perspective, new_perspective)
 	check_parallax()
 	update_parallax()

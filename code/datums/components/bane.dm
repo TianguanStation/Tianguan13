@@ -74,10 +74,17 @@
 	if(affected_biotypes && !(living_target.mob_biotypes & affected_biotypes))
 		return FALSE
 
-	return isnull(should_bane_callback) ? TRUE : should_bane_callback.Invoke(target)
+	if(isnull(should_bane_callback))
+		return TRUE
+	if(!istype(should_bane_callback))
+		return FALSE
+	return should_bane_callback.Invoke(target)
 
 /datum/component/bane/proc/label_readout(obj/item/source, list/readout)
 	SIGNAL_HANDLER
+
+	if(!isnum(damage_multiplier) || !isnum(added_damage))
+		return
 
 	if(damage_multiplier == 1 && added_damage == 0 && !label_text)
 		return

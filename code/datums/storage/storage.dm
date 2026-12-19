@@ -159,6 +159,8 @@
 /datum/storage/Destroy()
 
 	for(var/mob/person as anything in is_using)
+		if(!person)
+			continue
 		hide_contents(person)
 
 	LAZYCLEARLIST(is_using)
@@ -213,6 +215,8 @@
 
 	// resets relevant variables as it goes
 	for(var/mob/user as anything in is_using)
+		if(!user)
+			continue
 		if (user.hud_used?.screen_groups[HUD_GROUP_STORAGE])
 			user.hud_used.screen_groups[HUD_GROUP_STORAGE] -= gone
 
@@ -1035,11 +1039,15 @@ GLOBAL_LIST_EMPTY(cached_storage_typecaches)
 /// Close the storage UI for everyone viewing us.
 /datum/storage/proc/close_all()
 	for(var/mob/user as anything in is_using)
+		if(!user)
+			continue
 		hide_contents(user)
 
 /// Close the storage UI for everyone viewing us except if a viewer is holding us directly (and obsevers)
 /datum/storage/proc/close_all_non_wearers()
 	for(var/mob/user as anything in is_using)
+		if(!user)
+			continue
 		if(parent.loc != user && !isobserver(user))
 			hide_contents(user)
 
