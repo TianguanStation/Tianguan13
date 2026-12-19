@@ -107,26 +107,60 @@
 
 /datum/bt_node/ai_behavior/basic_ranged_attack/proc/check_friendly_in_path(mob/living/source, atom/target, datum/targeting_strategy/targeting_strategy)
 	var/list/turfs_list = calculate_trajectory(source, target)
+#ifdef DMRUN
+	var/pixel_ray = dmrun_cell_movement_enabled()
+	var/x1 = pixel_ray ? dmrun_pixel_x(source) : null
+	var/y1 = pixel_ray ? dmrun_pixel_y(source) : null
+	var/x2 = pixel_ray ? dmrun_pixel_x(target) : null
+	var/y2 = pixel_ray ? dmrun_pixel_y(target) : null
+	if(isnull(x1) || isnull(y1) || isnull(x2) || isnull(y2))
+		pixel_ray = FALSE
+#endif
 	for(var/turf/possible_turf as anything in turfs_list)
 		for(var/mob/living/potential_friend in possible_turf)
+			if(potential_friend == source || potential_friend == target)
+				continue
 			if(!targeting_strategy.is_valid_target(source, potential_friend))
+#ifdef DMRUN
+				if(pixel_ray && !dmrun_ray_hits_atom(x1, y1, x2, y2, potential_friend))
+					continue
+#endif
 				return TRUE
 	return FALSE
 
 /datum/bt_node/ai_behavior/basic_ranged_attack/proc/adjust_position(mob/living/living_pawn, atom/target)
 	var/turf/our_turf = get_turf(living_pawn)
 	var/list/possible_turfs = list()
+#ifdef DMRUN
+	var/pixel_mode = dmrun_cell_movement_enabled()
+	var/cur_dist = pixel_mode ? dmrun_pixel_dist_tiles(living_pawn, target) : get_dist(living_pawn, target)
+#else
+	var/cur_dist = get_dist(living_pawn, target)
+#endif
 	for(var/direction in GLOB.alldirs)
 		var/turf/target_turf = get_step(our_turf, direction)
 		if(isnull(target_turf))
 			continue
-		if(target_turf.is_blocked_turf() || get_dist(target_turf, target) > get_dist(living_pawn, target))
+#ifdef DMRUN
+		var/step_dist = pixel_mode ? dmrun_pixel_dist_tiles(target_turf, target) : get_dist(target_turf, target)
+#else
+		var/step_dist = get_dist(target_turf, target)
+#endif
+		if(target_turf.is_blocked_turf() || step_dist > cur_dist)
 			continue
 		possible_turfs += target_turf
 	if(!length(possible_turfs))
 		return
 	var/turf/picked_turf = get_closest_atom(/turf, possible_turfs, target)
-	step(living_pawn, get_dir(living_pawn, picked_turf))
+	var/step_dir = get_dir(living_pawn, picked_turf)
+#ifdef DMRUN
+	if(pixel_mode && living_pawn.dmrun_can_pixel_move())
+		if(living_pawn.glide_size <= 0)
+			living_pawn.set_glide_size(DELAY_TO_GLIDE_SIZE(max(living_pawn.cached_multiplicative_slowdown || 2, 2)))
+		living_pawn.dmrun_step_direction(step_dir, rand(12, 24))
+		return
+#endif
+	step(living_pawn, step_dir)
 
 /datum/bt_node/ai_behavior/basic_ranged_attack/proc/calculate_trajectory(mob/living/source, atom/target)
 	var/list/turf_list = get_line(source, target)

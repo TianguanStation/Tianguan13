@@ -83,6 +83,10 @@
 	if(channelled)
 		for(var/atom in immune)
 			UnregisterSignal(atom, COMSIG_MOVABLE_MOVED)
+#ifdef DMRUN
+			if(ismovable(atom))
+				UnregisterSignal(atom, COMSIG_DMRUN_PIXEL_STEP)
+#endif
 	return ..()
 
 /datum/proximity_monitor/advanced/timestop/field_turf_crossed(atom/movable/movable, turf/old_location, turf/new_location)
@@ -98,6 +102,9 @@
 	if(immune[A])
 		if(channelled)
 			RegisterSignal(A, COMSIG_MOVABLE_MOVED, PROC_REF(atom_broke_channel), override = TRUE)
+#ifdef DMRUN
+			RegisterSignal(A, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(atom_broke_channel), override = TRUE)
+#endif
 		return FALSE
 
 	var/frozen = TRUE

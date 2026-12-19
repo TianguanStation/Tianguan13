@@ -46,5 +46,9 @@ MOVEMENT_SUBSYSTEM_DEF(newtonian_movement)
 	loop.process()
 	if(QDELETED(loop))
 		return
+#ifdef DMRUN
+	loop.timer = world.time + (loop.dmrun_interval ? loop.dmrun_interval : loop.delay)
+#else
 	loop.timer = world.time + loop.delay
+#endif
 	queue_loop(loop)

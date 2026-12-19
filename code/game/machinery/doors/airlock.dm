@@ -1426,6 +1426,26 @@
 
 	var/dangerous_close = !safe || force_crush
 	if(!dangerous_close)
+#ifdef DMRUN
+		var/list/blocking_candidates
+		if(dmrun_cell_movement_enabled())
+			blocking_candidates = dmrun_atoms_overlapping_door(src, -1)
+		else
+			blocking_candidates = list()
+			for(var/turf/checked_turf in locs)
+				blocking_candidates += checked_turf.contents
+		for(var/atom/movable/blocking as anything in blocking_candidates)
+			if(blocking == src || blocking == filler)
+				continue
+			var/sigreturn = SEND_SIGNAL(blocking, COMSIG_MOVABLE_BLOCKING_AIRLOCK, src, forced, force_crush)
+			if(sigreturn & AIRLOCK_BLOCK_FORCE_CRUSH)
+				dangerous_close = TRUE
+				continue
+
+			if(blocking.density)
+				autoclose_in(DOOR_CLOSE_WAIT)
+				return FALSE
+#else
 		for(var/turf/checked_turf in locs)
 			for(var/atom/movable/blocking in checked_turf)
 				var/sigreturn = SEND_SIGNAL(blocking, COMSIG_MOVABLE_BLOCKING_AIRLOCK, src, forced, force_crush)
@@ -1436,6 +1456,7 @@
 				if(blocking.density && blocking != src)
 					autoclose_in(DOOR_CLOSE_WAIT)
 					return FALSE
+#endif
 
 	if(!try_to_force_door_shut(forced))
 		return FALSE
@@ -2611,6 +2632,12 @@
 	can_atmos_pass = ATMOS_PASS_DENSITY
 	/// The door/airlock this fluff panel is attached to
 	var/obj/machinery/door/filled_airlock
+
+#ifdef DMRUN
+/obj/structure/fluff/airlock_filler/Bumped(atom/movable/AM)
+	. = ..()
+	filled_airlock?.Bumped(AM)
+#endif
 
 /obj/machinery/door/airlock/multi_tile/public/glass
 

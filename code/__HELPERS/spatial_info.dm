@@ -144,10 +144,25 @@
 				. += recursive_contents
 		return .
 
+#ifdef DMRUN
+	var/pixel_mode = dmrun_cell_movement_enabled()
+	var/atom/center_atom = source || center_turf
+	var/list/hearables_from_grid = SSspatial_grid.orthogonal_range_search(source, contents_type, pixel_mode ? (range + 1) : range)
+#else
 	var/list/hearables_from_grid = SSspatial_grid.orthogonal_range_search(source, contents_type, range)
+#endif
 
 	if(!length(hearables_from_grid))//we know that something is returned by the grid, but we dont know if we need to actually filter down the output
 		return .
+
+#ifdef DMRUN
+	if(pixel_mode)
+		var/max_range = range + 0.35
+		for(var/atom/movable/hearable as anything in hearables_from_grid)
+			if(dmrun_pixel_dist_tiles(center_atom, hearable) <= max_range)
+				. += hearable
+		return .
+#endif
 
 	for(var/atom/movable/hearable as anything in hearables_from_grid)
 		if (get_dist(center_turf, hearable) <= range)

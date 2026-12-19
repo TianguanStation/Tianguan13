@@ -116,45 +116,62 @@
 	var/turf/current = get_turf(movable_parent)
 	if(!istype(next) || !istype(current))
 		return //not happening.
+#ifndef DMRUN
 	if(!turf_check(next, current))
 		to_chat(user, span_warning(LANG("datum.68f10628787bbd95", list(movable_parent, next))))
 		return
+#endif
 	if(!Process_Spacemove(direction) || !isturf(movable_parent.loc))
 		return
 
 #ifdef DMRUN
-	var/obj/vehicle/vehicle = movable_parent
 	dmrun_drive_fraction = 1
 	var/move_delay = vehicle_move_delay
 	if(NSCOMPONENT(direction) && EWCOMPONENT(direction))
 		move_delay = FLOOR(move_delay * sqrt(2), world.tick_lag)
-	if(dmrun_cell_movement_enabled() && movable_parent.dmrun_can_pixel_move() && !vehicle.trailer)
+	if(dmrun_cell_movement_enabled() && movable_parent.dmrun_can_pixel_move())
 		var/tile_delay = max(move_delay, world.tick_lag)
 		if(world.time - dmrun_pixel_accum_time > 3 * world.tick_lag)
 			dmrun_pixel_accum = 0
+		dmrun_pixel_accum = clamp(dmrun_pixel_accum, 0, 1)
 		var/exact_stride = ICON_SIZE_ALL * world.tick_lag / tile_delay
-		dmrun_pixel_accum = min(dmrun_pixel_accum + exact_stride, ICON_SIZE_ALL / 2 - 1)
+		var/next_accum = dmrun_pixel_accum + exact_stride
 		dmrun_pixel_accum_time = world.time
-		var/stride
-		if(exact_stride >= ICON_SIZE_ALL / 2 - 1)
-			stride = ICON_SIZE_ALL / 2 - 1
-		else if(dmrun_pixel_accum >= 1)
-			stride = clamp(floor(dmrun_pixel_accum), 1, ICON_SIZE_ALL / 2 - 1)
-		else
-			stride = 1
-		dmrun_pixel_accum -= stride
+		var/stride = next_accum >= 1 ? clamp(floor(next_accum), 1, ICON_SIZE_ALL) : 1
+		var/dir_x = !!(direction & EAST) - !!(direction & WEST)
+		var/dir_y = !!(direction & NORTH) - !!(direction & SOUTH)
+		var/proj_sx = movable_parent.step_x + stride * dir_x
+		var/proj_sy = movable_parent.step_y + stride * dir_y
+		var/cross_dir = (proj_sx >= ICON_SIZE_X / 2 ? EAST : proj_sx < -ICON_SIZE_X / 2 ? WEST : NONE) | (proj_sy >= ICON_SIZE_Y / 2 ? NORTH : proj_sy < -ICON_SIZE_Y / 2 ? SOUTH : NONE)
+		if(cross_dir)
+			var/turf/cross_turf = get_step(current, cross_dir)
+			if(!istype(cross_turf) || !turf_check(cross_turf, current))
+				// Clamp stride to stop cleanly at the current turf's shoreline if room remains, else fail with warning.
+				var/edge_dx = dir_x > 0 ? max(0, (ICON_SIZE_X / 2 - 1) - movable_parent.step_x) : (dir_x < 0 ? max(0, movable_parent.step_x - (-ICON_SIZE_X / 2)) : stride)
+				var/edge_dy = dir_y > 0 ? max(0, (ICON_SIZE_Y / 2 - 1) - movable_parent.step_y) : (dir_y < 0 ? max(0, movable_parent.step_y - (-ICON_SIZE_Y / 2)) : stride)
+				var/edge_stride = min(stride, dir_x ? edge_dx : stride, dir_y ? edge_dy : stride)
+				if(edge_stride <= 0)
+					to_chat(user, span_warning(LANG("datum.68f10628787bbd95", list(movable_parent, cross_turf || next))))
+					return
+				stride = edge_stride
 		movable_parent.set_glide_size(DELAY_TO_GLIDE_SIZE(move_delay))
 		if(movable_parent.dmrun_step_direction(direction, stride))
+			dmrun_pixel_accum = clamp(next_accum - stride, 0, 1)
 			dmrun_drive_fraction = stride / ICON_SIZE_ALL
 			for(var/mob/living/rider as anything in movable_parent.buckled_mobs)
 				if(rider.loc == movable_parent.loc && rider.buckled == movable_parent)
 					dmrun_set_cell_step(rider, movable_parent.step_x, movable_parent.step_y)
+		else
+			dmrun_pixel_accum = 0
 		COOLDOWN_START(src, vehicle_move_cooldown, world.tick_lag)
 		if(QDELETED(src))
 			return
 		update_parent_layer_and_offsets(movable_parent.dir)
 		return TRUE
 	else
+		if(!turf_check(next, current))
+			to_chat(user, span_warning(LANG("datum.68f10628787bbd95", list(movable_parent, next))))
+			return
 		if(movable_parent.step_x || movable_parent.step_y)
 			dmrun_set_cell_step(movable_parent, 0, 0)
 		step(movable_parent, direction)
@@ -566,7 +583,18 @@
 	if (cart.cell)
 		if (cart.cell.charge <= 0)
 			return COMPONENT_DRIVER_BLOCK_MOVE
+#ifdef DMRUN
+	var/reversing = FALSE
+	if(dmrun_cell_movement_enabled() && cart.child && isturf(cart.child.loc) && isturf(cart.loc))
+		var/ddx = !!(direction & EAST) - !!(direction & WEST)
+		var/ddy = !!(direction & NORTH) - !!(direction & SOUTH)
+		reversing = (ddx * dmrun_pixel_dx(cart, cart.child) + ddy * dmrun_pixel_dy(cart, cart.child)) > 0
+	else
+		reversing = (get_turf(cart.child) == get_step(cart, direction))
+	if(reversing)
+#else
 	if (get_turf(cart.child) == get_step(cart, direction))
+#endif
 		cart.set_movedelay_effect(2)
 	else
 		cart.set_movedelay_effect(1)
@@ -574,13 +602,17 @@
 	return ..()
 
 /datum/component/riding/vehicle/golfcart/handle_ride(mob/user, direction)
-	if (!istype(parent, /obj/vehicle/ridden/golfcart))
-		return ..()
+	. = ..()
+	if (!. || !istype(parent, /obj/vehicle/ridden/golfcart))
+		return
 	var/obj/vehicle/ridden/golfcart/cart = parent
 	if (cart.cell)
+#ifdef DMRUN
+		var/charge_to_use = min(cart.charge_per_move * dmrun_drive_fraction, cart.cell.charge)
+#else
 		var/charge_to_use = min(cart.charge_per_move, cart.cell.charge)
+#endif
 		cart.cell.use(charge_to_use)
-	return ..()
 
 /datum/component/riding/vehicle/golfcart/update_parent_layer_and_offsets(dir, animate)
 	. = ..()

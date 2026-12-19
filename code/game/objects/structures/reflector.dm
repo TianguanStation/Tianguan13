@@ -67,7 +67,11 @@
 	var/pdir = proj.dir
 	var/pangle = proj.angle
 	var/ploc = get_turf(proj)
+#ifdef DMRUN
+	if(!finished || !allowed_projectile_typecache[proj.type] || (!dmrun_cell_movement_enabled() && !(proj.dir in GLOB.cardinals)))
+#else
 	if(!finished || !allowed_projectile_typecache[proj.type] || !(proj.dir in GLOB.cardinals))
+#endif
 		return ..()
 	if(auto_reflect(proj, pdir, ploc, pangle) != BULLET_ACT_FORCE_PIERCE)
 		return ..()
@@ -204,7 +208,14 @@
 	if(abs(incidence) > 90 && abs(incidence) < 270)
 		return FALSE
 	var/new_angle = SIMPLIFY_DEGREES(rotation_angle + incidence)
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && proj.dmrun_has_ray_hit && isturf(loc))
+		proj.set_angle(new_angle)
+	else
+		proj.set_angle_centered(loc, new_angle)
+#else
 	proj.set_angle_centered(loc, new_angle)
+#endif
 	return ..()
 
 //DOUBLE
@@ -229,8 +240,16 @@
 /obj/structure/reflector/double/auto_reflect(obj/projectile/proj, pdir, turf/ploc, pangle)
 	var/incidence = GET_ANGLE_OF_INCIDENCE(rotation_angle, (proj.angle + 180))
 	var/new_angle = SIMPLIFY_DEGREES(rotation_angle + incidence)
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && proj.dmrun_has_ray_hit && isturf(loc))
+		proj.set_angle(new_angle)
+	else
+		proj.forceMove(loc)
+		proj.set_angle_centered(loc, new_angle)
+#else
 	proj.forceMove(loc)
 	proj.set_angle_centered(loc, new_angle)
+#endif
 	return ..()
 
 //BOX
@@ -253,7 +272,14 @@
 	anchored = TRUE
 
 /obj/structure/reflector/box/auto_reflect(obj/projectile/proj)
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && proj.dmrun_has_ray_hit && isturf(loc))
+		proj.set_angle(rotation_angle)
+	else
+		proj.set_angle_centered(loc, rotation_angle)
+#else
 	proj.set_angle_centered(loc, rotation_angle)
+#endif
 	return ..()
 
 /obj/structure/reflector/ex_act()

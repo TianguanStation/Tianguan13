@@ -128,8 +128,13 @@ MAPPING_DIRECTIONAL_HELPERS(/obj/machinery/flasher, 26)
 
 	var/flashed = FALSE
 	for(var/mob/living/living_mob in viewers(src, null))
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(src, living_mob) > flash_range) : (get_dist(src, living_mob) > flash_range))
+			continue
+#else
 		if (get_dist(src, living_mob) > flash_range)
 			continue
+#endif
 
 		if(bulb.flash_mob(living_mob, confusion_duration = strength * 1.5, extra_log =  "by [src]"))
 			living_mob.Paralyze(strength)

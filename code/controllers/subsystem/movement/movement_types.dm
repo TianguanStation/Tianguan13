@@ -235,20 +235,26 @@
 
 #ifdef DMRUN
 /datum/move_loop/proc/dmrun_directional_move(turf/destination, direction)
-	// Sequences at the tick floor cannot fit multiple positions per tile.
 	// Homing/throwing/forced loops choose their own path and do not call this.
-	if(!moving || !destination || !direction || (direction & (UP|DOWN)) || priority > MOVEMENT_DEFAULT_PRIORITY || (flags & MOVEMENT_LOOP_OUTSIDE_CONTROL) || delay < 2 * world.tick_lag || istype(moving, /obj/effect) || istype(moving, /obj/projectile) || !dmrun_cell_movement_enabled() || !moving.dmrun_can_pixel_move())
+	if(!moving || !destination || !direction || (direction & (UP|DOWN)) || priority > MOVEMENT_DEFAULT_PRIORITY || (flags & MOVEMENT_LOOP_OUTSIDE_CONTROL) || istype(moving, /obj/effect) || istype(moving, /obj/projectile) || !dmrun_cell_movement_enabled() || !moving.dmrun_can_pixel_move())
 		return null
 	var/atom/origin = moving.loc
-	var/steps_per_tile = clamp(round(delay / world.tick_lag), 1, 8)
-	var/next_accum = dmrun_pixel_accum + ICON_SIZE_ALL / steps_per_tile
-	var/stride = clamp(round(next_accum), 1, ICON_SIZE_ALL / 2)
+	var/exact_stride = ICON_SIZE_ALL * world.tick_lag / max(delay, 0.2)
+	var/stride
+	var/next_accum = 0
+	var/step_dt = world.tick_lag
+	if(exact_stride >= 2)
+		next_accum = dmrun_pixel_accum + exact_stride
+		stride = clamp(round(next_accum, 1), 2, ICON_SIZE_ALL)
+	else
+		stride = 2
+		step_dt = max(world.tick_lag, delay * stride / ICON_SIZE_ALL)
 	if(!(flags & MOVEMENT_LOOP_IGNORE_GLIDE) || moving.glide_size <= 0)
 		moving.set_glide_size(DELAY_TO_GLIDE_SIZE(delay))
 	if(!moving.dmrun_step_direction(direction, stride, !(flags & MOVEMENT_LOOP_NO_DIR_UPDATE)))
 		return MOVELOOP_FAILURE
-	dmrun_pixel_accum = next_accum - stride
-	dmrun_interval = delay / steps_per_tile
+	dmrun_pixel_accum = exact_stride >= 2 ? clamp(next_accum - stride, -1, 1) : 0
+	dmrun_interval = step_dt
 	dmrun_partial = moving?.loc == origin
 	return MOVELOOP_SUCCESS
 
@@ -514,9 +520,13 @@
 #ifdef DMRUN
 		if(dmrun_cell_movement_enabled() && moving && target && !QDELETED(target) && !isarea(target))
 			var/needs_close = FALSE
-			if(minimum_distance == 1 && get_dist(moving, target) == 1 && !target.Adjacent(moving) && dmrun_pixel_dist(moving, target) > DMRUN_MELEE_REACH_PX)
-				needs_close = TRUE
-			else if(minimum_distance <= 0 && get_dist(moving, target) == 0 && dmrun_pixel_dist(moving, target) > 8)
+			if(minimum_distance <= 0)
+				if(get_dist(moving, target) == 0 && dmrun_pixel_dist(moving, target) > 8)
+					needs_close = TRUE
+			else if(minimum_distance == 1)
+				if(get_dist(moving, target) <= 1 && !target.Adjacent(moving) && dmrun_pixel_dist(moving, target) > DMRUN_MELEE_REACH_PX)
+					needs_close = TRUE
+			else if(get_dist(moving, target) <= minimum_distance && dmrun_pixel_dist_tiles(moving, target) > minimum_distance)
 				needs_close = TRUE
 			if(needs_close)
 				var/pdir = dmrun_pixel_dir(moving, target)
@@ -534,6 +544,54 @@
 	var/turf/next_step = movement_path[1]
 	var/atom/old_loc = moving.loc
 #ifdef DMRUN
+	var/dmrun_enabled = dmrun_cell_movement_enabled()
+	var/prev_dist = (dmrun_enabled && moving && next_step) ? dmrun_pixel_dist(moving, next_step) : INFINITY
+	// 1-step pixel string-pulling: when line-of-sight is clear to path[2], steer smoothly toward path[2]
+	// instead of zig-zagging rigidly through path[1]'s tile center.
+	if(dmrun_enabled && length(movement_path) >= 2 && moving && !(flags & MOVEMENT_LOOP_OUTSIDE_CONTROL) && priority <= MOVEMENT_DEFAULT_PRIORITY && !istype(moving, /obj/effect) && !istype(moving, /obj/projectile) && moving.dmrun_can_pixel_move())
+		var/turf/second_step = movement_path[2]
+		if(second_step && !second_step.density && second_step != moving.loc && second_step.z == moving.z && get_dist(moving, second_step) <= 2)
+			var/mx = dmrun_pixel_x(moving)
+			var/my = dmrun_pixel_y(moving)
+			var/sx = dmrun_pixel_x(second_step)
+			var/sy = dmrun_pixel_y(second_step)
+			if(!isnull(mx) && !isnull(my) && !isnull(sx) && !isnull(sy) && dmrun_pixel_ray_clear(mx, my, sx, sy, moving.z, second_step, moving))
+				var/vx = sx - mx
+				var/vy = sy - my
+				var/vlen = sqrt(vx * vx + vy * vy)
+				if(vlen > 1)
+					var/exact_stride = ICON_SIZE_ALL * world.tick_lag / max(delay, 0.2)
+					var/next_accum = exact_stride >= 2 ? (dmrun_pixel_accum + exact_stride) : 0
+					var/stride = exact_stride >= 2 ? clamp(round(next_accum, 1), 2, ICON_SIZE_ALL) : 2
+					var/step_dt = exact_stride >= 2 ? world.tick_lag : max(world.tick_lag, delay * stride / ICON_SIZE_ALL)
+					var/step_dx = round(vx / vlen * stride, 1)
+					var/step_dy = round(vy / vlen * stride, 1)
+					if(!step_dx && !step_dy)
+						if(abs(vx) >= abs(vy))
+							step_dx = sign(vx)
+						else
+							step_dy = sign(vy)
+					if(!(flags & MOVEMENT_LOOP_IGNORE_GLIDE) || moving.glide_size <= 0)
+						moving.set_glide_size(DELAY_TO_GLIDE_SIZE(delay))
+					var/prev_second_dist = vlen
+					if(moving.dmrun_step_pixels(step_dx, step_dy, !(flags & MOVEMENT_LOOP_NO_DIR_UPDATE)))
+						if(QDELETED(src) || QDELETED(moving))
+							return MOVELOOP_FAILURE
+						dmrun_pixel_accum = exact_stride >= 2 ? clamp(next_accum - stride, -1, 1) : 0
+						dmrun_interval = step_dt
+						var/turf/cur_turf = get_turf(moving)
+						if(cur_turf == second_step)
+							if(length(movement_path) >= 2)
+								movement_path.Cut(1, 3)
+							return MOVELOOP_SUCCESS
+						if(cur_turf == next_step)
+							if(length(movement_path))
+								movement_path.Cut(1, 2)
+							return MOVELOOP_SUCCESS
+						var/new_second_dist = dmrun_pixel_dist(moving, second_step)
+						if(new_second_dist < prev_second_dist)
+							dmrun_partial = (moving.loc == old_loc)
+							return MOVELOOP_SUCCESS
 	var/pixel_result = get_dist(moving, next_step) == 1 ? dmrun_directional_move(next_step, get_dir(moving, next_step)) : null
 	if(!isnull(pixel_result))
 		if(dmrun_partial)
@@ -554,6 +612,10 @@
 	if(get_turf(moving) == next_step)
 		if(length(movement_path))
 			movement_path.Cut(1,2)
+#ifdef DMRUN
+	else if(dmrun_enabled && moving && next_step && dmrun_pixel_dist(moving, next_step) < prev_dist)
+		return MOVELOOP_SUCCESS
+#endif
 	else
 		return handle_move_attempt_failure()
 
@@ -1291,19 +1353,29 @@
 	var/tmp/turf/dmrun_pending_turf
 	/// Whether the pending step is diagonal, for preserving the 1.4x diagonal delay adjustment.
 	var/tmp/dmrun_pending_diag = FALSE
+	/// Continuous 2D pixel velocity components (pixels per decisecond) for smooth zero-G drift.
+	var/tmp/dmrun_vx = 0
+	var/tmp/dmrun_vy = 0
+	/// Fractional sub-pixel displacement remainders carried across ticks.
+	var/tmp/dmrun_rx = 0
+	var/tmp/dmrun_ry = 0
 #endif
 
 /datum/move_loop/smooth_move/setup(delay, timeout, angle)
 	. = ..()
 	if(!.)
 		return FALSE
+	saved_delay = src.delay
 	set_angle(angle)
-	saved_delay = delay
 
 /datum/move_loop/smooth_move/Destroy()
 #ifdef DMRUN
 	dmrun_pending_turf = null
 	dmrun_pending_diag = FALSE
+	dmrun_vx = 0
+	dmrun_vy = 0
+	dmrun_rx = 0
+	dmrun_ry = 0
 #endif
 	return ..()
 
@@ -1311,6 +1383,39 @@
 	new_delay = round(new_delay, world.tick_lag)
 	. = ..()
 	saved_delay = delay
+#ifdef DMRUN
+	dmrun_sync_velocity()
+#endif
+
+#ifdef DMRUN
+/// Recomputes continuous 2D pixel velocity (px/ds) from the current angle and saved_delay.
+/datum/move_loop/smooth_move/proc/dmrun_sync_velocity()
+	var/speed = ICON_SIZE_ALL / max(saved_delay || delay || DEFAULT_INERTIA_SPEED, world.tick_lag)
+	dmrun_vx = sin(angle) * speed
+	dmrun_vy = cos(angle) * speed
+
+/// Directly sets continuous 2D pixel velocity (px/ds) and updates angle/rates/delay to match.
+/datum/move_loop/smooth_move/proc/dmrun_set_velocity(vx, vy)
+	dmrun_vx = vx
+	dmrun_vy = vy
+	var/speed = sqrt(vx * vx + vy * vy)
+	if(speed <= 0)
+		return
+	angle = delta_to_angle(vx, vy)
+	x_rate = sin(angle)
+	y_rate = cos(angle)
+	x_sign = sign(x_rate)
+	y_sign = sign(y_rate)
+	x_rate = abs(x_rate)
+	y_rate = abs(y_rate)
+	x_ticker = 0
+	y_ticker = 0
+	dmrun_pending_turf = null
+	dmrun_pending_diag = FALSE
+	var/new_delay = clamp(ICON_SIZE_ALL / speed, world.tick_lag, 50)
+	delay = new_delay
+	saved_delay = new_delay
+#endif
 
 /datum/move_loop/smooth_move/compare_loops(datum/move_loop/loop_type, priority, flags, extra_info, delay, timeout, atom/chasing, home = FALSE)
 	if(..() && angle == src.angle)
@@ -1320,6 +1425,46 @@
 /datum/move_loop/smooth_move/move()
 	var/atom/old_loc = moving.loc
 #ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && moving && !istype(moving, /obj/effect) && !istype(moving, /obj/projectile) && moving.dmrun_can_pixel_move())
+		if(!dmrun_vx && !dmrun_vy)
+			dmrun_sync_velocity()
+		var/step_dt = world.tick_lag
+		dmrun_rx += dmrun_vx * step_dt
+		dmrun_ry += dmrun_vy * step_dt
+		var/round_dx = round(dmrun_rx, 1)
+		var/round_dy = round(dmrun_ry, 1)
+		dmrun_rx -= round_dx
+		dmrun_ry -= round_dy
+		dmrun_interval = step_dt
+		if(!round_dx && !round_dy)
+			return MOVELOOP_SUCCESS
+		var/start_px = dmrun_pixel_x(moving)
+		var/start_py = dmrun_pixel_y(moving)
+		var/start_z = moving.z
+		moving.dmrun_step_pixels(round_dx, round_dy, FALSE)
+		if(QDELETED(src) || QDELETED(moving) || !isturf(moving.loc))
+			return MOVELOOP_FAILURE
+		if(moving.z != start_z)
+			return MOVELOOP_SUCCESS
+		var/actual_dx = dmrun_pixel_x(moving) - start_px
+		var/actual_dy = dmrun_pixel_y(moving) - start_py
+		if(moving.dmrun_last_pixel_blocker)
+			var/blocked_x = round_dx && (abs(actual_dx) < abs(round_dx) || sign(actual_dx) != sign(round_dx))
+			var/blocked_y = round_dy && (abs(actual_dy) < abs(round_dy) || sign(actual_dy) != sign(round_dy))
+			if(blocked_x)
+				dmrun_vx = 0
+				dmrun_rx = 0
+			if(blocked_y)
+				dmrun_vy = 0
+				dmrun_ry = 0
+			var/rem_speed = sqrt(dmrun_vx * dmrun_vx + dmrun_vy * dmrun_vy)
+			if(rem_speed < 0.2)
+				dmrun_vx = 0
+				dmrun_vy = 0
+				return MOVELOOP_FAILURE
+			if(blocked_x || blocked_y)
+				dmrun_set_velocity(dmrun_vx, dmrun_vy)
+		return (actual_dx || actual_dy || (dmrun_vx || dmrun_vy)) ? MOVELOOP_SUCCESS : MOVELOOP_FAILURE
 	if(dmrun_pending_turf)
 		if(moving && dmrun_pending_turf.z == moving.z && get_dist(moving, dmrun_pending_turf) == 1)
 			var/turf/pending_turf = dmrun_pending_turf
@@ -1408,4 +1553,7 @@
 #ifdef DMRUN
 	dmrun_pending_turf = null
 	dmrun_pending_diag = FALSE
+	dmrun_rx = 0
+	dmrun_ry = 0
+	dmrun_sync_velocity()
 #endif

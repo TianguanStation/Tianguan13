@@ -108,8 +108,19 @@
 		if (can_move(turf_to_move))
 			forceMove(turf_to_move)
 			setDir(move_dir)
+#ifdef DMRUN
+			if(dmrun_cell_movement_enabled())
+				var/list/ball_box = dmrun_visual_box(src)
+				for(var/mob/living/carbon/mob_to_dust in range(1, src))
+					if(mob_to_dust.loc == loc || (ball_box && dmrun_boxes_overlap(ball_box, dmrun_body_box(mob_to_dust))))
+						dust_mobs(mob_to_dust)
+			else
+				for (var/mob/living/carbon/mob_to_dust in loc)
+					dust_mobs(mob_to_dust)
+#else
 			for (var/mob/living/carbon/mob_to_dust in loc)
 				dust_mobs(mob_to_dust)
+#endif
 
 /obj/energy_ball/proc/can_move(turf/to_move)
 	if (!to_move)
@@ -247,6 +258,102 @@
 
 	//Darkness fucks oview up hard. I've tried dview() but it doesn't seem to work
 	//I hate existence
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		var/closest_dist = INFINITY
+		var/max_zap_px = (zap_range + 2) * ICON_SIZE_ALL
+		for(var/atom/A as anything in typecache_filter_list(oview(zap_range+2, source), things_to_shock))
+			if(!(zap_flags & ZAP_ALLOW_DUPLICATES) && LAZYACCESS(shocked_targets, A))
+				continue
+			var/cand_dist = dmrun_pixel_dist(source, A)
+			if(cand_dist > max_zap_px)
+				continue
+			var/cand_type = 0
+			if(istype(A, /obj/vehicle/ridden/bicycle))
+				var/obj/vehicle/ridden/bicycle/B = A
+				if(!HAS_TRAIT(B, TRAIT_BEING_SHOCKED) && B.can_buckle)
+					cand_type = BIKE
+			else if(closest_type <= COIL && istype(A, /obj/machinery/power/energy_accumulator/tesla_coil))
+				if(!HAS_TRAIT(A, TRAIT_BEING_SHOCKED))
+					cand_type = COIL
+			else if(closest_type <= ROD && istype(A, /obj/machinery/power/energy_accumulator/grounding_rod))
+				cand_type = ROD
+			else if(closest_type <= RIDE && istype(A, /obj/vehicle/ridden))
+				var/obj/vehicle/ridden/R = A
+				if(R.can_buckle && !HAS_TRAIT(R, TRAIT_BEING_SHOCKED))
+					cand_type = RIDE
+			else if(closest_type <= LIVING && isliving(A))
+				var/mob/living/L = A
+				if(L.stat != DEAD && !HAS_TRAIT(L, TRAIT_TESLA_SHOCKIMMUNE) && !HAS_TRAIT(L, TRAIT_BEING_SHOCKED))
+					cand_type = LIVING
+			else if(closest_type <= MACHINERY && ismachinery(A))
+				if(!HAS_TRAIT(A, TRAIT_BEING_SHOCKED))
+					cand_type = MACHINERY
+			else if(closest_type <= BLOB && istype(A, /obj/structure/blob))
+				if(!HAS_TRAIT(A, TRAIT_BEING_SHOCKED))
+					cand_type = BLOB
+			else if(closest_type <= STRUCTURE && isstructure(A))
+				if(!HAS_TRAIT(A, TRAIT_BEING_SHOCKED))
+					cand_type = STRUCTURE
+			if(cand_type > closest_type || (cand_type && cand_type == closest_type && cand_dist < closest_dist))
+				closest_type = cand_type
+				closest_atom = A
+				closest_dist = cand_dist
+	else
+		for(var/atom/A as anything in typecache_filter_list(oview(zap_range+2, source), things_to_shock))
+			if(!(zap_flags & ZAP_ALLOW_DUPLICATES) && LAZYACCESS(shocked_targets, A))
+				continue
+			if(closest_type >= BIKE)
+				break
+			else if(istype(A, /obj/vehicle/ridden/bicycle))
+				var/obj/vehicle/ridden/bicycle/B = A
+				if(!HAS_TRAIT(B, TRAIT_BEING_SHOCKED) && B.can_buckle)
+					closest_type = BIKE
+					closest_atom = B
+			else if(closest_type >= COIL)
+				continue
+			else if(istype(A, /obj/machinery/power/energy_accumulator/tesla_coil))
+				if(!HAS_TRAIT(A, TRAIT_BEING_SHOCKED))
+					closest_type = COIL
+					closest_atom = A
+			else if(closest_type >= ROD)
+				continue
+			else if(istype(A, /obj/machinery/power/energy_accumulator/grounding_rod))
+				closest_type = ROD
+				closest_atom = A
+			else if(closest_type >= RIDE)
+				continue
+			else if(istype(A,/obj/vehicle/ridden))
+				var/obj/vehicle/ridden/R = A
+				if(R.can_buckle && !HAS_TRAIT(R, TRAIT_BEING_SHOCKED))
+					closest_type = RIDE
+					closest_atom = A
+			else if(closest_type >= LIVING)
+				continue
+			else if(isliving(A))
+				var/mob/living/L = A
+				if(L.stat != DEAD && !HAS_TRAIT(L, TRAIT_TESLA_SHOCKIMMUNE) && !HAS_TRAIT(L, TRAIT_BEING_SHOCKED))
+					closest_type = LIVING
+					closest_atom = A
+			else if(closest_type >= MACHINERY)
+				continue
+			else if(ismachinery(A))
+				if(!HAS_TRAIT(A, TRAIT_BEING_SHOCKED))
+					closest_type = MACHINERY
+					closest_atom = A
+			else if(closest_type >= BLOB)
+				continue
+			else if(istype(A, /obj/structure/blob))
+				if(!HAS_TRAIT(A, TRAIT_BEING_SHOCKED))
+					closest_type = BLOB
+					closest_atom = A
+			else if(closest_type >= STRUCTURE)
+				continue
+			else if(isstructure(A))
+				if(!HAS_TRAIT(A, TRAIT_BEING_SHOCKED))
+					closest_type = STRUCTURE
+					closest_atom = A
+#else
 	for(var/atom/A as anything in typecache_filter_list(oview(zap_range+2, source), things_to_shock))
 		if(!(zap_flags & ZAP_ALLOW_DUPLICATES) && LAZYACCESS(shocked_targets, A))
 			continue
@@ -319,13 +426,18 @@
 			if(!HAS_TRAIT(A, TRAIT_BEING_SHOCKED))
 				closest_type = STRUCTURE
 				closest_atom = A
+#endif
 
 	//Alright, we've done our loop, now lets see if was anything interesting in range
 	if(!closest_atom)
 		return
 	//common stuff
 	source.Beam(closest_atom, icon_state="lightning[rand(1,12)]", time = 5)
+#ifdef DMRUN
+	var/zapdir = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(source, closest_atom) || get_dir(source, closest_atom)) : get_dir(source, closest_atom)
+#else
 	var/zapdir = get_dir(source, closest_atom)
+#endif
 	if(zapdir)
 		. = zapdir
 

@@ -37,6 +37,17 @@
 	var/are_legs_exposed = FALSE
 	var/enter_sound
 	var/exit_sound
+#ifdef DMRUN
+	/// Instantaneous vehicle travel speed in pixels per second (px/s), updated on pixel/grid moves.
+	var/tmp/dmrun_speed_px = 0
+	/// Last movement travel angle in BYOND degrees (0 = N, 90 = E, 180 = S, 270 = W).
+	var/tmp/dmrun_move_angle = 0
+	/// Previous tracked absolute pixel position and timestamp for computing speed & travel angle.
+	var/tmp/dmrun_last_px = null
+	var/tmp/dmrun_last_py = null
+	var/tmp/dmrun_last_z = null
+	var/tmp/dmrun_last_move_time = 0
+#endif
 
 /datum/armor/obj_vehicle
 	melee = 30
@@ -196,6 +207,93 @@
 	// When we do this, it will set the loc to the new loc
 	. = ..()
 	if(trailer && .)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && dmrun_pixel_step_verified && trailer.dmrun_can_pixel_move() && trailer.z == z && dmrun_pixel_dist(src, trailer) <= ICON_SIZE_ALL * 2.5)
+			return
+#endif
 		var/dir_to_move = get_dir(trailer.loc, old_loc)
 		trailer.glide_size = glide_size //SKYRAT EDIT: Carts
 		step(trailer, dir_to_move)
+
+#ifdef DMRUN
+/obj/vehicle/Moved(atom/old_loc, movement_dir, forced, list/old_locs, momentum_change = TRUE)
+	. = ..()
+	if(dmrun_cell_movement_enabled())
+		dmrun_update_motion()
+
+/// Returns current vehicle speed in px/s, decaying to 0 if the vehicle has not moved recently.
+/obj/vehicle/proc/dmrun_get_speed_px()
+	if(!dmrun_last_move_time || world.time - dmrun_last_move_time > 4)
+		dmrun_speed_px = 0
+	return dmrun_speed_px
+
+/// Updates instantaneous vehicle speed (px/s) and travel angle from pixel displacement.
+/obj/vehicle/proc/dmrun_update_motion()
+	if(!isturf(loc))
+		dmrun_speed_px = 0
+		dmrun_last_px = null
+		dmrun_last_py = null
+		dmrun_last_z = null
+		return
+	var/cur_px = dmrun_pixel_x(src)
+	var/cur_py = dmrun_pixel_y(src)
+	var/cur_z = z
+	if(isnull(cur_px) || isnull(cur_py))
+		return
+	if(!isnull(dmrun_last_px) && dmrun_last_z == cur_z)
+		var/dx = cur_px - dmrun_last_px
+		var/dy = cur_py - dmrun_last_py
+		if(dx || dy)
+			var/dist = sqrt(dx * dx + dy * dy)
+			if(dist <= ICON_SIZE_ALL * 3)
+				var/dt = world.time - dmrun_last_move_time
+				if(!dmrun_last_move_time || dt > 5)
+					dmrun_speed_px = min(dist * 10 / max(dt, 2.5), dist * 4)
+				else
+					var/inst_speed = dist * 10 / max(dt, world.tick_lag)
+					dmrun_speed_px = dmrun_speed_px > 0 ? (dmrun_speed_px * 0.4 + inst_speed * 0.6) : inst_speed
+				dmrun_move_angle = delta_to_angle(dx, dy)
+				dmrun_last_move_time = world.time
+	dmrun_last_px = cur_px
+	dmrun_last_py = cur_py
+	dmrun_last_z = cur_z
+
+/obj/vehicle/dmrun_sync_attachments()
+	. = ..()
+	if(!dmrun_cell_movement_enabled())
+		return
+	dmrun_update_motion()
+	if(!trailer || QDELETED(trailer) || !isturf(loc) || !isturf(trailer.loc) || trailer.z != z)
+		return
+	var/my_px = dmrun_pixel_x(src)
+	var/my_py = dmrun_pixel_y(src)
+	var/tr_px = dmrun_pixel_x(trailer)
+	var/tr_py = dmrun_pixel_y(trailer)
+	if(isnull(my_px) || isnull(my_py) || isnull(tr_px) || isnull(tr_py))
+		return
+	var/rx = my_px - tr_px
+	var/ry = my_py - tr_py
+	var/dist = sqrt(rx * rx + ry * ry)
+	if(dist <= ICON_SIZE_ALL || dist > ICON_SIZE_ALL * 3)
+		return
+	var/target_x = my_px - rx * (ICON_SIZE_ALL / dist)
+	var/target_y = my_py - ry * (ICON_SIZE_ALL / dist)
+	var/step_dx = clamp(round(target_x - tr_px, 1), -ICON_SIZE_X, ICON_SIZE_X)
+	var/step_dy = clamp(round(target_y - tr_py, 1), -ICON_SIZE_Y, ICON_SIZE_Y)
+	if((step_dx || step_dy) && trailer.dmrun_can_pixel_move())
+		trailer.set_glide_size(glide_size)
+		var/old_tr_px = tr_px
+		var/old_tr_py = tr_py
+		trailer.dmrun_step_pixels(step_dx, step_dy, TRUE)
+		if(!QDELETED(trailer) && isturf(trailer.loc) && dmrun_pixel_x(trailer) == old_tr_px && dmrun_pixel_y(trailer) == old_tr_py && dist > ICON_SIZE_ALL * 1.5)
+			if(abs(step_dx) >= abs(step_dy))
+				if(step_dx)
+					trailer.dmrun_step_pixels(step_dx, 0, TRUE)
+				if(!QDELETED(trailer) && step_dy)
+					trailer.dmrun_step_pixels(0, step_dy, TRUE)
+			else
+				if(step_dy)
+					trailer.dmrun_step_pixels(0, step_dy, TRUE)
+				if(!QDELETED(trailer) && step_dx)
+					trailer.dmrun_step_pixels(step_dx, 0, TRUE)
+#endif

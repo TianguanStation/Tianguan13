@@ -377,6 +377,22 @@ rough example of the "cone" made by the 3 dirs checked
 	var/turf/user_turf = user.loc
 	if(!istype(user_turf))
 		return FALSE
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		var/ux = dmrun_pixel_x(user)
+		var/uy = dmrun_pixel_y(user)
+		var/tx = dmrun_pixel_x(target)
+		var/ty = dmrun_pixel_y(target)
+		if(isnull(ux) || isnull(uy) || isnull(tx) || isnull(ty) || !target || user_turf.z != get_turf(target)?.z)
+			return FALSE
+		if(!dmrun_pixel_ray_clear(ux, uy, tx, ty, user_turf.z, target, user, pass_args))
+			return FALSE
+		if(mid_check)
+			for(var/turf/next_step as anything in (get_line(user_turf, target) - user_turf))
+				if(mid_check.Invoke(user, target, pass_args, next_step, null) == FALSE)
+					return FALSE
+		return TRUE
+#endif
 	var/obj/dummy = new(user_turf)
 	dummy.pass_flags |= pass_args //Grille/Glass so it can be used through common windows
 	var/turf/previous_step = user_turf

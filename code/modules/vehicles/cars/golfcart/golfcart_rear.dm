@@ -270,10 +270,26 @@
 		parent.set_glide_size(glide_size_override ? glide_size_override : pulledby.glide_size)
 		parent.forceMove(behind)
 		parent.setDir(dir)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && isturf(parent.loc))
+			dmrun_set_cell_step(parent, step_x, step_y)
+			parent.dmrun_sync_attachments()
+#endif
 		parent.update_appearance(UPDATE_ICON)
 		return
 
 	return parent.Move(get_step(parent, get_dir(loc, newloc)), direct)
+
+#ifdef DMRUN
+/obj/golfcart_rear/dmrun_sync_attachments()
+	. = ..()
+	if(!dmrun_cell_movement_enabled())
+		return
+	for(var/mob/rear_passenger as anything in buckled_mobs)
+		if(rear_passenger.loc == loc)
+			rear_passenger.set_glide_size(glide_size)
+			dmrun_set_cell_step(rear_passenger, step_x, step_y)
+#endif
 
 ///Called for COMSIG_ATOM_TRIED_PASS on passengers buckled to the cart. Allows them to not block each other's movement / get blocked by the cart.
 /obj/golfcart_rear/proc/allow_movement_between_bed_passengers(atom/source, atom/mover)

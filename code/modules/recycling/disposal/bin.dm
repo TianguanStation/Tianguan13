@@ -717,6 +717,28 @@ GLOBAL_VAR_INIT(disposals_animals_spawned, 0)
 /obj/machinery/disposal/delivery_chute/Bumped(atom/movable/AM) //Go straight into the chute
 	if(QDELETED(AM) || !AM.CanEnterDisposals())
 		return
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		if(dmrun_pixel_cardinal_dir(src, AM) != dir)
+			return
+		var/perp_off = (dir & (NORTH | SOUTH)) ? abs(dmrun_pixel_dx(src, AM)) : abs(dmrun_pixel_dy(src, AM))
+		if(perp_off > 16)
+			return
+	else
+		switch(dir)
+			if(NORTH)
+				if(AM.loc.y != loc.y+1)
+					return
+			if(EAST)
+				if(AM.loc.x != loc.x+1)
+					return
+			if(SOUTH)
+				if(AM.loc.y != loc.y-1)
+					return
+			if(WEST)
+				if(AM.loc.x != loc.x-1)
+					return
+#else
 	switch(dir)
 		if(NORTH)
 			if(AM.loc.y != loc.y+1)
@@ -730,6 +752,7 @@ GLOBAL_VAR_INIT(disposals_animals_spawned, 0)
 		if(WEST)
 			if(AM.loc.x != loc.x-1)
 				return
+#endif
 
 	if(isobj(AM))
 		var/obj/O = AM

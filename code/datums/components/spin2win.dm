@@ -113,6 +113,13 @@
 	var/mob/living/item_owner = spinning_item.loc
 	item_owner.emote("spin")
 	playsound(item_owner, 'sound/items/weapons/fwoosh.ogg', 75, FALSE)
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		for(var/mob/living/victim as anything in dmrun_find_arc_targets(item_owner, 0, dmrun_reach_px(item_owner), 180, TRUE))
+			if(!QDELETED(victim))
+				spinning_item.attack(victim, item_owner)
+		return
+#endif
 	for(var/mob/living/victim in orange(1, item_owner))
 		spinning_item.attack(victim, item_owner)
 

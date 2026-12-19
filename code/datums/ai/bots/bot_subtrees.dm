@@ -102,7 +102,11 @@
 	var/atom/target = controller.blackboard[target_key]
 	if(QDELETED(target))
 		return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_FAILED
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() ? !dmrun_in_pixel_reach(living_pawn, target, DMRUN_MELEE_REACH_PX, target, living_pawn) : (get_dist(living_pawn, target) > 1))
+#else
 	if(get_dist(living_pawn, target) > 1)
+#endif
 		return AI_BEHAVIOR_INSTANT
 	living_pawn.UnarmedAttack(target, proximity_flag = TRUE)
 	return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_SUCCEEDED
@@ -148,8 +152,14 @@
 	var/atom/final_target
 	var/atom/previous_target = controller.blackboard[BB_PREVIOUS_BEACON_TARGET]
 	for(var/obj/machinery/navbeacon/beacon as anything in GLOB.navbeacons["[bot_pawn.z]"])
+#ifdef DMRUN
+		var/pixel_mode = dmrun_cell_movement_enabled()
+		var/dist = pixel_mode ? dmrun_pixel_dist_tiles(bot_pawn, beacon) : get_dist(bot_pawn, beacon)
+		if(beacon == previous_target || dist <= (pixel_mode ? 1.25 : 1))
+#else
 		var/dist = get_dist(bot_pawn, beacon)
 		if(beacon == previous_target || dist <= 1)
+#endif
 			continue
 		if(dist > closest_distance)
 			continue
@@ -204,7 +214,11 @@
 	var/obj/machinery/navbeacon/beacon = controller.blackboard[target_key]
 	if(QDELETED(beacon))
 		return AI_BEHAVIOR_INSTANT | AI_BEHAVIOR_FAILED
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(controller.pawn, beacon) > 1.25) : (get_dist(controller.pawn, beacon) > 0))
+#else
 	if(get_dist(controller.pawn, beacon) > 0)
+#endif
 		return AI_BEHAVIOR_INSTANT
 	controller.set_blackboard_key(BB_PREVIOUS_BEACON_TARGET, beacon)
 	controller.clear_blackboard_key(target_key)
@@ -220,7 +234,11 @@
 	if(QDELETED(bot_pawn))
 		return AI_BEHAVIOR_INSTANT | AI_BEHAVIOR_FAILED
 	var/atom/target = controller.blackboard[target_key]
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(bot_pawn, target) > 1.25) : (get_dist(bot_pawn, target) > 0))
+#else
 	if(get_dist(bot_pawn, target) > 0)
+#endif
 		return AI_BEHAVIOR_INSTANT
 	bot_pawn.calling_ai_ref = null
 	bot_pawn.update_bot_mode(new_mode = BOT_IDLE)

@@ -84,7 +84,8 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 		return FALSE
 #ifdef DMRUN
 	var/pixel_motion = dmrun_cell_movement_enabled()
-	if((mob.step_x || mob.step_y) && (!pixel_motion || (!mob.dmrun_can_pixel_move() && !mob.dmrun_has_riding_step())))
+	var/can_incorp_pixel = pixel_motion && isliving(mob) && isturf(mob.loc) && !mob.anchored && !mob.throwing && !mob.currently_z_moving && (mob.incorporeal_move == INCORPOREAL_MOVE_BASIC || mob.incorporeal_move == INCORPOREAL_MOVE_JAUNT)
+	if((mob.step_x || mob.step_y) && (!pixel_motion || (!mob.dmrun_can_pixel_move() && !mob.dmrun_has_riding_step() && !can_incorp_pixel)))
 		dmrun_set_cell_step(mob, 0, 0)
 #endif
 	if(HAS_TRAIT(mob, TRAIT_NO_TRANSFORM))
@@ -179,9 +180,11 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 	var/cardinal_delay = add_delay
 	var/stride = ICON_SIZE_ALL
 	var/next_accum = 0
+	var/use_pixel_step = FALSE
 	if(pixel_motion && L == mob && L.dmrun_can_pixel_move())
 		// Fractional Bresenham pixel accumulator keeps server steps landing on every
-		// world.tick_lag tick at the exact target average tile velocity.
+		// world.tick_lag tick at the exact target average tile velocity (fast mobs substep in <=16px chunks).
+		use_pixel_step = TRUE
 		var/tile_delay = max(glide_delay, world.tick_lag)
 		if(world.time - L.dmrun_pixel_accum_time > 3 * world.tick_lag)
 			L.dmrun_pixel_accum = 0
@@ -189,17 +192,12 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 		var/exact_stride = ICON_SIZE_ALL * world.tick_lag / tile_delay
 		next_accum = L.dmrun_pixel_accum + exact_stride
 		L.dmrun_pixel_accum_time = world.time
-		if(exact_stride >= ICON_SIZE_ALL / 2)
-			// Fast movement (>= half a tile per tick): fall back to standard whole-tile movement
-			// instead of capping sub-tile stride below advertised glide speed.
-			stride = ICON_SIZE_ALL
-			L.dmrun_pixel_accum = 0
-		else if(next_accum >= 1)
-			stride = clamp(floor(next_accum), 1, ICON_SIZE_ALL / 2)
+		if(next_accum >= 1)
+			stride = clamp(floor(next_accum), 1, ICON_SIZE_ALL)
 		else
 			stride = 1
 	var/pixel_step_direction = NONE
-	if(stride < ICON_SIZE_ALL)
+	if(use_pixel_step)
 		pixel_step_direction = L.dmrun_step_direction(direct, stride)
 		. = !!pixel_step_direction
 		if(.)
@@ -290,6 +288,10 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 	var/mob/living/L = mob
 	switch(L.incorporeal_move)
 		if(INCORPOREAL_MOVE_BASIC)
+#ifdef DMRUN
+			if(dmrun_incorporeal_pixel_step(L, direct, FALSE))
+				return TRUE
+#endif
 			var/T = get_step(L,direct)
 			if(T)
 				L.forceMove(T)
@@ -337,6 +339,11 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 					L.forceMove(T)
 			L.setDir(direct)
 		if(INCORPOREAL_MOVE_JAUNT) //Incorporeal move, but blocked by holy-watered tiles and salt piles.
+#ifdef DMRUN
+			if(dmrun_cell_movement_enabled() && isturf(L.loc) && !L.anchored && !L.throwing && !L.currently_z_moving && !(direct & (UP|DOWN)))
+				dmrun_incorporeal_pixel_step(L, direct, TRUE)
+				return TRUE
+#endif
 			var/turf/open/floor/stepTurf = get_step(L, direct)
 			if(stepTurf)
 				var/obj/effect/decal/cleanable/food/salt/salt = locate() in stepTurf
@@ -357,6 +364,81 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 				L.forceMove(stepTurf)
 			L.setDir(direct)
 	return TRUE
+
+#ifdef DMRUN
+/// Smooth pixel gliding for incorporeal / jaunting mobs while respecting salt, NOJAUNT, and blessed turf barriers.
+/client/proc/dmrun_incorporeal_pixel_step(mob/living/L, direct, check_jaunt_barriers = FALSE)
+	if(!dmrun_cell_movement_enabled() || !L || !isturf(L.loc) || L.anchored || L.throwing || L.currently_z_moving || (direct & (UP|DOWN)))
+		return FALSE
+	var/turf/origin = L.loc
+	var/continued = (world.time <= L.dmrun_pixel_accum_time + 2 * world.tick_lag)
+	L.dmrun_pixel_accum_time = world.time
+	var/stride = continued ? 24 : (ICON_SIZE_ALL / 2)
+	var/dx = stride * (!!(direct & EAST) - !!(direct & WEST))
+	var/dy = stride * (!!(direct & NORTH) - !!(direct & SOUTH))
+	if(!dx && !dy)
+		return FALSE
+	var/cur_x = dmrun_pixel_x(L)
+	var/cur_y = dmrun_pixel_y(L)
+	if(isnull(cur_x) || isnull(cur_y))
+		return FALSE
+	var/new_x = clamp(cur_x + dx, -16, (world.maxx - 1) * ICON_SIZE_X + 15)
+	var/new_y = clamp(cur_y + dy, -16, (world.maxy - 1) * ICON_SIZE_Y + 15)
+	if(new_x == cur_x && new_y == cur_y)
+		L.setDir(direct)
+		return TRUE
+	var/dest_x = clamp(floor((new_x + 16) / ICON_SIZE_X) + 1, 1, world.maxx)
+	var/dest_y = clamp(floor((new_y + 16) / ICON_SIZE_Y) + 1, 1, world.maxy)
+	var/turf/dest = locate(dest_x, dest_y, origin.z)
+	if(!dest)
+		return FALSE
+	if(check_jaunt_barriers)
+		var/list/check_turfs = list()
+		if(dest != origin)
+			check_turfs += dest
+		var/list/new_box = dmrun_nav_box(L, new_x, new_y)
+		if(new_box)
+			var/tx1 = clamp(floor((new_box[1] + 16) / ICON_SIZE_X) + 1, 1, world.maxx)
+			var/ty1 = clamp(floor((new_box[2] + 16) / ICON_SIZE_Y) + 1, 1, world.maxy)
+			var/tx2 = clamp(floor((new_box[3] + 15.99) / ICON_SIZE_X) + 1, 1, world.maxx)
+			var/ty2 = clamp(floor((new_box[4] + 15.99) / ICON_SIZE_Y) + 1, 1, world.maxy)
+			for(var/turf/T as anything in block(tx1, ty1, origin.z, tx2, ty2, origin.z))
+				if(T != origin && !(T in check_turfs))
+					check_turfs += T
+		for(var/turf/check_turf as anything in check_turfs)
+			var/obj/effect/decal/cleanable/food/salt/salt = locate() in check_turf
+			if(salt)
+				to_chat(L, span_warning(LANG("client.47d9676453cc2423", list(salt))))
+				if(isrevenant(L))
+					var/mob/living/basic/revenant/ghostie = L
+					ghostie.apply_status_effect(/datum/status_effect/revenant/revealed, 2 SECONDS)
+					ghostie.apply_status_effect(/datum/status_effect/incapacitating/paralyzed/revenant, 2 SECONDS)
+				return FALSE
+			if(check_turf.turf_flags & NOJAUNT)
+				to_chat(L, span_warning(LANG("client.570f77d7c2b7eea1", null)))
+				return FALSE
+			if(HAS_TRAIT(check_turf, TRAIT_TURF_BLESSED))
+				to_chat(L, span_warning(LANG("client.1fa443913aa8cb49", null)))
+				return FALSE
+	var/new_sx = new_x - (dest.x - 1) * ICON_SIZE_X
+	var/new_sy = new_y - (dest.y - 1) * ICON_SIZE_Y
+	L.set_glide_size(stride)
+	if(dest == origin)
+		var/old_sx = L.step_x
+		var/old_sy = L.step_y
+		if(dmrun_set_cell_step(L, new_sx, new_sy))
+			L.dmrun_sync_attachments()
+			if(LAZYACCESS(L._listen_lookup, COMSIG_DMRUN_PIXEL_STEP))
+				SEND_SIGNAL(L, COMSIG_DMRUN_PIXEL_STEP, old_sx, old_sy, L.step_x, L.step_y)
+	else
+		L.forceMove(dest)
+		if(!QDELETED(L) && L.loc == dest)
+			dmrun_set_cell_step(L, new_sx, new_sy)
+			L.dmrun_sync_attachments()
+	if(!QDELETED(L))
+		L.setDir(direct)
+	return TRUE
+#endif
 
 /**
  * Handles mob/living movement in space (or no gravity)

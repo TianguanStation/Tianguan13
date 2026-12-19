@@ -265,7 +265,15 @@ GLOBAL_LIST_INIT(blacklisted_borg_hats, typecacheof(list( //Hats that don't real
 		log_combat(user, src, "disarmed", "[I ? " removing \the [I]" : ""]")
 	else
 		Stun(40)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && dmrun_can_pixel_move())
+			var/push_ang = (dmrun_pixel_dist(user, src) > 0) ? dmrun_pixel_angle(user, src) : dir2angle(user.dir)
+			dmrun_step_pixels(round(sin(push_ang) * ICON_SIZE_ALL, 1), round(cos(push_ang) * ICON_SIZE_ALL, 1), FALSE)
+		else
+			step(src, get_dir(user, src))
+#else
 		step(src,get_dir(user,src))
+#endif
 		visible_message(span_danger(LANG("mob.6658e3f6560ec37f", list(user, src))), \
 			span_userdanger(LANG("mob.b12a5d15c6b925f2", list(user))), null, COMBAT_MESSAGE_RANGE)
 		log_combat(user, src, "pushed")
@@ -289,8 +297,20 @@ GLOBAL_LIST_INIT(blacklisted_borg_hats, typecacheof(list( //Hats that don't real
 	if(!.)
 		return
 	spark_system.start()
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && dmrun_can_pixel_move())
+		var/hulk_ang = (dmrun_pixel_dist(user, src) > 0) ? dmrun_pixel_angle(user, src) : dir2angle(user.dir)
+		var/hulk_dx = round(sin(hulk_ang) * ICON_SIZE_ALL, 1)
+		var/hulk_dy = round(cos(hulk_ang) * ICON_SIZE_ALL, 1)
+		dmrun_step_pixels(hulk_dx, hulk_dy, FALSE)
+		addtimer(CALLBACK(src, TYPE_PROC_REF(/atom/movable, dmrun_step_pixels), hulk_dx, hulk_dy, FALSE), 0.3 SECONDS)
+	else
+		step_away(src, user, 15)
+		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(_step_away), src, get_turf(user), 15), 0.3 SECONDS)
+#else
 	step_away(src, user, 15)
 	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(_step_away), src, get_turf(user), 15), 0.3 SECONDS)
+#endif
 
 /mob/living/silicon/robot/get_shove_flags(mob/living/shover, obj/item/weapon)
 	. = ..()

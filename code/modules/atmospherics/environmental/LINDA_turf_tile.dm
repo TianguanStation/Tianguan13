@@ -407,7 +407,18 @@
 		move_prob = (pressure_difference / pressure_resistance * PROBABILITY_BASE_PRECENT) - PROBABILITY_OFFSET
 	move_prob += pressure_resistance_prob_delta
 	if (move_prob > PROBABILITY_OFFSET && prob(move_prob) && (move_resist != INFINITY) && (!anchored && (max_force >= (move_resist * MOVE_FORCE_PUSH_RATIO))) || (anchored && (max_force >= (move_resist * MOVE_FORCE_FORCEPUSH_RATIO))))
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && dmrun_can_pixel_move() && !(direction & (UP|DOWN)))
+			var/wind_px = clamp(round(sqrt(max(pressure_difference, 1)) * 2.5, 1), 6, ICON_SIZE_ALL)
+			var/wind_dx = wind_px * (!!(direction & EAST) - !!(direction & WEST))
+			var/wind_dy = wind_px * (!!(direction & NORTH) - !!(direction & SOUTH))
+			set_glide_size(clamp(wind_px, MIN_GLIDE_SIZE, MAX_GLIDE_SIZE))
+			dmrun_step_pixels(wind_dx, wind_dy, FALSE)
+		else
+			step(src, direction)
+#else
 		step(src, direction)
+#endif
 		last_high_pressure_movement_air_cycle = SSair.times_fired
 
 ///////////////////////////EXCITED GROUPS/////////////////////////////

@@ -61,6 +61,9 @@
 
 /datum/component/tackler/UnregisterFromParent()
 	UnregisterSignal(parent, list(COMSIG_MOB_CLICKON, COMSIG_MOVABLE_PRE_IMPACT, COMSIG_MOVABLE_MOVED, COMSIG_MOVABLE_POST_THROW))
+#ifdef DMRUN
+	UnregisterSignal(parent, COMSIG_DMRUN_PIXEL_STEP)
+#endif
 
 ///Store the thrownthing datum for later use
 /datum/component/tackler/proc/registerTackle(mob/living/carbon/user, datum/thrownthing/tackle)
@@ -106,6 +109,9 @@
 
 	tackling = TRUE
 	RegisterSignal(user, COMSIG_MOVABLE_MOVED, PROC_REF(checkObstacle))
+#ifdef DMRUN
+	RegisterSignal(user, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(checkObstacle))
+#endif
 	playsound(user, 'sound/items/weapons/thudswoosh.ogg', 40, TRUE, -1)
 
 	var/leap_word = HAS_TRAIT(user, TRAIT_CATLIKE_INSTINCT) || HAS_TRAIT(user, TRAIT_TACKLING_TAILED_POUNCE) ? "pounce" : "leap" //If cat, "pounce" instead of "leap".
@@ -114,9 +120,34 @@
 	else
 		user.visible_message(span_warning(LANG("datum.e6c02bcdfc5fde2d", list(user, leap_word))), span_danger(LANG("datum.52638468bb05caa5", list(leap_word))))
 
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		var/leap_dx = dmrun_pixel_dx(user, clicked_atom)
+		var/leap_dy = dmrun_pixel_dy(user, clicked_atom)
+		var/list/click_off = dmrun_click_pixel_offset(clicked_atom, modifiers)
+		if(click_off && isturf(clicked_atom))
+			leap_dx += click_off[1]
+			leap_dy += click_off[2]
+		if(!leap_dx && !leap_dy)
+			var/fall_ang = dir2angle(user.dir)
+			leap_dx = sin(fall_ang)
+			leap_dy = cos(fall_ang)
+		var/leap_dist_tiles = sqrt(leap_dx * leap_dx + leap_dy * leap_dy) / ICON_SIZE_ALL
+		if((min_distance && leap_dist_tiles < min_distance) || (isturf(clicked_atom) && click_off))
+			var/proj_range = (min_distance && leap_dist_tiles < min_distance) ? max(min_distance, 1) : min(range, max(leap_dist_tiles, 0.25))
+			user.Knockdown(base_knockdown, ignore_canstun = TRUE)
+			user.adjust_stamina_loss(stamina_cost)
+			dmrun_throw_along_vector(user, leap_dx, leap_dy, proj_range, speed, user, spin = FALSE)
+			addtimer(CALLBACK(src, PROC_REF(resetTackle)), base_knockdown, TIMER_STOPPABLE)
+			return(COMSIG_MOB_CANCEL_CLICKON)
+	else if(get_dist(user, clicked_atom) < min_distance)
+		var/tackle_angle = get_angle(user, clicked_atom)
+		clicked_atom = get_turf_in_angle(tackle_angle, get_turf(user), min_distance)
+#else
 	if(get_dist(user, clicked_atom) < min_distance)
 		var/tackle_angle = get_angle(user, clicked_atom)
 		clicked_atom = get_turf_in_angle(tackle_angle, get_turf(user), min_distance)
+#endif
 
 	user.Knockdown(base_knockdown, ignore_canstun = TRUE)
 	user.adjust_stamina_loss(stamina_cost)
@@ -616,6 +647,9 @@
 	tackling = FALSE
 	QDEL_NULL(tackle_ref)
 	UnregisterSignal(parent, COMSIG_MOVABLE_MOVED)
+#ifdef DMRUN
+	UnregisterSignal(parent, COMSIG_DMRUN_PIXEL_STEP)
+#endif
 
 ///A special case for splatting for handling windows
 /datum/component/tackler/proc/splatWindow(mob/living/carbon/user, obj/structure/window/windscreen_casualty)
@@ -658,7 +692,33 @@
 		return
 
 	var/turf/our_turf = get_turf(owner)
-	var/obj/structure/table/kevved = locate(/obj/structure/table) in our_turf.contents
+	if(!our_turf)
+		return
+	var/obj/structure/table/kevved
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		var/list/owner_box = dmrun_pixel_box(owner)
+		if(owner_box)
+			for(var/obj/structure/table/T in our_turf.contents)
+				if(dmrun_box_hits_atom(owner_box, T))
+					kevved = T
+					break
+			if(!kevved)
+				for(var/turf/adj_turf in RANGE_TURFS(1, our_turf))
+					if(adj_turf == our_turf)
+						continue
+					for(var/obj/structure/table/T in adj_turf.contents)
+						if(dmrun_box_hits_atom(owner_box, T))
+							kevved = T
+							our_turf = adj_turf
+							break
+					if(kevved)
+						break
+	else
+		kevved = locate(/obj/structure/table) in our_turf.contents
+#else
+	kevved = locate(/obj/structure/table) in our_turf.contents
+#endif
 	if(!kevved)
 		return
 

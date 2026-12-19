@@ -25,6 +25,9 @@
 
 /datum/action/cooldown/spell/aoe/void_pull/get_things_to_cast_on(atom/center)
 	var/list/things = list()
+#ifdef DMRUN
+	var/pixel_mode = dmrun_cell_movement_enabled()
+#endif
 	for(var/mob/living/nearby_mob in view(aoe_radius, center))
 		if(nearby_mob == owner || nearby_mob == center)
 			continue
@@ -35,6 +38,10 @@
 			continue
 		if(nearby_mob.can_block_magic(antimagic_flags))
 			continue
+#ifdef DMRUN
+		if(pixel_mode && dmrun_pixel_dist_tiles(center, nearby_mob) > aoe_radius + 0.25)
+			continue
+#endif
 
 		things += nearby_mob
 
@@ -46,5 +53,15 @@
 	victim.apply_status_effect(/datum/status_effect/void_chill, 3)
 	victim.AdjustKnockdown(3 SECONDS)
 	victim.AdjustParalyzed(0.5 SECONDS)
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && victim.dmrun_can_pixel_move())
+		var/pdx = dmrun_pixel_dx(victim, caster)
+		var/pdy = dmrun_pixel_dy(victim, caster)
+		var/pdist = sqrt(pdx * pdx + pdy * pdy)
+		if(pdist > 16)
+			var/pull_len = min(pdist - 12, 3 * ICON_SIZE_ALL)
+			victim.dmrun_step_pixels(round(pdx * pull_len / pdist, 1), round(pdy * pull_len / pdist, 1), FALSE)
+		return
+#endif
 	for(var/i in 1 to 3)
 		victim.forceMove(get_step_towards(victim, caster))

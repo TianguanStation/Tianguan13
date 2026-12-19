@@ -39,8 +39,32 @@
 // Checks the turf for a bot and launches it if it's the only mob on the pad.
 /obj/machinery/botpad/proc/launch(mob/living/user)
 	var/turf/reverse_turf = get_turf(user)
-	var/atom/possible_bot
-	for(var/mob/living/robot in get_turf(src))
+	var/turf/pad_turf = get_turf(src)
+	var/atom/movable/possible_bot
+#ifdef DMRUN
+	var/list/mob_candidates
+	if(dmrun_cell_movement_enabled() && isturf(pad_turf))
+		mob_candidates = list()
+		var/px = dmrun_pixel_x(src)
+		var/py = dmrun_pixel_y(src)
+		var/list/pad_box = list(px - 12, py - 12, px + 12, py + 12)
+		var/list/scan_turfs = block(
+			max(1, pad_turf.x - 1), max(1, pad_turf.y - 1), pad_turf.z,
+			min(world.maxx, pad_turf.x + 1), min(world.maxy, pad_turf.y + 1), pad_turf.z,
+		)
+		for(var/turf/T as anything in scan_turfs)
+			for(var/mob/living/L in T.contents)
+				if(T == pad_turf)
+					if(dmrun_boxes_overlap(pad_box, dmrun_nav_box(L)))
+						mob_candidates += L
+				else if(dmrun_boxes_overlap(pad_box, dmrun_nav_box(L)) && dmrun_turf_adj_clear(pad_turf, T, L, L))
+					mob_candidates += L
+	else
+		mob_candidates = pad_turf.contents
+	for(var/mob/living/robot in mob_candidates)
+#else
+	for(var/mob/living/robot in pad_turf)
+#endif
 		if(!isbot(robot))
 			user.balloon_alert(user, LANG("obj.5f208fb88c767ab5", null))
 			return
@@ -52,9 +76,13 @@
 	if(!use_energy(active_power_usage, force = FALSE))
 		balloon_alert(user, LANG("obj.204cf586a1a03b27", null))
 		return
+#ifdef DMRUN
+	if(possible_bot && possible_bot.loc != pad_turf)
+		possible_bot.forceMove(pad_turf)
+#endif
 	launched_bot = WEAKREF(possible_bot)
 	podspawn(list(
-		"target" = get_turf(src),
+		"target" = pad_turf,
 		"path" = /obj/structure/closet/supplypod/transport/botpod,
 		"style" = /datum/pod_style/seethrough,
 		"reverse_dropoff_coords" = list(reverse_turf.x, reverse_turf.y, reverse_turf.z)

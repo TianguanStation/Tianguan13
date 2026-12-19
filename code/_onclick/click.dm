@@ -192,9 +192,16 @@
 	var/turf/click_loc = get_turf_pixel(src)
 	if(isnull(click_loc))
 		return FALSE
+#ifdef DMRUN
+	var/list/my_box = dmrun_cell_movement_enabled() ? dmrun_pixel_box(src) : null
+#endif
 	for(var/atom/movable/blocker as anything in click_loc)
 		if(!blocker.density || !(blocker.flags_1 & PREVENT_CLICK_UNDER_1))
 			continue
+#ifdef DMRUN
+		if(my_box && !dmrun_boxes_overlap(my_box, dmrun_pixel_box(blocker)))
+			continue
+#endif
 		if(COMPARE_LAYERS(blocker.layer, src.layer))
 			return TRUE
 	return FALSE
@@ -283,22 +290,13 @@
 				hops++
 			if(!reach_target || (!isturf(reach_target) && !isturf(reach_target.loc)))
 				return FALSE
-		. = FALSE
-		var/obj/effect/abstract/reach_checker/pixel_dummy = new(start_turf)
-		for(var/step_idx in 1 to reach + 1)
-			var/turf/dummy_turf = get_turf(pixel_dummy)
-			if(!dummy_turf)
-				break
-			if(dummy_turf == target_turf || (get_dist(dummy_turf, target_turf) <= 1 && dmrun_pixel_path_clear(dummy_turf, target_turf, reach_target, pixel_dummy)))
-				. = TRUE
-				break
-			if(step_idx == reach + 1)
-				break
-			var/turf/step_turf = get_step(pixel_dummy, get_dir(pixel_dummy, target_turf))
-			if(!step_turf || !pixel_dummy.Move(step_turf)) //we're blocked!
-				break
-		qdel(pixel_dummy)
-		return .
+		var/hx = dmrun_pixel_x(here)
+		var/hy = dmrun_pixel_y(here)
+		var/tx = dmrun_pixel_x(reach_target)
+		var/ty = dmrun_pixel_y(reach_target)
+		if(isnull(hx) || isnull(hy) || isnull(tx) || isnull(ty))
+			return FALSE
+		return dmrun_pixel_ray_clear(hx, hy, tx, ty, start_turf.z, reach_target, here, PASSTABLE)
 #endif
 
 	var/obj/effect/abstract/reach_checker/dummy = new(get_turf(here))
@@ -369,24 +367,13 @@
 						hops++
 					if(!reach_target || (!isturf(reach_target) && !isturf(reach_target.loc)))
 						return FALSE
-				var/obj/pixel_dummy = new(turf)
-				pixel_dummy.pass_flags |= PASSTABLE
-				pixel_dummy.SetInvisibility(INVISIBILITY_ABSTRACT)
-				for(var/step_idx in 1 to reach + 1)
-					var/turf/dummy_turf = get_turf(pixel_dummy)
-					if(!dummy_turf)
-						break
-					if(dummy_turf == target_turf || (get_dist(dummy_turf, target_turf) <= 1 && dmrun_pixel_path_clear(dummy_turf, target_turf, reach_target, pixel_dummy)))
-						qdel(pixel_dummy)
-						return TRUE
-					if(step_idx == reach + 1)
-						break
-					var/turf/step_turf = get_step(pixel_dummy, get_dir(pixel_dummy, target_turf))
-					if(!step_turf || !pixel_dummy.Move(step_turf)) //we're blocked!
-						qdel(pixel_dummy)
-						return FALSE
-				qdel(pixel_dummy)
-				return FALSE
+				var/hx = dmrun_pixel_x(here)
+				var/hy = dmrun_pixel_y(here)
+				var/tx = dmrun_pixel_x(reach_target)
+				var/ty = dmrun_pixel_y(reach_target)
+				if(isnull(hx) || isnull(hy) || isnull(tx) || isnull(ty))
+					return FALSE
+				return dmrun_pixel_ray_clear(hx, hy, tx, ty, turf.z, reach_target, here, PASSTABLE)
 #endif
 			var/obj/dummy = new(turf)
 			dummy.pass_flags |= PASSTABLE

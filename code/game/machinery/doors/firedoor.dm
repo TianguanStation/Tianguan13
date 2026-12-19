@@ -558,6 +558,9 @@
 			being_held_open = FALSE
 			return
 		RegisterSignal(crowbar_owner, COMSIG_MOVABLE_MOVED, PROC_REF(handle_held_open_adjacency))
+#ifdef DMRUN
+		RegisterSignal(crowbar_owner, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(handle_held_open_adjacency))
+#endif
 		RegisterSignal(crowbar_owner, COMSIG_LIVING_SET_BODY_POSITION, PROC_REF(handle_held_open_adjacency))
 		RegisterSignal(crowbar_owner, COMSIG_QDELETING, PROC_REF(handle_held_open_adjacency))
 		handle_held_open_adjacency(crowbar_owner)
@@ -581,8 +584,12 @@
 /obj/machinery/door/firedoor/proc/handle_held_open_adjacency(atom/crowbar_owner)
 	SIGNAL_HANDLER
 
-
-	if(!QDELETED(crowbar_owner) && IsReachableBy(crowbar_owner))
+	var/in_reach = !QDELETED(crowbar_owner) && IsReachableBy(crowbar_owner)
+#ifdef DMRUN
+	if(!QDELETED(crowbar_owner) && dmrun_cell_movement_enabled())
+		in_reach = dmrun_in_pixel_reach(crowbar_owner, src, dmrun_reach_px(crowbar_owner), src, ismovable(crowbar_owner) ? crowbar_owner : null)
+#endif
+	if(in_reach)
 		if(!ismob(crowbar_owner))
 			return
 		var/mob/living/mob_user = crowbar_owner
@@ -591,6 +598,9 @@
 	being_held_open = FALSE
 	correct_state()
 	UnregisterSignal(crowbar_owner, COMSIG_MOVABLE_MOVED)
+#ifdef DMRUN
+	UnregisterSignal(crowbar_owner, COMSIG_DMRUN_PIXEL_STEP)
+#endif
 	UnregisterSignal(crowbar_owner, COMSIG_LIVING_SET_BODY_POSITION)
 	UnregisterSignal(crowbar_owner, COMSIG_QDELETING)
 	if(crowbar_owner)
@@ -784,6 +794,10 @@
 		return // Let's not block ourselves.
 
 	if(direction == dir && density)
+#ifdef DMRUN
+		if(dmrun_border_exit_clear(leaving, src))
+			return
+#endif
 		leaving.Bump(src)
 		return COMPONENT_ATOM_BLOCK_EXIT
 
@@ -1014,6 +1028,11 @@
 
 	if (leaving.move_force >= MOVE_FORCE_EXTREMELY_STRONG)
 		return
+
+#ifdef DMRUN
+	if(dmrun_border_exit_clear(leaving, src))
+		return
+#endif
 
 	leaving.Bump(src)
 	return COMPONENT_ATOM_BLOCK_EXIT

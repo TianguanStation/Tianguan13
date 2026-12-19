@@ -122,7 +122,12 @@
 		return (user.loc == table?.loc) ? UI_CLOSE : UI_DISABLED
 	// we have a tight range check so people can't spy on surgeries from across the room
 	// likewise it'd be pretty lame if you could see what was going on while incapacitated
+#ifdef DMRUN
+	var/too_far = dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(user, src) > 2.5) : (get_dist(user, src) > 2)
+	if(too_far || user.incapacitated)
+#else
 	if(get_dist(user, src) > 2 || user.incapacitated)
+#endif
 		return UI_DISABLED
 
 	return UI_INTERACTIVE

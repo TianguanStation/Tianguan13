@@ -54,7 +54,11 @@
 		if(HAS_TRAIT(the_target, TRAIT_GODMODE))
 			return FALSE
 
+#ifdef DMRUN
+	if (vision_range && (dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(living_mob, the_target) : get_dist(living_mob, the_target)) > vision_range)
+#else
 	if (vision_range && get_dist(living_mob, the_target) > vision_range)
+#endif
 		return FALSE
 
 	if(isliving(the_target)) //Targeting vs living mobs

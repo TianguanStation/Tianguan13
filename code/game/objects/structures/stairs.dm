@@ -186,8 +186,18 @@
 		return //Let's not block ourselves.
 
 	if(!isobserver(leaving) && isTerminator() && direction == dir)
+#ifdef DMRUN
+		if(leaving.dmrun_pixel_step_verified && leaving.dmrun_step_destination && leaving.dmrun_step_destination != get_step(loc, dir))
+			return
+		if(leaving.currently_z_moving)
+			return COMPONENT_ATOM_BLOCK_EXIT
+		var/perp_step = (dir & (NORTH | SOUTH)) ? (leaving.dmrun_pixel_step_verified ? leaving.dmrun_step_x : leaving.step_x) : (leaving.dmrun_pixel_step_verified ? leaving.dmrun_step_y : leaving.step_y)
+		leaving.set_currently_z_moving(CURRENTLY_Z_ASCENDING)
+		INVOKE_ASYNC(src, PROC_REF(stair_ascend), leaving, perp_step)
+#else
 		leaving.set_currently_z_moving(CURRENTLY_Z_ASCENDING)
 		INVOKE_ASYNC(src, PROC_REF(stair_ascend), leaving)
+#endif
 		leaving.Bump(src)
 		return COMPONENT_ATOM_BLOCK_EXIT
 
@@ -272,7 +282,7 @@
 		return FALSE
 	return ..()
 
-/obj/structure/stairs/proc/stair_ascend(atom/movable/climber)
+/obj/structure/stairs/proc/stair_ascend(atom/movable/climber, perp_step = null)
 	var/turf/checking = get_step_multiz(src, UP)
 	if(!istype(checking))
 		return
@@ -281,7 +291,27 @@
 		return
 	var/turf/target = get_step_multiz(src, dir|UP)
 	if(istype(target) && !climber.can_z_move(DOWN, target, z_move_flags = ZMOVE_FALL_FLAGS)) //Don't throw them into a tile that will just dump them back down.
+#ifdef DMRUN
+		var/saved_perp = isnum(perp_step) ? perp_step : ((dir & (NORTH | SOUTH)) ? climber.step_x : climber.step_y)
+#endif
 		climber.zMove(target = target, z_move_flags = ZMOVE_STAIRS_FLAGS)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && !QDELETED(climber) && climber.loc == target && saved_perp && !climber.anchored)
+			var/half = dmrun_base_half(climber)
+			var/max_off = max(0, 16 - half)
+			var/new_sx = (dir & (NORTH | SOUTH)) ? clamp(saved_perp, -(ICON_SIZE_X * 0.5), ICON_SIZE_X * 0.5 - 1) : 0
+			var/new_sy = (dir & (EAST | WEST)) ? clamp(saved_perp, -(ICON_SIZE_Y * 0.5), ICON_SIZE_Y * 0.5 - 1) : 0
+			if(new_sx > 0 && get_step(target, EAST)?.density)
+				new_sx = min(new_sx, max_off)
+			else if(new_sx < 0 && get_step(target, WEST)?.density)
+				new_sx = max(new_sx, -max_off)
+			if(new_sy > 0 && get_step(target, NORTH)?.density)
+				new_sy = min(new_sy, max_off)
+			else if(new_sy < 0 && get_step(target, SOUTH)?.density)
+				new_sy = max(new_sy, -max_off)
+			if(new_sx || new_sy)
+				dmrun_set_cell_step(climber, new_sx, new_sy)
+#endif
 		/// Moves anything that's being dragged by src or anything buckled to it to the stairs turf.
 		climber.pulling?.move_from_pull(climber, loc, climber.glide_size)
 		for(var/mob/living/buckled as anything in climber.buckled_mobs)

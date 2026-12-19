@@ -252,7 +252,11 @@
 
 /obj/item/gun/proc/shoot_live_shot(mob/living/user, pointblank = FALSE, atom/pbtarget = null, message = TRUE)
 	if(!tk_firing(user))
+#ifdef DMRUN
+		var/actual_angle = dmrun_cell_movement_enabled() ? dmrun_pixel_angle((user || get_turf(src)), pbtarget) : get_angle((user || get_turf(src)), pbtarget)
+#else
 		var/actual_angle = get_angle((user || get_turf(src)), pbtarget)
+#endif
 		simulate_recoil(user, recoil, actual_angle)
 	fire_sounds()
 	muzzle_flash_on()
@@ -285,8 +289,22 @@
 			to_chat(pbtarget, span_userdanger(LANG("obj.4ace98d3c50acdbb", list(user, src))))
 		if(pb_knockback > 0 && ismob(pbtarget))
 			var/mob/PBT = pbtarget
+#ifdef DMRUN
+			if(dmrun_cell_movement_enabled())
+				var/kb_dx = dmrun_pixel_dx(user, PBT)
+				var/kb_dy = dmrun_pixel_dy(user, PBT)
+				if(!kb_dx && !kb_dy)
+					var/kb_ang = dir2angle(user.dir)
+					kb_dx = sin(kb_ang)
+					kb_dy = cos(kb_ang)
+				dmrun_throw_along_vector(PBT, kb_dx, kb_dy, pb_knockback, 2, user)
+			else
+				var/atom/throw_target = get_edge_target_turf(PBT, user.dir)
+				PBT.throw_at(throw_target, pb_knockback, 2)
+#else
 			var/atom/throw_target = get_edge_target_turf(PBT, user.dir)
 			PBT.throw_at(throw_target, pb_knockback, 2)
+#endif
 	else if(!tk_firing(user))
 		user.visible_message(
 			span_danger(LANG("obj.84c8fb6b2ba690ea", list(user, src))),

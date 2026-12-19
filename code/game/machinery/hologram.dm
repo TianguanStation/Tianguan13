@@ -717,7 +717,12 @@ For the other part of the code, check silicon say.dm. Particularly robot talk.*/
 //Can we display holos there
 //Area check instead of line of sight check because this is a called a lot if AI wants to move around.
 /obj/machinery/holopad/proc/validate_location(turf/T,check_los = FALSE)
+#ifdef DMRUN
+	var/in_holo_range = dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(T, src) <= holo_range) : (get_dist(T, src) <= holo_range)
+	if(T.z == z && in_holo_range && T.loc == get_area(src))
+#else
 	if(T.z == z && get_dist(T, src) <= holo_range && T.loc == get_area(src))
+#endif
 		return TRUE
 	else
 		return FALSE
@@ -758,7 +763,12 @@ For the other part of the code, check silicon say.dm. Particularly robot talk.*/
 		else if(distx < 0)
 			newangle += 360
 	var/matrix/M = matrix()
+#ifdef DMRUN
+	var/close_step = dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(holo, new_turf) <= 1.5) : (get_dist(get_turf(holo), new_turf) <= 1)
+	if (close_step)
+#else
 	if (get_dist(get_turf(holo),new_turf) <= 1)
+#endif
 		animate(ray, transform = turn(M.Scale(1,sqrt(distx*distx+disty*disty)),newangle),time = 1)
 	else
 		ray.transform = turn(M.Scale(1,sqrt(distx*distx+disty*disty)),newangle)

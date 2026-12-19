@@ -30,6 +30,9 @@
 
 	if(burn_stacks)
 		burn_amount = max(min(burn_stacks, 10), 1)
+#ifdef DMRUN
+	dmrun_register_scaled_atom(src)
+#endif
 
 	return INITIALIZE_HINT_LATELOAD
 
@@ -94,6 +97,10 @@
 /obj/effect/decal/cleanable/fuel_pool/proc/on_entered(datum/source, atom/movable/entered_atom)
 	SIGNAL_HANDLER
 
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && !entered_atom.throwing && !dmrun_pixel_hazard_touching(entered_atom, src, 10))
+		return
+#endif
 	if(!entered_atom.throwing) // don't light from things being thrown over us, we handle that somewhere else
 		ignition_trigger(source = src, enflammable_atom = entered_atom)
 

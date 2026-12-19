@@ -43,9 +43,24 @@ clamping the Knockback_Force value below. */
 	var/knockback_force = Get_Knockback_Force(clamp(CEILING((I.force / 10), 1), 1, 5))
 	var/knockback_speed = Get_Knockback_Speed(clamp(knockback_force, 1, 5))
 
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		var/kb_dx = dmrun_pixel_dx(attacktarget, usertarget)
+		var/kb_dy = dmrun_pixel_dy(attacktarget, usertarget)
+		if(!kb_dx && !kb_dy)
+			var/back_ang = REVERSE_ANGLE(dir2angle(usertarget.dir))
+			kb_dx = sin(back_ang)
+			kb_dy = cos(back_ang)
+		dmrun_throw_along_vector(usertarget, kb_dx, kb_dy, knockback_force, knockback_speed)
+	else
+		var/target_angle = get_angle(attacktarget, usertarget)
+		var/move_target = get_ranged_target_turf(usertarget, angle2dir(target_angle), knockback_force)
+		usertarget.throw_at(move_target, knockback_force, knockback_speed)
+#else
 	var/target_angle = get_angle(attacktarget, usertarget)
 	var/move_target = get_ranged_target_turf(usertarget, angle2dir(target_angle), knockback_force)
 	usertarget.throw_at(move_target, knockback_force, knockback_speed)
+#endif
 	usertarget.visible_message(span_warning(LANG("datum.f38273a1c601a3b9", list(usertarget, I, attacktarget))), span_warning(LANG("datum.7a528096f03f91de", list(I, attacktarget))))
 
 /datum/element/selfknockback/proc/Projectile_SelfKnockback(obj/projectile/proj)
@@ -58,5 +73,11 @@ clamping the Knockback_Force value below. */
 	var/knockback_speed = Get_Knockback_Speed(clamp(knockback_force, 1, 5))
 
 	var/atom/movable/knockback_target = proj.firer
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		var/back_angle = REVERSE_ANGLE(proj.original_angle)
+		dmrun_throw_along_vector(knockback_target, sin(back_angle), cos(back_angle), knockback_force, knockback_speed)
+		return
+#endif
 	var/move_target = get_edge_target_turf(knockback_target, angle2dir(proj.original_angle+180))
 	knockback_target.throw_at(move_target, knockback_force, knockback_speed)

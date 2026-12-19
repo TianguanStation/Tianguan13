@@ -34,6 +34,17 @@
 		_z = A.z
 		_pixel_x = A.pixel_x
 		_pixel_y = A.pixel_y
+#ifdef DMRUN
+		var/atom/carrier = dmrun_pixel_carrier(A)
+		if(ismovable(carrier))
+			var/atom/movable/AM = carrier
+			if(!_x && !_y && !_z && isturf(AM.loc))
+				_x = AM.x
+				_y = AM.y
+				_z = AM.z
+			_pixel_x += AM.step_x
+			_pixel_y += AM.step_y
+#endif
 	x = _x
 	y = _y
 	z = _z
@@ -85,6 +96,17 @@
 		_z = A.z
 		_pixel_x = A.pixel_x
 		_pixel_y = A.pixel_y
+#ifdef DMRUN
+		var/atom/carrier = dmrun_pixel_carrier(A)
+		if(ismovable(carrier))
+			var/atom/movable/AM = carrier
+			if(!_x && !_y && !_z && isturf(AM.loc))
+				_x = AM.x
+				_y = AM.y
+				_z = AM.z
+			_pixel_x += AM.step_x
+			_pixel_y += AM.step_y
+#endif
 	initialize_location(_x, _y, _z, _pixel_x, _pixel_y)
 
 /datum/point/proc/initialize_location(tile_x, tile_y, tile_z, p_x, p_y)

@@ -77,7 +77,11 @@
 
 	playsound(src, spray_sound, 50, TRUE, -6)
 	user.changeNext_move(CLICK_CD_RANGE * 2)
+#ifdef DMRUN
+	user.newtonian_move(dmrun_cell_movement_enabled() ? ((dmrun_pixel_angle(user, target) + 180) % 360) : get_angle(target, user))
+#else
 	user.newtonian_move(get_angle(target, user))
+#endif
 	return TRUE
 
 /// Handles creating a chem puff that travels towards the target atom, exposing reagents to everything it hits on the way.

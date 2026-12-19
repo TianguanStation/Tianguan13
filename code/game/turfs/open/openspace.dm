@@ -83,6 +83,47 @@
 		return
 	zFall(movable)
 
+#ifdef DMRUN
+/turf/open/openspace/zFall(atom/movable/falling, levels = 1, force = FALSE, falling_from_move = FALSE)
+	var/atom/movable/actual_falling = falling
+	if(isliving(falling))
+		var/mob/living/falling_living = falling
+		if(falling_living.buckled)
+			actual_falling = falling_living.buckled
+	var/saved_sx = actual_falling ? actual_falling.step_x : 0
+	var/saved_sy = actual_falling ? actual_falling.step_y : 0
+	. = ..()
+	if(. && dmrun_cell_movement_enabled() && (saved_sx || saved_sy) && !QDELETED(actual_falling) && isturf(actual_falling.loc) && actual_falling.loc != src && !actual_falling.anchored)
+		var/turf/below_turf = actual_falling.loc
+		var/bx = (below_turf.x - 1) * ICON_SIZE_X + saved_sx
+		var/by = (below_turf.y - 1) * ICON_SIZE_Y + saved_sy
+		var/list/dest_box = dmrun_nav_box(actual_falling, bx, by)
+		if(dest_box)
+			var/clear = TRUE
+			var/list/near_turfs = block(
+				max(1, below_turf.x - 1), max(1, below_turf.y - 1), below_turf.z,
+				min(world.maxx, below_turf.x + 1), min(world.maxy, below_turf.y + 1), below_turf.z,
+			)
+			for(var/turf/NT as anything in near_turfs)
+				if(NT != below_turf && NT.density)
+					var/ncx = (NT.x - 1) * ICON_SIZE_X
+					var/ncy = (NT.y - 1) * ICON_SIZE_Y
+					if(dmrun_boxes_overlap(dest_box, list(ncx - 16, ncy - 16, ncx + 16, ncy + 16)))
+						clear = FALSE
+						break
+				for(var/atom/movable/obs as anything in NT.contents)
+					if(obs == actual_falling || !obs.density || (actual_falling.buckled_mobs && (obs in actual_falling.buckled_mobs)))
+						continue
+					if(dmrun_box_hits_atom(dest_box, obs))
+						clear = FALSE
+						break
+				if(!clear)
+					break
+			if(clear)
+				dmrun_set_cell_step(actual_falling, saved_sx, saved_sy)
+				actual_falling.dmrun_sync_attachments()
+#endif
+
 /turf/open/openspace/can_have_cabling()
 	if(locate(/obj/structure/lattice/catwalk, src))
 		return TRUE

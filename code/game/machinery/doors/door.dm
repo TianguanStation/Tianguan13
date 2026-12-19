@@ -632,7 +632,12 @@
 	if(operating || welded)
 		return FALSE
 	if(safe)
+#ifdef DMRUN
+		var/list/check_atoms = dmrun_cell_movement_enabled() ? dmrun_atoms_overlapping_door(src, -1) : get_turf(src)
+		for(var/atom/movable/M in check_atoms)
+#else
 		for(var/atom/movable/M in get_turf(src))
+#endif
 			if(M.density && M != src) //something is blocking the door
 				if(autoclose)
 					autoclose_in(DOOR_CLOSE_WAIT)
@@ -669,30 +674,58 @@
 	return TRUE // the base "door" can always be forced shut
 
 /obj/machinery/door/proc/CheckForMobs()
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		if(locate(/mob/living) in dmrun_atoms_overlapping_door(src, -1))
+			sleep(0.1 SECONDS)
+			open()
+		return
+#endif
 	if(locate(/mob/living) in get_turf(src))
 		sleep(0.1 SECONDS)
 		open()
 
 /obj/machinery/door/proc/crush()
+	var/list/mob/living/crush_mobs = list()
+	var/list/obj/vehicle/sealed/mecha/crush_mechs = list()
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		var/list/overlapping = dmrun_atoms_overlapping_door(src, -1)
+		for(var/mob/living/future_pancake in overlapping)
+			crush_mobs += future_pancake
+		for(var/obj/vehicle/sealed/mecha/mech in overlapping)
+			crush_mechs += mech
+	else
+		for(var/turf/checked_turf in locs)
+			for(var/mob/living/future_pancake in checked_turf)
+				crush_mobs |= future_pancake
+			for(var/obj/vehicle/sealed/mecha/mech in checked_turf)
+				crush_mechs |= mech
+#else
 	for(var/turf/checked_turf in locs)
 		for(var/mob/living/future_pancake in checked_turf)
-			future_pancake.visible_message(span_warning(LANG("obj.f1b142031566625f", list(src, future_pancake, future_pancake.p_them()))), span_userdanger(LANG("obj.1506090e0096abd1", list(src))))
-			var/sig_return = SEND_SIGNAL(future_pancake, COMSIG_LIVING_DOORCRUSHED, src)
-			future_pancake.add_splatter_floor(loc)
-			log_combat(src, future_pancake, "crushed")
-			var/door_wounding = (sig_return & DOORCRUSH_NO_WOUND) ? CANT_WOUND : 10
-			if(isalien(future_pancake))  //For xenos
-				future_pancake.apply_damage(DOOR_CRUSH_DAMAGE * 1.5, BRUTE, BODY_ZONE_CHEST, wound_bonus = door_wounding, attacking_item = src) //Xenos go into crit after aproximately the same amount of crushes as humans.
-				future_pancake.emote("roar")
-			else if(ishuman(future_pancake)) //For humans
-				future_pancake.emote(HAS_TRAIT(future_pancake, TRAIT_SIMIAN) ? "screch" : "scream")
-				future_pancake.apply_damage(DOOR_CRUSH_DAMAGE, BRUTE, BODY_ZONE_CHEST, wound_bonus = door_wounding, attacking_item = src)
-				future_pancake.Paralyze(10 SECONDS)
-			else //for simple_animals & borgs
-				future_pancake.apply_damage(DOOR_CRUSH_DAMAGE, BRUTE, BODY_ZONE_CHEST, wound_bonus = door_wounding, attacking_item = src)
-		for(var/obj/vehicle/sealed/mecha/mech in get_turf(src)) // Your fancy metal won't save you here!
-			mech.take_damage(DOOR_CRUSH_DAMAGE)
-			log_combat(src, mech, "crushed")
+			crush_mobs |= future_pancake
+		for(var/obj/vehicle/sealed/mecha/mech in checked_turf)
+			crush_mechs |= mech
+#endif
+	for(var/mob/living/future_pancake as anything in crush_mobs)
+		future_pancake.visible_message(span_warning(LANG("obj.f1b142031566625f", list(src, future_pancake, future_pancake.p_them()))), span_userdanger(LANG("obj.1506090e0096abd1", list(src))))
+		var/sig_return = SEND_SIGNAL(future_pancake, COMSIG_LIVING_DOORCRUSHED, src)
+		future_pancake.add_splatter_floor(loc)
+		log_combat(src, future_pancake, "crushed")
+		var/door_wounding = (sig_return & DOORCRUSH_NO_WOUND) ? CANT_WOUND : 10
+		if(isalien(future_pancake))  //For xenos
+			future_pancake.apply_damage(DOOR_CRUSH_DAMAGE * 1.5, BRUTE, BODY_ZONE_CHEST, wound_bonus = door_wounding, attacking_item = src) //Xenos go into crit after aproximately the same amount of crushes as humans.
+			future_pancake.emote("roar")
+		else if(ishuman(future_pancake)) //For humans
+			future_pancake.emote(HAS_TRAIT(future_pancake, TRAIT_SIMIAN) ? "screch" : "scream")
+			future_pancake.apply_damage(DOOR_CRUSH_DAMAGE, BRUTE, BODY_ZONE_CHEST, wound_bonus = door_wounding, attacking_item = src)
+			future_pancake.Paralyze(10 SECONDS)
+		else //for simple_animals & borgs
+			future_pancake.apply_damage(DOOR_CRUSH_DAMAGE, BRUTE, BODY_ZONE_CHEST, wound_bonus = door_wounding, attacking_item = src)
+	for(var/obj/vehicle/sealed/mecha/mech as anything in crush_mechs) // Your fancy metal won't save you here!
+		mech.take_damage(DOOR_CRUSH_DAMAGE)
+		log_combat(src, mech, "crushed")
 
 /obj/machinery/door/proc/autoclose()
 	if(!QDELETED(src) && !density && !operating && !locked && !welded && autoclose)

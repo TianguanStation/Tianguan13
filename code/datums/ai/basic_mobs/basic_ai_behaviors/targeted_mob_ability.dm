@@ -16,7 +16,11 @@
 	var/mob/living/target = controller.blackboard[target_key]
 	if(QDELETED(ability) || QDELETED(target))
 		return AI_BEHAVIOR_INSTANT | AI_BEHAVIOR_FAILED
+#ifdef DMRUN
+	if(maximum_distance && (dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(controller.pawn, target) > (maximum_distance == 1 ? (DMRUN_MELEE_REACH_PX / ICON_SIZE_ALL) : maximum_distance)) : (get_dist(controller.pawn, target) > maximum_distance)))
+#else
 	if(maximum_distance && get_dist(controller.pawn, target) > maximum_distance)
+#endif
 		return AI_BEHAVIOR_INSTANT | AI_BEHAVIOR_FAILED
 	if(require_adjacency && !controller.pawn.Adjacent(target))
 		return AI_BEHAVIOR_INSTANT | AI_BEHAVIOR_FAILED

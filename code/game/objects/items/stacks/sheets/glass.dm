@@ -372,6 +372,15 @@ GLOBAL_LIST_INIT(plastitaniumglass_recipes, list(
 		COMSIG_ATOM_ENTERED = PROC_REF(on_entered),
 	)
 	AddElement(/datum/element/connect_loc, loc_connections)
+#ifdef DMRUN
+	dmrun_register_scaled_atom(src)
+#endif
+
+#ifdef DMRUN
+/obj/item/shard/dropped(mob/user, silent)
+	. = ..()
+	dmrun_register_scaled_atom(src)
+#endif
 
 /obj/item/shard/Destroy()
 	. = ..()
@@ -424,6 +433,10 @@ GLOBAL_LIST_INIT(plastitaniumglass_recipes, list(
 
 /obj/item/shard/proc/on_entered(datum/source, atom/movable/AM)
 	SIGNAL_HANDLER
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && !dmrun_pixel_hazard_touching(AM, src, 12))
+		return
+#endif
 	if(isliving(AM))
 		var/mob/living/L = AM
 		if(!(L.movement_type & MOVETYPES_NOT_TOUCHING_GROUND) || L.buckled)

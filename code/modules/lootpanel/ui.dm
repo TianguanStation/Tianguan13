@@ -25,7 +25,17 @@
 	if(QDELETED(index) || QDELETED(thing)) // Obj is gone
 		return FALSE
 
+#ifdef DMRUN
+	var/on_loot_turf = (thing == source_turf) || (locate(thing) in source_turf.contents)
+	if(!on_loot_turf && dmrun_cell_movement_enabled() && ismovable(thing) && isturf(thing.loc) && isturf(source_turf) && get_dist(thing.loc, source_turf) <= 1)
+		var/list/tbox = dmrun_pixel_box(source_turf)
+		var/list/vbox = dmrun_visual_box(thing)
+		if(tbox && vbox && dmrun_boxes_overlap(tbox, vbox))
+			on_loot_turf = TRUE
+	if(!on_loot_turf)
+#else
 	if(thing != source_turf && !(locate(thing) in source_turf.contents))
+#endif
 		qdel(index) // Item has moved
 		return TRUE
 

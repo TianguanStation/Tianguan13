@@ -91,6 +91,24 @@
 		else if(!(worn_thing in held_items))
 			continue
 
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && istype(worn_thing, /obj/item/shield) && isatom(hit_by))
+			var/incoming_angle = null
+			if(isprojectile(hit_by))
+				var/obj/projectile/P = hit_by
+				if(isnum(P.angle))
+					incoming_angle = (P.angle + 180) % 360
+				else if(P.starting && P.starting != loc)
+					incoming_angle = dmrun_pixel_angle(src, P.starting)
+			else
+				var/atom/source_atom = hit_by
+				if(isitem(source_atom) && ismob(source_atom.loc))
+					source_atom = source_atom.loc
+				if(source_atom && source_atom != src && dmrun_pixel_dist(src, source_atom) > 2)
+					incoming_angle = dmrun_pixel_angle(src, source_atom)
+			if(!isnull(incoming_angle) && abs(closer_angle_difference(dir2angle(dir), incoming_angle)) > 115)
+				continue
+#endif
 		var/final_block_chance = worn_thing.block_chance - (clamp((armour_penetration - worn_thing.armour_penetration) / 2, 0, 100)) + block_chance_modifier
 		if(worn_thing.hit_reaction(src, hit_by, attack_text, final_block_chance, damage, attack_type, damage_type))
 			return SUCCESSFUL_BLOCK
@@ -130,7 +148,7 @@
 	if(dmrun_cell_movement_enabled() && target.dmrun_can_pixel_move())
 		if(src == target || src == shover)
 			return
-		if(target.dmrun_last_pixel_blocker != src && !dmrun_boxes_overlap(dmrun_pixel_box(src), dmrun_pixel_box(target)))
+		if(target.dmrun_last_pixel_blocker != src && !dmrun_boxes_overlap(dmrun_body_box(src), dmrun_body_box(target)))
 			return
 #endif
 	return COMSIG_LIVING_ACT_SOLID
@@ -143,7 +161,7 @@
 	if(dmrun_cell_movement_enabled() && target.dmrun_can_pixel_move())
 		if(src == shover)
 			return
-		if(target.dmrun_last_pixel_blocker != src && !dmrun_boxes_overlap(dmrun_pixel_box(src), dmrun_pixel_box(target)))
+		if(target.dmrun_last_pixel_blocker != src && !dmrun_boxes_overlap(dmrun_body_box(src), dmrun_body_box(target)))
 			return
 #endif
 	if(!(shove_flags & SHOVE_KNOCKDOWN_BLOCKED))

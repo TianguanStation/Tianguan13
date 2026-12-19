@@ -181,8 +181,14 @@
 
 	if(!COOLDOWN_FINISHED(src, attack_cooldown) || !isturf(loc))
 		return
+#ifdef DMRUN
+	var/too_far = dmrun_cell_movement_enabled() ? !dmrun_in_pixel_reach(src, attacked_atom, DMRUN_MELEE_REACH_PX, attacked_atom, src) : (get_dist(source, attacked_atom) > 1)
+	if(too_far)
+		INVOKE_ASYNC(src, PROC_REF(shoot_target), attacked_atom, modifiers)
+#else
 	if(get_dist(source, attacked_atom) > 1)
 		INVOKE_ASYNC(src, PROC_REF(shoot_target), attacked_atom)
+#endif
 	else
 		INVOKE_ASYNC(src, PROC_REF(slash_target), attacked_atom)
 
@@ -193,12 +199,12 @@
 		return
 	INVOKE_ASYNC(src, PROC_REF(charge_target), attacked_atom)
 
-/obj/item/soulscythe/proc/shoot_target(atom/attacked_atom)
+/obj/item/soulscythe/proc/shoot_target(atom/attacked_atom, list/modifiers = null)
 	if(!use_blood(15))
 		return
 	COOLDOWN_START(src, attack_cooldown, 3 SECONDS)
 	var/obj/projectile/projectile = new /obj/projectile/soulscythe(get_turf(src))
-	projectile.aim_projectile(attacked_atom, src)
+	projectile.aim_projectile(attacked_atom, src, modifiers)
 	projectile.firer = src
 	projectile.fire(null, attacked_atom)
 	visible_message(span_danger(LANG("obj.38108b4a5f075c4e", list(src, attacked_atom))), span_notice(LANG("obj.204ecd310d6683ce", list(attacked_atom))))

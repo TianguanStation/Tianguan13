@@ -453,6 +453,10 @@
 			if (!(can_be_occupant(atom)))
 				continue
 			var/atom/movable/current_atom = atom
+#ifdef DMRUN
+			if(dmrun_cell_movement_enabled() && dmrun_pixel_dist(src, current_atom) > 18)
+				continue
+#endif
 			if(current_atom.has_buckled_mobs())
 				continue
 			if(isliving(current_atom))

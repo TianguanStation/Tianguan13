@@ -467,6 +467,10 @@ DEFINE_BITFIELD(turret_flags, list(
 
 	var/list/targets = list()
 	for(var/mob/A in view(scan_range, base))
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && dmrun_pixel_dist_tiles(base, A) > scan_range)
+			continue
+#endif
 		if(A.invisibility > SEE_INVISIBLE_LIVING)
 			continue
 
@@ -522,7 +526,12 @@ DEFINE_BITFIELD(turret_flags, list(
 					targets += C
 
 	for(var/A in GLOB.mechas_list)
+#ifdef DMRUN
+		var/in_scan_range = dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(base, A) <= scan_range) : (get_dist(A, base) < scan_range)
+		if(in_scan_range && can_see(base, A, scan_range))
+#else
 		if((get_dist(A, base) < scan_range) && can_see(base, A, scan_range))
+#endif
 			var/obj/vehicle/sealed/mecha/mech = A
 			for(var/O in mech.occupants)
 				var/mob/living/occupant = O
@@ -532,6 +541,10 @@ DEFINE_BITFIELD(turret_flags, list(
 
 	if((turret_flags & TURRET_FLAG_SHOOT_ANOMALOUS) && GLOB.blobs.len && (mode == TURRET_LETHAL))
 		for(var/obj/structure/blob/B in view(scan_range, base))
+#ifdef DMRUN
+			if(dmrun_cell_movement_enabled() && dmrun_pixel_dist_tiles(base, B) > scan_range)
+				continue
+#endif
 			targets += B
 
 	if(targets.len)
@@ -543,8 +556,16 @@ DEFINE_BITFIELD(turret_flags, list(
 	while(targets.len > 0)
 		var/atom/movable/M = pick(targets)
 		targets -= M
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && !dmrun_shot_clear(M))
+			continue
+#endif
 		if(target(M))
 			return 1
+#ifdef DMRUN
+	if(!always_up)
+		popDown()
+#endif
 
 /obj/machinery/porta_turret/proc/popUp() //pops the turret up
 	if(!anchored)
@@ -627,10 +648,45 @@ DEFINE_BITFIELD(turret_flags, list(
 /obj/machinery/porta_turret/proc/in_faction(mob/target)
 	return faction_check_atom(target)
 
+#ifdef DMRUN
+/obj/machinery/porta_turret/proc/dmrun_shot_clear(atom/movable/target, turf/fire_turf = null)
+	if(!target)
+		return FALSE
+	var/turf/T = fire_turf || get_turf(src)
+	if(!istype(T))
+		return FALSE
+	if(!fire_turf && T.density)
+		if(wall_turret_direction)
+			var/turf/closer = get_step(T, wall_turret_direction)
+			if(istype(closer) && !closer.is_blocked_turf() && T.Adjacent(closer))
+				T = closer
+		else
+			var/target_dir = dmrun_pixel_dir(T, target) || get_dir(T, target)
+			for(var/d in list(0, -45, 45))
+				var/turf/closer = get_step(T, turn(target_dir, d))
+				if(istype(closer) && !closer.is_blocked_turf() && T.Adjacent(closer))
+					T = closer
+					break
+	var/atom/origin = (T == loc) ? src : T
+	var/sx = dmrun_pixel_x(origin)
+	var/sy = dmrun_pixel_y(origin)
+	var/tx = dmrun_pixel_x(target)
+	var/ty = dmrun_pixel_y(target)
+	if(isnull(sx) || isnull(sy) || isnull(tx) || isnull(ty))
+		return FALSE
+	var/obj/projectile/proj_type = (mode == TURRET_STUN) ? stun_projectile : lethal_projectile
+	var/proj_pass = ispath(proj_type, /obj/projectile) ? (initial(proj_type.pass_flags) | initial(proj_type.projectile_phasing)) : PASSTABLE
+	return dmrun_pixel_ray_clear(sx, sy, tx, ty, T.z, target, src, proj_pass)
+#endif
+
 /obj/machinery/porta_turret/proc/target(atom/movable/target)
 	if(target)
 		popUp() //pop the turret up if it's not already up.
+#ifdef DMRUN
+		setDir(dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(base, target) || get_dir(base, target)) : get_dir(base, target))//even if you can't shoot, follow the target
+#else
 		setDir(get_dir(base, target))//even if you can't shoot, follow the target
+#endif
 		shootAt(target)
 		return 1
 	return
@@ -642,7 +698,6 @@ DEFINE_BITFIELD(turret_flags, list(
 	if(!(obj_flags & EMAGGED)) //if it hasn't been emagged, cooldown before shooting again
 		if(last_fired + shot_delay > world.time)
 			return
-		last_fired = world.time
 
 	var/turf/T = get_turf(src)
 	var/turf/U = get_turf(target)
@@ -656,12 +711,24 @@ DEFINE_BITFIELD(turret_flags, list(
 			if(istype(closer) && !closer.is_blocked_turf() && T.Adjacent(closer))
 				T = closer
 		else
+#ifdef DMRUN
+			var/target_dir = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(T, target) || get_dir(T, target)) : get_dir(T,target)
+#else
 			var/target_dir = get_dir(T,target)
+#endif
 			for(var/d in list(0,-45,45))
 				var/turf/closer = get_step(T,turn(target_dir,d))
 				if(istype(closer) && !closer.is_blocked_turf() && T.Adjacent(closer))
 					T = closer
 					break
+
+#ifdef DMRUN
+	if(!manual_control && dmrun_cell_movement_enabled() && !dmrun_shot_clear(target, T))
+		return
+#endif
+
+	if(!(obj_flags & EMAGGED))
+		last_fired = world.time
 
 	update_appearance()
 	var/obj/projectile/A
@@ -678,6 +745,10 @@ DEFINE_BITFIELD(turret_flags, list(
 
 	//Shooting Code:
 	A.aim_projectile(target, T)
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		A.set_angle(dmrun_pixel_angle((T == loc) ? src : T, target))
+#endif
 	A.firer = src
 	A.fired_from = src
 	if(ignore_faction)
@@ -879,7 +950,11 @@ DEFINE_BITFIELD(turret_flags, list(
 
 /obj/machinery/porta_turret/syndicate/shuttle/target(atom/movable/target)
 	if(target)
+#ifdef DMRUN
+		setDir(dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(base, target) || get_dir(base, target)) : get_dir(base, target))//even if you can't shoot, follow the target
+#else
 		setDir(get_dir(base, target))//even if you can't shoot, follow the target
+#endif
 		shootAt(target)
 		addtimer(CALLBACK(src, PROC_REF(shootAt), target), 0.5 SECONDS)
 		addtimer(CALLBACK(src, PROC_REF(shootAt), target), 1 SECONDS)

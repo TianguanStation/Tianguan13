@@ -56,6 +56,12 @@
 	var/can_slow_down = TRUE
 	///The actual item for the skateboard
 	var/obj/item/melee/skateboard/board_item
+#ifdef DMRUN
+	/// Per-victim cooldown timestamps (REF -> next world.time) during pixel skateboard grinding.
+	var/tmp/list/dmrun_grind_hit_cd
+	/// Alternating toggle so 16px grind steps play roll audio once per 32px.
+	var/tmp/dmrun_grind_step_toggle = FALSE
+#endif
 
 /obj/vehicle/ridden/scooter/skateboard/Initialize(mapload, obj/item/melee/skateboard/board_item)
 	. = ..()
@@ -127,12 +133,28 @@
 			victim.Knockdown(4 * grinding_mulitipler SECONDS)
 	else
 		var/backdir = REVERSE_DIR(dir)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && dmrun_can_pixel_move())
+			dmrun_step_direction(backdir, ICON_SIZE_ALL, FALSE)
+		else
+			step(src, backdir)
+#else
 		step(src, backdir)
+#endif
 		rider.spin(4, 1)
 
 ///Moves the vehicle forward and if it lands on a table, repeats
 /obj/vehicle/ridden/scooter/skateboard/proc/grind()
+#ifdef DMRUN
+	var/pixel_grind = dmrun_cell_movement_enabled() && dmrun_can_pixel_move()
+	if(pixel_grind)
+		set_glide_size(ICON_SIZE_ALL)
+		dmrun_step_direction(dir, ICON_SIZE_ALL / 2, FALSE)
+	else
+		step(src, dir)
+#else
 	step(src, dir)
+#endif
 	if(!has_buckled_mobs() || !(locate(/obj/structure/table) in loc.contents) && !(locate(/obj/structure/fluff/tram_rail) in loc.contents))
 		obj_flags = CAN_BE_HIT
 		grinding = FALSE
@@ -140,7 +162,11 @@
 		return
 
 	var/mob/living/skater = buckled_mobs[1]
+#ifdef DMRUN
+	skater.adjust_stamina_loss(instability * (pixel_grind ? 0.15 : 0.3))
+#else
 	skater.adjust_stamina_loss(instability*0.3)
+#endif
 	if(skater.get_stamina_loss() >= 100)
 		obj_flags = CAN_BE_HIT
 		playsound(src, 'sound/effects/bang.ogg', 20, TRUE)
@@ -152,13 +178,50 @@
 		grinding = FALSE
 		icon_state = "[initial(icon_state)]"
 		return
+#ifdef DMRUN
+	if(!pixel_grind || !dmrun_grind_step_toggle)
+		playsound(src, 'sound/vehicles/skateboard_roll.ogg', 50, TRUE)
+	dmrun_grind_step_toggle = !dmrun_grind_step_toggle
+#else
 	playsound(src, 'sound/vehicles/skateboard_roll.ogg', 50, TRUE)
+#endif
 	var/turf/location = get_turf(src)
 
 	if(location)
+#ifdef DMRUN
+		if(prob(pixel_grind ? 13 : 25))
+#else
 		if(prob(25))
+#endif
 			location.hotspot_expose(1000,1000)
 			sparks.start() //the most radical way to start plasma fires
+#ifdef DMRUN
+	if(pixel_grind && location)
+		var/list/board_box = dmrun_pixel_box(src)
+		for(var/mob/living/carbon/victim in range(1, location))
+			if(victim == skater || victim.body_position != LYING_DOWN)
+				continue
+			var/key = REF(victim)
+			if(LAZYACCESS(dmrun_grind_hit_cd, key) > world.time)
+				continue
+			if(board_box && !dmrun_boxes_overlap(board_box, dmrun_body_box(victim)))
+				continue
+			LAZYSET(dmrun_grind_hit_cd, key, world.time + 0.4 SECONDS)
+			playsound(location, 'sound/items/trayhit/trayhit2.ogg', 40)
+			victim.apply_damage(damage = 25, damagetype = BRUTE, def_zone = victim.get_random_valid_zone(even_weights = TRUE), wound_bonus = 20)
+			victim.Paralyze(1.5 SECONDS)
+			skater.adjust_stamina_loss(instability)
+			victim.visible_message(span_danger(LANG("obj.45792a2b9bcf04d8", list(victim, skater, src))))
+	else
+		for(var/mob/living/carbon/victim in location)
+			if(victim.body_position == LYING_DOWN)
+				playsound(location, 'sound/items/trayhit/trayhit2.ogg', 40)
+				victim.apply_damage(damage = 25, damagetype = BRUTE, def_zone = victim.get_random_valid_zone(even_weights = TRUE), wound_bonus = 20)
+				victim.Paralyze(1.5 SECONDS)
+				skater.adjust_stamina_loss(instability)
+				victim.visible_message(span_danger(LANG("obj.45792a2b9bcf04d8", list(victim, skater, src))))
+	addtimer(CALLBACK(src, PROC_REF(grind)), pixel_grind ? world.tick_lag : 0.1 SECONDS)
+#else
 	for(var/mob/living/carbon/victim in location)
 		if(victim.body_position == LYING_DOWN)
 			playsound(location, 'sound/items/trayhit/trayhit2.ogg', 40)
@@ -167,6 +230,7 @@
 			skater.adjust_stamina_loss(instability)
 			victim.visible_message(span_danger(LANG("obj.45792a2b9bcf04d8", list(victim, skater, src))))
 	addtimer(CALLBACK(src, PROC_REF(grind)), 0.1 SECONDS)
+#endif
 
 /obj/vehicle/ridden/scooter/skateboard/mouse_drop_dragged(atom/over_object, mob/user)
 	var/mob/living/carbon/skater = user

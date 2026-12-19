@@ -75,7 +75,7 @@
 	animate(target, transform = testing_matrix, time = 0.5 SECONDS)
 	testing_matrix = matrix(target.transform)
 #ifdef DMRUN
-	dmrun_register_scaled_hazard(target)
+	dmrun_register_scaled_atom(target)
 #endif
 
 /client/proc/open_matrix_tester(atom/in_atom)

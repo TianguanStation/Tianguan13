@@ -382,8 +382,22 @@
 	if(QDELETED(target_mob))
 		return
 	if(do_launch)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled())
+			var/kb_dx = dmrun_pixel_dx(user, target_mob)
+			var/kb_dy = dmrun_pixel_dy(user, target_mob)
+			if(!kb_dx && !kb_dy)
+				var/kb_ang = dir2angle(user.dir)
+				kb_dx = sin(kb_ang)
+				kb_dy = cos(kb_ang)
+			dmrun_throw_along_vector(target_mob, kb_dx, kb_dy, 2, 2, user, gentle = TRUE)
+		else
+			var/atom/throw_target = get_edge_target_turf(target_mob, get_dir(user, get_step_away(target_mob, user)))
+			target_mob.throw_at(throw_target, 2, 2, user, gentle = TRUE)
+#else
 		var/atom/throw_target = get_edge_target_turf(target_mob, get_dir(user, get_step_away(target_mob, user)))
 		target_mob.throw_at(throw_target, 2, 2, user, gentle = TRUE)
+#endif
 		target_mob.Knockdown(2 SECONDS)
 	var/body_zone = pick(user.get_all_limbs())
 	user.apply_damage(force / recoil_factor, BRUTE, body_zone, user.run_armor_check(body_zone, MELEE))

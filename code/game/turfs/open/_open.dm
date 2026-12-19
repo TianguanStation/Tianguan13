@@ -591,6 +591,14 @@
 			carbon.accident(item)
 
 	var/olddir = slipper.dir
+#ifdef DMRUN
+	var/dmrun_slide_dx = slipper.dmrun_active_step_dx
+	var/dmrun_slide_dy = slipper.dmrun_active_step_dy
+	if(!dmrun_slide_dx && !dmrun_slide_dy)
+		var/dmrun_ang = dir2angle(olddir)
+		dmrun_slide_dx = sin(dmrun_ang)
+		dmrun_slide_dy = cos(dmrun_ang)
+#endif
 	slipper.moving_diagonally = 0 //If this was part of diagonal move slipping will stop it.
 	if(lube & SLIDE_ICE)
 		// They need to be kept upright to maintain the combo effect (So don't knockdown)
@@ -612,9 +620,17 @@
 	if(slide_distance)
 		var/turf/target = get_ranged_target_turf(slipper, olddir, slide_distance)
 		if(lube & (SLIDE|WEAK_SLIDE))
+#ifdef DMRUN
+			slipper.AddComponent(/datum/component/force_move, target, TRUE, dmrun_slide_dx, dmrun_slide_dy, FALSE, slide_distance)
+#else
 			slipper.AddComponent(/datum/component/force_move, target, TRUE)
+#endif
 		else if(lube & SLIDE_ICE)
+#ifdef DMRUN
+			slipper.AddComponent(/datum/component/force_move, target, FALSE, dmrun_slide_dx, dmrun_slide_dy, TRUE, slide_distance)
+#else
 			slipper.AddComponent(/datum/component/force_move, target, FALSE)//spinning would be bad for ice, fucks up the next dir
+#endif
 	return TRUE
 
 /turf/open/proc/MakeSlippery(wet_setting = TURF_WET_WATER, min_wet_time = 0, wet_time_to_add = 0, max_wet_time = MAXIMUM_WET_TIME, permanent = FALSE, should_display_overlay = TRUE)

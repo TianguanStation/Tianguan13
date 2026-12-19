@@ -388,7 +388,16 @@
 	var/mob/living/living_pawn = controller.pawn
 	if(SPT_PROB(25, seconds_per_tick) && (living_pawn.mobility_flags & MOBILITY_MOVE) && isturf(living_pawn.loc) && !living_pawn.pulledby)
 		var/move_dir = pick(GLOB.alldirs)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && living_pawn.dmrun_can_pixel_move())
+			if(living_pawn.glide_size <= 0)
+				living_pawn.set_glide_size(DELAY_TO_GLIDE_SIZE(max(living_pawn.cached_multiplicative_slowdown || 2, 2)))
+			living_pawn.dmrun_step_direction(move_dir, rand(12, 32))
+		else
+			living_pawn.Move(get_step(living_pawn, move_dir), move_dir)
+#else
 		living_pawn.Move(get_step(living_pawn, move_dir), move_dir)
+#endif
 	else if(SPT_PROB(5, seconds_per_tick))
 		INVOKE_ASYNC(living_pawn, TYPE_PROC_REF(/mob, emote), pick(controller.blackboard[BB_MONKEY_IDLE_COMMON_EMOTES]))
 	else if(SPT_PROB(1, seconds_per_tick))

@@ -26,6 +26,12 @@
 	var/max_tile_charge
 	///The min amount of tiles before you can joust someone.
 	var/min_tile_charge
+#ifdef DMRUN
+	/// Accumulated continuous charge distance in pixels and charge heading angle.
+	var/tmp/dmrun_charge_px = 0
+	var/tmp/dmrun_charge_angle = null
+	var/tmp/atom/movable/dmrun_tracked_mount = null
+#endif
 
 /datum/component/jousting/Initialize(
 	damage_boost_per_tile = 2,
@@ -80,6 +86,13 @@
 
 	current_holder = user
 	RegisterSignal(current_holder, COMSIG_MOVABLE_MOVED, PROC_REF(mob_move), TRUE)
+#ifdef DMRUN
+	RegisterSignal(current_holder, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_pixel_move), TRUE)
+	RegisterSignal(current_holder, COMSIG_MOB_BUCKLED, PROC_REF(dmrun_on_buckled), TRUE)
+	RegisterSignal(current_holder, COMSIG_MOB_UNBUCKLED, PROC_REF(dmrun_on_unbuckled), TRUE)
+	if(ismovable(current_holder.buckled))
+		dmrun_on_buckled(current_holder, current_holder.buckled)
+#endif
 
 /datum/component/jousting/proc/on_drop(datum/source, mob/user)
 	SIGNAL_HANDLER
@@ -88,6 +101,10 @@
 
 	reset_charge()
 	UnregisterSignal(current_holder, COMSIG_MOVABLE_MOVED)
+#ifdef DMRUN
+	UnregisterSignal(current_holder, list(COMSIG_DMRUN_PIXEL_STEP, COMSIG_MOB_BUCKLED, COMSIG_MOB_UNBUCKLED))
+	dmrun_on_unbuckled(current_holder)
+#endif
 	current_holder = null
 
 /**
@@ -104,7 +121,17 @@
 		return
 
 	var/turf/target_turf = get_step(user, current_direction)
+#ifdef DMRUN
+	var/in_joust_arc
+	if(dmrun_cell_movement_enabled())
+		var/joust_angle = isnum(dmrun_charge_angle) ? dmrun_charge_angle : dir2angle(current_direction)
+		in_joust_arc = dmrun_pixel_dist(user, target) <= DMRUN_MELEE_REACH_PX + 16 && abs(closer_angle_difference(joust_angle, dmrun_pixel_angle(user, target))) <= 75
+	else
+		in_joust_arc = (target in range(1, target_turf))
+	if(in_joust_arc)
+#else
 	if(target in range(1, target_turf))
+#endif
 		var/obj/item/parent_item = parent
 		var/sharp = parent_item.get_sharpness()
 		var/msg = "[user] [sharp ? "impales" : "slams into"] [target] [sharp ? "on" : "with"] their [parent]"
@@ -146,5 +173,44 @@
 /datum/component/jousting/proc/reset_charge()
 	current_direction = initial(current_direction)
 	current_tile_charge = initial(current_tile_charge)
+#ifdef DMRUN
+	dmrun_charge_px = 0
+	dmrun_charge_angle = null
+#endif
+
+#ifdef DMRUN
+/datum/component/jousting/proc/dmrun_on_buckled(mob/source, atom/movable/buckled_to)
+	SIGNAL_HANDLER
+	dmrun_on_unbuckled(source)
+	if(ismovable(buckled_to))
+		dmrun_tracked_mount = buckled_to
+		RegisterSignal(buckled_to, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_pixel_move), TRUE)
+
+/datum/component/jousting/proc/dmrun_on_unbuckled(mob/source, atom/movable/buckled_to)
+	SIGNAL_HANDLER
+	if(dmrun_tracked_mount)
+		if(!QDELETED(dmrun_tracked_mount))
+			UnregisterSignal(dmrun_tracked_mount, COMSIG_DMRUN_PIXEL_STEP)
+		dmrun_tracked_mount = null
+
+/datum/component/jousting/proc/dmrun_pixel_move(atom/movable/source, old_step_x, old_step_y, new_step_x, new_step_y)
+	SIGNAL_HANDLER
+	if(!dmrun_cell_movement_enabled() || !current_holder || !current_holder.buckled)
+		return
+	var/dx = new_step_x - old_step_x
+	var/dy = new_step_y - old_step_y
+	if(!dx && !dy)
+		return
+	var/step_dist = sqrt(dx * dx + dy * dy)
+	var/step_angle = delta_to_angle(dx, dy)
+	if(isnum(dmrun_charge_angle) && abs(closer_angle_difference(dmrun_charge_angle, step_angle)) > 60)
+		dmrun_charge_px = 0
+		current_tile_charge = 0
+	dmrun_charge_angle = step_angle
+	current_direction = angle2dir(step_angle)
+	dmrun_charge_px = min(dmrun_charge_px + step_dist, max_tile_charge * ICON_SIZE_ALL)
+	current_tile_charge = max(current_tile_charge, floor(dmrun_charge_px / ICON_SIZE_ALL))
+	addtimer(CALLBACK(src, PROC_REF(reset_charge)), MOVEMENT_RESET_COOLDOWN_TIME, TIMER_UNIQUE | TIMER_OVERRIDE)
+#endif
 
 #undef MOVEMENT_RESET_COOLDOWN_TIME

@@ -23,6 +23,10 @@
 	var/grace_period
 	/// Callback for special effects upon parrying
 	var/datum/callback/parry_callback
+#ifdef DMRUN
+	/// Stored pixel click angles per parrying mob for aimed parry deflection.
+	var/tmp/list/dmrun_parry_angles
+#endif
 
 /datum/component/parriable_projectile/Initialize(parry_speed_mult = 1.25, parry_damage_mult = 1.15, boost_speed_mult = 1.6, boost_damage_mult = 1.5, parry_trait = TRAIT_MINING_PARRYING, grace_period = 0.25 SECONDS, datum/callback/parry_callback = null)
 	if(!isprojectile(parent))
@@ -39,6 +43,9 @@
 /datum/component/parriable_projectile/Destroy(force)
 	for (var/turf/parry_turf as anything in parry_turfs)
 		UnregisterSignal(parry_turf, COMSIG_CLICK)
+#ifdef DMRUN
+	dmrun_parry_angles = null
+#endif
 	. = ..()
 
 /datum/component/parriable_projectile/RegisterWithParent()
@@ -68,7 +75,10 @@
 			parriers_to_remove += parrier
 
 	for (var/mob/parrier as anything in parriers_to_remove)
-		parriers_to_remove -= parrier
+		parriers -= parrier
+#ifdef DMRUN
+		LAZYREMOVE(dmrun_parry_angles, parrier)
+#endif
 
 /datum/component/parriable_projectile/proc/on_moved(obj/projectile/source)
 	SIGNAL_HANDLER
@@ -82,9 +92,34 @@
 	if (!HAS_TRAIT(user, parry_trait))
 		return
 	var/obj/projectile/proj_parent = parent
+#ifdef DMRUN
+	var/click_angle = null
+	if(dmrun_cell_movement_enabled())
+		var/list/modifiers = islist(params) ? params : (params ? params2list(params) : null)
+		if(modifiers && LAZYACCESS(modifiers, ICON_X) && source)
+			var/list/calc = calculate_projectile_angle_and_pixel_offsets(user, source, modifiers)
+			click_angle = calc[1]
+		else if(source && (dmrun_pixel_dx(user, source) || dmrun_pixel_dy(user, source)))
+			click_angle = dmrun_pixel_angle(user, source)
+		else if(proj_parent.firer && proj_parent.firer != user)
+			click_angle = dmrun_pixel_angle(user, proj_parent.firer)
+#endif
 	if (proj_parent.firer == user && (fire_time + grace_period > world.time) && !parried)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && dmrun_pixel_dist(proj_parent, user) > DMRUN_MELEE_REACH_PX + 16)
+			return
+		attempt_parry(proj_parent, user, click_angle)
+#else
 		attempt_parry(proj_parent, user)
+#endif
 		return
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && !parried && dmrun_pixel_dist(proj_parent, user) <= DMRUN_MELEE_REACH_PX + 16)
+		attempt_parry(proj_parent, user, click_angle)
+		return
+	if(isnum(click_angle))
+		LAZYSET(dmrun_parry_angles, user, click_angle)
+#endif
 	parriers[user] = world.time + grace_period
 
 /datum/component/parriable_projectile/proc/before_hit(obj/projectile/source, mob/living/user)
@@ -94,9 +129,17 @@
 		return
 
 	parriers -= user
+#ifdef DMRUN
+	var/stored_angle = LAZYACCESS(dmrun_parry_angles, user)
+	LAZYREMOVE(dmrun_parry_angles, user)
+	if(dmrun_cell_movement_enabled() && dmrun_pixel_dist(source, user) > DMRUN_MELEE_REACH_PX + 16)
+		return
+	return attempt_parry(source, user, stored_angle)
+#else
 	return attempt_parry(source, user)
+#endif
 
-/datum/component/parriable_projectile/proc/attempt_parry(obj/projectile/source, mob/user)
+/datum/component/parriable_projectile/proc/attempt_parry(obj/projectile/source, mob/user, aim_angle = null)
 	if (QDELETED(source) || source.deletion_queued)
 		return NONE
 
@@ -105,10 +148,20 @@
 
 	parried = TRUE
 	if (source.firer != user)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled())
+			var/deflect_angle = isnum(aim_angle) ? aim_angle : (source.firer ? dmrun_pixel_angle(user, source.firer) : SIMPLIFY_DEGREES(source.angle + 180))
+			source.set_angle(SIMPLIFY_DEGREES(deflect_angle + rand(-3, 3)))
+		else if (abs(source.angle - dir2angle(user.dir)) < 15)
+			source.set_angle((source.angle + 180) % 360 + rand(-3, 3))
+		else
+			source.set_angle(dir2angle(user.dir) + rand(-3, 3))
+#else
 		if (abs(source.angle - dir2angle(user.dir)) < 15)
 			source.set_angle((source.angle + 180) % 360 + rand(-3, 3))
 		else
 			source.set_angle(dir2angle(user.dir) + rand(-3, 3))
+#endif
 		user.visible_message(span_warning(LANG("datum.0b95cb4e537954b8", list(user, source, user.p_their()))), span_warning(LANG("datum.e9c310e14c1d21aa", list(source))))
 	else
 		user.visible_message(span_warning(LANG("datum.1a61a1289a5bf2a7", list(user, source, user.p_their()))), span_warning(LANG("datum.e78c713370337f8f", list(source))))

@@ -56,6 +56,10 @@
 	))
 	///Is the hood open?
 	var/hood_open = FALSE
+#ifdef DMRUN
+	/// Per-victim cooldown timestamps (REF -> next world.time) for pixel-overlap roadkill checks.
+	var/tmp/list/dmrun_roadkill_cd
+#endif
 
 /obj/item/key/golfcart
 	name = "golfcart key"
@@ -154,7 +158,15 @@
 	var/mob/living/mob = bumped_atom
 	if (mob in child.buckled_mobs)
 		return
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		var/throw_ang = dmrun_speed_px > 0 ? dmrun_move_angle : ((dmrun_pixel_dist(src, mob) > 0) ? dmrun_pixel_angle(src, mob) : dir2angle(dir))
+		dmrun_throw_along_vector(mob, sin(throw_ang), cos(throw_ang), 2, 3)
+	else
+		mob.throw_at(get_edge_target_turf(mob, dir), 2, 3)
+#else
 	mob.throw_at(get_edge_target_turf(mob, dir), 2, 3)
+#endif
 	RegisterSignal(mob, COMSIG_MOVABLE_THROW_LANDED, PROC_REF(thrown_mob_landed))
 	mob.visible_message(
 		span_danger(LANG("obj.1395df01548a035a", list(src, mob))),
@@ -201,9 +213,68 @@
 	. = ..()
 	if (!is_hotrod())
 		return
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		dmrun_check_roadkill()
+		return
+#endif
 	for(var/mob/living/future_pancake in loc)
 		if (!(future_pancake in child.buckled_mobs))
 			run_over(future_pancake)
+
+#ifdef DMRUN
+/obj/vehicle/ridden/golfcart/proc/dmrun_check_roadkill()
+	SIGNAL_HANDLER
+	if(!is_hotrod() || !dmrun_cell_movement_enabled() || !isturf(loc))
+		return
+	var/list/cart_box = dmrun_pixel_box(src)
+	if(!cart_box)
+		return
+	for(var/mob/living/victim in range(1, loc))
+		if(QDELETED(victim) || (victim in buckled_mobs) || (child && (victim in child.buckled_mobs)))
+			continue
+		var/key = REF(victim)
+		if(LAZYACCESS(dmrun_roadkill_cd, key) > world.time)
+			continue
+		if(!dmrun_boxes_overlap(cart_box, dmrun_body_box(victim)))
+			continue
+		LAZYSET(dmrun_roadkill_cd, key, world.time + 1 SECONDS)
+		run_over(victim)
+
+/obj/vehicle/ridden/golfcart/dmrun_face_step(direction)
+	if(child && isturf(loc) && isturf(child.loc))
+		var/ddx = !!(direction & EAST) - !!(direction & WEST)
+		var/ddy = !!(direction & NORTH) - !!(direction & SOUTH)
+		if(ddx * dmrun_pixel_dx(src, child) + ddy * dmrun_pixel_dy(src, child) > 0)
+			direction = turn(direction, 180)
+	var/old_dir = dir
+	. = ..(direction)
+	if(dir != old_dir)
+		var/turf/behind = get_step(loc, turn(dir, 180))
+		if(!behind || (!behind.Enter(child, child.loc) && behind != get_turf(src)))
+			setDir(old_dir)
+		else
+			update_appearance(UPDATE_ICON)
+
+/obj/vehicle/ridden/golfcart/dmrun_sync_attachments()
+	. = ..()
+	if(!dmrun_cell_movement_enabled() || !child || QDELETED(child) || !isturf(loc))
+		return
+	var/turf/behind = get_step(loc, turn(dir, 180))
+	if(!behind)
+		return
+	child.set_glide_size(glide_size)
+	if(child.dir != dir)
+		child.setDir(dir)
+	if(child.loc != behind)
+		child.move_from_parent(behind)
+	if(!QDELETED(child) && child.loc == behind)
+		dmrun_set_cell_step(child, step_x, step_y)
+		for(var/mob/rear_passenger as anything in child.buckled_mobs)
+			if(rear_passenger.loc == child.loc)
+				rear_passenger.set_glide_size(glide_size)
+				dmrun_set_cell_step(rear_passenger, child.step_x, child.step_y)
+#endif
 
 /obj/vehicle/ridden/golfcart/mouse_drop_receive(atom/dropped, mob/user, params)
 	if (child.can_load(dropped))
@@ -441,7 +512,18 @@
 	perform_extra_step = FALSE
 	var/atom/old_loc = get_turf(src)
 	var/old_dir = dir
+#ifdef DMRUN
+	var/reversing = FALSE
+	if(dmrun_cell_movement_enabled() && child && isturf(child.loc) && isturf(loc))
+		var/ddx = !!(direct & EAST) - !!(direct & WEST)
+		var/ddy = !!(direct & NORTH) - !!(direct & SOUTH)
+		reversing = (ddx * dmrun_pixel_dx(src, child) + ddy * dmrun_pixel_dy(src, child)) > 0
+	else
+		reversing = (get_turf(child) == newloc)
+	if(reversing)
+#else
 	if (get_turf(child) == newloc)
+#endif
 		set_movedelay_effect(2)
 		. = ..(newloc, turn(direct, 180))
 	else
@@ -454,6 +536,10 @@
 			behind = get_step(src, turn(dir, 180))
 	update_appearance(UPDATE_ICON)
 	child.move_from_parent(behind)
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		dmrun_sync_attachments()
+#endif
 	// working theory is that somehow the cart can't move onto stairs -> perform_extra_step is true but loc is never set to newloc
 	if ((perform_extra_step && loc.z != old_loc.z) || loc.z < old_loc.z)
 		// this should be called when descending Z levels, or when going up stairs
@@ -472,6 +558,9 @@
 	. = ..()
 	AddElement(/datum/element/ridable, /datum/component/riding/vehicle/golfcart)
 	RegisterSignal(src, COMSIG_MOVABLE_PRE_MOVE, PROC_REF(pre_move))
+#ifdef DMRUN
+	RegisterSignal(src, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_check_roadkill))
+#endif
 	child = new /obj/golfcart_rear(null, src)
 	if (isnull(direction))
 		if (get_step(src, NORTH).Enter(child))

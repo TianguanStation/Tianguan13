@@ -57,6 +57,27 @@
 		effective_block_chance = 100
 	if(attack_type == OVERWHELMING_ATTACK)
 		effective_block_chance = 0
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && istype(owner) && hitby && effective_block_chance > 0)
+		var/incoming_angle = null
+		if(isprojectile(hitby))
+			var/obj/projectile/hit_proj = hitby
+			if(isnum(hit_proj.angle))
+				incoming_angle = REVERSE_ANGLE(hit_proj.angle)
+		else if(ismovable(hitby) && hitby.throwing?.dmrun_pixel_active && (hitby.throwing.dmrun_vx || hitby.throwing.dmrun_vy))
+			incoming_angle = delta_to_angle(-hitby.throwing.dmrun_vx, -hitby.throwing.dmrun_vy)
+		else
+			var/inc_dx = dmrun_pixel_dx(owner, hitby)
+			var/inc_dy = dmrun_pixel_dy(owner, hitby)
+			if(inc_dx || inc_dy)
+				incoming_angle = dmrun_pixel_angle(owner, hitby)
+		if(isnum(incoming_angle))
+			var/angle_diff = abs(closer_angle_difference(dir2angle(owner.dir), incoming_angle))
+			if(angle_diff > 115)
+				return FALSE
+			else if(angle_diff > 65)
+				effective_block_chance = round(effective_block_chance * 0.5)
+#endif
 	final_block_chance = clamp(effective_block_chance, 0, 100)
 	. = ..()
 	if(.)

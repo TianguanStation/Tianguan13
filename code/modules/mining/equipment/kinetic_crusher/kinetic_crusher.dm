@@ -230,7 +230,11 @@
 	var/turf/proj_turf = user.loc
 	if(!isturf(proj_turf))
 		return
+#ifdef DMRUN
+	last_projectile_pb = isliving(target) && (dmrun_cell_movement_enabled() ? dmrun_in_pixel_reach(user, target, DMRUN_MELEE_REACH_PX, target, user) : (get_dist(target, user) <= 1))
+#else
 	last_projectile_pb = get_dist(target, user) <= 1 && isliving(target)
+#endif
 	var/obj/projectile/destabilizer/destabilizer = new(proj_turf)
 	SEND_SIGNAL(src, COMSIG_CRUSHER_FIRED_BLAST, target, user, destabilizer)
 	destabilizer.icon = projectile_icon

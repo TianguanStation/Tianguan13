@@ -146,6 +146,9 @@
 					return
 				transform = M.Turn(angle)
 		SEND_SIGNAL(src, COMSIG_ATOM_VV_MODIFY_TRANSFORM)
+#ifdef DMRUN
+		dmrun_register_scaled_atom(src)
+#endif
 
 	if(href_list[VV_HK_SPIN_ANIMATION])
 		var/num_spins = input(usr, LANG("atom.548a341c4956beb9", null), LANG("atom.4979cc623c111693", null)) in list("Yes", "No")
@@ -174,6 +177,9 @@
 		var/result = input(usr, LANG("atom.773441628de640b4", null), LANG("atom.aa79af7e71ee3093", null)) in list("Yes", "No")
 		if(result == "Yes")
 			animate(src, transform = null, flags = ANIMATION_END_NOW) // Literally just fucking stop animating entirely because admin said so
+#ifdef DMRUN
+			dmrun_register_scaled_atom(src)
+#endif
 		return
 
 	if(href_list[VV_HK_AUTO_RENAME])
@@ -314,7 +320,7 @@
 			update_appearance()
 #ifdef DMRUN
 		if(NAMEOF(src, transform))
-			dmrun_register_scaled_hazard(src)
+			dmrun_register_scaled_atom(src)
 #endif
 
 /atom/proc/vv_auto_rename(newname)

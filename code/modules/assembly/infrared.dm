@@ -26,12 +26,22 @@
 	VAR_FINAL/datum/beam/active_beam
 	/// A reference to the turf at the END of our active beam
 	VAR_FINAL/turf/buffer_turf
+#ifdef DMRUN
+	/// Movers currently on beam/buffer turfs watched for intra-tile pixel crossings.
+	var/tmp/list/dmrun_watched_movers
+#endif
 
 /obj/item/assembly/infra/Initialize(mapload)
 	. = ..()
 	AddElement(/datum/element/simple_rotation)
+#ifdef DMRUN
+	RegisterSignal(src, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_emitter_pixel_step))
+#endif
 
 /obj/item/assembly/infra/Destroy()
+#ifdef DMRUN
+	dmrun_clear_watched_movers()
+#endif
 	QDEL_NULL(active_beam)
 	buffer_turf = null
 	return ..()
@@ -66,12 +76,109 @@
 
 	return TRUE
 
+#ifdef DMRUN
+/obj/item/assembly/infra/proc/dmrun_atom_hits_beam(atom/movable/cand, turf/end_turf = null)
+	if(!cand)
+		return FALSE
+	var/atom/start_loc = holder || src
+	var/turf/start_turf = get_turf(start_loc)
+	if(!isturf(start_turf))
+		return FALSE
+	var/turf/far_turf = end_turf || get_ranged_target_turf(start_turf, dir, max_beam_length + 1)
+	if(!isturf(far_turf))
+		return FALSE
+	var/sx = dmrun_pixel_x(start_loc) + pixel_x
+	var/sy = dmrun_pixel_y(start_loc) + pixel_y
+	if(isnull(sx) || isnull(sy))
+		return FALSE
+	var/dir_dx = !!(dir & EAST) - !!(dir & WEST)
+	var/dir_dy = !!(dir & NORTH) - !!(dir & SOUTH)
+	var/ex = (far_turf.x - 1) * ICON_SIZE_X + pixel_x + dir_dx * (ICON_SIZE_X * 0.5)
+	var/ey = (far_turf.y - 1) * ICON_SIZE_Y + pixel_y + dir_dy * (ICON_SIZE_Y * 0.5)
+	return !!dmrun_ray_hits_atom(sx, sy, ex, ey, cand, 1)
+
+/obj/item/assembly/infra/proc/dmrun_watch_mover(atom/movable/mover)
+	if(!mover || QDELETED(mover))
+		return
+	if(!dmrun_watched_movers)
+		dmrun_watched_movers = list()
+	if(dmrun_watched_movers[mover])
+		return
+	dmrun_watched_movers[mover] = TRUE
+	RegisterSignal(mover, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_watched_step))
+	RegisterSignal(mover, COMSIG_MOVABLE_MOVED, PROC_REF(dmrun_watched_moved))
+	RegisterSignal(mover, COMSIG_QDELETING, PROC_REF(dmrun_unwatch_mover))
+
+/obj/item/assembly/infra/proc/dmrun_unwatch_mover(atom/movable/mover)
+	SIGNAL_HANDLER
+	if(!mover || !dmrun_watched_movers || !dmrun_watched_movers[mover])
+		return
+	dmrun_watched_movers -= mover
+	UnregisterSignal(mover, list(COMSIG_DMRUN_PIXEL_STEP, COMSIG_MOVABLE_MOVED, COMSIG_QDELETING))
+
+/obj/item/assembly/infra/proc/dmrun_clear_watched_movers()
+	if(!length(dmrun_watched_movers))
+		return
+	var/list/to_clear = dmrun_watched_movers.Copy()
+	dmrun_watched_movers = null
+	for(var/atom/movable/mover as anything in to_clear)
+		if(!QDELETED(mover))
+			UnregisterSignal(mover, list(COMSIG_DMRUN_PIXEL_STEP, COMSIG_MOVABLE_MOVED, COMSIG_QDELETING))
+
+/obj/item/assembly/infra/proc/dmrun_watched_moved(atom/movable/mover)
+	SIGNAL_HANDLER
+	if(!active_beam)
+		dmrun_unwatch_mover(mover)
+		return
+	if(mover.loc == buffer_turf)
+		return
+	for(var/i in 2 to length(active_beam.elements))
+		var/obj/effect/ebeam/elem = active_beam.elements[i]
+		if(elem?.loc == mover.loc)
+			return
+	dmrun_unwatch_mover(mover)
+
+/obj/item/assembly/infra/proc/dmrun_watched_step(atom/movable/mover)
+	SIGNAL_HANDLER
+	if(QDELETED(src) || !active_beam || !dmrun_cell_movement_enabled())
+		dmrun_unwatch_mover(mover)
+		return
+	if(mover.loc == buffer_turf)
+		if(!atom_blocks_beam(mover) || !dmrun_atom_hits_beam(mover, buffer_turf))
+			dmrun_unwatch_mover(mover)
+			make_beam()
+		return
+	var/obj/effect/ebeam/hit_elem
+	for(var/i in 2 to length(active_beam.elements))
+		var/obj/effect/ebeam/elem = active_beam.elements[i]
+		if(elem?.loc == mover.loc)
+			hit_elem = elem
+			break
+	if(!hit_elem)
+		dmrun_unwatch_mover(mover)
+		return
+	if(!atom_blocks_beam(mover))
+		return
+	if(dmrun_atom_hits_beam(mover, mover.loc))
+		dmrun_unwatch_mover(mover)
+		beam_trigger(hit_elem, mover)
+
+/obj/item/assembly/infra/proc/dmrun_emitter_pixel_step(atom/movable/source)
+	SIGNAL_HANDLER
+	if(on && secured)
+		make_beam()
+#endif
+
 /// Checks if the passed turf (or something on it) can block the beam.
 /obj/item/assembly/infra/proc/turf_blocks_beam(turf/beam_turf)
 	if(beam_turf.density)
 		return TRUE
 	for(var/atom/movable/blocker as anything in beam_turf)
 		if(atom_blocks_beam(blocker))
+#ifdef DMRUN
+			if(dmrun_cell_movement_enabled() && !dmrun_atom_hits_beam(blocker, beam_turf))
+				continue
+#endif
 			return TRUE
 	return FALSE
 
@@ -81,6 +188,9 @@
 /obj/item/assembly/infra/proc/make_beam(list/glide_seed = null, glide_time = 0)
 	SHOULD_NOT_SLEEP(TRUE)
 
+#ifdef DMRUN
+	dmrun_clear_watched_movers()
+#endif
 	if(!isnull(buffer_turf))
 		UnregisterSignal(buffer_turf, list(COMSIG_ATOM_EXITED, COMSIG_TURF_CHANGE))
 		buffer_turf = null
@@ -129,6 +239,19 @@
 		// We need to check the state of the turf at the end of the beam, to determine when we need to re-grow (if blocked)
 		RegisterSignal(buffer_turf, COMSIG_ATOM_EXITED, PROC_REF(buffer_exited))
 		RegisterSignal(buffer_turf, COMSIG_TURF_CHANGE, PROC_REF(buffer_changed))
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		for(var/turf/beam_tile as anything in final_turfs)
+			if(beam_tile == start_turf)
+				continue
+			for(var/atom/movable/cand as anything in beam_tile)
+				if(atom_blocks_beam(cand))
+					dmrun_watch_mover(cand)
+		if(!isnull(buffer_turf))
+			for(var/atom/movable/blocker as anything in buffer_turf)
+				if(atom_blocks_beam(blocker) && dmrun_atom_hits_beam(blocker, buffer_turf))
+					dmrun_watch_mover(blocker)
+#endif
 
 /obj/item/assembly/infra/proc/beam_entered(datum/beam/source, obj/effect/ebeam/hit, atom/movable/entered)
 	SIGNAL_HANDLER
@@ -138,6 +261,11 @@
 		return
 	if(!atom_blocks_beam(entered))
 		return
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && !dmrun_atom_hits_beam(entered, hit.loc))
+		dmrun_watch_mover(entered)
+		return
+#endif
 
 	beam_trigger(hit, entered)
 
@@ -238,10 +366,18 @@
 
 /obj/item/assembly/infra/on_attach()
 	. = ..()
+#ifdef DMRUN
+	if(holder)
+		RegisterSignal(holder, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_emitter_pixel_step), override = TRUE)
+#endif
 	make_beam()
 	holder.set_dir_on_move = set_dir_on_move
 
 /obj/item/assembly/infra/on_detach()
+#ifdef DMRUN
+	if(holder)
+		UnregisterSignal(holder, COMSIG_DMRUN_PIXEL_STEP)
+#endif
 	holder.set_dir_on_move = initial(holder.set_dir_on_move)
 	. = ..()
 	if(!.)

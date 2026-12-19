@@ -103,6 +103,36 @@
 		qdel(src)
 		return FALSE
 
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && parent?.dmrun_can_pixel_move())
+		var/cap = isnull(controlled_cap) ? INERTIA_FORCE_CAP : min(controlled_cap, INERTIA_FORCE_CAP)
+		var/imp_force = clamp(additional_force / max(parent.inertia_force_weight, 0.01), 0, cap)
+		if(imp_force < 0.05)
+			return TRUE
+		var/mult = max(min(parent.inertia_move_multiplier_passive, parent.inertia_move_multiplier_active), 0.05)
+		var/base_speed = ICON_SIZE_ALL / max(DEFAULT_INERTIA_SPEED * mult, world.tick_lag)
+		var/cap_delay = max((DEFAULT_INERTIA_SPEED / ((1 - INERTIA_SPEED_COEF) + cap * INERTIA_SPEED_COEF)) * mult, world.tick_lag)
+		var/max_speed = min(ICON_SIZE_ALL / max(cap_delay, world.tick_lag), ICON_SIZE_ALL / max(world.tick_lag, 0.1))
+		if(!drifting_loop.dmrun_vx && !drifting_loop.dmrun_vy)
+			drifting_loop.dmrun_sync_velocity()
+		var/vx = drifting_loop.dmrun_vx + sin(inertia_angle) * base_speed * imp_force
+		var/vy = drifting_loop.dmrun_vy + cos(inertia_angle) * base_speed * imp_force
+		var/new_speed = sqrt(vx * vx + vy * vy)
+		if(new_speed < 0.5)
+			qdel(src)
+			return TRUE
+		if(new_speed > max_speed)
+			var/scale = max_speed / new_speed
+			vx *= scale
+			vy *= scale
+			new_speed = max_speed
+		drift_force = clamp((((new_speed / ICON_SIZE_ALL) * DEFAULT_INERTIA_SPEED * mult) - (1 - INERTIA_SPEED_COEF)) / INERTIA_SPEED_COEF, 0.1, cap)
+		drifting_loop.dmrun_set_velocity(vx, vy)
+		if(drifting_loop.timer <= world.time && force_loop)
+			SSnewtonian_movement.fire_moveloop(drifting_loop)
+		return TRUE
+#endif
+
 	var/new_force = clamp(additional_force / parent.inertia_force_weight, 0, controlled_cap)
 	if(new_force < drift_force && drifting_loop.angle == inertia_angle) // If we're already moving faster in this direction, don't change anything
 		return TRUE
@@ -149,7 +179,12 @@
 	parent.setDir(old_dir)
 	parent.inertia_moving = FALSE
 	if(parent.Process_Spacemove(angle2dir(drifting_loop.angle), continuous_move = TRUE))
+#ifdef DMRUN
+		var/halt_delay = (dmrun_cell_movement_enabled() && drifting_loop?.dmrun_interval) ? (drifting_loop.dmrun_interval * SSnewtonian_movement.visual_delay) : visual_delay
+		glide_to_halt(halt_delay)
+#else
 		glide_to_halt(visual_delay)
+#endif
 		return
 
 	ignore_next_glide = TRUE
@@ -194,7 +229,7 @@
 	SIGNAL_HANDLER
 	// This does mean it falls very slightly behind, but otherwise they'll potentially run into us
 	var/next_move_in = drifting_loop.timer - world.time + world.tick_lag
-	was_pulling.newtonian_move(angle2dir(drifting_loop.angle), start_delay = next_move_in, drift_force = drift_force, controlled_cap = drift_force)
+	was_pulling.newtonian_move(drifting_loop.angle, start_delay = next_move_in, drift_force = drift_force, controlled_cap = drift_force)
 
 /datum/drift_handler/proc/glide_to_halt(glide_for)
 	if(!ismob(parent))

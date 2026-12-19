@@ -44,7 +44,14 @@
 
 //pod insertion
 /obj/structure/transit_tube/station/mouse_drop_receive(obj/structure/c_transit_tube_pod/R, mob/user, params)
+#ifdef DMRUN
+	var/out_of_reach = dmrun_cell_movement_enabled() \
+		? (!dmrun_in_pixel_reach(user, src, dmrun_reach_px(user), src, user) || !dmrun_in_pixel_reach(R, src, DMRUN_MELEE_REACH_PX, src, R)) \
+		: (get_dist(user, src) > 1 || get_dist(src, R) > 1)
+	if (!istype(R) || out_of_reach)
+#else
 	if (!istype(R) || get_dist(user, src) > 1 || get_dist(src, R) > 1)
+#endif
 		return
 	for(var/obj/structure/transit_tube_pod/pod in loc)
 		return //no fun allowed

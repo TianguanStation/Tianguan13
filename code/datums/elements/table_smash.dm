@@ -42,7 +42,17 @@
 
 		user.Move_Pulled(source_obj)
 
+#ifdef DMRUN
+		var/on_surface = FALSE
+		if(user.pulling)
+			if(dmrun_cell_movement_enabled())
+				on_surface = (user.pulling.loc == source_obj.loc || dmrun_pixel_dist(user.pulling, source_obj) <= 28 || dmrun_boxes_overlap(dmrun_pixel_box(user.pulling), dmrun_pixel_box(source_obj)))
+			else
+				on_surface = (user.pulling.loc == source_obj.loc)
+		if (on_surface)
+#else
 		if (user.pulling.loc == source_obj.loc)
+#endif
 			user.visible_message(span_notice(LANG("datum.90421f65d3a10018", list(user, user.pulling, source_obj))),
 				span_notice(LANG("datum.ae0dc2460ceff50c", list(user.pulling, source_obj))))
 			user.stop_pulling()
@@ -132,6 +142,10 @@
 /// Gently place the mob onto the table
 /datum/element/table_smash/proc/tableplace(mob/living/user, mob/living/pushed_mob, obj/structure/table/table)
 	pushed_mob.forceMove(table.loc)
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && isturf(table.loc) && pushed_mob.loc == table.loc)
+		dmrun_set_cell_step(pushed_mob, table.step_x, table.step_y)
+#endif
 	pushed_mob.set_resting(TRUE, TRUE)
 	pushed_mob.visible_message(span_notice(LANG("datum.90421f65d3a10018", list(user, pushed_mob, table))), \
 		span_notice(LANG("datum.90421f65d3a10018", list(user, pushed_mob, table))))
@@ -147,9 +161,17 @@
 	ADD_TRAIT(pushed_mob, TRAIT_PASSTABLE, passtable_key)
 	for (var/obj/obj in user.loc.contents)
 		if (!obj.CanAllowThrough(pushed_mob))
+			REMOVE_TRAIT(pushed_mob, TRAIT_PASSTABLE, passtable_key)
 			return
 
 	pushed_mob.Move(table.loc)
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && isturf(table.loc))
+		if(pushed_mob.loc != table.loc && get_dist(pushed_mob, table) <= 2 && dmrun_pixel_path_clear(get_turf(pushed_mob), table.loc, table, pushed_mob))
+			pushed_mob.forceMove(table.loc)
+		if(pushed_mob.loc == table.loc)
+			dmrun_set_cell_step(pushed_mob, table.step_x, table.step_y)
+#endif
 	REMOVE_TRAIT(pushed_mob, TRAIT_PASSTABLE, passtable_key)
 	if (pushed_mob.loc != table.loc) //Something prevented the tabling
 		return
@@ -189,6 +211,11 @@
 	SIGNAL_HANDLER
 	if((shove_flags & SHOVE_KNOCKDOWN_BLOCKED) || !(shove_flags & SHOVE_BLOCKED))
 		return
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && target.dmrun_can_pixel_move())
+		if(target.dmrun_last_pixel_blocker != src && !dmrun_boxes_overlap(dmrun_pixel_box(src), dmrun_pixel_box(target)))
+			return
+#endif
 	target.Knockdown(SHOVE_KNOCKDOWN_TABLE, daze_amount = 3 SECONDS)
 	target.visible_message(span_danger(LANG("obj.39cd95b69ae46db0", list(shover.name, target.name, src))),
 		span_userdanger(LANG("obj.3873e9ee1e775caf", list(src, shover.name))), span_hear(LANG("obj.b75dfa76034c79c2", null)), COMBAT_MESSAGE_RANGE, shover)

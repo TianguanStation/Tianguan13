@@ -73,14 +73,10 @@
 		dmrun_set_cell_step(src, 0, 0)
 
 /mob/living/carbon/human/on_lying_down(new_lying_angle)
-	if(step_x || step_y)
-		dmrun_set_cell_step(src, 0, 0)
 	return ..()
 
 /mob/living/carbon/human/set_stat(new_stat)
-	. = ..()
-	if(stat == DEAD && (step_x || step_y))
-		dmrun_set_cell_step(src, 0, 0)
+	return ..()
 
 /proc/dmrun_cell_movement_enabled()
 	return CONFIG_GET(flag/dmrun_pixel_movement) && dmrun_pixel_movement_enabled()
@@ -89,7 +85,14 @@
 	return isturf(loc) && !anchored && !throwing && !currently_z_moving && bound_x >= 0 && bound_y >= 0 && bound_x + bound_width <= ICON_SIZE_X && bound_y + bound_height <= ICON_SIZE_Y
 
 /mob/living/dmrun_can_pixel_move()
-	return ..() && stat != DEAD && !remote_control && !incorporeal_move && !buckled && !has_buckled_mobs()
+	return ..() && stat != DEAD && !remote_control && !incorporeal_move && !buckled
+
+/// Synchronizes pixel offsets of attached movables (buckled riders, trailers, etc.) sharing this atom's turf.
+/atom/movable/proc/dmrun_sync_attachments()
+	if(length(buckled_mobs))
+		for(var/mob/rider as anything in buckled_mobs)
+			if(rider.loc == loc)
+				dmrun_set_cell_step(rider, step_x, step_y)
 
 /// The riding component copies its offset to the buckled rider. A refused
 /// drive attempt must leave both poses intact. Unbuckling clears this offset.
@@ -193,10 +196,11 @@
 	if(!direction || !dmrun_set_cell_step(src, offset_x, offset_y))
 		return NONE
 	dmrun_step_travel = min(ICON_SIZE_ALL, dmrun_step_travel + max(abs(delta_x), abs(delta_y)))
-	if(length(buckled_mobs))
-		for(var/mob/rider as anything in buckled_mobs)
-			if(rider.loc == loc)
-				dmrun_set_cell_step(rider, step_x, step_y)
+	dmrun_sync_attachments()
+	if(LAZYACCESS(_listen_lookup, COMSIG_DMRUN_PIXEL_STEP))
+		SEND_SIGNAL(src, COMSIG_DMRUN_PIXEL_STEP, old_step_x, old_step_y, step_x, step_y)
+		if(QDELETED(src))
+			return NONE
 	if(update_direction)
 		dmrun_face_step(direction)
 	// Intra-tile storage reachability check (close storage UI if stepped past reach).
@@ -242,6 +246,32 @@
 	else if(istype(hazard, /obj/structure/tripwire))
 		var/obj/structure/tripwire/wire_obj = hazard
 		wire_obj.on_entered(hazard_turf, src)
+	else if(istype(hazard, /obj/item/assembly/mousetrap))
+		var/obj/item/assembly/mousetrap/mt_obj = hazard
+		mt_obj.on_entered(hazard_turf, src)
+	else if(istype(hazard, /obj/item/assembly_holder))
+		var/obj/item/assembly_holder/ah_obj = hazard
+		for(var/obj/item/assembly/mousetrap/mt_in in ah_obj.assemblies)
+			if(mt_in.armed)
+				mt_in.on_entered(hazard_turf, src)
+				if(QDELETED(src) || QDELETED(hazard))
+					return
+	else if(istype(hazard, /obj/item/pressure_plate))
+		var/obj/item/pressure_plate/pp_obj = hazard
+		pp_obj.on_entered(hazard_turf, src)
+	else if(istype(hazard, /obj/machinery/power/supermatter_crystal))
+		hazard.Bumped(src)
+	else if(istype(hazard, /obj/effect/anomaly/flux))
+		var/obj/effect/anomaly/flux/flux_obj = hazard
+		flux_obj.on_entered(hazard_turf, src)
+	else if(istype(hazard, /obj/effect/anomaly/grav))
+		var/obj/effect/anomaly/grav/grav_obj = hazard
+		grav_obj.on_entered(hazard_turf, src)
+	else if(istype(hazard, /obj/effect/portal))
+		hazard.Bumped(src)
+	else if(istype(hazard, /obj/effect/decal/cleanable/fuel_pool))
+		var/obj/effect/decal/cleanable/fuel_pool/fuel_obj = hazard
+		fuel_obj.on_entered(hazard_turf, src)
 
 /// Probes same-turf intra-tile hazards, adjacent 3x3 seam-crossing hazards, and globally tracked oversized scaled hazards.
 /atom/movable/proc/dmrun_probe_hazards(old_cx, old_cy, turf/old_turf)
@@ -249,13 +279,17 @@
 		return
 	var/turf/T = loc
 	var/crossed_turf = (old_turf != T)
+	var/cur_cx = dmrun_pixel_x(src)
+	var/cur_cy = dmrun_pixel_y(src)
+	if(isnull(cur_cx) || isnull(cur_cy))
+		return
 	var/list/prev_hbox = dmrun_mover_hazard_box(src, old_cx, old_cy)
-	var/list/cur_hbox = dmrun_mover_hazard_box(src)
+	var/list/cur_hbox = dmrun_mover_hazard_box(src, cur_cx, cur_cy)
 	if(!prev_hbox || !cur_hbox)
 		return
 
-	// Lightweight viewport discovery for client mobs: catches hazards scaled via proccall or before hot-reload.
-	if(ismob(src))
+	// Pure-DM fallback viewport discovery for client mobs: skipped entirely when v2 native engine tracks oversized atoms in O(1).
+	if(!dmrun_has_native_pixel_ops() && ismob(src))
 		var/mob/M_self = src
 		if(M_self.client && world.time >= dmrun_scaled_scan_cd)
 			dmrun_scaled_scan_cd = world.time + 2 SECONDS
@@ -265,29 +299,38 @@
 			)
 			for(var/turf/ST as anything in scan_turfs)
 				for(var/atom/movable/cand as anything in ST.contents)
-					if(cand.transform && dmrun_is_oversized_transform(cand) && dmrun_hazard_radius(cand))
-						dmrun_register_scaled_hazard(cand)
+					if(cand.density || isliving(cand) || dmrun_hazard_radius(cand))
+						if(dmrun_is_oversized_transform(cand))
+							dmrun_register_scaled_atom(cand)
 
 	// 1. Same-turf intra-tile probe (skip on turf crossing since Move() already fired COMSIG_ATOM_ENTERED on T).
+	// Localized hazards invoke their own handler directly to avoid broadcasting COMSIG_ATOM_ENTERED onto unrelated listeners on T.
 	if(!crossed_turf)
-		var/list/prev_box = dmrun_pixel_box(src, old_cx, old_cy)
-		var/list/cur_box = dmrun_pixel_box(src)
-		var/newly_touched_same = FALSE
-		for(var/atom/movable/hazard as anything in T.contents)
-			if(hazard == src)
+		var/list/prev_box = dmrun_nav_box(src, old_cx, old_cy)
+		var/list/cur_box = dmrun_nav_box(src, cur_cx, cur_cy)
+		var/newly_touched_mob = FALSE
+		var/list/same_contents = T.contents.Copy()
+		for(var/atom/movable/hazard as anything in same_contents)
+			if(hazard == src || QDELETED(hazard) || hazard.loc != T)
 				continue
-			if(ishuman(hazard) || istype(hazard, /obj/effect/portal))
+			if(ishuman(hazard) || isliving(hazard))
 				if(prev_box && cur_box)
-					var/list/hbox = dmrun_pixel_box(hazard)
+					var/list/hbox = dmrun_nav_box(hazard)
 					if(hbox && dmrun_boxes_overlap(cur_box, hbox) && !dmrun_boxes_overlap(prev_box, hbox))
-						newly_touched_same = TRUE
-						break
+						newly_touched_mob = TRUE
+			else if(istype(hazard, /obj/effect/portal))
+				if(dmrun_box_hits_hazard(cur_hbox, hazard, 10) && !dmrun_box_hits_hazard(prev_hbox, hazard, 10))
+					dmrun_trigger_cross_turf_hazard(hazard, T)
+					if(QDELETED(src) || loc != T)
+						return
+					newly_touched_mob = TRUE
 			else
 				var/hazard_radius = dmrun_hazard_radius(hazard)
 				if(hazard_radius > 0 && dmrun_box_hits_hazard(cur_hbox, hazard, hazard_radius) && !dmrun_box_hits_hazard(prev_hbox, hazard, hazard_radius))
-					newly_touched_same = TRUE
-					break
-		if(newly_touched_same)
+					dmrun_trigger_cross_turf_hazard(hazard, T)
+					if(QDELETED(src) || loc != T)
+						return
+		if(newly_touched_mob)
 			SEND_SIGNAL(T, COMSIG_ATOM_ENTERED, src, T, null)
 			if(QDELETED(src) || loc != T)
 				return
@@ -313,7 +356,7 @@
 				continue
 			var/oversized = dmrun_is_oversized_transform(hazard)
 			if(oversized)
-				dmrun_register_scaled_hazard(hazard)
+				dmrun_register_scaled_atom(hazard)
 			var/cur_hit = dmrun_box_hits_hazard(cur_hbox, hazard, hazard_radius)
 			if(!cur_hit)
 				if(istype(hazard, /obj/effect/mine))
@@ -323,7 +366,10 @@
 						if(QDELETED(src) || loc != T)
 							return
 				continue
-			if(!oversized && adj_rad == 1 && !dmrun_turf_adj_clear(T, AT, hazard, src))
+			if(oversized || adj_rad > 1)
+				if(!dmrun_pixel_ray_clear(cur_cx, cur_cy, dmrun_pixel_x(hazard), dmrun_pixel_y(hazard), T.z, hazard, src, LETPASSTHROW | LETPASSCLICKS))
+					continue
+			else if(!dmrun_turf_adj_clear(T, AT, hazard, src))
 				continue
 			if(!crossed_turf && dmrun_box_hits_hazard(prev_hbox, hazard, hazard_radius))
 				continue
@@ -333,21 +379,16 @@
 				return
 
 	// 3. Globally tracked oversized transformed hazards (arbitrarily large scale spanning many tiles).
-	if(length(dmrun_scaled_hazards))
-		var/list/stale_keys
-		for(var/key in dmrun_scaled_hazards)
-			var/datum/weakref/wr = dmrun_scaled_hazards[key]
-			var/atom/movable/hazard = wr?.resolve()
-			if(!hazard || QDELETED(hazard) || !isturf(hazard.loc) || !dmrun_is_oversized_transform(hazard))
-				LAZYADD(stale_keys, key)
+	var/list/oversized_atoms = dmrun_get_oversized_atoms(T.z)
+	if(length(oversized_atoms))
+		for(var/atom/movable/hazard as anything in oversized_atoms)
+			if(hazard == src || QDELETED(hazard) || !isturf(hazard.loc) || hazard.loc == T)
 				continue
-			if(hazard == src || hazard.z != T.z || hazard.loc == T)
-				continue
+			var/key = REF(hazard)
 			if(checked_refs && checked_refs[key])
 				continue
 			var/hazard_radius = dmrun_hazard_radius(hazard)
 			if(hazard_radius <= 0)
-				LAZYADD(stale_keys, key)
 				continue
 			var/cur_hit = dmrun_box_hits_hazard(cur_hbox, hazard, hazard_radius)
 			if(!cur_hit)
@@ -356,20 +397,15 @@
 					if(mine_exit.foot_on_mine && IS_WEAKREF_OF(src, mine_exit.foot_on_mine))
 						mine_exit.on_exited(hazard.loc, src, dir)
 						if(QDELETED(src) || loc != T)
-							if(stale_keys)
-								dmrun_scaled_hazards -= stale_keys
 							return
+				continue
+			if(!dmrun_pixel_ray_clear(cur_cx, cur_cy, dmrun_pixel_x(hazard), dmrun_pixel_y(hazard), T.z, hazard, src, LETPASSTHROW | LETPASSCLICKS))
 				continue
 			if(!crossed_turf && dmrun_box_hits_hazard(prev_hbox, hazard, hazard_radius))
 				continue
-			if(stale_keys)
-				dmrun_scaled_hazards -= stale_keys
-				stale_keys = null
 			dmrun_trigger_cross_turf_hazard(hazard, old_turf)
 			if(QDELETED(src) || loc != T)
 				return
-		if(stale_keys)
-			dmrun_scaled_hazards -= stale_keys
 
 /atom/movable/proc/dmrun_step_pull_pixels(atom/movable/puller, delta_x, delta_y, avoid_puller_turf)
 	delta_x = clamp(delta_x, -ICON_SIZE_X, ICON_SIZE_X)
@@ -657,7 +693,7 @@
 			for(var/atom/movable/M as anything in T.contents)
 				if(M == src)
 					continue
-				if(!M.density && !(M.flags_1 & ON_BORDER_1) && !istype(M, /obj/structure/plasticflaps))
+				if(!M.density && !(M.flags_1 & ON_BORDER_1) && !dmrun_is_nondense_blocker(M))
 					continue
 				if(buckled_mobs && (M in buckled_mobs))
 					continue
@@ -698,20 +734,37 @@
 					var/limit_t
 					if(horizontal)
 						if(cur_overlap)
-							var/sep = cx - ocx
-							if(sep * axis_dx > 0 || (!is_border && sep == 0))
-								allow_escape = TRUE
+							if(is_border && (ox2 - ox1) <= 8)
+								// Only allow backing strictly away from the border's blocking side; never phase through.
+								if(M.dir & EAST)
+									allow_escape = (origin.x > M.x) ? (axis_dx > 0) : (axis_dx < 0)
+								else if(M.dir & WEST)
+									allow_escape = (origin.x < M.x) ? (axis_dx < 0) : (axis_dx > 0)
+								if(!allow_escape)
+									limit_t = cx
 							else
-								limit_t = cx
+								var/sep = cx - ocx
+								if(sep * axis_dx > 0 || (!is_border && sep == 0))
+									allow_escape = TRUE
+								else
+									limit_t = cx
 						else
 							limit_t = positive ? (ox1 - x_right) : (ox2 + x_left)
 					else
 						if(cur_overlap)
-							var/sep = cy - ocy
-							if(sep * axis_dy > 0 || (!is_border && sep == 0))
-								allow_escape = TRUE
+							if(is_border && (oy2 - oy1) <= 8)
+								if(M.dir & NORTH)
+									allow_escape = (origin.y > M.y) ? (axis_dy > 0) : (axis_dy < 0)
+								else if(M.dir & SOUTH)
+									allow_escape = (origin.y < M.y) ? (axis_dy < 0) : (axis_dy > 0)
+								if(!allow_escape)
+									limit_t = cy
 							else
-								limit_t = cy
+								var/sep = cy - ocy
+								if(sep * axis_dy > 0 || (!is_border && sep == 0))
+									allow_escape = TRUE
+								else
+									limit_t = cy
 						else
 							limit_t = positive ? (oy1 - y_top) : (oy2 + y_bot)
 					if(allow_escape)
@@ -728,6 +781,85 @@
 						best_t = limit_t
 						blocker = M
 						blocker_is_border = is_border
+
+		// 3. Check oversized transformed dense/blocking movables located outside the 3x3 neighborhood.
+		var/list/oversized_blockers = dmrun_get_oversized_atoms(origin.z)
+		if(length(oversized_blockers))
+			for(var/atom/movable/OM as anything in oversized_blockers)
+				if(OM == src || QDELETED(OM) || !isturf(OM.loc) || OM.z != origin.z)
+					continue
+				if(abs(OM.x - origin.x) <= 1 && abs(OM.y - origin.y) <= 1)
+					continue
+				if(!OM.density && !(OM.flags_1 & ON_BORDER_1) && !dmrun_is_nondense_blocker(OM))
+					continue
+				if(buckled_mobs && (OM in buckled_mobs))
+					continue
+				if(M_src && OM == M_src.buckled)
+					continue
+				if(OM == moving_from_pull && OM.pulling == src && (!density || !OM.density))
+					continue
+				var/list/om_boxes = dmrun_pixel_boxes(OM)
+				if(!om_boxes)
+					continue
+				var/om_hit = FALSE
+				for(var/list/obox as anything in om_boxes)
+					if(swept_x1 < obox[3] && swept_x2 > obox[1] && swept_y1 < obox[4] && swept_y2 > obox[2])
+						om_hit = TRUE
+						break
+				if(!om_hit)
+					continue
+				var/om_is_border = dmrun_is_directional_border(OM)
+				var/om_check_dir = om_is_border ? OM.dir : get_dir(OM, src)
+				if(OM.CanPass(src, om_check_dir))
+					continue
+				if(!ignore_mobswap && is_living_src && isliving(OM))
+					var/mob/living/L_other_om = OM
+					if(L_src.move_intent != MOVE_INTENT_WALK && !L_other_om.buckled && !L_other_om.has_buckled_mobs() && L_src.can_mobswap_with(L_other_om))
+						continue
+				for(var/list/obox as anything in om_boxes)
+					if(!(swept_x1 < obox[3] && swept_x2 > obox[1] && swept_y1 < obox[4] && swept_y2 > obox[2]))
+						continue
+					var/ox1 = obox[1]
+					var/oy1 = obox[2]
+					var/ox2 = obox[3]
+					var/oy2 = obox[4]
+					var/ocx = (ox1 + ox2) * 0.5
+					var/ocy = (oy1 + oy2) * 0.5
+					var/cur_overlap = cur_box[1] < ox2 && cur_box[3] > ox1 && cur_box[2] < oy2 && cur_box[4] > oy1
+					var/allow_escape = FALSE
+					var/limit_t
+					if(horizontal)
+						if(cur_overlap)
+							var/sep = cx - ocx
+							if(sep * axis_dx > 0 || (!om_is_border && sep == 0))
+								allow_escape = TRUE
+							else
+								limit_t = cx
+						else
+							limit_t = positive ? (ox1 - x_right) : (ox2 + x_left)
+					else
+						if(cur_overlap)
+							var/sep = cy - ocy
+							if(sep * axis_dy > 0 || (!om_is_border && sep == 0))
+								allow_escape = TRUE
+							else
+								limit_t = cy
+						else
+							limit_t = positive ? (oy1 - y_top) : (oy2 + y_bot)
+					if(allow_escape)
+						continue
+					limit_t = positive ? max(horizontal ? cx : cy, limit_t) : min(horizontal ? cx : cy, limit_t)
+					var/strictly_closer = positive ? (limit_t < best_t) : (limit_t > best_t)
+					var/better_tie = FALSE
+					if(limit_t == best_t)
+						if(!blocker || isturf(blocker))
+							better_tie = TRUE
+						else if((om_is_border || OM.layer > blocker.layer) && !blocker_is_border)
+							better_tie = TRUE
+					if(strictly_closer || better_tie)
+						best_t = limit_t
+						blocker = OM
+						blocker_is_border = om_is_border
 
 	var/final_x = horizontal ? round(best_t, 1) : cx
 	var/final_y = horizontal ? cy : round(best_t, 1)
@@ -857,15 +989,18 @@
 			var/atom/movable/ride = mover.buckled
 			if(ismovable(ride) && isturf(newloc) && newloc == ride.loc)
 				dmrun_set_cell_step(src, ride.step_x, ride.step_y)
+				dmrun_sync_attachments()
 				return
 		// Non-pixel native movement (forceMove, conveyors, lockers, throwing, etc.)
 		// clears leftover sub-tile offsets so tile logic and visuals stay aligned.
 		if((step_x || step_y) && !dmrun_has_riding_step())
 			dmrun_set_cell_step(src, 0, 0)
+		dmrun_sync_attachments()
 		return
 	if(destination == newloc)
 		dmrun_step_destination = null
 		dmrun_set_cell_step(src, dmrun_step_x, dmrun_step_y)
+		dmrun_sync_attachments()
 		return
 
 	// The game's diagonal Move splits the crossing into cardinal moves.
@@ -876,15 +1011,17 @@
 	if(newloc.x == destination.x && newloc.y == origin.y)
 		if(dmrun_set_cell_step(src, dmrun_step_x, dmrun_previous_step_y))
 			dmrun_partial_step_dir = get_dir(origin, newloc)
+			dmrun_sync_attachments()
 	else if(newloc.x == origin.x && newloc.y == destination.y)
 		if(dmrun_set_cell_step(src, dmrun_previous_step_x, dmrun_step_y))
 			dmrun_partial_step_dir = get_dir(origin, newloc)
+			dmrun_sync_attachments()
 // Sealed occupants keep their original container and perspective. The eye
 // observes the vehicle's authoritative step without moving occupant bodies.
 /obj/vehicle/sealed/proc/dmrun_vehicle_stride(direction, delay)
-	if(!direction || (direction & (UP|DOWN)) || trailer || delay < 2 * world.tick_lag || !dmrun_cell_movement_enabled() || !dmrun_can_pixel_move() || !has_gravity())
+	if(!direction || (direction & (UP|DOWN)) || trailer || !dmrun_cell_movement_enabled() || !dmrun_can_pixel_move())
 		return 0
-	return clamp(ceil(ICON_SIZE_ALL * world.tick_lag / delay), ICON_SIZE_ALL / 4, ICON_SIZE_ALL / 2)
+	return clamp(ceil(ICON_SIZE_ALL * world.tick_lag / max(delay, 0.2)), ICON_SIZE_ALL / 4, ICON_SIZE_ALL)
 
 /obj/vehicle/sealed/mecha/phazon/dmrun_vehicle_stride(direction, delay)
 	if(phasing)

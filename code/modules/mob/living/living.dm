@@ -595,7 +595,23 @@
 		if(GRAB_KILL)
 			offset = GRAB_PIXEL_SHIFT_NECK
 #ifdef DMRUN
-	mob_to_set.setDir(dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(mob_to_set, src) || get_dir(mob_to_set, src)) : get_dir(mob_to_set, src))
+	if(dmrun_cell_movement_enabled())
+		var/dx = dmrun_pixel_dx(mob_to_set, src)
+		var/dy = dmrun_pixel_dy(mob_to_set, src)
+		var/pdir = dmrun_pixel_dir(mob_to_set, src) || get_dir(mob_to_set, src)
+		if(pdir)
+			mob_to_set.setDir(pdir)
+		if(dx > 0 && mob_to_set.lying_angle == LYING_ANGLE_WEST)
+			mob_to_set.set_lying_angle(LYING_ANGLE_EAST)
+		else if(dx < 0 && mob_to_set.lying_angle == LYING_ANGLE_EAST)
+			mob_to_set.set_lying_angle(LYING_ANGLE_WEST)
+		var/mag = sqrt(dx * dx + dy * dy)
+		if(mag > 0)
+			mob_to_set.add_offsets(GRABBING_TRAIT, x_add = round(dx / mag * offset, 1), y_add = round(dy / mag * offset, 1), animate = animate)
+		else
+			mob_to_set.add_offsets(GRABBING_TRAIT, x_add = 0, y_add = 0, animate = animate)
+		return
+	mob_to_set.setDir(get_dir(mob_to_set, src))
 #else
 	mob_to_set.setDir(get_dir(mob_to_set, src))
 #endif
@@ -1461,7 +1477,19 @@ GAME_VERB_PROC(/mob/living, mob_sleep, "睡眠", "IC")
 	if(current_size >= STAGE_SIX) //your puny magboots/wings/whatever will not save you against supermatter singularity
 		throw_at(singularity, 14, 3, src, TRUE)
 	else if(!src.mob_negates_gravity())
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && dmrun_can_pixel_move())
+			var/dx = dmrun_pixel_dx(src, singularity)
+			var/dy = dmrun_pixel_dy(src, singularity)
+			var/dist = sqrt(dx * dx + dy * dy)
+			if(dist > 0)
+				var/pull_px = min(ICON_SIZE_ALL, dist)
+				dmrun_step_pixels(round(dx / dist * pull_px, 1), round(dy / dist * pull_px, 1), FALSE)
+		else
+			step_towards(src, singularity)
+#else
 		step_towards(src, singularity)
+#endif
 
 /mob/living/proc/get_temperature(datum/gas_mixture/environment)
 	var/loc_temp = environment ? environment.temperature : T0C

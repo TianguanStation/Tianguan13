@@ -27,7 +27,24 @@
 
 /datum/action/cooldown/spell/pointed/cleave/cast(mob/living/carbon/human/cast_on)
 	. = ..()
+	var/list/mob/living/carbon/human/victims = list()
+#ifdef DMRUN
+	var/pixel_mode = dmrun_cell_movement_enabled()
 	for(var/mob/living/carbon/human/victim in range(cleave_radius, cast_on))
+		if(pixel_mode && dmrun_pixel_dist_tiles(cast_on, victim) > cleave_radius + 0.4)
+			continue
+		victims += victim
+	if(pixel_mode && cast_on.z)
+		for(var/atom/movable/big_atom as anything in dmrun_get_oversized_atoms(cast_on.z))
+			if(!ishuman(big_atom) || (big_atom in victims))
+				continue
+			if(dmrun_pixel_dist_tiles(cast_on, big_atom) <= cleave_radius + 0.4)
+				victims += big_atom
+#else
+	for(var/mob/living/carbon/human/victim in range(cleave_radius, cast_on))
+		victims += victim
+#endif
+	for(var/mob/living/carbon/human/victim as anything in victims)
 		if(victim == owner || IS_HERETIC_OR_MONSTER(victim))
 			continue
 		if(victim.can_block_magic(antimagic_flags))

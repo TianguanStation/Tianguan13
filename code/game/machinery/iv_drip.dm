@@ -224,7 +224,12 @@
 
 	var/atom/attached_to = attachment.attached_to
 
+#ifdef DMRUN
+	var/attached_in_reach = dmrun_cell_movement_enabled() ? dmrun_in_pixel_reach(src, attached_to, DMRUN_MELEE_REACH_PX, attached_to, src) : (get_dist(src, attached_to) <= 1)
+	if(!(attached_in_reach && isturf(attached_to.loc)))
+#else
 	if(!(get_dist(src, attached_to) <= 1 && isturf(attached_to.loc)))
+#endif
 		if(isliving(attached_to))
 			var/mob/living/carbon/attached_mob = attached_to
 			to_chat(attached_to, span_userdanger(LANG("obj.53273a2df2b43417", null)))
@@ -361,8 +366,13 @@ GAME_VERB_SRC(/obj/machinery/iv_drip, toggle_mode, view(1), "切换模式", null
 
 /obj/machinery/iv_drip/examine(mob/user)
 	. = ..()
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(user, src) > 2.5) : (get_dist(user, src) > 2))
+		return
+#else
 	if(get_dist(user, src) > 2)
 		return
+#endif
 	. += LANG("obj.120458d2dd2fe467", list(src, mode ? "injecting" : "taking blood"))
 	if(reagent_container)
 		if(reagent_container.reagents && reagent_container.reagents.reagent_list.len)

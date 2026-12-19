@@ -308,7 +308,11 @@
 		var/movementdirection = REVERSE_DIR(direction)
 		addtimer(CALLBACK(src, TYPE_PROC_REF(/obj/item/extinguisher, move_chair), B, movementdirection), 0.1 SECONDS)
 	else
+#ifdef DMRUN
+		user.newtonian_move(dmrun_cell_movement_enabled() ? ((dmrun_pixel_angle(user, interacting_with) + 180) % 360) : dir2angle(REVERSE_DIR(direction)))
+#else
 		user.newtonian_move(dir2angle(REVERSE_DIR(direction)))
+#endif
 
 	//Get all the turfs that can be shot at
 	var/turf/T = get_turf(interacting_with)

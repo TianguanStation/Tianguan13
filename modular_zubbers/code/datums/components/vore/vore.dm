@@ -449,7 +449,11 @@
 
 	// Note: because ghosts can't have vore prefs, we can't send sounds to them :(
 	for(var/mob/living/listening_mob in listeners)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(listening_mob, parent) > range) : (get_dist(listening_mob, turf_source) > range))
+#else
 		if(get_dist(listening_mob, turf_source) > range)
+#endif
 			continue
 		var/datum/vore_preferences/listener_vore_prefs = listening_mob.get_vore_prefs()
 		if(!listener_vore_prefs)
@@ -486,7 +490,11 @@
 
 	// Note: because ghosts can't have vore prefs, we can't send sounds to them :(
 	for(var/mob/living/listening_mob in listeners)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(listening_mob, parent) > range) : (get_dist(listening_mob, turf_source) > range))
+#else
 		if(get_dist(listening_mob, turf_source) > range)
+#endif
 			continue
 		var/datum/vore_preferences/listener_vore_prefs = listening_mob.get_vore_prefs()
 		if(!listener_vore_prefs)

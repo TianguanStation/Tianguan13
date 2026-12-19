@@ -45,11 +45,24 @@
 		COMSIG_ATOM_ENTERED = PROC_REF(on_entered),
 	)
 	AddElement(/datum/element/connect_loc, loc_connections)
+#ifdef DMRUN
+	dmrun_register_scaled_atom(src)
+#endif
+
+#ifdef DMRUN
+/obj/item/pressure_plate/dropped(mob/user, silent)
+	. = ..()
+	dmrun_register_scaled_atom(src)
+#endif
 
 /obj/item/pressure_plate/proc/on_entered(datum/source, atom/movable/AM)
 	SIGNAL_HANDLER
 	if(!can_trigger || !active)
 		return
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && !dmrun_pixel_hazard_touching(AM, src, 11))
+		return
+#endif
 	if(trigger_item && !istype(AM, specific_item))
 		return
 	if(trigger_mob && isliving(AM))

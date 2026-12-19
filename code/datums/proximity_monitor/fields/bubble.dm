@@ -23,9 +23,19 @@
 	my_movable = new(get_turf(movable_host))
 	my_movable.transform = my_movable.transform.Scale(current_range, current_range)
 	my_movable.set_glide_size(movable_host.glide_size)
+#ifdef DMRUN
+	if(ismovable(movable_host))
+		if(dmrun_cell_movement_enabled() && (movable_host.step_x || movable_host.step_y))
+			dmrun_set_cell_step(my_movable, movable_host.step_x, movable_host.step_y)
+		RegisterSignal(movable_host, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_pixel_step))
+#endif
 	draw_effect()
 
 /datum/proximity_monitor/advanced/bubble/Destroy()
+#ifdef DMRUN
+	if(ismovable(host) && !QDELETED(host))
+		UnregisterSignal(host, COMSIG_DMRUN_PIXEL_STEP)
+#endif
 	for(var/coordinates in edgeturf_effects)
 		var/obj/effect/overlay/vis/field/effect_to_remove = edgeturf_effects[coordinates]
 		edgeturf_effects -= coordinates
@@ -50,6 +60,19 @@
 /datum/proximity_monitor/advanced/bubble/on_moved(atom/movable/source, atom/old_loc)
 	. = ..()
 	my_movable.forceMove(get_turf(source))
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && my_movable && !QDELETED(my_movable))
+		my_movable.set_glide_size(source.glide_size)
+		dmrun_set_cell_step(my_movable, source.step_x, source.step_y)
+#endif
+
+#ifdef DMRUN
+/datum/proximity_monitor/advanced/bubble/proc/dmrun_on_pixel_step(atom/movable/source, old_step_x, old_step_y, new_step_x, new_step_y)
+	SIGNAL_HANDLER
+	if(dmrun_cell_movement_enabled() && my_movable && !QDELETED(my_movable))
+		my_movable.set_glide_size(source.glide_size)
+		dmrun_set_cell_step(my_movable, new_step_x, new_step_y)
+#endif
 
 /datum/proximity_monitor/advanced/bubble/on_z_change(datum/source)
 	recalculate_field(full_recalc = TRUE)

@@ -171,7 +171,7 @@
 	if(has_buckled_mobs() && (user in buckled_mobs))
 		return CLICK_ACTION_BLOCKING
 
-	anchored = !anchored
+	set_anchored(!anchored)
 	balloon_alert(user, LANG("obj.38c602d17e11a610", list(anchored ? LANG("manual.brakes_applied", null) : LANG("manual.brakes_released", null))))
 	update_appearance()
 	return CLICK_ACTION_SUCCESS

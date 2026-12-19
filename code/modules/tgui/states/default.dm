@@ -32,7 +32,12 @@ GLOBAL_DATUM_INIT(default_state, /datum/ui_state/default, new)
 
 	// Robots can interact with anything they can see.
 	var/list/clientviewlist = getviewsize(client.view)
+#ifdef DMRUN
+	var/in_view = dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(src, src_object) <= min(clientviewlist[1], clientviewlist[2])) : (get_dist(src, src_object) <= min(clientviewlist[1], clientviewlist[2]))
+	if(in_view)
+#else
 	if(get_dist(src, src_object) <= min(clientviewlist[1],clientviewlist[2]))
+#endif
 		return UI_INTERACTIVE
 	return UI_DISABLED // Otherwise they can keep the UI open.
 

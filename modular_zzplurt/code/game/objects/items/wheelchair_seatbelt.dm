@@ -71,6 +71,10 @@
 
 /obj/vehicle/ridden/wheelchair/Bump(atom/A)
 	. =	..()
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && dmrun_get_speed_px() < 120)
+		return
+#endif
 	if(world.time <	last_stamina_damage_time + stamina_damage_cooldown)
 		return
 	last_stamina_damage_time = world.time
@@ -107,9 +111,19 @@
 		unbuckle_mob(passenger)
 		var/damage = rand(5, 15)
 		passenger.apply_damage(damage, BRUTE)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled())
+			var/eject_ang = dmrun_speed_px > 0 ? dmrun_move_angle : ((A && A != src && dmrun_pixel_dist(src, A) > 0) ? dmrun_pixel_angle(src, A) : dir2angle(dir))
+			dmrun_throw_along_vector(passenger, sin(eject_ang), cos(eject_ang), 2, 2)
+		else
+			var/throw_dir = get_dir(src, A)
+			var/turf/T = get_step(src, throw_dir)
+			passenger.throw_at(T, 2, 2)
+#else
 		var/throw_dir =	get_dir(src, A)
 		var/turf/T = get_step(src, throw_dir)
 		passenger.throw_at(T, 2, 2)
+#endif
 		to_chat(passenger, span_danger(LANG("obj.b3d27302e97a9910", list(A))))
 	playsound(src, 'sound/effects/bang.ogg', 50, TRUE)
 

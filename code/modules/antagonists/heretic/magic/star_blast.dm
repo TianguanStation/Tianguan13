@@ -46,7 +46,11 @@
 		build_all_button_icons(UPDATE_OVERLAYS)
 		return ..()
 	// BUBBER EDIT ADDITION BEGIN - you need LOS to jaunt to your ball
+#ifdef DMRUN
+	if (!(active_ball in view(cast_range, owner)) || (dmrun_cell_movement_enabled() && dmrun_pixel_dist_tiles(owner, active_ball) > cast_range + 0.5))
+#else
 	if (!(active_ball in view(cast_range, owner)))
+#endif
 		owner.balloon_alert(owner, LANG("datum.f1b80f19b8ad4797", null))
 		return // abort entirely
 	// BUBBER EDIT ADDITION ENDs
@@ -65,6 +69,9 @@
 		if(spawn_turf.density)
 			continue
 		create_cosmic_field(spawn_turf, owner, /obj/effect/forcefield/cosmic_field/star_blast)
+#ifdef DMRUN
+	var/pixel_mode = dmrun_cell_movement_enabled()
+#endif
 	for(var/mob/living/nearby_mob in view(2, owner))
 		if(nearby_mob == owner || nearby_mob == summoner?.resolve())
 			continue
@@ -75,6 +82,19 @@
 			continue
 		if(nearby_mob.can_block_magic(antimagic_flags))
 			continue
+#ifdef DMRUN
+		if(pixel_mode && dmrun_pixel_dist_tiles(owner, nearby_mob) > 2.25)
+			continue
+		if(pixel_mode && nearby_mob.dmrun_can_pixel_move())
+			var/pdx = dmrun_pixel_dx(nearby_mob, owner)
+			var/pdy = dmrun_pixel_dy(nearby_mob, owner)
+			var/pdist = sqrt(pdx * pdx + pdy * pdy)
+			if(pdist > 16)
+				var/pull_len = min(pdist - 12, 3 * ICON_SIZE_ALL)
+				nearby_mob.dmrun_step_pixels(round(pdx * pull_len / pdist, 1), round(pdy * pull_len / pdist, 1), FALSE)
+			nearby_mob.apply_status_effect(/datum/status_effect/star_mark)
+			continue
+#endif
 		for(var/i in 1 to 3)
 			nearby_mob.forceMove(get_step_towards(nearby_mob, owner))
 		nearby_mob.apply_status_effect(/datum/status_effect/star_mark)
@@ -103,6 +123,10 @@
 	for(var/mob/living/nearby_mob in range(star_mark_range, target))
 		if(cast_on == nearby_mob || cast_on.buckled == nearby_mob)
 			continue
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && dmrun_pixel_dist_tiles(target, nearby_mob) > star_mark_range + 0.25)
+			continue
+#endif
 		nearby_mob.apply_status_effect(/datum/status_effect/star_mark, cast_on)
 
 /obj/projectile/magic/star_ball/Destroy()

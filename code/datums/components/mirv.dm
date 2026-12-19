@@ -30,6 +30,21 @@
 	if(radius < 1)
 		return
 	var/turf/target_turf = get_turf(target)
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && target_turf)
+		var/ring_count = max(8, 8 * radius)
+		var/base_angle = rand() * 360
+		for(var/i in 1 to ring_count)
+			var/obj/projectile/proj = new projectile_type(target_turf)
+			proj.range = override_projectile_range || (radius + 1)
+			proj.aim_projectile(target_turf, target)
+			proj.original = null
+			proj.set_angle(SIMPLIFY_DEGREES(base_angle + (360 * (i - 1) / ring_count)))
+			proj.firer = firer
+			proj.impacted = list(WEAKREF(target) = TRUE)
+			proj.fire()
+		return
+#endif
 	for(var/turf/shootat_turf in RANGE_TURFS(radius, target) - RANGE_TURFS(radius-1, target))
 
 		var/obj/projectile/proj = new projectile_type(target_turf)

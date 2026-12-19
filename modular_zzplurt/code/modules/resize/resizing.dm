@@ -9,23 +9,51 @@
 
 		//Micro is on a table.
 		var/turf/steppyspot = target.loc
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled())
+			if(user.dmrun_micro_on_table(target))
+				return TRUE
+		else
+			for(var/thing in steppyspot.contents)
+				if(istype(thing, /obj/structure/table))
+					return TRUE
+#else
 		for(var/thing in steppyspot.contents)
 			if(istype(thing, /obj/structure/table))
 				return TRUE
+#endif
 
 		//Both small.
 		if(get_size(user) <= RESIZE_A_TINYMICRO && get_size(target) <= RESIZE_A_TINYMICRO)
 			now_pushing = 0
+#ifdef DMRUN
+			if(dmrun_cell_movement_enabled() && user.dmrun_can_pixel_move())
+				user.dmrun_glide_over_micro(target)
+			else
+				user.forceMove(target.loc)
+#else
 			user.forceMove(target.loc)
+#endif
 			return TRUE
 
 		//Doing messages
 		if(COMPARE_SIZES(user, target) >= 2) //if the initiator is twice the size of the micro
 			now_pushing = 0
+#ifdef DMRUN
+			if(dmrun_cell_movement_enabled() && user.dmrun_can_pixel_move())
+				LAZYSET(user.dmrun_trampled_refs, REF(target), WEAKREF(target))
+				user.dmrun_glide_over_micro(target)
+			else
+				// what the actual fuck sandpoot why was this a forcemove
+				target.density = FALSE
+				step(user, get_dir(user, target))
+				target.density = TRUE
+#else
 			// what the actual fuck sandpoot why was this a forcemove
 			target.density = FALSE
 			step(user, get_dir(user, target))
 			target.density = TRUE
+#endif
 
 			//Smaller person being stepped on
 			if(iscarbon(src))
@@ -37,7 +65,14 @@
 
 		//Smaller person stepping under a larger person
 		if(COMPARE_SIZES(target, user) >= 2)
+#ifdef DMRUN
+			if(dmrun_cell_movement_enabled() && user.dmrun_can_pixel_move())
+				user.dmrun_glide_over_micro(target)
+			else
+				user.forceMove(target.loc)
+#else
 			user.forceMove(target.loc)
+#endif
 			now_pushing = 0
 			micro_step_under(target)
 			return TRUE
@@ -55,14 +90,31 @@
 
 	//If on a table, don't
 		var/turf/steppyspot = target.loc
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled())
+			if(user.dmrun_micro_on_table(target))
+				return TRUE
+		else
+			for(var/thing in steppyspot.contents)
+				if(istype(thing, /obj/structure/table))
+					return TRUE
+#else
 		for(var/thing in steppyspot.contents)
 			if(istype(thing, /obj/structure/table))
 				return TRUE
+#endif
 
 	//Both small
 		if(get_size(user) <= RESIZE_A_TINYMICRO && get_size(target) <= RESIZE_A_TINYMICRO)
 			now_pushing = 0
+#ifdef DMRUN
+			if(dmrun_cell_movement_enabled() && user.dmrun_can_pixel_move())
+				user.dmrun_glide_over_micro(target)
+			else
+				user.forceMove(target.loc)
+#else
 			user.forceMove(target.loc)
+#endif
 			return TRUE
 
 		if(COMPARE_SIZES(user, target) >= 2)
@@ -73,8 +125,20 @@
 				switch(resolve_intent_name(user))
 					if("disarm")
 						now_pushing = 0
+#ifdef DMRUN
+						var/pixel_walk = dmrun_cell_movement_enabled() && user.dmrun_can_pixel_move()
+						if(pixel_walk)
+							LAZYSET(user.dmrun_trampled_refs, REF(target), WEAKREF(target))
+						else
+							user.forceMove(target.loc)
+#else
 						user.forceMove(target.loc)
+#endif
 						user.sizediffStamLoss(target)
+#ifdef DMRUN
+						if(pixel_walk)
+							user.dmrun_glide_over_micro(target)
+#endif
 						user.add_movespeed_modifier(/datum/movespeed_modifier/stomp, TRUE) //Full stop
 						addtimer(CALLBACK(user, TYPE_PROC_REF(/mob, remove_movespeed_modifier), MOVESPEED_ID_STOMP, TRUE), 3) //0.3 seconds
 						if(iscarbon(user))
@@ -86,9 +150,21 @@
 
 					if("harm")
 						now_pushing = 0
+#ifdef DMRUN
+						var/pixel_walk = dmrun_cell_movement_enabled() && user.dmrun_can_pixel_move()
+						if(pixel_walk)
+							LAZYSET(user.dmrun_trampled_refs, REF(target), WEAKREF(target))
+						else
+							user.forceMove(target.loc)
+#else
 						user.forceMove(target.loc)
+#endif
 						user.sizediffStamLoss(target)
 						user.sizediffBruteloss(target)
+#ifdef DMRUN
+						if(pixel_walk)
+							user.dmrun_glide_over_micro(target)
+#endif
 						playsound(loc, 'sound/misc/splort.ogg', 50, 1)
 						user.add_movespeed_modifier(/datum/movespeed_modifier/stomp, TRUE)
 						addtimer(CALLBACK(user, TYPE_PROC_REF(/mob, remove_movespeed_modifier), MOVESPEED_ID_STOMP, TRUE), 1 SECONDS) //1 second
@@ -102,9 +178,21 @@
 
 					if("grab")
 						now_pushing = 0
+#ifdef DMRUN
+						var/pixel_walk = dmrun_cell_movement_enabled() && user.dmrun_can_pixel_move()
+						if(pixel_walk)
+							LAZYSET(user.dmrun_trampled_refs, REF(target), WEAKREF(target))
+						else
+							user.forceMove(target.loc)
+#else
 						user.forceMove(target.loc)
+#endif
 						user.sizediffStamLoss(target)
 						user.sizediffStun(target)
+#ifdef DMRUN
+						if(pixel_walk)
+							user.dmrun_glide_over_micro(target)
+#endif
 						user.add_movespeed_modifier(/datum/movespeed_modifier/stomp, TRUE)
 						addtimer(CALLBACK(user, TYPE_PROC_REF(/mob, remove_movespeed_modifier), MOVESPEED_ID_STOMP, TRUE), 7)//About 3/4th a second
 						if(iscarbon(user))
@@ -115,10 +203,48 @@
 							return TRUE
 
 		if(COMPARE_SIZES(target, user) >= 2)
+#ifdef DMRUN
+			if(dmrun_cell_movement_enabled() && user.dmrun_can_pixel_move())
+				user.dmrun_glide_over_micro(target)
+			else
+				user.forceMove(target.loc)
+#else
 			user.forceMove(target.loc)
+#endif
 			now_pushing = 0
 			micro_step_under(target)
 			return TRUE
+
+#ifdef DMRUN
+/// Returns TRUE if target's transformed visual body box overlaps a table on target's turf.
+/mob/living/carbon/human/proc/dmrun_micro_on_table(mob/living/target)
+	var/turf/steppyspot = target.loc
+	if(!isturf(steppyspot))
+		return FALSE
+	var/list/target_body = dmrun_body_box(target)
+	for(var/obj/structure/table/table_cover in steppyspot.contents)
+		if(!target_body || dmrun_box_hits_atom(target_body, table_cover))
+			return TRUE
+	return FALSE
+
+/// Finishes any blocked pixel sub-step smoothly past target without snapping to target's tile center.
+/mob/living/carbon/human/proc/dmrun_glide_over_micro(mob/living/target)
+	if(QDELETED(src) || QDELETED(target) || dmrun_pixel_push_guard)
+		return
+	if(dmrun_last_pixel_blocker != target || (!dmrun_active_step_dx && !dmrun_active_step_dy))
+		return
+	var/rem_dx = dmrun_active_step_dx
+	var/rem_dy = dmrun_active_step_dy
+	var/was_dense = target.density
+	dmrun_pixel_push_guard = TRUE
+	if(was_dense)
+		target.density = FALSE
+	dmrun_step_pixels(rem_dx, rem_dy, update_direction = FALSE, ignore_mobswap = FALSE, suppress_bump = TRUE)
+	if(!QDELETED(target) && was_dense && target.body_position == STANDING_UP)
+		target.density = TRUE
+	if(!QDELETED(src))
+		dmrun_pixel_push_guard = FALSE
+#endif
 
 /mob/living/proc/macro_step_around(mob/living/target)
 	if(ishuman(src))

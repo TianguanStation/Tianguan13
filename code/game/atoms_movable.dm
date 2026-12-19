@@ -671,9 +671,9 @@
 
 /mob/living/Move_Pulled(atom/moving_atom)
 	. = ..()
-	if(!. || !isliving(moving_atom))
+	if(!. || !isliving(pulling))
 		return
-	var/mob/living/pulled_mob = moving_atom
+	var/mob/living/pulled_mob = pulling
 	set_pull_offsets(pulled_mob, grab_state, animate = FALSE)
 
 /**
@@ -1380,12 +1380,28 @@
 	if (handle_spacemove_grabbing())
 		return TRUE
 
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		for(var/obj/structure/spacevine/handhold in range(1, get_turf(src)))
+			if(dmrun_in_pixel_reach(src, handhold, 36))
+				return TRUE
+	else if(locate(/obj/structure/spacevine) in range(1, get_turf(src))) //SKYRAT EDIT: allow walking when vines are around
+		return TRUE
+#else
 	if(locate(/obj/structure/spacevine) in range(1, get_turf(src))) //SKYRAT EDIT: allow walking when vines are around
 		return TRUE
+#endif
 
 	return FALSE
 
 /atom/movable/proc/handle_spacemove_grabbing()
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		for(var/obj/structure/lattice/handhold in range(1, get_turf(src)))
+			if(dmrun_in_pixel_reach(src, handhold, 36))
+				return TRUE
+		return FALSE
+#endif
 	if(locate(/obj/structure/lattice) in range(1, get_turf(src))) //Not realistic but makes pushing things in space easier
 		return TRUE
 
@@ -1437,7 +1453,24 @@
 	if(HAS_TRAIT(src, TRAIT_NO_THROW_HITPUSH))
 		hitpush = FALSE
 	if(!anchored && hitpush && (!throwingdatum || (throwingdatum.force >= (move_resist * MOVE_FORCE_PUSH_RATIO))))
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && dmrun_can_pixel_move())
+			var/push_dx = 0
+			var/push_dy = 0
+			if(throwingdatum?.dmrun_pixel_active && (throwingdatum.dmrun_vx || throwingdatum.dmrun_vy))
+				push_dx = round(throwingdatum.dmrun_vx * ICON_SIZE_ALL, 1)
+				push_dy = round(throwingdatum.dmrun_vy * ICON_SIZE_ALL, 1)
+			else
+				var/push_ang = (hitting_atom && hitting_atom != src && dmrun_pixel_dist(hitting_atom, src) > 0) ? dmrun_pixel_angle(hitting_atom, src) : dir2angle(hitting_atom ? hitting_atom.dir : dir)
+				push_dx = round(sin(push_ang) * ICON_SIZE_ALL, 1)
+				push_dy = round(cos(push_ang) * ICON_SIZE_ALL, 1)
+			if(push_dx || push_dy)
+				dmrun_step_pixels(push_dx, push_dy, FALSE)
+		else
+			step(src, hitting_atom.dir)
+#else
 		step(src, hitting_atom.dir)
+#endif
 	return ..()
 
 // Calls throw_at after checking that the move strength is greater than the thrown atom's move resist. Identical args.

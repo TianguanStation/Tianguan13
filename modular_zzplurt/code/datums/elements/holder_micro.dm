@@ -34,11 +34,19 @@
 	return CONTEXTUAL_SCREENTIP_SET
 
 /datum/element/mob_holder/micro/proc/mob_pickup_micro(mob/living/source, mob/user)
+#ifdef DMRUN
+	var/pickup_step_x = source.step_x
+	var/pickup_step_y = source.step_y
+#endif
 	var/obj/item/mob_holder/micro/holder = new(get_turf(source), source, worn_state, alt_worn, right_hand, left_hand, inv_slots)
 	if(!holder)
 		return
 
 	user.put_in_hands(holder)
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && isturf(holder.loc) && (pickup_step_x || pickup_step_y))
+		dmrun_set_cell_step(holder, pickup_step_x, pickup_step_y)
+#endif
 	return
 
 /datum/element/mob_holder/micro/proc/mob_try_pickup_micro(mob/living/carbon/source, mob/living/carbon/user)
@@ -111,6 +119,17 @@
 
 	var/mob/living/released_mob = held_mob
 	var/turf/release_turf = get_turf(src)
+#ifdef DMRUN
+	var/release_step_x = 0
+	var/release_step_y = 0
+	var/has_release_step = FALSE
+	var/atom/carrier = dmrun_pixel_carrier(src)
+	if(dmrun_cell_movement_enabled() && ismovable(carrier))
+		var/atom/movable/carrier_movable = carrier
+		release_step_x = carrier_movable.step_x
+		release_step_y = carrier_movable.step_y
+		has_release_step = !!(release_step_x || release_step_y)
+#endif
 	if(isliving(loc))
 		var/mob/living/captor = loc
 		if(display_messages)
@@ -129,6 +148,10 @@
 		CRASH("/obj/item/mob_holder/micro/release could not resolve a turf for [released_mob]")
 
 	released_mob.forceMove(release_turf)
+#ifdef DMRUN
+	if(has_release_step && isturf(released_mob.loc) && released_mob.loc == release_turf)
+		dmrun_set_cell_step(released_mob, release_step_x, release_step_y)
+#endif
 	released_mob.reset_perspective()
 	released_mob.setDir(SOUTH)
 	if(display_messages)

@@ -91,7 +91,36 @@
 		return ITEM_INTERACT_BLOCKING
 	var/turf/target_turf = get_turf(interacting_with)
 	if(target_turf)
+#ifdef DMRUN
+		var/list/turflist
+		if(dmrun_cell_movement_enabled())
+			var/ux = dmrun_pixel_x(user)
+			var/uy = dmrun_pixel_y(user)
+			var/tx = dmrun_pixel_x(interacting_with)
+			var/ty = dmrun_pixel_y(interacting_with)
+			var/list/click_off = dmrun_click_pixel_offset(interacting_with, modifiers)
+			if(click_off && isturf(interacting_with))
+				tx += click_off[1]
+				ty += click_off[2]
+			if(isnum(ux) && isnum(uy) && isnum(tx) && isnum(ty))
+				turflist = list()
+				var/seg_dx = tx - ux
+				var/seg_dy = ty - uy
+				var/seg_len = sqrt(seg_dx * seg_dx + seg_dy * seg_dy)
+				var/steps = max(1, min(48, ceil(seg_len / 16)))
+				for(var/step_i in 0 to steps)
+					var/wx = ux + seg_dx * step_i / steps
+					var/wy = uy + seg_dy * step_i / steps
+					var/gx = clamp(floor((wx + ICON_SIZE_X * 0.5) / ICON_SIZE_X) + 1, 1, world.maxx)
+					var/gy = clamp(floor((wy + ICON_SIZE_Y * 0.5) / ICON_SIZE_Y) + 1, 1, world.maxy)
+					var/turf/ray_turf = locate(gx, gy, target_turf.z)
+					if(ray_turf && !(ray_turf in turflist))
+						turflist += ray_turf
+		if(!turflist)
+			turflist = get_line(user, target_turf)
+#else
 		var/turflist = get_line(user, target_turf)
+#endif
 		log_combat(user, interacting_with, "flamethrowered", src, "with gas mixture: {[print_gas_mixture(ptank.return_analyzable_air())]}, flamethrower: \"[name]\", igniter: \"[igniter.name]\", tank: \"[ptank.name]\" and tank distribution pressure: \"[siunit(1000 * ptank.distribute_pressure, unit = "Pa", maxdecimals = 9)]\"" + (lit ? " while lit." : "."))
 		flame_turf(turflist)
 	return ITEM_INTERACT_SUCCESS

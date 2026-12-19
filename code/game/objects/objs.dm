@@ -173,6 +173,21 @@ GLOBAL_LIST_EMPTY(objects_by_id_tag)
 	if(move_resist == INFINITY)
 		return
 	if(!anchored || current_size >= STAGE_FIVE)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && !anchored && dmrun_can_pixel_move())
+			var/sx = dmrun_pixel_x(singularity)
+			var/sy = dmrun_pixel_y(singularity)
+			var/ox = dmrun_pixel_x(src)
+			var/oy = dmrun_pixel_y(src)
+			if(!isnull(sx) && !isnull(sy) && !isnull(ox) && !isnull(oy))
+				var/dx = sx - ox
+				var/dy = sy - oy
+				var/dist = sqrt(dx * dx + dy * dy)
+				if(dist > 0)
+					var/pull_px = min(ICON_SIZE_ALL, dist)
+					dmrun_step_pixels(round(dx / dist * pull_px, 1), round(dy / dist * pull_px, 1), FALSE)
+					return
+#endif
 		step_towards(src, singularity)
 
 /obj/get_dumping_location()

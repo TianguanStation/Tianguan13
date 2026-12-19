@@ -203,28 +203,52 @@ SUBSYSTEM_DEF(throwing)
 	var/t0_cy = (T0.y - 1) * ICON_SIZE_Y
 	var/edge_x = ICON_SIZE_X / 2 - 10
 	var/edge_y = ICON_SIZE_Y / 2 - 10
-	if(max(x0, x1) >= t0_cx + edge_x)
+	var/near_e = (max(x0, x1) >= t0_cx + edge_x)
+	var/near_w = (min(x0, x1) <= t0_cx - edge_x)
+	var/near_n = (max(y0, y1) >= t0_cy + edge_y)
+	var/near_s = (min(y0, y1) <= t0_cy - edge_y)
+	if(near_e)
 		var/turf/east_t = get_step(T0, EAST)
 		if(east_t && !east_t.density && !(east_t in scan_turfs))
 			scan_turfs += east_t
-	if(min(x0, x1) <= t0_cx - edge_x)
+	if(near_w)
 		var/turf/west_t = get_step(T0, WEST)
 		if(west_t && !west_t.density && !(west_t in scan_turfs))
 			scan_turfs += west_t
-	if(max(y0, y1) >= t0_cy + edge_y)
+	if(near_n)
 		var/turf/north_t = get_step(T0, NORTH)
 		if(north_t && !north_t.density && !(north_t in scan_turfs))
 			scan_turfs += north_t
-	if(min(y0, y1) <= t0_cy - edge_y)
+	if(near_s)
 		var/turf/south_t = get_step(T0, SOUTH)
 		if(south_t && !south_t.density && !(south_t in scan_turfs))
 			scan_turfs += south_t
+	if(near_n && near_e)
+		var/turf/ne_t = get_step(T0, NORTHEAST)
+		if(ne_t && !ne_t.density && !(ne_t in scan_turfs))
+			scan_turfs += ne_t
+	if(near_n && near_w)
+		var/turf/nw_t = get_step(T0, NORTHWEST)
+		if(nw_t && !nw_t.density && !(nw_t in scan_turfs))
+			scan_turfs += nw_t
+	if(near_s && near_e)
+		var/turf/se_t = get_step(T0, SOUTHEAST)
+		if(se_t && !se_t.density && !(se_t in scan_turfs))
+			scan_turfs += se_t
+	if(near_s && near_w)
+		var/turf/sw_t = get_step(T0, SOUTHWEST)
+		if(sw_t && !sw_t.density && !(sw_t in scan_turfs))
+			scan_turfs += sw_t
 
 	var/atom/movable/best_obstacle = null
 	var/best_t = INFINITY
 	var/best_hx = x1
 	var/best_hy = y1
 	var/pad = (x0 == x1 && y0 == y1) ? 3 : 2
+	var/seg_dx = x1 - x0
+	var/seg_dy = y1 - y0
+	var/has_vel = (dmrun_vx || dmrun_vy)
+	var/inc_angle = has_vel ? delta_to_angle(-dmrun_vx, -dmrun_vy) : null
 	for(var/turf/T as anything in scan_turfs)
 		var/is_extra = (T != T0 && T != T1)
 		for(var/atom/movable/obstacle as anything in T)
@@ -232,13 +256,62 @@ SUBSYSTEM_DEF(throwing)
 				continue
 			if(obstacle == thrower && (!ismob(AM) || dmrun_px_travelled < 16))
 				continue
-			if(is_extra && !obstacle.step_x && !obstacle.step_y && obstacle.bound_width <= ICON_SIZE_X && obstacle.bound_height <= ICON_SIZE_Y)
+			if(ismob(obstacle) && (AM.pass_flags & PASSMOB) && (obstacle != actual_target))
+				continue
+			if(obstacle.pass_flags_self & LETPASSTHROW)
+				continue
+			if((obstacle in AM.buckled_mobs) || (AM in obstacle.buckled_mobs))
+				continue
+			var/is_border = dmrun_is_directional_border(obstacle)
+			var/list/hit
+			if(is_border)
+				if(obstacle != actual_target)
+					if(!obstacle.density)
+						continue
+					if(obstacle.CanPass(AM, obstacle.dir))
+						continue
+				hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, obstacle, 0, FALSE)
+				if(!hit)
+					continue
+				if(is_extra && (hit[1] <= 0 || (seg_dx * hit[4] + seg_dy * hit[5] >= 0)))
+					continue
+				if(!is_extra && hit[1] == 0 && (seg_dx * hit[4] + seg_dy * hit[5] > 0))
+					continue
+			else
+				var/is_oversized = dmrun_is_oversized_transform(obstacle)
+				if(is_extra && !is_oversized && !obstacle.step_x && !obstacle.step_y && !obstacle.pixel_x && !obstacle.pixel_y && !obstacle.pixel_w && !obstacle.pixel_z && obstacle.bound_width <= ICON_SIZE_X && obstacle.bound_height <= ICON_SIZE_Y)
+					continue
+				if(obstacle != actual_target)
+					if(!obstacle.density)
+						continue
+					if(obstacle.CanPass(AM, get_dir(obstacle, AM) || REVERSE_DIR(init_dir)))
+						continue
+				var/obs_pad = pad
+				if(iscarbon(obstacle) && isnum(inc_angle))
+					var/mob/living/carbon/catch_carbon = obstacle
+					if(catch_carbon.throw_mode && abs(closer_angle_difference(dir2angle(catch_carbon.dir), inc_angle)) <= 75)
+						obs_pad += 6
+				hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, obstacle, obs_pad, TRUE)
+				if(!hit)
+					continue
+			if(hit[1] < best_t || (hit[1] == best_t && obstacle == actual_target))
+				best_t = hit[1]
+				best_obstacle = obstacle
+				best_hx = hit[2]
+				best_hy = hit[3]
+
+	var/list/atom/movable/oversized_atoms = dmrun_get_oversized_atoms(T0.z)
+	if(length(oversized_atoms))
+		for(var/atom/movable/obstacle as anything in oversized_atoms)
+			if(obstacle == AM || QDELETED(obstacle) || (obstacle.loc in scan_turfs))
+				continue
+			if(obstacle == thrower && (!ismob(AM) || dmrun_px_travelled < 16))
 				continue
 			if(ismob(obstacle) && (AM.pass_flags & PASSMOB) && (obstacle != actual_target))
 				continue
 			if(obstacle.pass_flags_self & LETPASSTHROW)
 				continue
-			if(obstacle.flags_1 & ON_BORDER_1)
+			if(dmrun_is_directional_border(obstacle))
 				continue
 			if((obstacle in AM.buckled_mobs) || (AM in obstacle.buckled_mobs))
 				continue
@@ -247,7 +320,12 @@ SUBSYSTEM_DEF(throwing)
 					continue
 				if(obstacle.CanPass(AM, get_dir(obstacle, AM) || REVERSE_DIR(init_dir)))
 					continue
-			var/list/hit = dmrun_ray_hits_atom(x0, y0, x1, y1, obstacle, pad)
+			var/obs_pad = pad
+			if(iscarbon(obstacle) && isnum(inc_angle))
+				var/mob/living/carbon/catch_carbon = obstacle
+				if(catch_carbon.throw_mode && abs(closer_angle_difference(dir2angle(catch_carbon.dir), inc_angle)) <= 75)
+					obs_pad += 6
+			var/list/hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, obstacle, obs_pad, TRUE)
 			if(!hit)
 				continue
 			if(hit[1] < best_t || (hit[1] == best_t && obstacle == actual_target))
@@ -277,7 +355,11 @@ SUBSYSTEM_DEF(throwing)
 		AM.set_glide_size(glide)
 		if(AM.set_dir_on_move && move_dir && AM.dir != move_dir)
 			AM.setDir(move_dir)
+		var/old_sx = AM.step_x
+		var/old_sy = AM.step_y
 		dmrun_set_cell_step(AM, new_sx, new_sy)
+		if(!QDELETED(AM))
+			SEND_SIGNAL(AM, COMSIG_DMRUN_PIXEL_STEP, old_sx, old_sy, AM.step_x, AM.step_y)
 		return !QDELETED(AM) && !QDELETED(src) && AM.throwing == src
 
 	var/turf/destination = get_step(origin, crossing_dir)
@@ -507,6 +589,11 @@ SUBSYSTEM_DEF(throwing)
 		var/obj/item/thrownitem = thrownthing
 		drift_force *= WEIGHT_TO_NEWTONS(thrownitem.w_class)
 
+#ifdef DMRUN
+	var/drift_angle = (dmrun_pixel_active && (dmrun_vx || dmrun_vy)) ? delta_to_angle(dmrun_vx, dmrun_vy) : delta_to_angle(dist_x, dist_y)
+#else
+	var/drift_angle = delta_to_angle(dist_x, dist_y)
+#endif
 	if (!hit)
 		for (var/atom/movable/obstacle as anything in get_turf(thrownthing)) //looking for our target on the turf we land on.
 			if (obstacle == target)
@@ -519,9 +606,9 @@ SUBSYSTEM_DEF(throwing)
 			thrownthing.throw_impact(get_turf(thrownthing), src)  // we haven't hit something yet and we still must, let's hit the ground.
 			if(QDELETED(thrownthing)) //throw_impact can delete things, such as glasses smashing
 				return //deletion should already be handled by on_thrownthing_qdel()
-			thrownthing.newtonian_move(delta_to_angle(dist_x, dist_y), drift_force = drift_force)
+			thrownthing.newtonian_move(drift_angle, drift_force = drift_force)
 	else
-		thrownthing.newtonian_move(delta_to_angle(dist_x, dist_y), drift_force = drift_force)
+		thrownthing.newtonian_move(drift_angle, drift_force = drift_force)
 
 	if(target)
 		thrownthing.throw_impact(target, src)

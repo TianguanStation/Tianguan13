@@ -61,6 +61,9 @@
 	RegisterSignal(owner, COMSIG_QDELETING, PROC_REF(on_owner_qdel))
 
 	RegisterSignal(parent, COMSIG_MOVABLE_PRE_MOVE, PROC_REF(on_parent_pre_move))
+#ifdef DMRUN
+	RegisterSignal(parent, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_parent_pixel_step))
+#endif
 	check_distance()
 
 	if (!ismovable(owner))
@@ -71,6 +74,9 @@
 	)
 	AddComponent(/datum/component/connect_containers, owner, container_connections)
 	RegisterSignal(owner, COMSIG_MOVABLE_MOVED, PROC_REF(on_owner_moved))
+#ifdef DMRUN
+	RegisterSignal(owner, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(on_owner_moved))
+#endif
 
 /datum/component/leash/Destroy()
 	owner = null
@@ -101,7 +107,12 @@
 		return NONE
 
 	var/turf/new_location_turf = get_turf(new_location)
+#ifdef DMRUN
+	var/within_leash = dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(new_location_turf, owner) <= distance + 0.5) : (get_dist(new_location_turf, owner) <= distance)
+	if (within_leash)
+#else
 	if (get_dist(new_location_turf, owner) <= distance)
+#endif
 		return NONE
 
 	if (ismob(source) && !silent)
@@ -109,12 +120,29 @@
 
 	return COMPONENT_MOVABLE_BLOCK_PRE_MOVE
 
+#ifdef DMRUN
+/datum/component/leash/proc/dmrun_on_parent_pixel_step(atom/movable/source, old_step_x, old_step_y, new_step_x, new_step_y)
+	SIGNAL_HANDLER
+	PRIVATE_PROC(TRUE)
+
+	if(performing_path_move || !dmrun_cell_movement_enabled() || QDELETED(owner))
+		return
+	if(dmrun_pixel_dist_tiles(source, owner) > distance + 0.5)
+		dmrun_set_cell_step(source, old_step_x, old_step_y)
+#endif
+
 /datum/component/leash/proc/check_distance()
 	set waitfor = FALSE
 	PRIVATE_PROC(TRUE)
 
+#ifdef DMRUN
+	var/pixel_mode = dmrun_cell_movement_enabled()
+	if (pixel_mode ? (dmrun_pixel_dist_tiles(parent, owner) <= distance + 0.5) : (get_dist(parent, owner) <= distance))
+		return
+#else
 	if (get_dist(parent, owner) <= distance)
 		return
+#endif
 
 	var/atom/movable/atom_parent = parent
 	if (isnull(owner.loc))
@@ -123,6 +151,19 @@
 	if (isnull(atom_parent.loc))
 		force_teleport_back("in nullspace") // If we're in nullspace, get outta there
 		return
+#ifdef DMRUN
+	if(pixel_mode && !performing_path_move && atom_parent.dmrun_can_pixel_move() && dmrun_pixel_dist_tiles(atom_parent, owner) <= distance + 1.5)
+		var/ldx = dmrun_pixel_dx(atom_parent, owner)
+		var/ldy = dmrun_pixel_dy(atom_parent, owner)
+		var/ldlen = sqrt(ldx * ldx + ldy * ldy)
+		if(ldlen > 0)
+			var/pull_px = max(1, ceil(ldlen - (distance + 0.4) * ICON_SIZE_ALL))
+			performing_path_move = TRUE
+			atom_parent.dmrun_step_pixels(round(ldx * pull_px / ldlen, 1), round(ldy * pull_px / ldlen, 1), FALSE)
+			performing_path_move = FALSE
+			if(!QDELETED(src) && dmrun_pixel_dist_tiles(parent, owner) <= distance + 0.5)
+				return
+#endif
 
 	SEND_SIGNAL(parent, COMSIG_LEASH_PATH_STARTED)
 
@@ -156,7 +197,11 @@
 			performing_path_move = FALSE
 			return
 
+#ifdef DMRUN
+	if (dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(parent, owner) > distance + 0.5) : (get_dist(parent, owner) > distance))
+#else
 	if (get_dist(parent, owner) > distance)
+#endif
 		force_teleport_back("incomplete path")
 
 	performing_path_move = FALSE

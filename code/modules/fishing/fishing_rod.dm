@@ -267,6 +267,36 @@
 
 	//Try to move it 'till it's under the user's feet, then try to pick it up
 	//Not an item, so just delete the line if it's adjacent to the user.
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		if(!isitem(currently_hooked) && dmrun_pixel_dist(currently_hooked, user) <= 20)
+			QDEL_NULL(fishing_line)
+			return
+		var/rdx = dmrun_pixel_dx(currently_hooked, user)
+		var/rdy = dmrun_pixel_dy(currently_hooked, user)
+		var/rdist = sqrt(rdx * rdx + rdy * rdy)
+		if(line?.fishing_line_traits & FISHING_LINE_PHASE)
+			currently_hooked.forceMove(get_step_towards(currently_hooked, get_turf(src)))
+		else if(rdist > 0 && currently_hooked.dmrun_can_pixel_move())
+			var/step_len = min(ICON_SIZE_ALL, rdist)
+			var/step_dx = round(rdx * step_len / rdist, 1)
+			var/step_dy = round(rdy * step_len / rdist, 1)
+			if(!step_dx && !step_dy)
+				step_dx = sign(rdx)
+				step_dy = sign(rdy)
+			currently_hooked.dmrun_step_pixels(step_dx, step_dy, FALSE)
+		else
+			step_towards(currently_hooked, get_turf(src))
+		if(!isitem(currently_hooked))
+			if(dmrun_pixel_dist(currently_hooked, user) <= DMRUN_MELEE_REACH_PX)
+				QDEL_NULL(fishing_line)
+			return
+		var/obj/item/item = currently_hooked
+		if(dmrun_pixel_dist(item, user) <= 20 && (item.interaction_flags_item & INTERACT_ITEM_ATTACK_HAND_PICKUP))
+			user.put_in_inactive_hand(item)
+			QDEL_NULL(fishing_line)
+		return
+#endif
 	if(!isitem(currently_hooked) && get_dist(currently_hooked, get_turf(src)) < 1)
 		QDEL_NULL(fishing_line)
 		return
@@ -355,7 +385,11 @@
 
 
 	//Bluespace fishing lines are simplier and only check the distance and if there're r-walls in the way.
+#ifdef DMRUN
+	if(source.target.z != loc.z || (dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(loc, source.target) > cast_range) : (get_dist(loc, source.target) > cast_range)))
+#else
 	if(source.target.z != loc.z || get_dist(loc, source.target) > cast_range)
+#endif
 		qdel(source)
 		return BEAM_CANCEL_DRAW
 
@@ -385,7 +419,7 @@
 		reel(user)
 		return ITEM_INTERACT_BLOCKING
 
-	cast_line(interacting_with, user)
+	cast_line(interacting_with, user, modifiers)
 	return ITEM_INTERACT_SUCCESS
 
 /obj/item/fishing_rod/interact_with_atom_secondary(atom/interacting_with, mob/living/user, list/modifiers)
@@ -399,7 +433,7 @@
 	return ..()
 
 /// If the line to whatever that is is clear and we're not already busy, try fishing in it
-/obj/item/fishing_rod/proc/cast_line(atom/target, mob/user)
+/obj/item/fishing_rod/proc/cast_line(atom/target, mob/user, list/modifiers = null)
 	if(casting || currently_hooked)
 		return
 	if(!hook)
@@ -409,7 +443,11 @@
 		return
 	var/cast_range = get_cast_range(user)
 	// Inside of storages, or camera weirdness
+#ifdef DMRUN
+	if(target.z != user.z || (dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(user, target) > (cast_range + 3)) : (get_dist(user, target) > (cast_range + 3))))
+#else
 	if(target.z != user.z || get_dist(user, target) > (cast_range + 3))
+#endif
 		return
 	COOLDOWN_START(src, casting_cd, 1 SECONDS)
 	// skip firing a projectile if the target is adjacent and can be reached (no order windows in the way),
@@ -430,7 +468,7 @@
 	cast_projectile.impacted = list(WEAKREF(user) = TRUE)
 	if(line?.fishing_line_traits & FISHING_LINE_PHASE)
 		cast_projectile.pass_flags = ALL
-	cast_projectile.aim_projectile(target, user)
+	cast_projectile.aim_projectile(target, user, modifiers)
 	cast_projectile.fire()
 
 /// Called by hook projectile when hitting things

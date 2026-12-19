@@ -45,7 +45,12 @@
 		return
 	if(user.mind && (user.mind in immune_minds))
 		return
+#ifdef DMRUN
+	var/in_reach = dmrun_cell_movement_enabled() ? dmrun_in_pixel_reach(user, src, dmrun_reach_px(user), src, user) : (get_dist(user, src) <= 1)
+	if(in_reach)
+#else
 	if(get_dist(user, src) <= 1)
+#endif
 		. += span_notice(LANG("obj.5fad32d6c63eea6a", list(src)))
 		flare()
 

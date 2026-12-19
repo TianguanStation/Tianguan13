@@ -43,6 +43,11 @@ SUBSYSTEM_DEF(explosions)
 	var/explosion_index = 0
 
 	var/currentpart = SSEXPLOSIONS_TURFS
+#ifdef DMRUN
+	/// Temporary exact pixel origin passed synchronously from explode() into propagate_blastwave().
+	var/tmp/dmrun_pending_origin_px
+	var/tmp/dmrun_pending_origin_py
+#endif
 
 
 /datum/controller/subsystem/explosions/stat_entry(msg)
@@ -272,6 +277,14 @@ ADMIN_VERB(check_bomb_impacts, R_DEBUG, "检查炸弹威力", "See what the effe
 
 	arguments -= EXARG_KEY_ORIGIN
 
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		dmrun_pending_origin_px = dmrun_pixel_x(origin)
+		dmrun_pending_origin_py = dmrun_pixel_y(origin)
+	else
+		dmrun_pending_origin_px = null
+		dmrun_pending_origin_py = null
+#endif
 	propagate_blastwave(arglist(list(location) + arguments))
 
 /**
@@ -299,6 +312,15 @@ ADMIN_VERB(check_bomb_impacts, R_DEBUG, "检查炸弹威力", "See what the effe
  * - explosion_arc: The angle of the arc covered by a directional explosion (if 360 the explosion is non-directional.)
  */
 /datum/controller/subsystem/explosions/proc/propagate_blastwave(atom/epicenter, devastation_range, heavy_impact_range, light_impact_range, flame_range, flash_range, adminlog, ignorecap, silent, smoke, protect_epicenter, atom/explosion_cause, explosion_direction, explosion_arc)
+#ifdef DMRUN
+	var/origin_px = dmrun_pending_origin_px
+	var/origin_py = dmrun_pending_origin_py
+	dmrun_pending_origin_px = null
+	dmrun_pending_origin_py = null
+	if(dmrun_cell_movement_enabled() && (!isnum(origin_px) || !isnum(origin_py)))
+		origin_px = dmrun_pixel_x(epicenter)
+		origin_py = dmrun_pixel_y(epicenter)
+#endif
 	epicenter = get_turf(epicenter)
 	if(!epicenter)
 		return
@@ -398,6 +420,13 @@ ADMIN_VERB(check_bomb_impacts, R_DEBUG, "检查炸弹威力", "See what the effe
 	//flash mobs
 	if(flash_range)
 		for(var/mob/living/L in viewers(flash_range, epicenter))
+#ifdef DMRUN
+			if(dmrun_cell_movement_enabled() && isnum(origin_px) && isnum(origin_py))
+				var/lx = dmrun_pixel_x(L)
+				var/ly = dmrun_pixel_y(L)
+				if(isnum(lx) && isnum(ly) && sqrt((lx - origin_px) ** 2 + (ly - origin_py) ** 2) > (flash_range + 0.5) * ICON_SIZE_ALL)
+					continue
+#endif
 			L.flash_act()
 
 	var/list/affected_turfs = prepare_explosion_turfs(max_range, epicenter, protect_epicenter, explosion_direction, explosion_arc)
@@ -469,8 +498,21 @@ ADMIN_VERB(check_bomb_impacts, R_DEBUG, "检查炸弹威力", "See what the effe
 				throwingturf[2] = epicenter
 				throwingturf[3] = max_range
 				throwingturf[4] = severity
+#ifdef DMRUN
+				if(isnum(origin_px) && isnum(origin_py))
+					if(length(throwingturf) >= 6)
+						throwingturf[5] = origin_px
+						throwingturf[6] = origin_py
+					else
+						throwingturf += origin_px
+						throwingturf += origin_py
+#endif
 		else
+#ifdef DMRUN
+			explode.explosion_throw_details = (isnum(origin_px) && isnum(origin_py)) ? list(max_range - dist, epicenter, max_range, severity, origin_px, origin_py) : list(max_range - dist, epicenter, max_range, severity)
+#else
 			explode.explosion_throw_details = list(max_range - dist, epicenter, max_range, severity)
+#endif
 			held_throwturf += explode
 
 
@@ -761,12 +803,16 @@ ADMIN_VERB(check_bomb_impacts, R_DEBUG, "检查炸弹威力", "See what the effe
 			var/turf/explode = thing
 			var/list/details = explode.explosion_throw_details
 			explode.explosion_throw_details = null
-			if (length(details) != 4)
+			if (length(details) < 4)
 				continue
 			var/throw_range = details[1]
 			var/turf/center = details[2]
 			var/max_range = details[3]
 			var/severity = details[4]
+#ifdef DMRUN
+			var/origin_px = length(details) >= 6 ? details[5] : null
+			var/origin_py = length(details) >= 6 ? details[6] : null
+#endif
 			var/required_resist = 0
 			switch(severity)
 				if(EXPLODE_DEVASTATE) // The jump from "very strong" to "overpowering" is intentional, more stuff should be thrown by point-blank explosions
@@ -781,6 +827,19 @@ ADMIN_VERB(check_bomb_impacts, R_DEBUG, "检查炸弹威力", "See what the effe
 				if(!movable.anchored && movable.move_resist < required_resist)
 					// We want to have our distance matter, but we do want to bias to a lot of throw, for the vibe
 					var/atom_throw_range = rand(throw_range, max_range) + max_range * 0.3
+#ifdef DMRUN
+					if(dmrun_cell_movement_enabled() && isnum(origin_px) && isnum(origin_py))
+						var/mx = dmrun_pixel_x(movable)
+						var/my = dmrun_pixel_y(movable)
+						var/vx = isnum(mx) ? (mx - origin_px) : 0
+						var/vy = isnum(my) ? (my - origin_py) : 0
+						if(!vx && !vy)
+							var/rand_ang = rand(0, 359)
+							vx = sin(rand_ang)
+							vy = cos(rand_ang)
+						dmrun_throw_along_vector(movable, vx, vy, atom_throw_range, EXPLOSION_THROW_SPEED)
+						continue
+#endif
 					var/turf/throw_at = get_ranged_target_turf_direct(movable, center, atom_throw_range, 180) // Throw 180 degrees away from the explosion source
 					movable.throw_at(throw_at, atom_throw_range, EXPLOSION_THROW_SPEED, quickstart = FALSE)
 		cost_throwturf = MC_AVERAGE(cost_throwturf, TICK_DELTA_TO_MS(TICK_USAGE_REAL - timer))

@@ -114,11 +114,22 @@
 		COOLDOWN_START(src, last_damage_effect_time, DAMAGE_EFFECT_COOLDOWN)
 
 	var/list/to_damage = list()
+#ifdef DMRUN
+	var/pixel_mode = dmrun_cell_movement_enabled()
+#endif
 	if(requires_visibility)
 		for(var/mob/living/candidate in view(range, parent))
+#ifdef DMRUN
+			if(pixel_mode && dmrun_pixel_dist_tiles(parent, candidate) > range + 0.25)
+				continue
+#endif
 			to_damage += candidate
 	else
 		for(var/mob/living/candidate in range(range, parent))
+#ifdef DMRUN
+			if(pixel_mode && dmrun_pixel_dist_tiles(parent, candidate) > range + 0.25)
+				continue
+#endif
 			to_damage += candidate
 
 	for (var/mob/living/candidate as anything in to_damage)

@@ -325,6 +325,19 @@ GLOBAL_LIST_INIT(message_modes_stat_limits, list(
 
 	// Infinite range implies something like telecomms, ie something that should never be distance modified
 	if(message_range != INFINITY && !HAS_TRAIT(src, TRAIT_GOOD_HEARING))
+#ifdef DMRUN
+		var/pixel_mode = dmrun_cell_movement_enabled()
+		var/raw_dist = pixel_mode ? dmrun_pixel_dist_tiles(speaker, src) : get_dist(speaker, src)
+		// Check for projected whispers, calculate distance from the projected tile if so
+		if(message_mods[WHISPER_MODE])
+			var/turf/in_front = get_step(speaker, speaker.dir)
+			if(in_front && HAS_TRAIT(in_front, TRAIT_TURF_PROJECTS_WHISPERS))
+				raw_dist = min(raw_dist, pixel_mode ? dmrun_pixel_dist_tiles(in_front, src) : get_dist(in_front, src))
+
+		// How far we are we outside the message range?
+		// In pixel space: whisper (message_range=1) hears clearly <= 1.5 tiles (48px = DMRUN_MELEE_REACH_PX) and eavesdrops <= 2.5 tiles (80px).
+		var/outside_dist = max(raw_dist - (pixel_mode ? (message_range + 0.5) : message_range), 0)
+#else
 		var/raw_dist = get_dist(speaker, src)
 		// Check for projected whispers, calculate distance from the projected tile if so
 		if(message_mods[WHISPER_MODE])
@@ -334,6 +347,7 @@ GLOBAL_LIST_INIT(message_modes_stat_limits, list(
 
 		// How far we are we outside the message range?
 		var/outside_dist = max(raw_dist - message_range, 0)
+#endif
 		// Out of message range AND out of eavesdrop range - interrupt message entirely
 		if(outside_dist > eavesdrop_range)
 			// Can't see them speak either. No message
@@ -462,7 +476,11 @@ GLOBAL_LIST_INIT(message_modes_stat_limits, list(
 				continue //Remove if underlying cause (likely byond issue) is fixed. See TG PR #49004.
 			if(player_mob.stat != DEAD) //not dead, not important
 				continue
+#ifdef DMRUN
+			if(player_mob.z != z || (dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(player_mob, src) > 7.5) : (get_dist(player_mob, src) > 7))) //they're out of range of normal hearing
+#else
 			if(player_mob.z != z || get_dist(player_mob, src) > 7) //they're out of range of normal hearing
+#endif
 				if(is_speaker_whispering)
 					if(!(get_chat_toggles(player_mob.client) & CHAT_GHOSTWHISPER)) //they're whispering and we have hearing whispers at any range off
 						continue

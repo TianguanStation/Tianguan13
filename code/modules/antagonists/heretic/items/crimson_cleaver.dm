@@ -129,11 +129,30 @@
 		var/datum/status_effect/crimson_cleaver_curse/curse = user.has_status_effect(/datum/status_effect/crimson_cleaver_curse)
 		curse?.curse_timer -= (is_cleaving ? 2 : 1)
 
+	LAZYSET(attack_modifiers, "cleave", TRUE)
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		var/aim_angle = dmrun_pixel_angle(user, target)
+		var/list/mob/living/arc_targets = dmrun_find_arc_targets(user, aim_angle, max(dmrun_reach_px(user), DMRUN_MELEE_REACH_PX + 12), 75, TRUE)
+		var/list/attack_pool = list()
+		for(var/mob/living/cleaved as anything in arc_targets)
+			if(cleaved == target || cleaved.invisibility > user.see_invisible || !cleaved.IsReachableBy(user, reach))
+				continue
+			attack_pool += cleaved
+		sortTim(attack_pool, GLOBAL_PROC_REF(cmp_mob_health))
+		var/cleave_hits = 0
+		for(var/mob/living/cleaved as anything in attack_pool)
+			if(QDELETED(cleaved) || QDELETED(user))
+				break
+			melee_attack_chain(user, cleaved, modifiers, attack_modifiers)
+			if(++cleave_hits >= 3)
+				break
+		return
+#endif
 	var/turf/dir_to_target = get_dir(user, target)
 	var/turf/left_turf = get_step(target, turn(dir_to_target, 90))
 	var/turf/right_turf = get_step(target, turn(dir_to_target, -90))
 
-	LAZYSET(attack_modifiers, "cleave", TRUE)
 	if(isopenturf(target.loc))
 		cleave_attack(target.loc, user, modifiers, attack_modifiers, list(target))
 	if(isopenturf(left_turf))

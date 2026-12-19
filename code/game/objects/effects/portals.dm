@@ -110,6 +110,9 @@
 		hard_target = hard_target_override
 	if(wibbles)
 		apply_wibbly_filters(src)
+#ifdef DMRUN
+	dmrun_register_scaled_atom(src)
+#endif
 
 /obj/effect/portal/proc/expire()
 	playsound(loc, SFX_PORTAL_CLOSE, 50, FALSE, SHORT_RANGE_SOUND_EXTRARANGE)
@@ -157,11 +160,19 @@
 	else
 		last_effect = world.time
 	var/turf/start_turf = get_turf(moving)
+#ifdef DMRUN
+	var/start_step_x = moving.step_x
+	var/start_step_y = moving.step_y
+#endif
 	if(do_teleport(moving, real_target, innate_accuracy_penalty, no_effects = no_effect, channel = teleport_channel, forced = force_teleport))
 		if(isprojectile(moving))
 			var/obj/projectile/proj = moving
 			proj.ignore_source_check = TRUE
+#ifdef DMRUN
+		new /obj/effect/temp_visual/portal_animation(start_turf, src, moving, start_step_x, start_step_y)
+#else
 		new /obj/effect/temp_visual/portal_animation(start_turf, src, moving)
+#endif
 		playsound(start_turf, SFX_PORTAL_ENTER, 50, TRUE, SHORT_RANGE_SOUND_EXTRARANGE)
 		playsound(real_target, SFX_PORTAL_ENTER, 50, TRUE, SHORT_RANGE_SOUND_EXTRARANGE)
 		return TRUE
@@ -235,7 +246,7 @@
 /obj/effect/temp_visual/portal_animation
 	duration = 0.25 SECONDS
 
-/obj/effect/temp_visual/portal_animation/Initialize(mapload, atom/portal, atom/movable/teleporting)
+/obj/effect/temp_visual/portal_animation/Initialize(mapload, atom/portal, atom/movable/teleporting, start_step_x = 0, start_step_y = 0)
 	. = ..()
 	if(isnull(portal) || isnull(teleporting))
 		return
@@ -244,4 +255,11 @@
 	dir = teleporting.dir
 	layer = portal.layer + 0.01
 	alpha = teleporting.alpha
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		pixel_x += start_step_x
+		pixel_y += start_step_y
+		animate(src, pixel_x = dmrun_pixel_dx(src, portal), pixel_y = dmrun_pixel_dy(src, portal), alpha = 0, time = duration)
+		return
+#endif
 	animate(src, pixel_x = (portal.x * 32) - (x * 32), pixel_y = (portal.y * 32) - (y * 32), alpha = 0, time = duration)

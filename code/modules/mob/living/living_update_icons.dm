@@ -56,6 +56,9 @@
 
 	SEND_SIGNAL(src, COMSIG_LIVING_POST_UPDATE_TRANSFORM, resize, lying_angle, is_opposite_angle)
 	unconscious_appearance?.transform = ntransform
+#ifdef DMRUN
+	dmrun_register_scaled_atom(src)
+#endif
 	return TRUE
 
 /mob/living/proc/readjust_atom_huds(animate_time = null)

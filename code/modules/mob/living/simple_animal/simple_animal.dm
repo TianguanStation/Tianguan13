@@ -269,7 +269,16 @@
 		return TRUE
 	var/anydir = pick(GLOB.cardinals)
 	if(Process_Spacemove(anydir))
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && dmrun_can_pixel_move())
+			if(glide_size <= 0)
+				set_glide_size(DELAY_TO_GLIDE_SIZE(max(cached_multiplicative_slowdown || 2, 2)))
+			dmrun_step_direction(anydir, rand(12, 32))
+		else
+			Move(get_step(src, anydir), anydir)
+#else
 		Move(get_step(src, anydir), anydir)
+#endif
 		turns_since_move = 0
 	return TRUE
 

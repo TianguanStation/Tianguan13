@@ -227,7 +227,35 @@
 
 	playsound(get_turf(src), 'sound/items/weapons/emitter2.ogg', 25, TRUE)
 	var/first = TRUE
+#ifdef DMRUN
+	var/use_pixel = dmrun_cell_movement_enabled()
+	var/list/pad_candidates
+	var/src_px = 0
+	var/src_py = 0
+	if(use_pixel && isturf(source))
+		pad_candidates = list()
+		src_px = (source.x - 1) * ICON_SIZE_X + (sending ? step_x : 0)
+		src_py = (source.y - 1) * ICON_SIZE_Y + (sending ? step_y : 0)
+		var/list/pad_box = list(src_px - 12, src_py - 12, src_px + 12, src_py + 12)
+		var/list/scan_turfs = block(
+			max(1, source.x - 1), max(1, source.y - 1), source.z,
+			min(world.maxx, source.x + 1), min(world.maxy, source.y + 1), source.z,
+		)
+		for(var/turf/T as anything in scan_turfs)
+			for(var/atom/movable/M as anything in T.contents)
+				if(M == src || QDELETED(M))
+					continue
+				if(T == source)
+					if(dmrun_boxes_overlap(pad_box, dmrun_nav_box(M)))
+						pad_candidates += M
+				else if(dmrun_boxes_overlap(pad_box, dmrun_nav_box(M)) && dmrun_turf_adj_clear(source, T, M, M))
+					pad_candidates += M
+	else
+		pad_candidates = source.contents
+	for(var/atom/movable/ROI as anything in pad_candidates)
+#else
 	for(var/atom/movable/ROI in source)
+#endif
 		if(ROI == src)
 			continue
 		if(!istype(ROI) || isdead(ROI) || iseyemob(ROI) || istype(ROI, /obj/effect/dummy/phased_mob))
@@ -266,7 +294,32 @@
 				if(first_inner)
 					log_msg += "empty"
 				log_msg += ")"
+#ifdef DMRUN
+		var/rel_x = 0
+		var/rel_y = 0
+		if(use_pixel)
+			var/rx = dmrun_pixel_x(ROI)
+			var/ry = dmrun_pixel_y(ROI)
+			if(!isnull(rx) && !isnull(ry))
+				rel_x = clamp(round(rx - src_px, 1), -12, 12)
+				rel_y = clamp(round(ry - src_py, 1), -12, 12)
+#endif
 		do_teleport(ROI, dest, no_effects = !first, channel = TELEPORT_CHANNEL_BLUESPACE)
+#ifdef DMRUN
+		if(use_pixel && !QDELETED(ROI) && ROI.loc == dest && isturf(dest) && (rel_x || rel_y) && !ROI.anchored)
+			var/half = dmrun_base_half(ROI)
+			var/max_off = max(0, 16 - half)
+			if(rel_x > 0 && get_step(dest, EAST)?.density)
+				rel_x = min(rel_x, max_off)
+			else if(rel_x < 0 && get_step(dest, WEST)?.density)
+				rel_x = max(rel_x, -max_off)
+			if(rel_y > 0 && get_step(dest, NORTH)?.density)
+				rel_y = min(rel_y, max_off)
+			else if(rel_y < 0 && get_step(dest, SOUTH)?.density)
+				rel_y = max(rel_y, -max_off)
+			if(rel_x || rel_y)
+				dmrun_set_cell_step(ROI, rel_x, rel_y)
+#endif
 		first = FALSE
 
 	if (first)

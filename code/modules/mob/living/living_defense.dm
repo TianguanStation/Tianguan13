@@ -185,7 +185,11 @@
 		wound_bonus = proj.wound_bonus,
 		exposed_wound_bonus = proj.exposed_wound_bonus,
 		sharpness = proj.sharpness,
+#ifdef DMRUN
+		attack_direction = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(proj.starting || proj, src) || get_dir(proj.starting, src)) : get_dir(proj.starting, src),
+#else
 		attack_direction = get_dir(proj.starting, src),
+#endif
 		attacking_item = proj,
 	)
 
@@ -447,28 +451,63 @@
 								span_userdanger(LANG("mob.082a0486831416d7", list(user))), span_hear(LANG("mob.7314bbd171d7d8b7", null)), null, user)
 				to_chat(user, span_danger(LANG("mob.08cd2c374f857633", list(src))))
 			stop_pulling()
+#ifdef DMRUN
+			if(dmrun_cell_movement_enabled() && !buckled && dmrun_can_pixel_move() && isturf(user.loc))
+				var/adx = dmrun_pixel_dx(src, user)
+				var/ady = dmrun_pixel_dy(src, user)
+				var/adist = sqrt(adx * adx + ady * ady)
+				if(adist > 18)
+					var/apull = min(adist - 16, ICON_SIZE_ALL)
+					dmrun_step_pixels(round(adx / adist * apull, 1), round(ady / adist * apull, 1), FALSE)
+#endif
 			log_combat(user, src, "grabbed", addition="aggressive grab[add_log]")
 		if(GRAB_NECK)
 			log_combat(user, src, "grabbed", addition="neck grab")
 			visible_message(span_danger(LANG("mob.d035543ca4a6ab55", list(user, src))),\
 							span_userdanger(LANG("mob.4a245b2234612515", list(user))), span_hear(LANG("mob.7314bbd171d7d8b7", null)), null, user)
 			to_chat(user, span_danger(LANG("mob.33f0d7171743e3fd", list(src))))
+#ifdef DMRUN
+			if(dmrun_cell_movement_enabled() && !buckled && dmrun_can_pixel_move() && isturf(user.loc))
+				var/ndx = dmrun_pixel_dx(src, user)
+				var/ndy = dmrun_pixel_dy(src, user)
+				var/ndist = sqrt(ndx * ndx + ndy * ndy)
+				if(!density)
+					if(ndist > 0)
+						dmrun_step_pixels(clamp(round(ndx, 1), -64, 64), clamp(round(ndy, 1), -64, 64), FALSE)
+					if(isturf(loc) && loc == user.loc)
+						dmrun_set_cell_step(src, user.step_x, user.step_y)
+				else if(ndist > 14)
+					var/npull = min(ndist - 12, 48)
+					dmrun_step_pixels(round(ndx / ndist * npull, 1), round(ndy / ndist * npull, 1), FALSE)
+			else if(!buckled && !density)
+				Move(user.loc)
+#else
 			if(!buckled && !density)
 				Move(user.loc)
-#ifdef DMRUN
-				if(dmrun_cell_movement_enabled() && isturf(loc) && loc == user.loc)
-					dmrun_set_cell_step(src, user.step_x, user.step_y)
 #endif
 		if(GRAB_KILL)
 			log_combat(user, src, "strangled", addition="kill grab")
 			visible_message(span_danger(LANG("mob.0e871a757525d030", list(user, src))), \
 							span_userdanger(LANG("mob.b813d55519638937", list(user))), span_hear(LANG("mob.7314bbd171d7d8b7", null)), null, user)
 			to_chat(user, span_danger(LANG("mob.789d764f77f79e78", list(src))))
+#ifdef DMRUN
+			if(dmrun_cell_movement_enabled() && !buckled && dmrun_can_pixel_move() && isturf(user.loc))
+				var/kdx = dmrun_pixel_dx(src, user)
+				var/kdy = dmrun_pixel_dy(src, user)
+				var/kdist = sqrt(kdx * kdx + kdy * kdy)
+				if(!density)
+					if(kdist > 0)
+						dmrun_step_pixels(clamp(round(kdx, 1), -64, 64), clamp(round(kdy, 1), -64, 64), FALSE)
+					if(isturf(loc) && loc == user.loc)
+						dmrun_set_cell_step(src, user.step_x, user.step_y)
+				else if(kdist > 14)
+					var/kpull = min(kdist - 12, 48)
+					dmrun_step_pixels(round(kdx / kdist * kpull, 1), round(kdy / kdist * kpull, 1), FALSE)
+			else if(!buckled && !density)
+				Move(user.loc)
+#else
 			if(!buckled && !density)
 				Move(user.loc)
-#ifdef DMRUN
-				if(dmrun_cell_movement_enabled() && isturf(loc) && loc == user.loc)
-					dmrun_set_cell_step(src, user.step_x, user.step_y)
 #endif
 	user.set_pull_offsets(src, user.grab_state)
 	return TRUE
@@ -523,7 +562,11 @@
 		wound_bonus = user.wound_bonus,
 		exposed_wound_bonus = user.exposed_wound_bonus,
 		sharpness = user.sharpness,
+#ifdef DMRUN
+		attack_direction = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(user, src) || get_dir(user, src)) : get_dir(user, src),
+#else
 		attack_direction = get_dir(user, src),
+#endif
 	)
 	if(user.melee_damage_type != STAMINA && damage_done > 0) // TIANGUAN EDIT ADD - Battle music only uses confirmed damage.
 		SEND_SIGNAL(user, COMSIG_MOB_DEALT_COMBAT_DAMAGE, src, damage_done)
@@ -897,12 +940,12 @@
 					SEND_SIGNAL(target_shove_turf, COMSIG_LIVING_DISARM_PRESHOVE, src, target, weapon)
 			else
 				target_shove_turf = null
-				// Shoving into an open closet/locker closes it onto the target on pixel overlap.
+				// Shoving into an open closet/locker closes it onto the target on pixel overlap (3x3 across tile seams).
 				if(isturf(target.loc))
 					var/list/tbox = dmrun_pixel_box(target)
-					for(var/obj/structure/closet/open_closet in target.loc)
+					for(var/obj/structure/closet/open_closet in range(1, target.loc))
 						if(open_closet.opened && dmrun_box_hits_atom(tbox, open_closet))
-							target_shove_turf = target.loc
+							target_shove_turf = open_closet.loc
 							break
 	else
 		//Are we hitting anything? or

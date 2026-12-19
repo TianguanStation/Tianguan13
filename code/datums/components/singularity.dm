@@ -205,7 +205,12 @@
 
 	for (cached_index in 1 to length(turfs_to_consume))
 		var/turf/tile = turfs_to_consume[cached_index]
+#ifdef DMRUN
+		var/use_pixel = dmrun_cell_movement_enabled()
+		var/dist_to_tile = use_pixel ? dmrun_pixel_dist_tiles(tile, parent) : get_dist(tile, parent)
+#else
 		var/dist_to_tile = get_dist(tile, parent)
+#endif
 
 		if(grav_pull < dist_to_tile) //If we've exited the singulo's range already, just skip us
 			continue
@@ -219,7 +224,17 @@
 		for (var/atom/movable/thing as anything in tile)
 			if(thing == parent)
 				continue
+#ifdef DMRUN
+			var/thing_in_consume = in_consume_range
+			if(use_pixel)
+				var/thing_dist = dmrun_pixel_dist_tiles(thing, parent)
+				if(grav_pull < thing_dist)
+					continue
+				thing_in_consume = (thing_dist <= consume_range)
+			if (thing_in_consume)
+#else
 			if (in_consume_range)
+#endif
 				consume(src, thing)
 			else
 				thing.singularity_pull(parent, singularity_size)
@@ -236,7 +251,11 @@
 	var/drifting_dir = pick(GLOB.alldirs - last_failed_movement)
 
 	if (!QDELETED(target) && prob(chance_to_move_to_target))
+#ifdef DMRUN
+		drifting_dir = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(parent, target) || get_dir(parent, target)) : get_dir(parent, target)
+#else
 		drifting_dir = get_dir(parent, target)
+#endif
 
 	step(parent, drifting_dir)
 

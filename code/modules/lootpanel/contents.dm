@@ -18,6 +18,26 @@
 	for(var/atom/thing as anything in source_turf)
 		add_new_searchable(thing, FALSE)
 
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && isturf(source_turf))
+		var/list/tbox = dmrun_pixel_box(source_turf)
+		if(tbox)
+			var/list/scan_turfs = block(
+				max(1, source_turf.x - 1), max(1, source_turf.y - 1), source_turf.z,
+				min(world.maxx, source_turf.x + 1), min(world.maxy, source_turf.y + 1), source_turf.z,
+			)
+			for(var/turf/T as anything in scan_turfs)
+				if(T == source_turf)
+					continue
+				for(var/atom/movable/thing as anything in T.contents)
+					var/list/vbox = dmrun_visual_box(thing)
+					if(!vbox || !dmrun_boxes_overlap(tbox, vbox))
+						continue
+					if(!dmrun_turf_adj_clear(source_turf, T, thing, owner?.mob))
+						continue
+					add_new_searchable(thing, FALSE)
+#endif
+
 	queue_update()
 
 /datum/lootpanel/proc/on_source_turf_entered(datum/source, atom/movable/arrived, atom/old_loc, list/atom/old_locs)

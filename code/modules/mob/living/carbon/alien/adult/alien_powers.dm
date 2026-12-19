@@ -306,7 +306,11 @@ Doesn't work on other aliens/AI.*/
 	neurotoxin.aim_projectile(target, clicker, modifiers)
 	neurotoxin.firer = clicker
 	neurotoxin.fire()
+#ifdef DMRUN
+	clicker.newtonian_move(dmrun_cell_movement_enabled() ? ((dmrun_pixel_angle(clicker, target) + 180) % 360) : get_angle(target, clicker))
+#else
 	clicker.newtonian_move(get_angle(target, clicker))
+#endif
 	return TRUE
 
 // Has to return TRUE, otherwise is skipped.

@@ -44,7 +44,33 @@
 	use_energy(power_per_obj)
 	var/O_limit
 	var/atom/target = get_edge_target_turf(src, dir)
+#ifdef DMRUN
+	var/list/candidates
+	var/turf/pad_turf = get_turf(src)
+	if(dmrun_cell_movement_enabled() && isturf(pad_turf))
+		candidates = list()
+		var/px = dmrun_pixel_x(src)
+		var/py = dmrun_pixel_y(src)
+		var/list/pad_box = list(px - 12, py - 12, px + 12, py + 12)
+		var/list/scan_turfs = block(
+			max(1, pad_turf.x - 1), max(1, pad_turf.y - 1), pad_turf.z,
+			min(world.maxx, pad_turf.x + 1), min(world.maxy, pad_turf.y + 1), pad_turf.z,
+		)
+		for(var/turf/T as anything in scan_turfs)
+			for(var/atom/movable/M as anything in T.contents)
+				if(M == src || QDELETED(M))
+					continue
+				if(T == pad_turf)
+					if(dmrun_boxes_overlap(pad_box, dmrun_nav_box(M)))
+						candidates += M
+				else if(dmrun_boxes_overlap(pad_box, dmrun_nav_box(M)) && dmrun_turf_adj_clear(pad_turf, T, M, M))
+					candidates += M
+	else
+		candidates = loc.contents
+	for(var/atom/movable/O as anything in candidates)
+#else
 	for(var/atom/movable/O in loc)
+#endif
 		if(!O.anchored || ismecha(O)) //Mechs need their launch platforms.
 			if(ismob(O) && !isliving(O))
 				continue

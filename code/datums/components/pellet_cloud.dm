@@ -173,6 +173,18 @@
 	if(radius < 1)
 		return
 
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		var/ring_count = max(8, 8 * radius)
+		num_pellets = ring_count + pellet_delta
+		var/base_angle = rand() * 360
+		var/turf/origin_turf = get_turf(A)
+		for(var/i in 1 to ring_count)
+			var/shot_angle = SIMPLIFY_DEGREES(base_angle + (360 * (i - 1) / ring_count))
+			INVOKE_ASYNC(src, PROC_REF(pew), origin_turf, FALSE, shot_angle)
+		return
+#endif
+
 	var/list/all_the_turfs_were_gonna_lacerate = RANGE_TURFS(radius, A) - RANGE_TURFS(radius-1, A)
 	num_pellets = all_the_turfs_were_gonna_lacerate.len + pellet_delta
 
@@ -282,7 +294,7 @@
 		finalize()
 
 /// Minor convenience function for creating each shrapnel piece with circle explosions, mostly stolen from the MIRV component
-/datum/component/pellet_cloud/proc/pew(atom/target, landmine_victim)
+/datum/component/pellet_cloud/proc/pew(atom/target, landmine_victim, override_angle = null)
 	var/obj/projectile/pellet = new projectile_type(get_turf(parent))
 
 	//Shooting Code:
@@ -293,6 +305,11 @@
 	pellet.impacted = list(WEAKREF(parent) = TRUE) // don't hit the target we hit already with the flak
 	pellet.suppressed = SUPPRESSED_VERY // set the projectiles to make no message so we can do our own aggregate message
 	pellet.aim_projectile(target, parent)
+#ifdef DMRUN
+	if(isnum(override_angle))
+		pellet.original = null
+		pellet.set_angle(override_angle)
+#endif
 	RegisterSignal(pellet, COMSIG_PROJECTILE_SELF_ON_HIT, PROC_REF(pellet_hit))
 	RegisterSignals(pellet, list(COMSIG_PROJECTILE_RANGE_OUT, COMSIG_QDELETING), PROC_REF(pellet_range))
 	pellets += pellet

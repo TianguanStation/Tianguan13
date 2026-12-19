@@ -398,7 +398,16 @@
 		holder.my_atom.audible_message(LANG("datum.c0c356f9caa9acc5", list(holder.my_atom)))
 		playsound(this_turf, 'sound/effects/chemistry/shockwave_explosion.ogg', 80, TRUE)
 	//Modified goonvortex
+#ifdef DMRUN
+	var/pixel_mode = dmrun_cell_movement_enabled()
+	var/atom/origin_atom = holder.my_atom || this_turf
+#endif
 	for(var/atom/movable/movey in orange(range, this_turf))
+#ifdef DMRUN
+		var/px_dist = pixel_mode ? dmrun_pixel_dist_tiles(origin_atom, movey) : 0
+		if(pixel_mode && px_dist > range + 0.25)
+			continue
+#endif
 		if(isliving(movey) && damage)
 			var/mob/living/live = movey
 			live.apply_damage(damage)//Since this can be called multiple times
@@ -407,15 +416,39 @@
 		if(iseffect(movey) || iseyemob(movey) || isdead(movey))
 			continue
 		if(implosion)
+#ifdef DMRUN
+			var/distance = pixel_mode ? px_dist : get_dist(movey, this_turf)
+			var/moving_power = max(round(4 - distance, 1), 1)
+			var/atom/target = pixel_mode ? origin_atom : get_turf(holder.my_atom)
+			movey.throw_at(target, moving_power, 1)
+#else
 			var/distance = get_dist(movey, this_turf)
 			var/moving_power = max(4 - distance, 1)
 			var/turf/target = get_turf(holder.my_atom)
 			movey.throw_at(target, moving_power, 1)
+#endif
 		else
+#ifdef DMRUN
+			if(pixel_mode)
+				var/moving_power = max(round(3 - px_dist, 1), 1)
+				var/vx = dmrun_pixel_dx(origin_atom, movey)
+				var/vy = dmrun_pixel_dy(origin_atom, movey)
+				if(!vx && !vy)
+					var/rand_ang = rand(0, 359)
+					vx = sin(rand_ang)
+					vy = cos(rand_ang)
+				dmrun_throw_along_vector(movey, vx, vy, moving_power, 1)
+			else
+				var/distance = get_dist(movey, this_turf)
+				var/moving_power = max(3 - distance, 1)//Make sure we're thrown out of range of the next one
+				var/atom/throw_target = get_edge_target_turf(movey, get_dir(movey, get_step_away(movey, this_turf)))
+				movey.throw_at(throw_target, moving_power, 1)
+#else
 			var/distance = get_dist(movey, this_turf)
 			var/moving_power = max(3 - distance, 1)//Make sure we're thrown out of range of the next one
 			var/atom/throw_target = get_edge_target_turf(movey, get_dir(movey, get_step_away(movey, this_turf)))
 			movey.throw_at(throw_target, moving_power, 1)
+#endif
 
 ////////BEGIN FIRE BASED EXPLOSIONS
 

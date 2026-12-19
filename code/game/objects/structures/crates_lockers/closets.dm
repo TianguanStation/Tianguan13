@@ -512,8 +512,17 @@ GLOBAL_LIST_EMPTY(roundstart_station_closets)
 		SEND_SIGNAL(src, COMSIG_CLOSET_CONTENTS_INITIALIZED)
 
 	var/atom/L = drop_location()
+#ifdef DMRUN
+	var/preserve_step = dmrun_cell_movement_enabled() && isturf(L) && L == loc && (step_x || step_y)
+	var/saved_sx = step_x
+	var/saved_sy = step_y
+#endif
 	for(var/atom/movable/AM in src)
 		AM.forceMove(L)
+#ifdef DMRUN
+		if(preserve_step && !QDELETED(AM) && AM.loc == L && !AM.anchored)
+			dmrun_set_cell_step(AM, saved_sx, saved_sy)
+#endif
 		if(throwing) // you keep some momentum when getting out of a thrown closet
 			step(AM, dir)
 	if(throwing)

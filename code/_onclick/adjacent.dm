@@ -33,11 +33,28 @@
 
 #ifdef DMRUN
 	if(dmrun_cell_movement_enabled())
-		if(!T0 || z != T0.z || get_dist(src, T0) > 2)
+		if(!T0 || z != T0.z)
 			return FALSE
 		var/atom/atom_a = (mover && get_turf(mover) == src) ? mover : ((target && get_turf(target) == src) ? target : src)
 		var/atom/atom_b = neighbor
-		if(dmrun_pixel_dist(atom_a, atom_b) > DMRUN_MELEE_REACH_PX)
+		var/reach_px = isliving(mover) ? dmrun_reach_px(mover) : (isliving(neighbor) ? dmrun_reach_px(neighbor) : DMRUN_MELEE_REACH_PX)
+		var/tile_dist = get_dist(src, T0)
+		if(tile_dist > 2)
+			if(tile_dist > 8)
+				return FALSE
+			var/extended = reach_px > DMRUN_MELEE_REACH_PX || dmrun_is_oversized_transform(target) || dmrun_is_oversized_transform(mover) || dmrun_is_oversized_transform(atom_a) || dmrun_is_oversized_transform(atom_b)
+			if(!extended)
+				return FALSE
+			if(dmrun_pixel_dist(atom_a, atom_b) > reach_px)
+				return FALSE
+			var/ax = dmrun_pixel_x(atom_a)
+			var/ay = dmrun_pixel_y(atom_a)
+			var/bx = dmrun_pixel_x(atom_b)
+			var/by = dmrun_pixel_y(atom_b)
+			if(isnull(ax) || isnull(ay) || isnull(bx) || isnull(by))
+				return FALSE
+			return dmrun_pixel_ray_clear(bx, by, ax, ay, z, target || atom_a, mover || (ismovable(neighbor) ? neighbor : null), LETPASSTHROW | LETPASSCLICKS)
+		if(dmrun_pixel_dist(atom_a, atom_b) > reach_px)
 			return FALSE
 		return dmrun_pixel_path_clear(T0, src, target, mover)
 #endif

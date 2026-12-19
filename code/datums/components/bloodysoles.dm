@@ -198,6 +198,11 @@
 			old_loc_prints.alpha = 0
 			if(!QDELETED(old_loc_prints)) // prints merged
 				add_blood_to_footprint(old_loc_prints, blood_used, TRUE, no_dna = TRUE)
+#ifdef DMRUN
+				if(dmrun_cell_movement_enabled() && wielder.dmrun_step_origin == old_loc_turf && (wielder.dmrun_previous_step_x || wielder.dmrun_previous_step_y))
+					old_loc_prints.pixel_x = clamp(old_loc_prints.base_pixel_x + wielder.dmrun_previous_step_x, -(ICON_SIZE_X * 0.5), ICON_SIZE_X * 0.5)
+					old_loc_prints.pixel_y = clamp(old_loc_prints.base_pixel_y + wielder.dmrun_previous_step_y, -(ICON_SIZE_Y * 0.5), ICON_SIZE_Y * 0.5)
+#endif
 			blood_used = round(total_bloodiness / 3, 0.01)
 
 	// If we picked up the blood on this tick in on_step_blood, don't make footprints at the same place
@@ -226,6 +231,11 @@
 	new_loc_prints.alpha = 0
 	if(!QDELETED(new_loc_prints)) // prints merged
 		add_blood_to_footprint(new_loc_prints, blood_used, FALSE, no_dna = TRUE)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && (wielder.step_x || wielder.step_y))
+			new_loc_prints.pixel_x = clamp(new_loc_prints.base_pixel_x + wielder.step_x, -(ICON_SIZE_X * 0.5), ICON_SIZE_X * 0.5)
+			new_loc_prints.pixel_y = clamp(new_loc_prints.base_pixel_y + wielder.step_y, -(ICON_SIZE_Y * 0.5), ICON_SIZE_Y * 0.5)
+#endif
 
 /**
  * Called when the wielder steps in a pool of blood

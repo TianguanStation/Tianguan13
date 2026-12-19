@@ -16,6 +16,10 @@
 	var/list/blacklist_abilities = list()
 	/// flag that determine how our ai acts while ridden
 	var/ai_behavior_while_ridden = RIDING_PAUSE_AI_PLANNING | RIDING_PAUSE_AI_MOVEMENT
+#ifdef DMRUN
+	var/tmp/dmrun_pixel_accum = 0
+	var/tmp/dmrun_pixel_accum_time = 0
+#endif
 
 /datum/component/riding/creature/Initialize(mob/living/riding_mob, force = FALSE, ride_check_flags = NONE)
 	if(!isliving(parent))
@@ -119,10 +123,30 @@
 			to_chat(user, span_warning(LANG("datum.3371d40c10aaae01", list(initial(key.name), movable_parent))))
 		return COMPONENT_DRIVER_BLOCK_MOVE
 	var/mob/living/living_parent = parent
-	step(living_parent, direction)
 	var/modified_move_delay = get_move_delay(living_parent, user, direction)
 	if(NSCOMPONENT(direction) && EWCOMPONENT(direction))
 		modified_move_delay = FLOOR(modified_move_delay * sqrt(2), world.tick_lag)
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && living_parent.dmrun_can_pixel_move())
+		var/tile_delay = max(modified_move_delay, world.tick_lag)
+		if(world.time - dmrun_pixel_accum_time > 3 * world.tick_lag)
+			dmrun_pixel_accum = 0
+		dmrun_pixel_accum = clamp(dmrun_pixel_accum, 0, 1)
+		var/exact_stride = ICON_SIZE_ALL * world.tick_lag / tile_delay
+		var/next_accum = dmrun_pixel_accum + exact_stride
+		dmrun_pixel_accum_time = world.time
+		var/stride = next_accum >= 1 ? clamp(floor(next_accum), 1, ICON_SIZE_ALL) : 1
+		living_parent.set_glide_size(DELAY_TO_GLIDE_SIZE(modified_move_delay))
+		if(living_parent.dmrun_step_direction(direction, stride))
+			dmrun_pixel_accum = clamp(next_accum - stride, 0, 1)
+		else
+			dmrun_pixel_accum = 0
+		COOLDOWN_START(src, vehicle_move_cooldown, world.tick_lag)
+		if(!QDELETED(src))
+			update_parent_layer_and_offsets(living_parent.dir)
+		return ..()
+#endif
+	step(living_parent, direction)
 	COOLDOWN_START(src, vehicle_move_cooldown, modified_move_delay)
 	return ..()
 

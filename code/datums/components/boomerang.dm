@@ -14,6 +14,12 @@
 	COOLDOWN_DECLARE(last_boomerang_throw)
 	///Adds an extra big of flavor text on examine.
 	var/examine_message
+#ifdef DMRUN
+	/// Weakref to the mob the boomerang is actively homing back toward during return flight.
+	var/tmp/datum/weakref/dmrun_homing_thrower
+	/// Weakref to the active return /datum/thrownthing so steering stops when the throw ends.
+	var/tmp/datum/weakref/dmrun_homing_throw
+#endif
 
 /datum/component/boomerang/Initialize(boomerang_throw_range, thrower_easy_catch_enabled, examine_message)
 	. = ..()
@@ -37,6 +43,9 @@
 
 /datum/component/boomerang/UnregisterFromParent()
 	UnregisterSignal(parent, list(COMSIG_MOVABLE_POST_THROW, COMSIG_MOVABLE_THROW_LANDED, COMSIG_MOVABLE_IMPACT, COMSIG_ATOM_EXAMINE))
+#ifdef DMRUN
+	dmrun_stop_homing()
+#endif
 
 /**
  * Proc'd before the first thrown is performed in order to gather information regarding each throw as well as handle throw_mode as necessary.
@@ -63,6 +72,9 @@
  */
 /datum/component/boomerang/proc/return_hit_throw(datum/source, atom/hit_atom, datum/thrownthing/init_throwing_datum, caught)
 	SIGNAL_HANDLER
+#ifdef DMRUN
+	dmrun_stop_homing()
+#endif
 	if (!COOLDOWN_FINISHED(src, last_boomerang_throw) || caught)
 		return
 	aerodynamic_swing(init_throwing_datum)
@@ -74,6 +86,9 @@
  */
 /datum/component/boomerang/proc/return_missed_throw(datum/source, datum/thrownthing/throwingdatum)
 	SIGNAL_HANDLER
+#ifdef DMRUN
+	dmrun_stop_homing()
+#endif
 	if(!COOLDOWN_FINISHED(src, last_boomerang_throw))
 		return
 	aerodynamic_swing(throwingdatum)
@@ -87,12 +102,68 @@
 	var/mob/thrown_by = throwingdatum?.get_thrower()
 	var/obj/item/true_parent = parent
 	if(istype(thrown_by))
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled())
+			addtimer(CALLBACK(src, PROC_REF(dmrun_launch_return), WEAKREF(thrown_by), throwingdatum.speed), 0.1 SECONDS)
+		else
+			addtimer(CALLBACK(true_parent, TYPE_PROC_REF(/atom/movable, throw_at), thrown_by, boomerang_throw_range, throwingdatum.speed, thrown_by, TRUE), 0.1 SECONDS)
+#else
 		addtimer(CALLBACK(true_parent, TYPE_PROC_REF(/atom/movable, throw_at), thrown_by, boomerang_throw_range, throwingdatum.speed, thrown_by, TRUE), 0.1 SECONDS)
+#endif
 		COOLDOWN_START(src, last_boomerang_throw, BOOMERANG_REBOUND_INTERVAL)
 	true_parent.visible_message(
 		span_danger(LANG("datum.b10cd60b03263140", list(true_parent, thrown_by))),
 		span_danger(LANG("datum.d891218a77dc1c68", list(true_parent))),
 		span_hear(LANG("datum.43b941a120010eac", null)),
 	)
+
+#ifdef DMRUN
+/datum/component/boomerang/proc/dmrun_launch_return(datum/weakref/thrower_ref, return_speed)
+	if(QDELETED(src) || QDELETED(parent))
+		return
+	var/mob/thrown_by = thrower_ref?.resolve()
+	var/obj/item/true_parent = parent
+	if(!istype(thrown_by) || !isturf(true_parent.loc))
+		return
+	true_parent.throw_at(thrown_by, boomerang_throw_range, return_speed, thrown_by, TRUE)
+	if(!QDELETED(true_parent) && true_parent.throwing?.dmrun_pixel_active)
+		dmrun_homing_thrower = thrower_ref
+		dmrun_homing_throw = WEAKREF(true_parent.throwing)
+		RegisterSignal(true_parent, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_steer_return), TRUE)
+		RegisterSignal(true_parent, COMSIG_MOVABLE_MOVED, PROC_REF(dmrun_steer_return), TRUE)
+
+/datum/component/boomerang/proc/dmrun_stop_homing()
+	if(dmrun_homing_throw || dmrun_homing_thrower)
+		dmrun_homing_throw = null
+		dmrun_homing_thrower = null
+		if(parent && !QDELETED(parent))
+			UnregisterSignal(parent, list(COMSIG_DMRUN_PIXEL_STEP, COMSIG_MOVABLE_MOVED))
+
+/datum/component/boomerang/proc/dmrun_steer_return(atom/movable/source)
+	SIGNAL_HANDLER
+	if(!dmrun_cell_movement_enabled())
+		dmrun_stop_homing()
+		return
+	var/datum/thrownthing/active_throw = dmrun_homing_throw?.resolve()
+	var/mob/thrown_by = dmrun_homing_thrower?.resolve()
+	if(!active_throw || source.throwing != active_throw || !active_throw.dmrun_pixel_active || !istype(thrown_by) || !isturf(source.loc) || source.z != thrown_by.z)
+		dmrun_stop_homing()
+		return
+	var/tx = dmrun_pixel_x(thrown_by)
+	var/ty = dmrun_pixel_y(thrown_by)
+	var/sx = dmrun_pixel_x(source)
+	var/sy = dmrun_pixel_y(source)
+	if(!isnum(tx) || !isnum(ty) || !isnum(sx) || !isnum(sy))
+		return
+	var/dx = tx - sx
+	var/dy = ty - sy
+	var/dist = sqrt(dx * dx + dy * dy)
+	if(dist > 0)
+		active_throw.dmrun_vx = dx / dist
+		active_throw.dmrun_vy = dy / dist
+		active_throw.dmrun_target_px = tx
+		active_throw.dmrun_target_py = ty
+		active_throw.dmrun_target_dist = min(active_throw.maxrange * ICON_SIZE_ALL, active_throw.dmrun_px_travelled + dist)
+#endif
 
 #undef BOOMERANG_REBOUND_INTERVAL

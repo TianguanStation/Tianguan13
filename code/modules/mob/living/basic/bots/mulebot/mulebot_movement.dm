@@ -1,4 +1,10 @@
 // ZH EDIT - I18N CODEMOD - 玩家可见字符串已改写为 LANG()；请勿手改 key，见 modular_zh/modules/i18n/readme.md
+#ifdef DMRUN
+/mob/living/basic/bot/mulebot
+	/// Weakrefs of lying humans currently overlapping our chassis so pixel-step roadkill fires once per pass.
+	var/tmp/list/dmrun_runover_refs
+#endif
+
 /mob/living/basic/bot/mulebot/MobBump(mob/bumped_mob) // called when the bot bumps into a mob
 	if(mind || !isliving(bumped_mob)) //if there's a sentience controlling the bot, they aren't allowed to harm folks.
 		return ..()
@@ -16,11 +22,71 @@
 	set_cell_hud()
 
 	if(isnull(buckled) && isnull(pulledby) && isnull(throwing) && has_gravity())
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled())
+			RegisterSignal(src, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_pixel_step_roadkill), override = TRUE)
+			dmrun_check_pixel_roadkill()
+		else
+			for(var/mob/living/carbon/human/future_pancake in loc)
+				if(future_pancake.body_position == LYING_DOWN)
+					run_over(future_pancake)
+#else
 		for(var/mob/living/carbon/human/future_pancake in loc)
 			if(future_pancake.body_position == LYING_DOWN)
 				run_over(future_pancake)
+#endif
 
 	return ..()
+
+#ifdef DMRUN
+/mob/living/basic/bot/mulebot/proc/dmrun_on_pixel_step_roadkill(datum/source, old_step_x, old_step_y, new_step_x, new_step_y)
+	SIGNAL_HANDLER
+	dmrun_check_pixel_roadkill()
+
+/mob/living/basic/bot/mulebot/proc/dmrun_check_pixel_roadkill()
+	if(!dmrun_cell_movement_enabled() || QDELETED(src) || !isturf(loc))
+		dmrun_runover_refs = null
+		return
+	if(!isnull(buckled) || !isnull(pulledby) || !isnull(throwing) || !has_gravity())
+		dmrun_runover_refs = null
+		return
+	var/list/mule_box = dmrun_pixel_box(src)
+	if(!mule_box)
+		dmrun_runover_refs = null
+		return
+	if(length(dmrun_runover_refs))
+		var/list/stale_keys
+		for(var/key in dmrun_runover_refs)
+			var/datum/weakref/wr = dmrun_runover_refs[key]
+			var/mob/living/carbon/human/prev = wr?.resolve()
+			if(!prev || QDELETED(prev) || !isturf(prev.loc) || prev.z != z || prev.body_position != LYING_DOWN || !dmrun_boxes_overlap(mule_box, dmrun_body_box(prev)))
+				LAZYADD(stale_keys, key)
+		if(stale_keys)
+			dmrun_runover_refs -= stale_keys
+			if(!length(dmrun_runover_refs))
+				dmrun_runover_refs = null
+	var/turf/origin = loc
+	var/min_tx = clamp(floor((mule_box[1] + 8) / ICON_SIZE_X) + 1, max(1, origin.x - 1), min(world.maxx, origin.x + 1))
+	var/min_ty = clamp(floor((mule_box[2] + 8) / ICON_SIZE_Y) + 1, max(1, origin.y - 1), min(world.maxy, origin.y + 1))
+	var/max_tx = clamp(floor((mule_box[3] + 24) / ICON_SIZE_X) + 1, max(1, origin.x - 1), min(world.maxx, origin.x + 1))
+	var/max_ty = clamp(floor((mule_box[4] + 24) / ICON_SIZE_Y) + 1, max(1, origin.y - 1), min(world.maxy, origin.y + 1))
+	var/list/scan_turfs = (min_tx == max_tx && min_ty == max_ty) ? list(locate(min_tx, min_ty, origin.z)) : block(min_tx, min_ty, origin.z, max_tx, max_ty, origin.z)
+	for(var/turf/T as anything in scan_turfs)
+		if(!T)
+			continue
+		for(var/mob/living/carbon/human/future_pancake in T.contents)
+			if(QDELETED(future_pancake) || future_pancake.body_position != LYING_DOWN)
+				continue
+			var/key = REF(future_pancake)
+			if(LAZYACCESS(dmrun_runover_refs, key))
+				continue
+			if(!dmrun_boxes_overlap(mule_box, dmrun_body_box(future_pancake)))
+				continue
+			LAZYSET(dmrun_runover_refs, key, WEAKREF(future_pancake))
+			run_over(future_pancake)
+			if(QDELETED(src) || loc != origin)
+				return
+#endif
 
 ///Checks if the bot is on or if it has charge
 /mob/living/basic/bot/mulebot/proc/on_pre_move()

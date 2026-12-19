@@ -19,6 +19,60 @@
 /obj/effect/anomaly/grav/anomalyEffect(seconds_per_tick)
 	..()
 	boing = 1
+#ifdef DMRUN
+	var/use_pixel = dmrun_cell_movement_enabled()
+	var/scan_r = (use_pixel && dmrun_is_oversized_transform(src)) ? 2 : 1
+	var/sx = use_pixel ? dmrun_pixel_x(src) : null
+	var/sy = use_pixel ? dmrun_pixel_y(src) : null
+	for(var/obj/O in orange(4, src))
+		if(!O.anchored)
+			if(use_pixel && !isnull(sx) && !isnull(sy))
+				if(dmrun_pixel_dist_tiles(src, O) > 4.5)
+					continue
+				if(O.dmrun_can_pixel_move())
+					var/dx = sx - dmrun_pixel_x(O)
+					var/dy = sy - dmrun_pixel_y(O)
+					var/dist = sqrt(dx * dx + dy * dy)
+					if(dist > 0)
+						var/pull_px = min(ICON_SIZE_ALL, dist)
+						O.dmrun_step_pixels(round(dx / dist * pull_px, 1), round(dy / dist * pull_px, 1), FALSE)
+					continue
+			step_towards(O, src)
+	if(use_pixel)
+		for(var/mob/living/M in range(scan_r, src))
+			if(!M.mob_negates_gravity())
+				var/list/hbox = dmrun_mover_hazard_box(M)
+				if(hbox && dmrun_box_hits_hazard(hbox, src, 12))
+					gravShock(M)
+	else
+		for(var/mob/living/M in range(0, src))
+			if(!M.mob_negates_gravity())
+				gravShock(M)
+	for(var/mob/living/M in orange(4, src))
+		if(!M.mob_negates_gravity())
+			if(use_pixel && !isnull(sx) && !isnull(sy))
+				if(dmrun_pixel_dist_tiles(src, M) > 4.5)
+					continue
+				if(M.dmrun_can_pixel_move())
+					var/dx = sx - dmrun_pixel_x(M)
+					var/dy = sy - dmrun_pixel_y(M)
+					var/dist = sqrt(dx * dx + dy * dy)
+					if(dist > 0)
+						var/pull_px = min(ICON_SIZE_ALL, dist)
+						M.dmrun_step_pixels(round(dx / dist * pull_px, 1), round(dy / dist * pull_px, 1), FALSE)
+					continue
+			step_towards(M, src)
+	for(var/obj/O in range(use_pixel ? scan_r : 0, src))
+		if(O.anchored || HAS_TRAIT(O, TRAIT_UNDERFLOOR))
+			continue
+		if(use_pixel && O.loc != loc)
+			var/list/obox = dmrun_mover_hazard_box(O)
+			if(!obox || !dmrun_box_hits_hazard(obox, src, 12))
+				continue
+		var/mob/living/target = locate() in view(4, src)
+		if(target && !IS_UNCONSCIOUS_OR_CRIT(target) && prob(object_launch_prob))
+			O.throw_at(target, 5, 10)
+#else
 	for(var/obj/O in orange(4, src))
 		if(!O.anchored)
 			step_towards(O,src)
@@ -34,9 +88,14 @@
 		var/mob/living/target = locate() in view(4,src)
 		if(target && !IS_UNCONSCIOUS_OR_CRIT(target) && prob(object_launch_prob))
 			O.throw_at(target, 5, 10)
+#endif
 
 /obj/effect/anomaly/grav/proc/on_entered(datum/source, atom/movable/AM)
 	SIGNAL_HANDLER
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && !dmrun_pixel_hazard_touching(AM, src, 12))
+		return
+#endif
 	gravShock(AM)
 
 /obj/effect/anomaly/grav/Bump(atom/A)
@@ -48,7 +107,12 @@
 /obj/effect/anomaly/grav/proc/gravShock(mob/living/living_debris)
 	if(boing && isliving(living_debris) && !IS_UNCONSCIOUS_OR_CRIT(living_debris) && !living_debris.mob_negates_gravity())
 		living_debris.Knockdown(4 SECONDS)
+#ifdef DMRUN
+		var/throw_dir = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(src, living_debris) || get_dir(src, get_step_away(living_debris, src))) : get_dir(src, get_step_away(living_debris, src))
+		var/atom/target = get_edge_target_turf(living_debris, throw_dir)
+#else
 		var/atom/target = get_edge_target_turf(living_debris, get_dir(src, get_step_away(living_debris, src)))
+#endif
 		living_debris.throw_at(target, 5, 1)
 		boing = 0
 
@@ -86,6 +150,9 @@
 	. = ..()
 
 	transform *= 3
+#ifdef DMRUN
+	dmrun_register_scaled_atom(src)
+#endif
 
 /obj/effect/temp_visual/circle_wave/gravity
 	color = COLOR_NAVY

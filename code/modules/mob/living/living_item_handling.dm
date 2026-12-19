@@ -123,7 +123,11 @@
 		var/obj/item/thrown_item = thrown_thing
 		drift_force *= WEIGHT_TO_NEWTONS(thrown_item.w_class)
 
+#ifdef DMRUN
+	newtonian_move(dmrun_cell_movement_enabled() ? ((dmrun_pixel_angle(src, target) + 180) % 360) : get_angle(target, src), drift_force = drift_force)
+#else
 	newtonian_move(get_angle(target, src), drift_force = drift_force)
+#endif
 	thrown_thing.safe_throw_at(target, thrown_thing.throw_range + extra_throw_range, max(1,thrown_thing.throw_speed + power_throw), src, null, null, null, move_force)
 
 // Giving stuff

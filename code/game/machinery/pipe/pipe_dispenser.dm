@@ -188,8 +188,16 @@
 	if (!istype(pipe, /obj/structure/disposalconstruct) && !istype(pipe, /obj/structure/c_transit_tube) && !istype(pipe, /obj/structure/c_transit_tube_pod))
 		return
 
+#ifdef DMRUN
+	var/out_of_reach = dmrun_cell_movement_enabled() \
+		? (!dmrun_in_pixel_reach(user, src, dmrun_reach_px(user), src, user) || !dmrun_in_pixel_reach(pipe, src, DMRUN_MELEE_REACH_PX, src, pipe)) \
+		: (get_dist(user, src) > 1 || get_dist(src, pipe) > 1)
+	if(out_of_reach)
+		return
+#else
 	if (get_dist(user, src) > 1 || get_dist(src, pipe) > 1 )
 		return
+#endif
 
 	if (pipe.anchored)
 		return

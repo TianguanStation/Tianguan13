@@ -403,11 +403,27 @@
 
 	var/x_offset = 0
 	var/y_offset = 0
+#ifdef DMRUN
+	var/list/click_off = dmrun_cell_movement_enabled() ? dmrun_click_pixel_offset(src, modifiers) : null
+	if(click_off)
+		var/cx_off = click_off[1]
+		var/cy_off = click_off[2]
+		if(istype(src, /obj/structure/table/rolling))
+			cx_off -= step_x
+			cy_off -= step_y
+		x_offset = clamp(cx_off, -(ICON_SIZE_X * 0.5), ICON_SIZE_X * 0.5)
+		y_offset = clamp(cy_off, -(ICON_SIZE_Y * 0.5), ICON_SIZE_Y * 0.5)
+	else if(LAZYACCESS(modifiers, ICON_X) && LAZYACCESS(modifiers, ICON_Y))
+		// Clamp it so that the icon never moves more than 16 pixels in either direction (thus leaving the table turf)
+		x_offset = clamp(text2num(LAZYACCESS(modifiers, ICON_X)) - 16, -(ICON_SIZE_X*0.5), ICON_SIZE_X*0.5)
+		y_offset = clamp(text2num(LAZYACCESS(modifiers, ICON_Y)) - 16, -(ICON_SIZE_Y*0.5), ICON_SIZE_Y*0.5)
+#else
 	// Items are centered by default, but we move them if click ICON_X and ICON_Y are available
 	if(LAZYACCESS(modifiers, ICON_X) && LAZYACCESS(modifiers, ICON_Y))
 		// Clamp it so that the icon never moves more than 16 pixels in either direction (thus leaving the table turf)
 		x_offset = clamp(text2num(LAZYACCESS(modifiers, ICON_X)) - 16, -(ICON_SIZE_X*0.5), ICON_SIZE_X*0.5)
 		y_offset = clamp(text2num(LAZYACCESS(modifiers, ICON_Y)) - 16, -(ICON_SIZE_Y*0.5), ICON_SIZE_Y*0.5)
+#endif
 
 	if(!user.transfer_item_to_turf(tool, get_turf(src), x_offset, y_offset, silent = FALSE))
 		return ITEM_INTERACT_BLOCKING
@@ -505,6 +521,28 @@
 	. = ..()
 	LAZYADD(attached_items, thing)
 	RegisterSignal(thing, COMSIG_MOVABLE_MOVED, PROC_REF(on_item_moved))
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && isturf(loc) && thing.loc == loc && (step_x || step_y))
+		dmrun_set_cell_step(thing, step_x, step_y)
+#endif
+
+#ifdef DMRUN
+/obj/structure/table/rolling/dmrun_sync_attachments()
+	. = ..()
+	if(!isturf(loc))
+		return
+	for(var/atom/movable/attached_movable as anything in attached_items)
+		if(!QDELETED(attached_movable) && attached_movable.loc == loc)
+			attached_movable.set_glide_size(glide_size)
+			dmrun_set_cell_step(attached_movable, step_x, step_y)
+	var/list/tbox = dmrun_pixel_box(src)
+	for(var/mob/living/living_mob in loc.contents)
+		if(living_mob == pulledby || living_mob.anchored || living_mob.buckled)
+			continue
+		if(living_mob.body_position == LYING_DOWN || (tbox && dmrun_boxes_overlap(tbox, dmrun_nav_box(living_mob))))
+			living_mob.set_glide_size(glide_size)
+			dmrun_set_cell_step(living_mob, step_x, step_y)
+#endif
 
 /// Handles cases where any attached item moves, with or without the table. If we get picked up or anything, unregister the signal so we don't move with the table after removal from the surface.
 /obj/structure/table/rolling/proc/on_item_moved(datum/source, atom/old_loc, dir, forced, list/old_locs, momentum_change)
@@ -524,11 +562,25 @@
 		return
 
 	for(var/mob/living/living_mob in old_loc.contents)//Kidnap everyone on top
+#ifdef DMRUN
+		if(living_mob == pulledby)
+			continue
+#endif
 		living_mob.forceMove(loc)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && isturf(loc) && living_mob.loc == loc && (step_x || step_y))
+			living_mob.set_glide_size(glide_size)
+			dmrun_set_cell_step(living_mob, step_x, step_y)
+#endif
 
 	for(var/atom/movable/attached_movable as anything in attached_items)
 		if(!attached_movable.Move(loc)) // weird
 			clear_item_reference(attached_movable) // we check again in on_item_moved() just in case something's wacky tobaccy
+#ifdef DMRUN
+		else if(dmrun_cell_movement_enabled() && isturf(loc) && attached_movable.loc == loc && (step_x || step_y))
+			attached_movable.set_glide_size(glide_size)
+			dmrun_set_cell_step(attached_movable, step_x, step_y)
+#endif
 
 /// Removes the signal and the entrance from the list.
 /obj/structure/table/rolling/proc/clear_item_reference(obj/item/thing)
@@ -1065,6 +1117,9 @@
 	if(!istype(potential_patient))
 		return
 	RegisterSignal(potential_patient, COMSIG_LIVING_SET_BODY_POSITION, PROC_REF(recheck_patient), TRUE)
+#ifdef DMRUN
+	RegisterSignal(potential_patient, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(recheck_patient), TRUE)
+#endif
 	recheck_patient(potential_patient) // In case the mob is already lying down before they entered.
 
 /// Unmark the potential patient.
@@ -1075,6 +1130,9 @@
 	if(potential_patient == patient)
 		recheck_patient(patient) // Can just set patient to null, but doing the recheck lets us find a replacement patient.
 	UnregisterSignal(potential_patient, COMSIG_LIVING_SET_BODY_POSITION)
+#ifdef DMRUN
+	UnregisterSignal(potential_patient, COMSIG_DMRUN_PIXEL_STEP)
+#endif
 
 /// Someone on our tile just lied down, got up, moved in, or moved out.
 /// potential_patient is the mob that had one of those four things change.
@@ -1085,15 +1143,33 @@
 	if(patient && patient != potential_patient)
 		return
 
+#ifdef DMRUN
+	var/list/table_box = dmrun_cell_movement_enabled() ? dmrun_pixel_box(src) : null
+	var/potential_on_table = potential_patient && (potential_patient.loc == loc)
+	if(potential_on_table && table_box)
+		var/list/pbox = dmrun_body_box(potential_patient)
+		if(pbox && !dmrun_boxes_overlap(table_box, pbox))
+			potential_on_table = FALSE
+	if(IS_LYING_OR_CANNOT_LIE(potential_patient) && potential_on_table)
+		set_patient(potential_patient)
+		return
+#else
 	if(IS_LYING_OR_CANNOT_LIE(potential_patient) && potential_patient.loc == loc)
 		set_patient(potential_patient)
 		return
+#endif
 
 	// Find another lying mob as a replacement.
 	var/found_replacement
 	for (var/mob/living/replacement_patient in loc)
 		if(!IS_LYING_OR_CANNOT_LIE(replacement_patient))
 			continue
+#ifdef DMRUN
+		if(table_box)
+			var/list/rbox = dmrun_body_box(replacement_patient)
+			if(rbox && !dmrun_boxes_overlap(table_box, rbox))
+				continue
+#endif
 		if(iscarbon(found_replacement))
 			break
 		else if(isliving(found_replacement) && !iscarbon(replacement_patient))
@@ -1294,8 +1370,14 @@
 	SIGNAL_HANDLER
 	if (oldloc != src)
 		UnregisterSignal(oldloc, COMSIG_MOVABLE_MOVED)
+#ifdef DMRUN
+		UnregisterSignal(oldloc, COMSIG_DMRUN_PIXEL_STEP)
+#endif
 	if (breath_mask.loc && breath_mask.loc != src)
 		RegisterSignal(breath_mask.loc, COMSIG_MOVABLE_MOVED, PROC_REF(check_mask_range))
+#ifdef DMRUN
+		RegisterSignal(breath_mask.loc, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(check_mask_range))
+#endif
 	check_mask_range()
 
 /obj/structure/table/optable/Moved(atom/old_loc, movement_dir, forced, list/old_locs, momentum_change)
@@ -1307,7 +1389,12 @@
 	SIGNAL_HANDLER
 
 	// Check if the mask is inside of us, or if its being *directly held* by someone and not in their backpack
+#ifdef DMRUN
+	var/mask_in_range = dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(breath_mask, src) <= 1.5) : in_range(breath_mask, src)
+	if (breath_mask.loc == src || (isturf(breath_mask.loc?.loc) && mask_in_range))
+#else
 	if (breath_mask.loc == src || (isturf(breath_mask.loc?.loc) && in_range(breath_mask, src)))
+#endif
 		return
 
 	if(isliving(loc))
@@ -1398,7 +1485,15 @@
 		return .
 	if((tool.item_flags & ABSTRACT) || (user.combat_mode && !(tool.item_flags & NOBLUDGEON)))
 		return NONE
-	if(user.transfer_item_to_turf(tool, get_turf(src), silent = FALSE))
+	var/x_offset = 0
+	var/y_offset = 0
+#ifdef DMRUN
+	var/list/click_off = dmrun_cell_movement_enabled() ? dmrun_click_pixel_offset(src, modifiers) : null
+	if(click_off)
+		x_offset = clamp(click_off[1], -(ICON_SIZE_X * 0.5), ICON_SIZE_X * 0.5)
+		y_offset = clamp(click_off[2], -(ICON_SIZE_Y * 0.5), ICON_SIZE_Y * 0.5)
+#endif
+	if(user.transfer_item_to_turf(tool, get_turf(src), x_offset, y_offset, silent = FALSE))
 		return ITEM_INTERACT_SUCCESS
 	return ITEM_INTERACT_BLOCKING
 

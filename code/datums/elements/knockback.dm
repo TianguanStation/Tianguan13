@@ -33,20 +33,35 @@
 /datum/element/knockback/proc/item_afterattack(obj/item/source, atom/target, mob/user, list/modifiers)
 	SIGNAL_HANDLER
 
+#ifdef DMRUN
+	var/atom/origin = user || source
+	var/kb_angle = dmrun_cell_movement_enabled() ? dmrun_pixel_angle(origin, target) : null
+	do_knockback(target, user, dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(origin, target) || get_dir(source, target)) : get_dir(source, target), kb_angle)
+#else
 	do_knockback(target, user, get_dir(source, target))
+#endif
 
 /// triggered after a hostile simplemob attacks something
 /datum/element/knockback/proc/hostile_attackingtarget(mob/living/simple_animal/hostile/attacker, atom/target, success)
 	SIGNAL_HANDLER
 	if(!success)
 		return
+#ifdef DMRUN
+	var/kb_angle = dmrun_cell_movement_enabled() ? dmrun_pixel_angle(attacker, target) : null
+	do_knockback(target, attacker, dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(attacker, target) || get_dir(attacker, target)) : get_dir(attacker, target), kb_angle)
+#else
 	do_knockback(target, attacker, get_dir(attacker, target))
+#endif
 
 /// triggered after a projectile hits something
 /datum/element/knockback/proc/projectile_hit(datum/fired_from, atom/movable/firer, atom/target, Angle)
 	SIGNAL_HANDLER
 
+#ifdef DMRUN
+	do_knockback(target, null, angle2dir(Angle), Angle)
+#else
 	do_knockback(target, null, angle2dir(Angle))
+#endif
 
 
 /**
@@ -57,14 +72,22 @@
  * * thrower - Thing that caused this atom to be thrown
  * * throw_dir - Direction to throw the atom
  */
-/datum/element/knockback/proc/do_knockback(atom/target, mob/thrower, throw_dir)
+/datum/element/knockback/proc/do_knockback(atom/target, mob/thrower, throw_dir, throw_angle = null)
 	if(!ismovable(target) || throw_dir == null)
 		return
 	var/atom/movable/throwee = target
 	if(throwee.anchored && !throw_anchored)
 		return
-	if(throw_distance < 0)
+	var/dist = throw_distance
+	if(dist < 0)
 		throw_dir = REVERSE_DIR(throw_dir)
-		throw_distance *= -1
+		if(isnum(throw_angle))
+			throw_angle = REVERSE_ANGLE(throw_angle)
+		dist = -dist
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && isnum(throw_angle) && isturf(throwee.loc) && !QDELETED(throwee))
+		dmrun_throw_along_vector(throwee, sin(throw_angle), cos(throw_angle), dist, 1, thrower, gentle = throw_gentle)
+		return
+#endif
 	var/atom/throw_target = get_edge_target_turf(throwee, throw_dir)
-	throwee.safe_throw_at(throw_target, throw_distance, 1, thrower, gentle = throw_gentle)
+	throwee.safe_throw_at(throw_target, dist, 1, thrower, gentle = throw_gentle)

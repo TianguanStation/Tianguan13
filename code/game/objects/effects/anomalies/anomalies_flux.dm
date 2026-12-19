@@ -19,8 +19,20 @@
 /obj/effect/anomaly/flux/anomalyEffect()
 	..()
 	canshock = TRUE
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		var/scan_r = dmrun_is_oversized_transform(src) ? 2 : 1
+		for(var/mob/living/M in range(scan_r, src))
+			var/list/hbox = dmrun_mover_hazard_box(M)
+			if(hbox && dmrun_box_hits_hazard(hbox, src, 12))
+				mobShock(M)
+	else
+		for(var/mob/living/M in range(0, src))
+			mobShock(M)
+#else
 	for(var/mob/living/M in range(0, src))
 		mobShock(M)
+#endif
 
 /obj/effect/anomaly/flux/update_overlays()
 	. = ..()
@@ -28,6 +40,10 @@
 
 /obj/effect/anomaly/flux/proc/on_entered(datum/source, atom/movable/AM)
 	SIGNAL_HANDLER
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && !dmrun_pixel_hazard_touching(AM, src, 12))
+		return
+#endif
 	mobShock(AM)
 
 /obj/effect/anomaly/flux/Bump(atom/A)
@@ -77,6 +93,9 @@
 	. = ..()
 
 	transform *= 3
+#ifdef DMRUN
+	dmrun_register_scaled_atom(src)
+#endif
 
 /obj/effect/anomaly/flux/big/anomalyEffect()
 	. = ..()

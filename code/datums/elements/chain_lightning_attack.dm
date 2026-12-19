@@ -39,6 +39,22 @@
 	if(length(dont_hit) >= chain_limit + 1)
 		return
 
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		var/mob/living/closest_victim = null
+		var/closest_dist = INFINITY
+		var/max_px = shock_range * ICON_SIZE_ALL + 16
+		for(var/mob/living/other_victim in view(next_target, shock_range + 1))
+			if(other_victim in dont_hit)
+				continue
+			var/d = dmrun_pixel_dist(next_target, other_victim)
+			if(d <= max_px && d < closest_dist)
+				closest_dist = d
+				closest_victim = other_victim
+		if(closest_victim)
+			do_chain(source, closest_victim, next_target, dont_hit)
+		return
+#endif
 	for(var/mob/living/other_victim in view(next_target, shock_range))
 		if(other_victim in dont_hit)
 			continue

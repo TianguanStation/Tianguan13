@@ -24,7 +24,12 @@ GLOBAL_DATUM_INIT(book_state, /datum/ui_state/book, new)
 		var/atom/booklike = src_object
 		if(booklike.IsReachableBy(user))
 			return UI_INTERACTIVE
+#ifdef DMRUN
+		var/in_book_range = dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(user, booklike) <= 2.5) : (get_dist(user, booklike) <= 2)
+		if(in_book_range)
+#else
 		if(get_dist(user, booklike) <= 2)
+#endif
 			if(iscarbon(user))
 				var/mob/living/carbon/carbon_user = user
 				if(carbon_user.dna?.check_mutation(/datum/mutation/telekinesis))

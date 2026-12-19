@@ -46,6 +46,10 @@
 	playsound(flashbang_turf, 'sound/items/weapons/flashbang.ogg', 100, TRUE, 8, 0.9)
 	new /obj/effect/dummy/lighting_obj (flashbang_turf, flashbang_range + 2, 4, COLOR_WHITE, 2)
 	for(var/mob/living/living_mob in get_hearers_in_view(flashbang_range, flashbang_turf))
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && dmrun_pixel_dist_tiles(src, living_mob) > flashbang_range + 0.5)
+			continue
+#endif
 		bang(get_turf(living_mob), living_mob, soundbang)
 	qdel(src)
 
@@ -53,7 +57,12 @@
 	if(living_mob.stat == DEAD) //They're dead!
 		return
 	living_mob.show_message(span_warning("BANG"), MSG_AUDIBLE)
+#ifdef DMRUN
+	var/pixel_mode = dmrun_cell_movement_enabled()
+	var/distance = pixel_mode ? dmrun_pixel_dist_tiles(src, living_mob) : get_dist(get_turf(src), turf)
+#else
 	var/distance = get_dist(get_turf(src), turf)
+#endif
 	var/sweetspot_range = clamp(ceil(flashbang_range/sweetspot_divider), 0, flashbang_range)
 
 	//Flash
@@ -68,12 +77,22 @@
 		living_mob.dropItemToGround(living_mob.get_inactive_held_item())
 
 	//Bang
+#ifdef DMRUN
+	var/point_blank = pixel_mode ? (distance <= 0.4) : !distance
+	if(!soundbang && !point_blank)
+		return
+
+	if(point_blank)
+		living_mob.soundbang_act(SOUNDBANG_OVERWHELMING, 20 SECONDS, 10, 15)
+		return
+#else
 	if(!soundbang && distance)
 		return
 
 	if(!distance)
 		living_mob.soundbang_act(SOUNDBANG_OVERWHELMING, 20 SECONDS, 10, 15)
 		return
+#endif
 
 	if(distance <= 1) // Adds more stun as to not prime n' pull (#45381)
 		living_mob.soundbang_act(SOUNDBANG_STRONG, 3 SECONDS, 5)
@@ -136,6 +155,10 @@
 	playsound(flashbang_turf, 'sound/items/weapons/flashbang.ogg', 50, TRUE, 8, 0.9)
 	new /obj/effect/dummy/lighting_obj (flashbang_turf, flashbang_range + 2, 2, COLOR_WHITE, 1)
 	for(var/mob/living/living_mob in get_hearers_in_view(flashbang_range, flashbang_turf))
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && dmrun_pixel_dist_tiles(src, living_mob) > flashbang_range + 0.5)
+			continue
+#endif
 		pop(get_turf(living_mob), living_mob)
 	qdel(src)
 
@@ -143,14 +166,23 @@
 	if(living_mob.stat == DEAD) //They're dead!
 		return
 	living_mob.show_message(span_warning("POP"), MSG_AUDIBLE)
+#ifdef DMRUN
+	var/pixel_mode = dmrun_cell_movement_enabled()
+	var/distance = pixel_mode ? dmrun_pixel_dist_tiles(src, living_mob) : get_dist(get_turf(src), turf)
+#else
 	var/distance = get_dist(get_turf(src), turf)
+#endif
 //Flash
 	if(living_mob.flash_act(affect_silicon = 1))
 		living_mob.Paralyze(max(10/max(1, distance), 5))
 		living_mob.Knockdown(max(100/max(1, distance), 60))
 
 //Bang
+#ifdef DMRUN
+	if(pixel_mode ? (distance <= 0.4) : !distance)
+#else
 	if(!distance)
+#endif
 		living_mob.Paralyze(2 SECONDS)
 		living_mob.Knockdown(20 SECONDS)
 		living_mob.soundbang_act(SOUNDBANG_NORMAL, 200, 10, 15)

@@ -99,6 +99,10 @@
 		targets -= user
 		to_chat(user, span_danger(LANG("obj.0b394fec226f386e", list(src))))
 	for(var/mob/living/nearby_living in targets)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && dmrun_pixel_dist_tiles(user || src, nearby_living) > range + 0.5)
+			continue
+#endif
 		flash_mob(nearby_living, user, confusion_duration, targeted = FALSE, generic_message = TRUE)
 	return TRUE
 
@@ -248,6 +252,21 @@
 			return DEVIATION_NONE
 
 	var/turf/attacker_turf = get_turf(attacker)
+
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && attacker)
+		var/dx = dmrun_pixel_dx(victim, attacker)
+		var/dy = dmrun_pixel_dy(victim, attacker)
+		if(dx * dx + dy * dy <= 16)
+			return DEVIATION_PARTIAL
+		var/angle_to_attacker = dmrun_pixel_angle(victim, attacker)
+		var/angle_diff = abs(closer_angle_difference(dir2angle(victim.dir), angle_to_attacker))
+		if(angle_diff <= 67.5)
+			return DEVIATION_NONE
+		if(angle_diff >= 112.5)
+			return DEVIATION_FULL
+		return DEVIATION_PARTIAL
+#endif
 
 	// Are they on the same tile? We'll return partial deviation. This may be someone flashing while lying down
 	// or flashing someone they're stood on the same turf as, or a borg flashing someone buckled to them.

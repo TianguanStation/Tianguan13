@@ -28,6 +28,11 @@
 	/// If TRUE, we're committed to firing the shot, for async purposes
 	var/point_of_no_return = FALSE
 	var/distance //Bubber edit - tracks the starting distance for the hold up
+#ifdef DMRUN
+	/// Locked pixel coordinates of the hostage at gunpoint initialization.
+	var/tmp/dmrun_lock_px
+	var/tmp/dmrun_lock_py
+#endif
 
 // *extremely bad russian accent* no!
 /datum/component/gunpoint/Initialize(mob/living/targ, obj/item/gun/wep)
@@ -49,12 +54,21 @@
 		COMSIG_MOB_FIRED_GUN,
 		COMSIG_MOVABLE_SET_GRAB_STATE,
 		COMSIG_LIVING_START_PULL), PROC_REF(trigger_reaction))
+#ifdef DMRUN
+	dmrun_lock_px = dmrun_pixel_x(targ)
+	dmrun_lock_py = dmrun_pixel_y(targ)
+	RegisterSignal(targ, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_target_pixel_step))
+#endif
 	RegisterSignal(targ, COMSIG_ATOM_EXAMINE, PROC_REF(examine_target))
 	RegisterSignal(targ, COMSIG_LIVING_PRE_MOB_BUMP, PROC_REF(block_bumps_target))
 	RegisterSignals(targ, list(COMSIG_LIVING_DISARM_HIT, COMSIG_LIVING_GET_PULLED), PROC_REF(cancel))
 	RegisterSignals(weapon, list(COMSIG_ITEM_DROPPED, COMSIG_ITEM_EQUIPPED), PROC_REF(cancel))
 
+#ifdef DMRUN
+	distance = max(dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(shooter, target) : get_dist(shooter, target), 1)
+#else
 	distance = max(get_dist(shooter, target), 1) //var/distance = max(get_dist(shooter, target), 1) // treat 0 distance as adjacent - Bubber edit - tracking initial distance for use in damage calculations
+#endif
 	var/distance_description = (distance <= 1 ? "point blank " : "")
 
 	shooter.visible_message(span_danger(LANG("datum.7833d4dc3af75be8", list(shooter, weapon, distance_description, target))),
@@ -92,6 +106,9 @@
 
 /datum/component/gunpoint/RegisterWithParent()
 	RegisterSignal(parent, COMSIG_MOVABLE_MOVED, PROC_REF(check_deescalate))
+#ifdef DMRUN
+	RegisterSignal(parent, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(check_deescalate))
+#endif
 	RegisterSignal(parent, COMSIG_MOB_APPLY_DAMAGE, PROC_REF(flinch))
 	RegisterSignal(parent, COMSIG_MOB_ATTACK_HAND, PROC_REF(check_shove))
 	RegisterSignal(parent, COMSIG_MOB_UPDATE_SIGHT, PROC_REF(check_deescalate))
@@ -102,6 +119,9 @@
 
 /datum/component/gunpoint/UnregisterFromParent()
 	UnregisterSignal(parent, COMSIG_MOVABLE_MOVED)
+#ifdef DMRUN
+	UnregisterSignal(parent, COMSIG_DMRUN_PIXEL_STEP)
+#endif
 	UnregisterSignal(parent, COMSIG_MOB_APPLY_DAMAGE)
 	UnregisterSignal(parent, COMSIG_MOB_UPDATE_SIGHT)
 	UnregisterSignal(parent, COMSIG_MOB_ATTACK_HAND)
@@ -155,9 +175,29 @@
 /datum/component/gunpoint/proc/check_deescalate()
 	SIGNAL_HANDLER
 
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && dmrun_pixel_dist_tiles(parent, target) > GUNPOINT_SHOOTER_STRAY_RANGE + 0.5)
+		cancel()
+		return TRUE
+#endif
 	if(!can_see(parent, target, GUNPOINT_SHOOTER_STRAY_RANGE))
 		cancel()
 		return TRUE
+
+#ifdef DMRUN
+/datum/component/gunpoint/proc/dmrun_on_target_pixel_step(atom/movable/source, old_step_x, old_step_y, new_step_x, new_step_y)
+	SIGNAL_HANDLER
+	if(!dmrun_cell_movement_enabled() || point_of_no_return)
+		return
+	var/cur_px = dmrun_pixel_x(source)
+	var/cur_py = dmrun_pixel_y(source)
+	if(isnull(cur_px) || isnull(cur_py) || isnull(dmrun_lock_px) || isnull(dmrun_lock_py))
+		return
+	var/dx = cur_px - dmrun_lock_px
+	var/dy = cur_py - dmrun_lock_py
+	if(dx * dx + dy * dy > 16)
+		trigger_reaction()
+#endif
 
 ///Bang bang, we're firing a charged shot off
 /datum/component/gunpoint/proc/trigger_reaction()

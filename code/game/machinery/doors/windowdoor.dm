@@ -299,6 +299,15 @@
 	if(operating || !try_to_force_door_shut(forced))
 		return FALSE
 
+#ifdef DMRUN
+	if(safe && dmrun_cell_movement_enabled())
+		for(var/atom/movable/M as anything in dmrun_atoms_overlapping_door(src, -1))
+			if(M.density && M != src && !(M.pass_flags & pass_flags_self) && (!M.anchored || isliving(M)))
+				if(autoclose)
+					autoclose_in(DOOR_CLOSE_WAIT)
+				return FALSE
+#endif
+
 	operating = TRUE
 	run_animation(DOOR_CLOSING_ANIMATION)
 	playsound(src, 'sound/machines/windowdoor.ogg', 100, TRUE)
@@ -310,6 +319,14 @@
 	sleep(close_delay)
 
 	operating = FALSE
+#ifdef DMRUN
+	if(safe && dmrun_cell_movement_enabled())
+		for(var/mob/living/L in dmrun_atoms_overlapping_door(src, -1))
+			if(!(L.pass_flags & pass_flags_self))
+				sleep(0.1 SECONDS)
+				open()
+				return FALSE
+#endif
 	return TRUE
 
 /obj/machinery/door/window/try_to_force_door_shut(force_type = DEFAULT_DOOR_CHECKS)
@@ -469,6 +486,27 @@
 		autoclose = FALSE
 
 /obj/machinery/door/window/unrestricted_side(mob/opener)
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && opener)
+		var/turf/T = get_turf(src)
+		var/turf/OT = get_turf(opener)
+		if(!T || !OT || T.z != OT.z)
+			return FALSE
+		var/cx = dmrun_pixel_x(src)
+		var/cy = dmrun_pixel_y(src)
+		var/ox = dmrun_pixel_x(opener)
+		var/oy = dmrun_pixel_y(opener)
+		if(!isnull(cx) && !isnull(cy) && !isnull(ox) && !isnull(oy))
+			switch(dir)
+				if(NORTH)
+					return (oy >= cy + 14 ? NORTH : SOUTH) & unres_sides
+				if(SOUTH)
+					return (oy <= cy - 14 ? SOUTH : NORTH) & unres_sides
+				if(EAST)
+					return (ox >= cx + 14 ? EAST : WEST) & unres_sides
+				if(WEST)
+					return (ox <= cx - 14 ? WEST : EAST) & unres_sides
+#endif
 	if(get_turf(opener) == loc)
 		return REVERSE_DIR(dir) & unres_sides
 	return ..()

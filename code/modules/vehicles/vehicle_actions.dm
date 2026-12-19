@@ -390,7 +390,14 @@
 	playsound(vehicle, 'sound/vehicles/skateboard_ollie.ogg', 50, TRUE)
 	ADD_TRAIT(rider, TRAIT_PASSTABLE, VEHICLE_TRAIT)
 	vehicle.pass_flags |= PASSTABLE
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && vehicle.dmrun_can_pixel_move())
+		vehicle.dmrun_step_direction(vehicle.dir, ICON_SIZE_ALL, FALSE)
+	else
+		rider.Move(landing_turf, vehicle_target.dir)
+#else
 	rider.Move(landing_turf, vehicle_target.dir)
+#endif
 	REMOVE_TRAIT(rider, TRAIT_PASSTABLE, VEHICLE_TRAIT)
 	vehicle.pass_flags &= ~PASSTABLE
 

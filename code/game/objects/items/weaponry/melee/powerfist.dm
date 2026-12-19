@@ -51,7 +51,11 @@
 
 /obj/item/melee/powerfist/examine(mob/user)
 	. = ..()
+#ifdef DMRUN
+	if(!dmrun_in_range(user, src))
+#else
 	if(!in_range(user, src))
+#endif
 		. += span_notice(LANG("obj.019d2a69da853da8", null))
 		return
 	if(tank)
@@ -144,9 +148,23 @@
 	playsound(src, 'sound/items/weapons/genhit2.ogg', 50, TRUE)
 
 	if(!QDELETED(target))
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled())
+			var/kb_dx = dmrun_pixel_dx(user || src, target)
+			var/kb_dy = dmrun_pixel_dy(user || src, target)
+			if(!kb_dx && !kb_dy)
+				var/kb_ang = dir2angle(user ? user.dir : dir)
+				kb_dx = sin(kb_ang)
+				kb_dy = cos(kb_ang)
+			dmrun_throw_along_vector(target, kb_dx, kb_dy, 5 * fist_pressure_setting, 0.5 + (fist_pressure_setting / 2), user)
+		else
+			var/atom/throw_target = get_edge_target_turf(target, get_dir(src, get_step_away(target, src)))
+			target.throw_at(throw_target, 5 * fist_pressure_setting, 0.5 + (fist_pressure_setting / 2))
+#else
 		var/atom/throw_target = get_edge_target_turf(target, get_dir(src, get_step_away(target, src)))
 
 		target.throw_at(throw_target, 5 * fist_pressure_setting, 0.5 + (fist_pressure_setting / 2))
+#endif
 
 	log_combat(user, target, "power fisted", src)
 

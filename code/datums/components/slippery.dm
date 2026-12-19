@@ -46,6 +46,10 @@
 	var/static/list/mob_connections = list(
 		COMSIG_ATOM_ENTERED = PROC_REF(slip_on_mob),
 	)
+#ifdef DMRUN
+	/// Weakrefs of living movers currently standing on the edge of a SLIPPERY_TURF awaiting >=40% coverage.
+	var/tmp/list/dmrun_edge_watchers
+#endif
 
 /**
  * Initialize the slippery component behaviour
@@ -101,6 +105,9 @@
 #endif
 
 /datum/component/slippery/Destroy(force)
+#ifdef DMRUN
+	dmrun_clear_edge_watchers()
+#endif
 	can_slip_callback = null
 	on_slip_callback = null
 	holder = null
@@ -182,6 +189,11 @@
 		var/turf/turf = get_turf(source)
 		if(HAS_TRAIT(turf, TRAIT_TURF_IGNORE_SLIPPERY))
 			return
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && arrived.dmrun_can_pixel_move() && !dmrun_turf_coverage_ok(turf, arrived))
+			dmrun_watch_edge_mover(arrived)
+			return
+#endif
 #ifdef DMRUN
 	else if(isturf(source) && dmrun_cell_movement_enabled() && ismovable(parent) && arrived.dmrun_can_pixel_move() && !dmrun_pixel_hazard_touching(arrived, parent, 10))
 		return
@@ -265,7 +277,87 @@
 
 /datum/component/slippery/UnregisterFromParent()
 	. = ..()
+#ifdef DMRUN
+	dmrun_clear_edge_watchers()
+#endif
 	qdel(GetComponent(/datum/component/connect_loc_behalf))
+
+#ifdef DMRUN
+/// Returns TRUE if mover's visual footprint covers >= 40% of the wet turf or its center lies strictly inside it.
+/datum/component/slippery/proc/dmrun_turf_coverage_ok(turf/T, atom/movable/arrived)
+	if(!T || !arrived)
+		return TRUE
+	var/ax = dmrun_pixel_x(arrived)
+	var/ay = dmrun_pixel_y(arrived)
+	if(isnull(ax) || isnull(ay))
+		return TRUE
+	var/tx1 = (T.x - 1) * ICON_SIZE_X - 16
+	var/ty1 = (T.y - 1) * ICON_SIZE_Y - 16
+	var/tx2 = tx1 + ICON_SIZE_X
+	var/ty2 = ty1 + ICON_SIZE_Y
+	var/list/hbox = dmrun_mover_hazard_box(arrived)
+	if(hbox)
+		var/hw = max(1, hbox[3] - hbox[1])
+		var/hh = max(1, hbox[4] - hbox[2])
+		var/ix1 = max(hbox[1], tx1)
+		var/iy1 = max(hbox[2], ty1)
+		var/ix2 = min(hbox[3], tx2)
+		var/iy2 = min(hbox[4], ty2)
+		var/inter_area = (ix2 > ix1 && iy2 > iy1) ? ((ix2 - ix1) * (iy2 - iy1)) : 0
+		if(inter_area >= 0.4 * hw * hh)
+			return TRUE
+		var/hcx = (hbox[1] + hbox[3]) * 0.5
+		var/hcy = (hbox[2] + hbox[4]) * 0.5
+		return (hcx > tx1 + 2 && hcx < tx2 - 2 && hcy > ty1 + 2 && hcy < ty2 - 2)
+	return (ax > tx1 + 2 && ax < tx2 - 2 && ay > ty1 + 2 && ay < ty2 - 2)
+
+/datum/component/slippery/proc/dmrun_watch_edge_mover(atom/movable/arrived)
+	if(!arrived || QDELETED(arrived))
+		return
+	var/key = REF(arrived)
+	if(LAZYACCESS(dmrun_edge_watchers, key))
+		return
+	LAZYSET(dmrun_edge_watchers, key, WEAKREF(arrived))
+	RegisterSignal(arrived, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_edge_pixel_step), override = TRUE)
+	RegisterSignal(arrived, COMSIG_MOVABLE_MOVED, PROC_REF(dmrun_on_edge_moved), override = TRUE)
+	RegisterSignal(arrived, COMSIG_QDELETING, PROC_REF(dmrun_on_edge_qdel), override = TRUE)
+
+/datum/component/slippery/proc/dmrun_unwatch_edge_mover(atom/movable/arrived)
+	if(!arrived)
+		return
+	LAZYREMOVE(dmrun_edge_watchers, REF(arrived))
+	UnregisterSignal(arrived, list(COMSIG_DMRUN_PIXEL_STEP, COMSIG_MOVABLE_MOVED, COMSIG_QDELETING))
+
+/datum/component/slippery/proc/dmrun_clear_edge_watchers()
+	if(!length(dmrun_edge_watchers))
+		return
+	for(var/key in dmrun_edge_watchers)
+		var/datum/weakref/wr = dmrun_edge_watchers[key]
+		var/atom/movable/AM = wr?.resolve()
+		if(AM)
+			UnregisterSignal(AM, list(COMSIG_DMRUN_PIXEL_STEP, COMSIG_MOVABLE_MOVED, COMSIG_QDELETING))
+	dmrun_edge_watchers = null
+
+/datum/component/slippery/proc/dmrun_on_edge_pixel_step(atom/movable/arrived, old_sx, old_sy, new_sx, new_sy)
+	SIGNAL_HANDLER
+	var/turf/T = get_turf(parent)
+	if(QDELETED(src) || !T || arrived.loc != T)
+		dmrun_unwatch_edge_mover(arrived)
+		return
+	if(dmrun_turf_coverage_ok(T, arrived))
+		dmrun_unwatch_edge_mover(arrived)
+		Slip(T, arrived, T, null)
+
+/datum/component/slippery/proc/dmrun_on_edge_moved(atom/movable/arrived, atom/old_loc)
+	SIGNAL_HANDLER
+	var/turf/T = get_turf(parent)
+	if(QDELETED(src) || !T || arrived.loc != T)
+		dmrun_unwatch_edge_mover(arrived)
+
+/datum/component/slippery/proc/dmrun_on_edge_qdel(atom/movable/arrived)
+	SIGNAL_HANDLER
+	dmrun_unwatch_edge_mover(arrived)
+#endif
 
 /datum/component/slippery/proc/slip_on_afterattack(datum/source, atom/target, mob/user, ...)
 	SIGNAL_HANDLER

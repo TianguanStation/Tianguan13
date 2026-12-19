@@ -208,9 +208,19 @@
 	return ..()
 
 /atom/proc/handle_ricochet(obj/projectile/ricocheting_projectile)
+	var/face_angle
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && ricocheting_projectile.dmrun_has_ray_hit && (ricocheting_projectile.dmrun_ray_hit_nx || ricocheting_projectile.dmrun_ray_hit_ny))
+		face_angle = delta_to_angle(ricocheting_projectile.dmrun_ray_hit_nx, ricocheting_projectile.dmrun_ray_hit_ny)
+	else
+		var/turf/p_turf = get_turf(ricocheting_projectile)
+		var/face_direction = get_dir(src, p_turf) || get_dir(src, ricocheting_projectile)
+		face_angle = dir2angle(face_direction)
+#else
 	var/turf/p_turf = get_turf(ricocheting_projectile)
 	var/face_direction = get_dir(src, p_turf) || get_dir(src, ricocheting_projectile)
-	var/face_angle = dir2angle(face_direction)
+	face_angle = dir2angle(face_direction)
+#endif
 	var/incidence_s = GET_ANGLE_OF_INCIDENCE(face_angle, (ricocheting_projectile.angle + 180))
 	var/a_incidence_s = abs(incidence_s)
 	if(a_incidence_s > 90 && a_incidence_s < 270)

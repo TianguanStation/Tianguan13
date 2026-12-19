@@ -11,7 +11,11 @@
 	if(!vision_range)
 		return TRUE
 
+#ifdef DMRUN
+	return (dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(living_mob, target) : get_dist(living_mob, target)) <= vision_range
+#else
 	return get_dist(living_mob, target) <= vision_range
+#endif
 
 /// Returns an atom the target might be hiding inside of, or null if none.
 /datum/targeting_strategy/proc/find_hidden_mobs(mob/living/living_mob, atom/target)

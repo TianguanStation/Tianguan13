@@ -135,7 +135,11 @@
 /mob/living/simple_animal/hostile/proc/sidestep()
 	if(!target || !isturf(target.loc) || !isturf(loc) || stat == DEAD)
 		return
+#ifdef DMRUN
+	var/target_dir = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(src, target) || get_dir(src, target)) : get_dir(src, target)
+#else
 	var/target_dir = get_dir(src,target)
+#endif
 
 	var/static/list/cardinal_sidestep_directions = list(-90,-45,0,45,90)
 	var/static/list/diagonal_sidestep_directions = list(-45,0,45)
@@ -146,7 +150,16 @@
 		chosen_dir = pick(cardinal_sidestep_directions)
 	if(chosen_dir)
 		chosen_dir = turn(target_dir,chosen_dir)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && dmrun_can_pixel_move())
+			if(glide_size <= 0)
+				set_glide_size(DELAY_TO_GLIDE_SIZE(max(move_to_delay || cached_multiplicative_slowdown || 2, 2)))
+			dmrun_step_direction(chosen_dir, rand(12, 24))
+		else
+			Move(get_step(src,chosen_dir))
+#else
 		Move(get_step(src,chosen_dir))
+#endif
 		face_atom(target) //Looks better if they keep looking at you when dodging
 
 /mob/living/simple_animal/hostile/attacked_by(obj/item/I, mob/living/user)
@@ -161,7 +174,11 @@
 
 /mob/living/simple_animal/hostile/bullet_act(obj/projectile/proj)
 	if(!IS_UNCONSCIOUS_OR_CRIT(src) && !target && AIStatus != AI_OFF && !client)
+#ifdef DMRUN
+		if(proj.firer && (dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(src, proj.firer) : get_dist(src, proj.firer)) <= aggro_vision_range)
+#else
 		if(proj.firer && get_dist(src, proj.firer) <= aggro_vision_range)
+#endif
 			FindTarget(list(proj.firer))
 		Goto(proj.starting, move_to_delay, 3)
 	return ..()
@@ -229,8 +246,13 @@
 		var/atom/target_from = GET_TARGETS_FROM(src)
 		for(var/pos_targ in Targets)
 			var/atom/A = pos_targ
+#ifdef DMRUN
+			var/target_dist = dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(target_from, target) : get_dist(target_from, target)
+			var/possible_target_distance = dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(target_from, A) : get_dist(target_from, A)
+#else
 			var/target_dist = get_dist(target_from, target)
 			var/possible_target_distance = get_dist(target_from, A)
+#endif
 			if(target_dist < possible_target_distance)
 				Targets -= A
 	if(!Targets.len)//We didnt find nothin!
@@ -358,7 +380,11 @@
 			return 1
 		return 0
 	if(environment_smash)
+#ifdef DMRUN
+		if(target.loc != null && (dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(target_from, target.loc) : get_dist(target_from, target.loc)) <= vision_range) //We can't see our target, but he's in our vision range still
+#else
 		if(target.loc != null && get_dist(target_from, target.loc) <= vision_range) //We can't see our target, but he's in our vision range still
+#endif
 			if(ranged_ignores_vision && ranged_cooldown <= world.time) //we can't see our target... but we can fire at them!
 				OpenFire(target)
 			if(environment_smash >= ENVIRONMENT_SMASH_WALLS) //If we're capable of smashing through walls, forget about vision completely after finding our target
@@ -445,11 +471,24 @@
 
 /mob/living/simple_animal/hostile/proc/CheckFriendlyFire(atom/A)
 	if(check_friendly_fire)
+#ifdef DMRUN
+		var/pixel_ray = dmrun_cell_movement_enabled()
+		var/x1 = pixel_ray ? dmrun_pixel_x(src) : null
+		var/y1 = pixel_ray ? dmrun_pixel_y(src) : null
+		var/x2 = pixel_ray ? dmrun_pixel_x(A) : null
+		var/y2 = pixel_ray ? dmrun_pixel_y(A) : null
+		if(isnull(x1) || isnull(y1) || isnull(x2) || isnull(y2))
+			pixel_ray = FALSE
+#endif
 		for(var/turf/T in get_line(src,A)) // Not 100% reliable but this is faster than simulating actual trajectory
 			for(var/mob/living/L in T)
 				if(L == src || L == A)
 					continue
 				if(faction_check_atom(L) && !attack_same)
+#ifdef DMRUN
+					if(pixel_ray && !dmrun_ray_hits_atom(x1, y1, x2, y2, L))
+						continue
+#endif
 					return TRUE
 
 /mob/living/simple_animal/hostile/proc/OpenFire(atom/A)
@@ -488,7 +527,11 @@
 	if(projectiletype)
 		fire_projectile(projectiletype, targeted_atom, projectilesound)
 		if(AIStatus != AI_ON)//Don't want mindless mobs to have their movement screwed up firing in space
+#ifdef DMRUN
+			newtonian_move(dmrun_cell_movement_enabled() ? dmrun_pixel_angle(targeted_atom, target_from) : get_angle(targeted_atom, target_from))
+#else
 			newtonian_move(get_angle(targeted_atom, target_from))
+#endif
 
 
 /mob/living/simple_animal/hostile/proc/CanSmashTurfs(turf/T)
@@ -496,6 +539,14 @@
 
 
 /mob/living/simple_animal/hostile/Move(atom/newloc, dir , step_x , step_y)
+#ifdef DMRUN
+	if(dmrun_pixel_step_verified)
+		. = ..()
+		if(. && dodging && approaching_target && prob(dodge_prob) && isturf(loc) && dmrun_can_pixel_move())
+			var/swerve_dir = turn(dir, pick(-45, 45))
+			addtimer(CALLBACK(src, PROC_REF(dmrun_step_direction), swerve_dir, rand(10, 18)), world.tick_lag)
+		return .
+#endif
 	if(dodging && approaching_target && prob(dodge_prob) && moving_diagonally == 0 && isturf(loc) && isturf(newloc))
 		return dodge(newloc,dir)
 	else
@@ -506,6 +557,17 @@
 	var/cdir = turn(move_direction,45)
 	var/ccdir = turn(move_direction,-45)
 	dodging = FALSE
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && dmrun_can_pixel_move() && !dmrun_pixel_step_verified)
+		var/dodge_dir = pick(cdir, ccdir)
+		if(glide_size <= 0)
+			set_glide_size(DELAY_TO_GLIDE_SIZE(max(move_to_delay || cached_multiplicative_slowdown || 2, 2)))
+		. = !!dmrun_step_direction(dodge_dir, rand(12, 24))
+		if(!.)
+			. = !!dmrun_step_direction(move_direction, rand(12, 24))
+		dodging = TRUE
+		return .
+#endif
 	. = Move(get_step(loc,pick(cdir,ccdir)))
 	if(!.)//Can't dodge there so we just carry on
 		. = Move(moving_to,move_direction)
@@ -629,7 +691,11 @@
 	. = list()
 	for (var/I in SSmobs.clients_by_zlevel[_Z])
 		var/mob/M = I
+#ifdef DMRUN
+		if ((dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(M, src) : get_dist(M, src)) < vision_range)
+#else
 		if (get_dist(M, src) < vision_range)
+#endif
 			if (isturf(M.loc))
 				. += M
 			else if (M.loc.type in hostile_machines)

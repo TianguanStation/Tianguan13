@@ -286,7 +286,12 @@ GLOBAL_LIST_EMPTY(conveyors_by_id)
 	var/static/list/unconveyables = typecacheof(list(/obj/effect, /mob/dead))
 	if(!istype(moving) || is_type_in_typecache(moving, unconveyables) || moving == src)
 		return
+#ifdef DMRUN
+	var/start_delay = (dmrun_cell_movement_enabled() && moving.dmrun_can_pixel_move() && length(loc?.contents) <= MAX_CONVEYOR_ITEMS_MOVE) ? world.tick_lag : (speed * 1 SECONDS)
+	moving.AddComponent(/datum/component/convey, movedir, speed * 1 SECONDS, start_delay)
+#else
 	moving.AddComponent(/datum/component/convey, movedir, speed * 1 SECONDS)
+#endif
 
 /obj/machinery/conveyor/proc/stop_conveying(atom/movable/thing)
 	if(!ismovable(thing))

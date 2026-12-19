@@ -118,6 +118,13 @@
 	M.set_glide_size(glide_size)
 
 	M.Move(loc)
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && isturf(loc))
+		if(M.loc != loc && get_dist(M, src) <= 2 && dmrun_pixel_path_clear(get_turf(M), loc, src, M))
+			M.forceMove(loc)
+		if(isturf(M.loc) && M.loc == loc)
+			dmrun_set_cell_step(M, src.step_x, src.step_y)
+#endif
 	if(buckle_dir == BUCKLE_MATCH_DIR)
 		M.setDir(dir)
 	else
@@ -166,7 +173,7 @@
 	. = buckled_mob
 	buckled_mob.set_buckled(null)
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && !anchored && (src.step_x || src.step_y) && isturf(buckled_mob.loc) && buckled_mob.loc == loc && buckled_mob.stat != DEAD)
+	if(dmrun_cell_movement_enabled() && !anchored && (src.step_x || src.step_y) && isturf(buckled_mob.loc) && buckled_mob.loc == loc)
 		dmrun_set_cell_step(buckled_mob, src.step_x, src.step_y)
 	else if(buckled_mob.step_x || buckled_mob.step_y)
 		dmrun_set_cell_step(buckled_mob, 0, 0)

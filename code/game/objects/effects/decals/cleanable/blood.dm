@@ -89,6 +89,10 @@
 	if(dried)
 		return
 
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && !dmrun_pixel_hazard_touching(AM, src, 10))
+		return
+#endif
 	if(isliving(AM) && bloodiness >= 40)
 		SEND_SIGNAL(AM, COMSIG_STEP_ON_BLOOD, src)
 

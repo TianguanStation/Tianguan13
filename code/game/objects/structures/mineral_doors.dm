@@ -63,7 +63,12 @@
 	if(isAI(user)) //so the AI can't open it
 		return
 	else if(iscyborg(user)) //but cyborgs can
+#ifdef DMRUN
+		var/in_reach = dmrun_cell_movement_enabled() ? dmrun_in_pixel_reach(user, src, dmrun_reach_px(user), src, user) : (get_dist(user, src) <= 1)
+		if(in_reach) //not remotely though
+#else
 		if(get_dist(user,src) <= 1) //not remotely though
+#endif
 			return TryToSwitchState(user)
 
 /obj/structure/mineral_door/attack_paw(mob/user, list/modifiers)
@@ -120,9 +125,19 @@
 /obj/structure/mineral_door/proc/Close()
 	if(isSwitchingStates || !door_opened)
 		return
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		for(var/mob/living/L in dmrun_atoms_overlapping_door(src, -1))
+			return
+	else
+		var/turf/T = get_turf(src)
+		for(var/mob/living/L in T)
+			return
+#else
 	var/turf/T = get_turf(src)
 	for(var/mob/living/L in T)
 		return
+#endif
 	isSwitchingStates = TRUE
 	playsound(src, closeSound, 100, TRUE)
 	flick("[initial(icon_state)]closing",src)

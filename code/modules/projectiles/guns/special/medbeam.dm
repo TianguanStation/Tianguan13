@@ -107,6 +107,40 @@
 			stack_trace("beam without an owner! [B]")
 			continue
 		if(B.owner.origin != current_beam.origin)
+#ifdef DMRUN
+			if(dmrun_cell_movement_enabled())
+				var/ax1 = dmrun_pixel_x(current_beam.origin)
+				var/ay1 = dmrun_pixel_y(current_beam.origin)
+				var/ax2 = dmrun_pixel_x(current_beam.target)
+				var/ay2 = dmrun_pixel_y(current_beam.target)
+				var/bx1 = dmrun_pixel_x(B.owner.origin)
+				var/by1 = dmrun_pixel_y(B.owner.origin)
+				var/bx2 = dmrun_pixel_x(B.owner.target)
+				var/by2 = dmrun_pixel_y(B.owner.target)
+				if(isnum(ax1) && isnum(ay1) && isnum(ax2) && isnum(ay2) && isnum(bx1) && isnum(by1) && isnum(bx2) && isnum(by2))
+					var/rdx = ax2 - ax1
+					var/rdy = ay2 - ay1
+					var/sdx = bx2 - bx1
+					var/sdy = by2 - by1
+					var/denom = rdx * sdy - rdy * sdx
+					var/qpx = bx1 - ax1
+					var/qpy = by1 - ay1
+					var/crossed = FALSE
+					if(abs(denom) > 0.0001)
+						var/t_param = (qpx * sdy - qpy * sdx) / denom
+						var/u_param = (qpx * rdy - qpy * rdx) / denom
+						if(t_param >= 0 && t_param <= 1 && u_param >= 0 && u_param <= 1)
+							crossed = TRUE
+					else
+						var/rlen = sqrt(rdx * rdx + rdy * rdy)
+						if(rlen > 0.0001 && abs(qpx * rdy - qpy * rdx) / rlen <= 6)
+							var/t0 = (qpx * rdx + qpy * rdy) / (rlen * rlen)
+							var/t1 = ((bx2 - ax1) * rdx + (by2 - ay1) * rdy) / (rlen * rlen)
+							if(max(t0, t1) >= 0 && min(t0, t1) <= 1)
+								crossed = TRUE
+					if(!crossed)
+						continue
+#endif
 			explosion(B.loc, heavy_impact_range = 3, light_impact_range = 5, flash_range = 8, explosion_cause = src)
 			qdel(dummy)
 			return FALSE

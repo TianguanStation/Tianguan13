@@ -356,7 +356,13 @@
 	if(!(to_drop.item_flags & NO_PIXEL_RANDOM_DROP))
 		x_offset += rand(-6, 6)
 		y_offset += rand(-6, 6)
-	if(!transfer_item_to_turf(to_drop, drop_location(), x_offset, y_offset, force, silent, invdrop))
+	var/atom/drop_loc = drop_location()
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && isturf(drop_loc) && drop_loc == loc && (step_x || step_y))
+		x_offset = clamp(x_offset + step_x, -(ICON_SIZE_X * 0.5), ICON_SIZE_X * 0.5)
+		y_offset = clamp(y_offset + step_y, -(ICON_SIZE_Y * 0.5), ICON_SIZE_Y * 0.5)
+#endif
+	if(!transfer_item_to_turf(to_drop, drop_loc, x_offset, y_offset, force, silent, invdrop))
 		return
 
 	return to_drop

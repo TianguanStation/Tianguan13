@@ -149,3 +149,7 @@
 #define COMSIG_MOVABLE_CHASM_DROPPED "movable_charm_dropped"
 	/// Stop it from actually dropping into the chasm
 	#define COMPONENT_NO_CHASM_DROP (1<<0)
+
+/// Sent when a movable performs an intra-tile pixel step under DMRun: (atom/movable/source, old_step_x, old_step_y, new_step_x, new_step_y).
+/// Fired ONLY when an atom has registered listeners; never replaces COMSIG_MOVABLE_MOVED.
+#define COMSIG_DMRUN_PIXEL_STEP "dmrun_pixel_step"

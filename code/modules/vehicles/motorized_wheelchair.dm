@@ -206,17 +206,38 @@
 		detonate_bomb()
 		return
 	// If the speed is higher than delay_multiplier throw the person on the wheelchair away
+#ifdef DMRUN
+	if(bumped_atom.density && speed > delay_multiplier && has_buckled_mobs() && (!dmrun_cell_movement_enabled() || dmrun_get_speed_px() >= 120))
+#else
 	if(bumped_atom.density && speed > delay_multiplier && has_buckled_mobs())
+#endif
 		var/mob/living/disabled = buckled_mobs[1]
 		var/atom/throw_target = get_edge_target_turf(disabled, pick(GLOB.cardinals))
 		unbuckle_mob(disabled)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled())
+			var/eject_ang = dmrun_speed_px > 0 ? dmrun_move_angle : ((bumped_atom && bumped_atom != src && dmrun_pixel_dist(src, bumped_atom) > 0) ? dmrun_pixel_angle(src, bumped_atom) : dir2angle(dir))
+			dmrun_throw_along_vector(disabled, sin(eject_ang), cos(eject_ang), 2, 3)
+		else
+			disabled.throw_at(throw_target, 2, 3)
+#else
 		disabled.throw_at(throw_target, 2, 3)
+#endif
 		disabled.Knockdown(10 SECONDS)
 		disabled.adjust_stamina_loss(40)
 		if(isliving(bumped_atom))
 			var/mob/living/ramtarget = bumped_atom
+#ifdef DMRUN
+			if(dmrun_cell_movement_enabled())
+				var/ram_ang = (dmrun_pixel_dist(src, ramtarget) > 0) ? dmrun_pixel_angle(src, ramtarget) : (dmrun_speed_px > 0 ? dmrun_move_angle : dir2angle(dir))
+				dmrun_throw_along_vector(ramtarget, sin(ram_ang), cos(ram_ang), 2, 3)
+			else
+				throw_target = get_edge_target_turf(ramtarget, pick(GLOB.cardinals))
+				ramtarget.throw_at(throw_target, 2, 3)
+#else
 			throw_target = get_edge_target_turf(ramtarget, pick(GLOB.cardinals))
 			ramtarget.throw_at(throw_target, 2, 3)
+#endif
 			ramtarget.Knockdown(8 SECONDS)
 			ramtarget.adjust_stamina_loss(35)
 			visible_message(span_danger(LANG("obj.590ec4fcdc7789c1", list(src, ramtarget, disabled, ramtarget))))

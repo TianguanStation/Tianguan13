@@ -152,6 +152,10 @@ If you make a derivative work from this code, you must include this notification
 		to_chat(attacker, span_warning(LANG("datum.9c0a4c7ccad2ec0f", list(defender))))
 		return
 	defender.forceMove(attacker.loc)
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && isturf(attacker.loc) && defender.loc == attacker.loc)
+		dmrun_set_cell_step(defender, attacker.step_x, attacker.step_y)
+#endif
 	defender.setDir(get_dir(defender, attacker))
 
 	defender.Stun(8 SECONDS)
@@ -194,6 +198,10 @@ If you make a derivative work from this code, you must include this notification
 			var/direction = get_dir(defender, attacker)
 			if ((S && isturf(S) && S.Exit(defender, direction)) && (T && isturf(T) && T.Enter(attacker)))
 				defender.forceMove(T)
+#ifdef DMRUN
+				if(dmrun_cell_movement_enabled() && defender.loc == T)
+					dmrun_set_cell_step(defender, attacker.step_x, attacker.step_y)
+#endif
 				defender.setDir(direction)
 		else
 			return
@@ -216,6 +224,10 @@ If you make a derivative work from this code, you must include this notification
 			return
 
 		defender.forceMove(attacker.loc) // Maybe this will help with the wallthrowing bug.
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && isturf(attacker.loc) && defender.loc == attacker.loc)
+			dmrun_set_cell_step(defender, attacker.step_x, attacker.step_y)
+#endif
 
 		defender.visible_message(span_danger(LANG("datum.dd353802e5a94b6f", list(attacker, defender))), \
 						span_userdanger(LANG("datum.c6e01d9ebd6cd291", list(attacker))), span_hear(LANG("datum.79118e974e62c959", null)), null, attacker)
@@ -235,7 +247,7 @@ If you make a derivative work from this code, you must include this notification
 		animate(defender, transform = matrix(180, MATRIX_ROTATE), time = 1, loop = 0)
 	sleep(1.5 SECONDS)
 	if (defender)
-		animate(defender, transform = null, time = 1, loop = 0)
+		defender.update_transform()
 
 /datum/martial_art/wrestling/proc/slam(mob/living/attacker, mob/living/defender)
 	if(!defender)
@@ -244,6 +256,10 @@ If you make a derivative work from this code, you must include this notification
 		to_chat(attacker, span_warning(LANG("datum.9c0a4c7ccad2ec0f", list(defender))))
 		return
 	defender.forceMove(attacker.loc)
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && isturf(attacker.loc) && defender.loc == attacker.loc)
+		dmrun_set_cell_step(defender, attacker.step_x, attacker.step_y)
+#endif
 	attacker.setDir(get_dir(attacker, defender))
 	defender.setDir(get_dir(defender, attacker))
 
@@ -319,6 +335,10 @@ If you make a derivative work from this code, you must include this notification
 			return
 
 		defender.forceMove(attacker.loc)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && isturf(attacker.loc) && defender.loc == attacker.loc)
+			dmrun_set_cell_step(defender, attacker.step_x, attacker.step_y)
+#endif
 
 		var/fluff = "body-slam"
 		switch(pick(2,3))
@@ -357,24 +377,37 @@ If you make a derivative work from this code, you must include this notification
 	log_combat(attacker, defender, "body-slammed")
 	return
 
-/datum/martial_art/wrestling/proc/CheckStrikeTurf(mob/living/attacker, turf/T)
+/datum/martial_art/wrestling/proc/CheckStrikeTurf(mob/living/attacker, turf/T, orig_sx = 0, orig_sy = 0)
 #ifdef DMRUN
 	if (attacker && (T && isturf(T) && (dmrun_cell_movement_enabled() ? dmrun_in_pixel_reach(attacker, T, DMRUN_MELEE_REACH_PX, T, attacker) : (get_dist(attacker, T) <= 1))))
+		attacker.forceMove(T)
+		if(dmrun_cell_movement_enabled() && attacker.loc == T)
+			dmrun_set_cell_step(attacker, orig_sx, orig_sy)
 #else
 	if (attacker && (T && isturf(T) && get_dist(attacker, T) <= 1))
-#endif
 		attacker.forceMove(T)
+#endif
 
 /datum/martial_art/wrestling/proc/strike(mob/living/attacker, mob/living/defender)
 	if(!defender)
 		return
 	var/turf/T = get_turf(attacker)
 	if (T && isturf(T) && defender && isturf(defender.loc))
+#ifdef DMRUN
+		var/orig_sx = attacker.step_x
+		var/orig_sy = attacker.step_y
+#endif
 		for (var/i in 1 to 4)
 			attacker.setDir(turn(attacker.dir, 90))
 
 		attacker.forceMove(defender.loc)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && attacker.loc == defender.loc)
+			dmrun_set_cell_step(attacker, defender.step_x, defender.step_y)
+		addtimer(CALLBACK(src, PROC_REF(CheckStrikeTurf), attacker, T, orig_sx, orig_sy), 0.4 SECONDS)
+#else
 		addtimer(CALLBACK(src, PROC_REF(CheckStrikeTurf), attacker, T), 0.4 SECONDS)
+#endif
 
 		defender.visible_message(span_danger(LANG("datum.ea7e2fb7049f2591", list(attacker, defender))), \
 						span_userdanger(LANG("datum.db0ec0ecc539ce0a", list(attacker))), span_hear(LANG("datum.6c7f8149b8c68cd4", null)), COMBAT_MESSAGE_RANGE, attacker)
@@ -410,7 +443,14 @@ If you make a derivative work from this code, you must include this notification
 	var/turf/ST = null
 	var/falling = 0
 
+#ifdef DMRUN
+	var/list/drop_candidates = dmrun_cell_movement_enabled() ? oview(2, attacker) : oview(1, attacker)
+	for (var/obj/O in drop_candidates)
+		if (dmrun_cell_movement_enabled() && !dmrun_in_pixel_reach(attacker, O, DMRUN_MELEE_REACH_PX, O, attacker))
+			continue
+#else
 	for (var/obj/O in oview(1, attacker))
+#endif
 		if (O.density == 1)
 			if (O == attacker)
 				continue
@@ -425,6 +465,10 @@ If you make a derivative work from this code, you must include this notification
 
 	if (surface && (ST && isturf(ST)))
 		attacker.forceMove(ST)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && attacker.loc == ST)
+			dmrun_set_cell_step(attacker, surface.step_x, surface.step_y)
+#endif
 		attacker.visible_message(span_danger(LANG("datum.21bbafe4cb41353c", list(attacker, surface))), \
 						span_danger(LANG("datum.4254813de2756b59", list(surface))))
 		attacker.pixel_y = attacker.base_pixel_y + 10
@@ -460,9 +504,13 @@ If you make a derivative work from this code, you must include this notification
 			animate(attacker, transform = matrix(90, MATRIX_ROTATE), time = 1, loop = 0)
 		sleep(1 SECONDS)
 		if(attacker)
-			animate(attacker, transform = null, time = 1, loop = 0)
+			attacker.update_transform()
 
 		attacker.forceMove(defender.loc)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && isturf(defender.loc) && attacker.loc == defender.loc)
+			dmrun_set_cell_step(attacker, defender.step_x, defender.step_y)
+#endif
 
 		defender.visible_message(span_danger(LANG("datum.6339ef831ccf71f6", list(attacker, defender))), \
 						span_userdanger(LANG("datum.a6dea149a8fb3e31", list(attacker))), span_hear(LANG("datum.6c7f8149b8c68cd4", null)), null, attacker)

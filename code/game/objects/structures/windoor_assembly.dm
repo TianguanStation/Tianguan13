@@ -99,6 +99,10 @@
 		return
 
 	if (direction == dir && density)
+#ifdef DMRUN
+		if(dmrun_border_exit_clear(leaving, src))
+			return
+#endif
 		leaving.Bump(src)
 		return COMPONENT_ATOM_BLOCK_EXIT
 

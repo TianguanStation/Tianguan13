@@ -91,7 +91,16 @@
 	if(isturf(living_pawn.loc) && !living_pawn.pulledby)
 		if(SPT_PROB(move_chance, seconds_per_tick) && (living_pawn.mobility_flags & MOBILITY_MOVE))
 			var/move_dir = pick(GLOB.alldirs)
+#ifdef DMRUN
+			if(dmrun_cell_movement_enabled() && living_pawn.dmrun_can_pixel_move())
+				if(living_pawn.glide_size <= 0)
+					living_pawn.set_glide_size(DELAY_TO_GLIDE_SIZE(max(living_pawn.cached_multiplicative_slowdown || 2, 2)))
+				living_pawn.dmrun_step_direction(move_dir, rand(12, 32))
+			else
+				living_pawn.Move(get_step(living_pawn, move_dir), move_dir)
+#else
 			living_pawn.Move(get_step(living_pawn, move_dir), move_dir)
+#endif
 		else if(SPT_PROB(2, seconds_per_tick))
 			living_pawn.manual_emote(pick("dances around.", "chases [living_pawn.p_their()] tail!"))
 			living_pawn.AddComponent(/datum/component/spinny)

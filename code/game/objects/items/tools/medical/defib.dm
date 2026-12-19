@@ -378,6 +378,10 @@
 		return
 	RegisterSignal(user, COMSIG_MOVABLE_MOVED, PROC_REF(check_range))
 	RegisterSignal(defib, COMSIG_MOVABLE_MOVED, PROC_REF(check_range))
+#ifdef DMRUN
+	RegisterSignal(user, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(check_range))
+	RegisterSignal(defib, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(check_range))
+#endif
 
 /obj/item/shockpaddles/Moved(atom/old_loc, movement_dir, forced, list/old_locs, momentum_change = TRUE)
 	. = ..()
@@ -393,7 +397,12 @@
 
 	if(!req_defib || !defib)
 		return
+#ifdef DMRUN
+	var/out_of_range = dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(src, defib) > (DMRUN_MELEE_REACH_PX / ICON_SIZE_ALL)) : !in_range(src, defib)
+	if(out_of_range)
+#else
 	if(!in_range(src,defib))
+#endif
 		if(isliving(loc))
 			var/mob/living/user = loc
 			to_chat(user, span_warning(LANG("obj.602c75ee4214bdb7", list(defib))))
@@ -444,8 +453,14 @@
 	if(!req_defib)
 		return ..()
 	UnregisterSignal(defib, COMSIG_MOVABLE_MOVED)
+#ifdef DMRUN
+	UnregisterSignal(defib, COMSIG_DMRUN_PIXEL_STEP)
+#endif
 	if(user)
 		UnregisterSignal(user, COMSIG_MOVABLE_MOVED)
+#ifdef DMRUN
+		UnregisterSignal(user, COMSIG_DMRUN_PIXEL_STEP)
+#endif
 		to_chat(user, span_notice(LANG("obj.a6603e9f0760e974", null)))
 	snap_back()
 	return ..()

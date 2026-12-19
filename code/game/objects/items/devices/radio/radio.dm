@@ -418,7 +418,11 @@
 
 /obj/item/radio/Hear(atom/movable/speaker, message_language, raw_message, radio_freq, radio_freq_name, radio_freq_color, list/spans, list/message_mods = list(), message_range)
 	. = ..()
+#ifdef DMRUN
+	if(radio_freq || !broadcasting || (dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(src, speaker) > canhear_range + 0.35) : (get_dist(src, speaker) > canhear_range)) || message_mods[MODE_RELAY])
+#else
 	if(radio_freq || !broadcasting || get_dist(src, speaker) > canhear_range || message_mods[MODE_RELAY])
+#endif
 		return
 	// BUBBER Edit Start - the worst snowflake code for vore
 	if(istype(speaker.loc, /obj/vore_belly))

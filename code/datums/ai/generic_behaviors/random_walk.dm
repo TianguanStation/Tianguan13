@@ -18,6 +18,13 @@
 	if(!destination_turf?.can_cross_safely(living_pawn))
 		return FALSE
 
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && living_pawn.dmrun_can_pixel_move())
+		if(living_pawn.glide_size <= 0)
+			living_pawn.set_glide_size(DELAY_TO_GLIDE_SIZE(max(living_pawn.cached_multiplicative_slowdown || 2, 2)))
+		living_pawn.dmrun_step_direction(move_dir, rand(12, 32))
+		return TRUE
+#endif
 	living_pawn.Move(destination_turf, move_dir)
 	return TRUE
 
@@ -28,14 +35,25 @@
 	if(!SPT_PROB(step_walk_chance, seconds_per_tick))
 		return FALSE
 
+#ifdef DMRUN
+	var/pixel_mode = dmrun_cell_movement_enabled()
+	var/distance = pixel_mode ? dmrun_pixel_dist_tiles(target, living_pawn) : get_dist(target, living_pawn)
+#else
 	var/distance = get_dist(target, living_pawn)
+#endif
 	if(distance > minimum_distance)
 		return try_random_step(living_pawn, seconds_per_tick, step_walk_chance)
 
 	var/list/possible_turfs = list()
 	for(var/direction in GLOB.alldirs)
 		var/turf/possible_step = get_step(living_pawn, direction)
+		if(!possible_step)
+			continue
+#ifdef DMRUN
+		if((pixel_mode ? dmrun_pixel_dist_tiles(possible_step, target) : get_dist(possible_step, target)) > minimum_distance)
+#else
 		if(get_dist(possible_step, target) > minimum_distance)
+#endif
 			continue
 		if(possible_step.is_blocked_turf() || !possible_step.can_cross_safely(living_pawn))
 			continue
@@ -45,7 +63,15 @@
 		return FALSE
 
 	var/turf/picked_turf = pick(possible_turfs)
-	living_pawn.Move(picked_turf, get_dir(living_pawn, picked_turf))
+	var/move_dir = get_dir(living_pawn, picked_turf)
+#ifdef DMRUN
+	if(pixel_mode && living_pawn.dmrun_can_pixel_move())
+		if(living_pawn.glide_size <= 0)
+			living_pawn.set_glide_size(DELAY_TO_GLIDE_SIZE(max(living_pawn.cached_multiplicative_slowdown || 2, 2)))
+		living_pawn.dmrun_step_direction(move_dir, rand(12, 32))
+		return TRUE
+#endif
+	living_pawn.Move(picked_turf, move_dir)
 	return TRUE
 
 /datum/bt_node/ai_behavior/idle_random_walk/perform(seconds_per_tick, datum/ai_controller/controller)
@@ -102,7 +128,11 @@
 	if(!can_move(living_pawn) || LAZYLEN(living_pawn.do_afters) || !SPT_PROB(walk_chance, seconds_per_tick))
 		return AI_BEHAVIOR_INSTANT | AI_BEHAVIOR_SUCCEEDED
 
+#ifdef DMRUN
+	if(isnull(target) || (dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(target, living_pawn) : get_dist(target, living_pawn)) > minimum_distance)
+#else
 	if(isnull(target) || get_dist(target, living_pawn) > minimum_distance)
+#endif
 		try_random_step(living_pawn, seconds_per_tick, walk_chance)
 		return AI_BEHAVIOR_INSTANT | AI_BEHAVIOR_SUCCEEDED
 

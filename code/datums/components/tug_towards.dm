@@ -36,6 +36,10 @@
 		COMSIG_MOB_BUCKLED,
 		COMSIG_MOB_UNBUCKLED,
 	), PROC_REF(update_tug))
+#ifdef DMRUN
+	if(ismovable(parent))
+		RegisterSignal(parent, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(update_tug))
+#endif
 
 /datum/component/tug_towards/Destroy(force)
 	tugging_to_targets.Cut()
@@ -81,6 +85,10 @@
 	tugging_to_targets[tugging_to] = strength
 	RegisterSignal(tugging_to, COMSIG_PREQDELETED, PROC_REF(on_tugging_to_qdeleting))
 	RegisterSignal(tugging_to, COMSIG_MOVABLE_MOVED, PROC_REF(update_tug))
+#ifdef DMRUN
+	if(ismovable(tugging_to))
+		RegisterSignal(tugging_to, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(update_tug))
+#endif
 
 	update_tug()
 
@@ -116,8 +124,21 @@
 
 			tuggers += 1
 			var/strength = tugging_to_targets[target]
+#ifdef DMRUN
+			if(dmrun_cell_movement_enabled())
+				var/tug_dx = dmrun_pixel_dx(atom_parent, target)
+				var/tug_dy = dmrun_pixel_dy(atom_parent, target)
+				var/tug_len = sqrt(tug_dx * tug_dx + tug_dy * tug_dy)
+				if(tug_len > 0)
+					total_tug_x += (tug_dx / tug_len) * strength
+					total_tug_y += (tug_dy / tug_len) * strength
+			else
+				total_tug_x += sign(target.x - atom_parent.x) * strength
+				total_tug_y += sign(target.y - atom_parent.y) * strength
+#else
 			total_tug_x += sign(target.x - atom_parent.x) * strength
 			total_tug_y += sign(target.y - atom_parent.y) * strength
+#endif
 
 		if(tuggers > 0)
 			// Intentionally not trig--something at a corner with a strength of 1 should have
@@ -126,8 +147,8 @@
 			total_tug_y /= tuggers
 
 			var/half_size = world.icon_size * 0.5
-			total_tug_x *= half_size
-			total_tug_y *= half_size
+			total_tug_x = round(total_tug_x * half_size, 1)
+			total_tug_y = round(total_tug_y * half_size, 1)
 
 	if (total_tug_x == current_tug_offset_x && total_tug_y == current_tug_offset_y)
 		return

@@ -9,6 +9,10 @@
 	SIGNAL_HANDLER
 
 	collect_ore()
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && dmrun_can_pixel_move())
+		return
+#endif
 	play_stepsound()
 
 ///Collects ore when we move, if there is an orebox and it is functional
@@ -17,10 +21,22 @@
 		return
 	for(var/obj/item/stack/ore/ore in range(1, src))
 		//we can reach it and it's in front of us? grab it!
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled())
+			if(dmrun_pixel_dist(src, ore) <= 44 && ore.Adjacent(src) && ((dmrun_pixel_dir(src, ore) & dir) || ore.loc == loc))
+				ore.forceMove(ore_box)
+			continue
+#endif
 		if(ore.Adjacent(src) && ((get_dir(src, ore) & dir) || ore.loc == loc))
 			ore.forceMove(ore_box)
 	for(var/obj/item/boulder/boulder in range(1, src))
 		//As above, but for boulders
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled())
+			if(dmrun_pixel_dist(src, boulder) <= 44 && boulder.Adjacent(src) && ((dmrun_pixel_dir(src, boulder) & dir) || boulder.loc == loc))
+				boulder.forceMove(ore_box)
+			continue
+#endif
 		if(boulder.Adjacent(src) && ((get_dir(src, boulder) & dir) || boulder.loc == loc))
 			boulder.forceMove(ore_box)
 
@@ -75,6 +91,35 @@
 #ifdef DMRUN
 /obj/vehicle/sealed/mecha
 	var/tmp/dmrun_drive_fraction = 1
+	/// Accumulated pixel travel toward the next 32px mecha step sound.
+	var/tmp/dmrun_step_sound_accum = 0
+	var/tmp/dmrun_sound_last_px = null
+	var/tmp/dmrun_sound_last_py = null
+	var/tmp/dmrun_sound_last_z = null
+	/// Recursion guard while continuing remaining pixel stride after try_bumpsmash.
+	var/tmp/dmrun_bumpsmash_guard = FALSE
+
+/obj/vehicle/sealed/mecha/dmrun_sync_attachments()
+	. = ..()
+	if(!dmrun_cell_movement_enabled() || !isturf(loc))
+		return
+	collect_ore()
+	var/cur_px = dmrun_pixel_x(src)
+	var/cur_py = dmrun_pixel_y(src)
+	var/cur_z = z
+	if(!isnull(cur_px) && !isnull(cur_py))
+		if(!isnull(dmrun_sound_last_px) && dmrun_sound_last_z == cur_z)
+			var/dx = cur_px - dmrun_sound_last_px
+			var/dy = cur_py - dmrun_sound_last_py
+			var/step_dist = sqrt(dx * dx + dy * dy)
+			if(step_dist > 0 && step_dist <= ICON_SIZE_ALL * 2)
+				dmrun_step_sound_accum += step_dist
+				while(dmrun_step_sound_accum >= ICON_SIZE_ALL)
+					dmrun_step_sound_accum -= ICON_SIZE_ALL
+					play_stepsound()
+		dmrun_sound_last_px = cur_px
+		dmrun_sound_last_py = cur_py
+		dmrun_sound_last_z = cur_z
 
 /obj/vehicle/sealed/mecha/proc/dmrun_mech_stride(direction, forcerotate)
 	if((internal_damage & MECHA_INT_CONTROL_LOST) || (!allow_diagonal_movement && ISDIAGONALDIR(direction)))
@@ -156,6 +201,10 @@
 	//Otherwise just walk normally
 #ifdef DMRUN
 	if(stride)
+		if(isnull(dmrun_sound_last_px) && isturf(loc))
+			dmrun_sound_last_px = dmrun_pixel_x(src)
+			dmrun_sound_last_py = dmrun_pixel_y(src)
+			dmrun_sound_last_z = z
 		. = !!dmrun_step_direction(direction, stride)
 		if(.)
 			dmrun_continue_drive(drive_delay, stride, previous_deadline)
@@ -215,24 +264,56 @@
 /obj/vehicle/sealed/mecha/proc/try_bumpsmash(atom/obstacle)
 	// Whether or not we're on our mecha melee cooldown
 	var/on_cooldown = TIMER_COOLDOWN_RUNNING(src, COOLDOWN_MECHA_MELEE_ATTACK)
+#ifdef DMRUN
+	var/rem_dx = dmrun_active_step_dx
+	var/rem_dy = dmrun_active_step_dy
+#endif
 
 	if(bumpsmash && !on_cooldown)
 		// Our pilot for this evening
 		var/list/mob/mobster = return_drivers()
 		if(obstacle.mech_melee_attack(src, mobster[1]))
 			TIMER_COOLDOWN_START(src, COOLDOWN_MECHA_MELEE_ATTACK, melee_cooldown * 0.3)
-		if(!obstacle || obstacle.CanPass(src, get_dir(obstacle, src) || dir)) // The else is in case the obstacle is in the same turf.
+		if(!obstacle || QDELETED(obstacle) || obstacle.CanPass(src, get_dir(obstacle, src) || dir)) // The else is in case the obstacle is in the same turf.
+#ifdef DMRUN
+			if(dmrun_cell_movement_enabled() && dmrun_can_pixel_move())
+				if(!dmrun_bumpsmash_guard)
+					dmrun_bumpsmash_guard = TRUE
+					if(rem_dx || rem_dy)
+						dmrun_step_pixels(rem_dx, rem_dy, FALSE)
+					else
+						dmrun_step_direction(dir, ICON_SIZE_ALL / 2, FALSE)
+					dmrun_bumpsmash_guard = FALSE
+			else
+				step(src, dir)
+#else
 			step(src,dir)
+#endif
 
+	if(QDELETED(obstacle) || QDELETED(src))
+		return
 	if(isobj(obstacle))
 		var/obj/obj_obstacle = obstacle
 		if(!obj_obstacle.anchored && obj_obstacle.move_resist <= move_force)
 #ifdef DMRUN
 			if(dmrun_cell_movement_enabled() && obj_obstacle.dmrun_can_pixel_move())
-				var/push_dx = (ICON_SIZE_X / 2) * (!!(dir & EAST) - !!(dir & WEST))
-				var/push_dy = (ICON_SIZE_Y / 2) * (!!(dir & NORTH) - !!(dir & SOUTH))
+				var/svx = rem_dx
+				var/svy = rem_dy
+				if(!svx && !svy)
+					svx = dmrun_pixel_dx(src, obj_obstacle)
+					svy = dmrun_pixel_dy(src, obj_obstacle)
+				if(!svx && !svy)
+					svx = !!(dir & EAST) - !!(dir & WEST)
+					svy = !!(dir & NORTH) - !!(dir & SOUTH)
+				var/slen = sqrt(svx * svx + svy * svy)
+				var/push_mag = max(ICON_SIZE_ALL / 2, abs(rem_dx), abs(rem_dy))
+				var/push_dx = slen > 0 ? round(svx / slen * push_mag, 1) : 0
+				var/push_dy = slen > 0 ? round(svy / slen * push_mag, 1) : 0
 				obj_obstacle.set_glide_size(glide_size)
-				obj_obstacle.dmrun_step_pixels(push_dx, push_dy, FALSE)
+				if(obj_obstacle.dmrun_step_pixels(push_dx, push_dy, FALSE) && !dmrun_bumpsmash_guard && (rem_dx || rem_dy) && dmrun_can_pixel_move())
+					dmrun_bumpsmash_guard = TRUE
+					dmrun_step_pixels(rem_dx, rem_dy, FALSE)
+					dmrun_bumpsmash_guard = FALSE
 			else
 				step(obstacle, dir)
 #else
@@ -243,10 +324,23 @@
 		if(mob_obstacle.move_resist <= move_force)
 #ifdef DMRUN
 			if(dmrun_cell_movement_enabled() && mob_obstacle.dmrun_can_pixel_move())
-				var/push_dx = (ICON_SIZE_X / 2) * (!!(dir & EAST) - !!(dir & WEST))
-				var/push_dy = (ICON_SIZE_Y / 2) * (!!(dir & NORTH) - !!(dir & SOUTH))
+				var/svx = rem_dx
+				var/svy = rem_dy
+				if(!svx && !svy)
+					svx = dmrun_pixel_dx(src, mob_obstacle)
+					svy = dmrun_pixel_dy(src, mob_obstacle)
+				if(!svx && !svy)
+					svx = !!(dir & EAST) - !!(dir & WEST)
+					svy = !!(dir & NORTH) - !!(dir & SOUTH)
+				var/slen = sqrt(svx * svx + svy * svy)
+				var/push_mag = max(ICON_SIZE_ALL / 2, abs(rem_dx), abs(rem_dy))
+				var/push_dx = slen > 0 ? round(svx / slen * push_mag, 1) : 0
+				var/push_dy = slen > 0 ? round(svy / slen * push_mag, 1) : 0
 				mob_obstacle.set_glide_size(glide_size)
-				mob_obstacle.dmrun_step_pixels(push_dx, push_dy, FALSE)
+				if(mob_obstacle.dmrun_step_pixels(push_dx, push_dy, FALSE) && !dmrun_bumpsmash_guard && (rem_dx || rem_dy) && dmrun_can_pixel_move())
+					dmrun_bumpsmash_guard = TRUE
+					dmrun_step_pixels(rem_dx, rem_dy, FALSE)
+					dmrun_bumpsmash_guard = FALSE
 			else
 				step(obstacle, dir)
 #else

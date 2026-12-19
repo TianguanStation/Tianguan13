@@ -1560,10 +1560,37 @@ GAME_VERB_SRC(/obj/item, verb_pickup, oview(1), "拾取", null)
 	pickup_animation.transform.Scale(0.75)
 	pickup_animation.appearance_flags = APPEARANCE_UI_IGNORE_ALPHA
 
-	var/direction = get_dir(source, target)
 	var/to_x = target.base_pixel_x + target.base_pixel_w
 	var/to_y = target.base_pixel_y + target.base_pixel_z
 
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		if(src.loc == source && (step_x || step_y))
+			pickup_animation.pixel_x += step_x
+			pickup_animation.pixel_y += step_y
+		var/dx = dmrun_pixel_dx(source, target)
+		var/dy = dmrun_pixel_dy(source, target)
+		if(dx || dy)
+			to_x += dx
+			to_y += dy
+		else
+			to_y += 10
+			pickup_animation.pixel_x += 6 * (prob(50) ? 1 : -1)
+	else
+		var/direction = get_dir(source, target)
+		if(direction & NORTH)
+			to_y += 32
+		else if(direction & SOUTH)
+			to_y -= 32
+		if(direction & EAST)
+			to_x += 32
+		else if(direction & WEST)
+			to_x -= 32
+		if(!direction)
+			to_y += 10
+			pickup_animation.pixel_x += 6 * (prob(50) ? 1 : -1) //6 to the right or left, helps break up the straight upward move
+#else
+	var/direction = get_dir(source, target)
 	if(direction & NORTH)
 		to_y += 32
 	else if(direction & SOUTH)
@@ -1575,6 +1602,7 @@ GAME_VERB_SRC(/obj/item, verb_pickup, oview(1), "拾取", null)
 	if(!direction)
 		to_y += 10
 		pickup_animation.pixel_x += 6 * (prob(50) ? 1 : -1) //6 to the right or left, helps break up the straight upward move
+#endif
 
 	var/atom/movable/flick_visual/pickup = source.flick_overlay_view(pickup_animation, 0.4 SECONDS)
 	var/matrix/animation_matrix = new(pickup.transform)
@@ -1593,10 +1621,36 @@ GAME_VERB_SRC(/obj/item, verb_pickup, oview(1), "拾取", null)
 
 	SEND_SIGNAL(src, COMSIG_ITEM_BEFORE_DROP_ANIMATION)
 	var/turf/current_turf = get_turf(src)
-	var/direction = get_dir(moving_from, current_turf)
 	var/from_x = moving_from.base_pixel_x
 	var/from_y = moving_from.base_pixel_y
 
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		var/dx = dmrun_pixel_dx(src, moving_from)
+		var/dy = dmrun_pixel_dy(src, moving_from)
+		if(dx || dy)
+			from_x += dx
+			from_y += dy
+			if(abs(from_x - pixel_x) < 4 && abs(from_y - pixel_y) < 4)
+				from_y += 10
+		else
+			from_y += 10
+			from_x += 6 * (prob(50) ? 1 : -1)
+	else
+		var/direction = get_dir(moving_from, current_turf)
+		if(direction & NORTH)
+			from_y -= 32
+		else if(direction & SOUTH)
+			from_y += 32
+		if(direction & EAST)
+			from_x -= 32
+		else if(direction & WEST)
+			from_x += 32
+		if(!direction)
+			from_y += 10
+			from_x += 6 * (prob(50) ? 1 : -1) //6 to the right or left, helps break up the straight upward move
+#else
+	var/direction = get_dir(moving_from, current_turf)
 	if(direction & NORTH)
 		from_y -= 32
 	else if(direction & SOUTH)
@@ -1608,6 +1662,7 @@ GAME_VERB_SRC(/obj/item, verb_pickup, oview(1), "拾取", null)
 	if(!direction)
 		from_y += 10
 		from_x += 6 * (prob(50) ? 1 : -1) //6 to the right or left, helps break up the straight upward move
+#endif
 
 	//We're moving from these chords to our current ones
 	var/old_x = pixel_x

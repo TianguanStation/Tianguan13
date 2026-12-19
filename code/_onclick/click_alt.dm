@@ -120,7 +120,12 @@
 ///alt and alt-shift click.
 ///Returns FALSE if the mob is unable to open the loot panel at the target and TRUE if the loot panel was opened.
 /mob/living/proc/try_open_loot_panel_on(atom/target)
+#ifdef DMRUN
+	var/blind_in_reach = dmrun_cell_movement_enabled() ? dmrun_in_pixel_reach(src, target, dmrun_reach_px(src), target, src) : IN_GIVEN_RANGE(src, target, 1)
+	if(!(src in viewers(target)) || (is_blind() && !blind_in_reach))
+#else
 	if(!(src in viewers(target)) || (is_blind() && !IN_GIVEN_RANGE(src, target, 1)))
+#endif
 		return FALSE
 
 	// No alt clicking to view turf from beneath

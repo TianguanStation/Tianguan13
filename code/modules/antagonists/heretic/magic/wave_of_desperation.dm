@@ -40,9 +40,17 @@
 
 /datum/action/cooldown/spell/aoe/wave_of_desperation/get_things_to_cast_on(atom/center, radius_override)
 	. = list()
-	for(var/atom/nearby in orange(center, radius_override ? radius_override : aoe_radius))
+	var/eff_radius = radius_override ? radius_override : aoe_radius
+#ifdef DMRUN
+	var/pixel_mode = dmrun_cell_movement_enabled()
+#endif
+	for(var/atom/nearby in orange(center, eff_radius))
 		if(nearby == owner || nearby == center || isarea(nearby))
 			continue
+#ifdef DMRUN
+		if(pixel_mode && dmrun_pixel_dist_tiles(center, nearby) > eff_radius + 0.25)
+			continue
+#endif
 		if(!ismob(nearby))
 			. += nearby
 			continue
@@ -66,6 +74,17 @@
 
 	if(mover.anchored)
 		return
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		var/vx = dmrun_pixel_dx(caster, mover)
+		var/vy = dmrun_pixel_dy(caster, mover)
+		if(!vx && !vy)
+			var/rand_ang = rand(0, 359)
+			vx = sin(rand_ang)
+			vy = cos(rand_ang)
+		dmrun_throw_along_vector(mover, vx, vy, 3, 1, force = MOVE_FORCE_STRONG)
+		return
+#endif
 	var/our_turf = get_turf(caster)
 	var/throwtarget = get_edge_target_turf(our_turf, get_dir(our_turf, get_step_away(mover, our_turf)))
 	mover.safe_throw_at(throwtarget, 3, 1, force = MOVE_FORCE_STRONG)

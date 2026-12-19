@@ -164,7 +164,41 @@
 		// send to the turf below
 		dropped_thing.visible_message(span_boldwarning(LANG("datum.17ca9427c0b742e8", list(dropped_thing, parent))), span_userdanger("[fall_message]"))
 		below_turf.visible_message(span_boldwarning(LANG("datum.e66fe406b9d4866f", list(dropped_thing))))
+#ifdef DMRUN
+		var/saved_sx = dropped_thing.step_x
+		var/saved_sy = dropped_thing.step_y
+#endif
 		dropped_thing.forceMove(below_turf)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && (saved_sx || saved_sy) && !QDELETED(dropped_thing) && dropped_thing.loc == below_turf && isturf(below_turf) && !dropped_thing.anchored)
+			var/bx = (below_turf.x - 1) * ICON_SIZE_X + saved_sx
+			var/by = (below_turf.y - 1) * ICON_SIZE_Y + saved_sy
+			var/list/dest_box = dmrun_nav_box(dropped_thing, bx, by)
+			if(dest_box)
+				var/clear = TRUE
+				var/list/near_turfs = block(
+					max(1, below_turf.x - 1), max(1, below_turf.y - 1), below_turf.z,
+					min(world.maxx, below_turf.x + 1), min(world.maxy, below_turf.y + 1), below_turf.z,
+				)
+				for(var/turf/NT as anything in near_turfs)
+					if(NT != below_turf && NT.density)
+						var/ncx = (NT.x - 1) * ICON_SIZE_X
+						var/ncy = (NT.y - 1) * ICON_SIZE_Y
+						if(dmrun_boxes_overlap(dest_box, list(ncx - 16, ncy - 16, ncx + 16, ncy + 16)))
+							clear = FALSE
+							break
+					for(var/atom/movable/obs as anything in NT.contents)
+						if(obs == dropped_thing || !obs.density || (dropped_thing.buckled_mobs && (obs in dropped_thing.buckled_mobs)))
+							continue
+						if(dmrun_box_hits_atom(dest_box, obs))
+							clear = FALSE
+							break
+					if(!clear)
+						break
+				if(clear)
+					dmrun_set_cell_step(dropped_thing, saved_sx, saved_sy)
+					dropped_thing.dmrun_sync_attachments()
+#endif
 		if(isliving(dropped_thing))
 			var/mob/living/fallen = dropped_thing
 			fallen.Paralyze(100)

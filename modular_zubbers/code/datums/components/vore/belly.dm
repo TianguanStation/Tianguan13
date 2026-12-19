@@ -44,6 +44,17 @@
 
 /obj/vore_belly/Destroy(force)
 	STOP_PROCESSING(SSvore, src)
+#ifdef DMRUN
+	var/release_step_x = 0
+	var/release_step_y = 0
+	var/has_release_step = FALSE
+	var/atom/carrier = dmrun_pixel_carrier(owner?.parent || src)
+	if(dmrun_cell_movement_enabled() && ismovable(carrier))
+		var/atom/movable/carrier_movable = carrier
+		release_step_x = carrier_movable.step_x
+		release_step_y = carrier_movable.step_y
+		has_release_step = !!(release_step_x || release_step_y)
+#endif
 	if(owner)
 		LAZYREMOVE(owner.vore_bellies, src)
 	owner = null
@@ -52,6 +63,10 @@
 	var/turf/T = get_turf(src)
 	for(var/atom/movable/A as anything in contents)
 		A.forceMove(T)
+#ifdef DMRUN
+		if(has_release_step && isturf(A.loc) && A.loc == T)
+			dmrun_set_cell_step(A, release_step_x, release_step_y)
+#endif
 	. = ..()
 
 /// On process, bellies ask their digestion mode (if there is one) to process them
@@ -328,6 +343,17 @@
 /// Search through prey's recursive contents to prevent smuggling any GLOB.vore_blacklist_types items around
 /obj/vore_belly/proc/deep_search_prey(mob/arrived)
 	var/turf/reject_location = get_turf(src)
+#ifdef DMRUN
+	var/release_step_x = 0
+	var/release_step_y = 0
+	var/has_release_step = FALSE
+	var/atom/carrier = dmrun_pixel_carrier(owner?.parent || src)
+	if(dmrun_cell_movement_enabled() && ismovable(carrier))
+		var/atom/movable/carrier_movable = carrier
+		release_step_x = carrier_movable.step_x
+		release_step_y = carrier_movable.step_y
+		has_release_step = !!(release_step_x || release_step_y)
+#endif
 	var/list/all_contents = arrived.get_contents()
 	for(var/atom/movable/AM as anything in all_contents)
 		if(is_type_in_list(AM, GLOB.vore_blacklist_types))
@@ -335,6 +361,10 @@
 			if(AM in arrived)
 				arrived.dropItemToGround(AM, TRUE)
 			AM.forceMove(reject_location)
+#ifdef DMRUN
+			if(has_release_step && isturf(AM.loc) && AM.loc == reject_location)
+				dmrun_set_cell_step(AM, release_step_x, release_step_y)
+#endif
 		if(DISABLES_SENSORS)
 			if(istype(AM, /obj/item/clothing/under))
 				var/obj/item/clothing/under/sensor_clothing = AM
@@ -454,7 +484,22 @@
 /// This is just a helper proc for showing a message
 /obj/vore_belly/proc/release(atom/movable/AM)
 	var/mob/living/living_parent = owner.parent
+#ifdef DMRUN
+	var/release_step_x = 0
+	var/release_step_y = 0
+	var/has_release_step = FALSE
+	var/atom/carrier = dmrun_pixel_carrier(living_parent)
+	if(dmrun_cell_movement_enabled() && ismovable(carrier))
+		var/atom/movable/carrier_movable = carrier
+		release_step_x = carrier_movable.step_x
+		release_step_y = carrier_movable.step_y
+		has_release_step = !!(release_step_x || release_step_y)
+#endif
 	AM.forceMove(living_parent.loc)
+#ifdef DMRUN
+	if(has_release_step && isturf(AM.loc) && AM.loc == living_parent.loc)
+		dmrun_set_cell_step(AM, release_step_x, release_step_y)
+#endif
 	AM.visible_message(span_warning(LANG("obj.83570f2651e9b7ae", list(living_parent, LOWER_TEXT(release_verb), AM, LOWER_TEXT(name)))), pref_to_check = /datum/preference/toggle/vore_enable)
 
 /// Plays sound just to pred and prey in this stomach

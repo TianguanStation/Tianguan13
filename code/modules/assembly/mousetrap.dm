@@ -65,8 +65,14 @@
 		if(isturf(host.loc))
 			host_turf = host.loc
 			RegisterSignal(host_turf,COMSIG_ATOM_ENTERED, PROC_REF(on_entered))
+#ifdef DMRUN
+			dmrun_register_scaled_atom(host)
+#endif
 		else
 			host_turf = null
+#ifdef DMRUN
+			dmrun_register_scaled_atom(host)
+#endif
 
 /obj/item/assembly/mousetrap/holder_movement()
 	. = ..()
@@ -90,6 +96,9 @@
 					to_chat(user, span_warning(LANG("obj.b686046c3486e615", null)))
 					pulse()
 		update_appearance()
+#ifdef DMRUN
+		dmrun_register_scaled_atom(host || src)
+#endif
 		playsound(loc, 'sound/items/weapons/handcuffs.ogg', 30, TRUE, -3)
 
 /obj/item/assembly/mousetrap/update_icon_state()
@@ -174,6 +183,9 @@
 		to_chat(user, span_notice(LANG("obj.45e3f2288b1a416f", list(src))))
 	armed = !armed
 	update_appearance()
+#ifdef DMRUN
+	dmrun_register_scaled_atom(host || src)
+#endif
 	playsound(src, 'sound/items/weapons/handcuffs.ogg', 30, TRUE, -3)
 
 
@@ -187,6 +199,10 @@
 /obj/item/assembly/mousetrap/proc/on_entered(datum/source, atom/movable/AM as mob|obj)
 	SIGNAL_HANDLER
 	if(armed)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && !dmrun_pixel_hazard_touching(AM, host || src, 7))
+			return
+#endif
 		if(ismob(AM))
 			var/mob/MM = AM
 			if(!(MM.movement_type & MOVETYPES_NOT_TOUCHING_GROUND))

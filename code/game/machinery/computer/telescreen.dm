@@ -110,7 +110,12 @@ MAPPING_DIRECTIONAL_HELPERS(/obj/machinery/computer/security/telescreen/entertai
 		var/mob/living/carbon/carbon_user = user
 		if(carbon_user.dna?.check_mutation(/datum/mutation/telekinesis) && tkMaxRangeCheck(user, src))
 			can_range = TRUE
+#ifdef DMRUN
+	var/user_dist = dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(user, src) : get_dist(user, src)
+	if(HAS_SILICON_ACCESS(user) || (user.interaction_range && user.interaction_range >= user_dist))
+#else
 	if(HAS_SILICON_ACCESS(user) || (user.interaction_range && user.interaction_range >= get_dist(user, src)))
+#endif
 		can_range = TRUE
 
 	if((can_range || IsReachableBy(user)) && ISADVANCEDTOOLUSER(user))
@@ -137,8 +142,13 @@ MAPPING_DIRECTIONAL_HELPERS(/obj/machinery/computer/security/telescreen/entertai
 	if(!is_operational)
 		return FALSE
 	if((watcher.sight & SEE_OBJS) || HAS_SILICON_ACCESS(watcher))
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(watcher, src) > 7) : (get_dist(watcher, src) > 7))
+			return FALSE
+#else
 		if(get_dist(watcher, src) > 7)
 			return FALSE
+#endif
 	else
 		if(!can_see(watcher, src, 7))
 			return FALSE

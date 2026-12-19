@@ -45,7 +45,11 @@
 	if(!lavaland_equipment_pressure_check(get_turf(user)) && !(obj_flags & EMAGGED))
 		user.balloon_alert(user, LANG("obj.cc2994cca664e4dd", null))
 		return ITEM_INTERACT_BLOCKING
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(user, target) > 9) : (get_dist(user, target) > 9))
+#else
 	if(get_dist(user, target) > 9)
+#endif
 		user.balloon_alert(user, LANG("obj.a462ee7cec0ddb47", null))
 		return ITEM_INTERACT_BLOCKING
 
@@ -53,6 +57,36 @@
 	if(isnull(attacked_atom))
 		return ITEM_INTERACT_BLOCKING
 
+	var/atom/bullet
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		if(target.IsReachableBy(user))
+			return ITEM_INTERACT_BLOCKING
+		var/turf/startloc = get_turf(user)
+		var/obj/projectile/grapple_hook/hook_proj = new(startloc)
+		hook_proj.starting = startloc
+		hook_proj.firer = user
+		hook_proj.fired_from = src
+		hook_proj.original = target
+		hook_proj.aim_projectile(target, user, modifiers)
+		playsound(src, 'sound/items/weapons/zipline_fire.ogg', vol = 100, vary = TRUE)
+		hook_proj.fire()
+		bullet = hook_proj
+	else
+		var/list/turf_list = (get_line(user, attacked_atom) - get_turf(src))
+		for(var/turf/singular_turf as anything in turf_list)
+			if(ischasm(singular_turf))
+				continue
+			if(!singular_turf.is_blocked_turf())
+				continue
+			attacked_atom = singular_turf
+			break
+
+		if(attacked_atom.IsReachableBy(user))
+			return ITEM_INTERACT_BLOCKING
+
+		bullet = fire_projectile(/obj/projectile/grapple_hook, attacked_atom, 'sound/items/weapons/zipline_fire.ogg')
+#else
 	var/list/turf_list = (get_line(user, attacked_atom) - get_turf(src))
 	for(var/turf/singular_turf as anything in turf_list)
 		if(ischasm(singular_turf))
@@ -65,7 +99,8 @@
 	if(attacked_atom.IsReachableBy(user))
 		return ITEM_INTERACT_BLOCKING
 
-	var/atom/bullet = fire_projectile(/obj/projectile/grapple_hook, attacked_atom, 'sound/items/weapons/zipline_fire.ogg')
+	bullet = fire_projectile(/obj/projectile/grapple_hook, attacked_atom, 'sound/items/weapons/zipline_fire.ogg')
+#endif
 	zipline = user.Beam(bullet, icon_state = "zipline_hook", maxdistance = 9, layer = BELOW_MOB_LAYER)
 	hooked = FALSE
 	RegisterSignal(bullet, COMSIG_PROJECTILE_SELF_ON_HIT, PROC_REF(on_grapple_hit))
@@ -94,6 +129,9 @@
 
 	zipline = user.Beam(target, icon_state = "zipline_hook", maxdistance = 9, layer = BELOW_MOB_LAYER)
 	RegisterSignal(user, COMSIG_MOVABLE_MOVED, PROC_REF(determine_distance))
+#ifdef DMRUN
+	RegisterSignal(user, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(determine_distance))
+#endif
 	RegisterSignal(user, COMSIG_MOVABLE_PRE_THROW, PROC_REF(apply_throw_traits))
 	grapple_timer_id = addtimer(CALLBACK(src, PROC_REF(launch_user), target), 1.5 SECONDS, TIMER_STOPPABLE)
 
@@ -109,7 +147,11 @@
 	var/atom/target = zipline.target
 	if(isnull(target))
 		return
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(source, target) > zipline.max_distance) : (get_dist(source, target) > zipline.max_distance))
+#else
 	if(get_dist(source, target) > zipline.max_distance)
+#endif
 		cancel_hook()
 
 /obj/item/grapple_gun/proc/apply_throw_traits(mob/living/source, list/arguements)
@@ -117,7 +159,11 @@
 	var/atom/target_atom = arguements[1]
 	if(isnull(target_atom))
 		return
+#ifdef DMRUN
+	var/dir_to_turn = dmrun_cell_movement_enabled() ? dmrun_pixel_angle(source, target_atom) : get_angle(source, target_atom)
+#else
 	var/dir_to_turn = get_angle(source, target_atom)
+#endif
 	if(dir_to_turn > 175 && dir_to_turn < 190)
 		dir_to_turn = 0
 	source.add_traits(traits_on_zipline, LEAPING_TRAIT)
@@ -142,6 +188,17 @@
 
 	victim.apply_damage(DAMAGE_ON_IMPACT)
 	playsound(victim, 'sound/effects/hit_kick.ogg', 50)
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		var/kb_dx = dmrun_pixel_dx(source, victim)
+		var/kb_dy = dmrun_pixel_dy(source, victim)
+		if(!kb_dx && !kb_dy)
+			var/kb_ang = dir2angle(source.dir)
+			kb_dx = sin(kb_ang)
+			kb_dy = cos(kb_ang)
+		dmrun_throw_along_vector(victim, kb_dx, kb_dy, 3, 1, source, spin = TRUE)
+		return
+#endif
 	var/turf/target_turf = get_ranged_target_turf(victim, source.dir, 3)
 	if(isnull(target_turf))
 		return
@@ -160,6 +217,9 @@
 	var/atom/my_zipliner = zipliner?.resolve()
 	if(!isnull(my_zipliner))
 		UnregisterSignal(my_zipliner, list(COMSIG_MOVABLE_IMPACT, COMSIG_MOVABLE_MOVED, COMSIG_MOVABLE_PRE_THROW))
+#ifdef DMRUN
+		UnregisterSignal(my_zipliner, COMSIG_DMRUN_PIXEL_STEP)
+#endif
 	QDEL_NULL(zipline)
 	zipliner = null
 	if(grapple_timer_id)

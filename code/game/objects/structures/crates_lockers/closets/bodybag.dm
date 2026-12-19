@@ -204,7 +204,12 @@
 	if(tag_name)
 		. += span_info(LANG("obj.b4395e8ece3d3747", list(tag_name)))
 	if(pinned)
+#ifdef DMRUN
+		var/in_read_range = dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(user, src) <= 2.5) : (get_dist(user, src) <= 2)
+		if(in_read_range && user.client)
+#else
 		if(get_dist(user, src) <= 2 && user.client)
+#endif
 			pinned.ui_interact(user)
 		else
 			. += span_smallnoticeital(LANG("obj.4c9b041364d7cab1", null))

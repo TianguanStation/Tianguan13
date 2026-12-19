@@ -88,7 +88,12 @@
 	add_fingerprint(hero)
 
 /obj/structure/bed/nest/user_buckle_mob(mob/living/M, mob/user, check_loc = TRUE)
+#ifdef DMRUN
+	var/out_of_reach = dmrun_cell_movement_enabled() ? !dmrun_in_pixel_reach(user, src, dmrun_reach_px(user), src, user) : (get_dist(src, user) > 1)
+	if ( !ismob(M) || out_of_reach || (M.loc != src.loc) || user.incapacitated || M.buckled )
+#else
 	if ( !ismob(M) || (get_dist(src, user) > 1) || (M.loc != src.loc) || user.incapacitated || M.buckled )
+#endif
 		return
 
 	if(M.get_organ_by_type(/obj/item/organ/alien/plasmavessel))

@@ -86,6 +86,10 @@
 	)
 	/// Overlay object we're using for scanlines
 	var/obj/effect/overlay/scanline = null
+#ifdef DMRUN
+	/// Movers currently on our turf waiting to cross the 6px center scanline plane.
+	var/tmp/list/dmrun_pending_scans
+#endif
 
 /obj/machinery/scanner_gate/Initialize(mapload)
 	. = ..()
@@ -99,6 +103,13 @@
 	register_context()
 
 /obj/machinery/scanner_gate/Destroy(force)
+#ifdef DMRUN
+	if(length(dmrun_pending_scans))
+		for(var/atom/movable/mover as anything in dmrun_pending_scans)
+			if(!QDELETED(mover))
+				UnregisterSignal(mover, list(COMSIG_DMRUN_PIXEL_STEP, COMSIG_MOVABLE_MOVED, COMSIG_QDELETING))
+		dmrun_pending_scans = null
+#endif
 	QDEL_NULL(scanline)
 	return ..()
 
@@ -120,8 +131,46 @@
 	else
 		. += span_notice(LANG("obj.d3afdb2f7c190a88", null))
 
+#ifdef DMRUN
+/obj/machinery/scanner_gate/proc/dmrun_overlaps_scanline(atom/movable/thing)
+	var/cx = dmrun_pixel_x(src)
+	var/cy = dmrun_pixel_y(src)
+	var/list/tbox = dmrun_nav_box(thing)
+	if(isnull(cx) || isnull(cy) || !tbox)
+		return FALSE
+	var/list/scan_box = (dir & (EAST | WEST)) ? list(cx - 3, cy - 16, cx + 3, cy + 16) : list(cx - 16, cy - 3, cx + 16, cy + 3)
+	return dmrun_boxes_overlap(scan_box, tbox)
+
+/obj/machinery/scanner_gate/proc/dmrun_unwatch_scan(atom/movable/mover)
+	SIGNAL_HANDLER
+	if(!mover || !dmrun_pending_scans || !dmrun_pending_scans[mover])
+		return
+	dmrun_pending_scans -= mover
+	UnregisterSignal(mover, list(COMSIG_DMRUN_PIXEL_STEP, COMSIG_MOVABLE_MOVED, COMSIG_QDELETING))
+
+/obj/machinery/scanner_gate/proc/dmrun_scan_pixel_step(atom/movable/mover)
+	SIGNAL_HANDLER
+	if(QDELETED(src) || mover.loc != loc)
+		dmrun_unwatch_scan(mover)
+		return
+	if(dmrun_overlaps_scanline(mover))
+		dmrun_unwatch_scan(mover)
+		INVOKE_ASYNC(src, PROC_REF(auto_scan), mover)
+#endif
+
 /obj/machinery/scanner_gate/proc/on_entered(datum/source, atom/movable/thing)
 	SIGNAL_HANDLER
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && !dmrun_overlaps_scanline(thing))
+		if(!dmrun_pending_scans)
+			dmrun_pending_scans = list()
+		if(!dmrun_pending_scans[thing])
+			dmrun_pending_scans[thing] = TRUE
+			RegisterSignal(thing, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_scan_pixel_step))
+			RegisterSignal(thing, COMSIG_MOVABLE_MOVED, PROC_REF(dmrun_unwatch_scan))
+			RegisterSignal(thing, COMSIG_QDELETING, PROC_REF(dmrun_unwatch_scan))
+		return
+#endif
 	INVOKE_ASYNC(src, PROC_REF(auto_scan), thing)
 
 /obj/machinery/scanner_gate/proc/auto_scan(atom/movable/thing)

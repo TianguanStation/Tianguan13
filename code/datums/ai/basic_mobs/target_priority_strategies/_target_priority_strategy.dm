@@ -21,9 +21,24 @@
 /datum/target_priority_strategy/nearest
 
 /datum/target_priority_strategy/nearest/get_target_priority(datum/ai_controller/controller, atom/target)
+#ifdef DMRUN
+	return -(dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(controller.pawn, target) : get_dist(controller.pawn, target))
+#else
 	return -get_dist(controller.pawn, target)
+#endif
 
 /datum/target_priority_strategy/nearest/select_target(datum/ai_controller/controller, list/atom/targets)
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		var/atom/closest
+		var/best_dist = INFINITY
+		for(var/atom/target as anything in targets)
+			var/dist = dmrun_pixel_dist_tiles(controller.pawn, target)
+			if(dist < best_dist)
+				best_dist = dist
+				closest = target
+		return closest
+#endif
 	return get_closest_atom(/atom/, targets, get_turf(controller.pawn))
 
 /// Selects the living candidate with the lowest health.

@@ -36,7 +36,12 @@
 		var/datum/client_interface/client = GET_CLIENT(user)
 		if(client)
 			var/clientviewlist = getviewsize(client.view)
+#ifdef DMRUN
+			var/in_view = dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(source, user) < max(clientviewlist[1], clientviewlist[2])) : (get_dist(source, user) < max(clientviewlist[1], clientviewlist[2]))
+			if(in_view)
+#else
 			if(get_dist(source, user) < max(clientviewlist[1], clientviewlist[2]))
+#endif
 				return UI_UPDATE
 
 	return UI_CLOSE
@@ -77,7 +82,12 @@
 /mob/living/silicon/robot/get_ui_access(atom/source)
 	// Robots can interact with anything they can see.
 	var/list/clientviewlist = getviewsize(client.view)
+#ifdef DMRUN
+	var/in_view = dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(src, source) <= min(clientviewlist[1], clientviewlist[2])) : (get_dist(src, source) <= min(clientviewlist[1], clientviewlist[2]))
+	if(in_view)
+#else
 	if(get_dist(src, source) <= min(clientviewlist[1],clientviewlist[2]))
+#endif
 		return UI_INTERACTIVE
 	return UI_DISABLED // Otherwise they can keep the UI open.
 
@@ -108,6 +118,12 @@
 /// Return UI_INTERACTIVE if the user is strictly adjacent to the target atom, whether they can see it or not.
 /// Return UI_CLOSE otherwise.
 /proc/ui_status_user_strictly_adjacent(mob/user, atom/target)
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		if(!dmrun_in_pixel_reach(user, target, dmrun_reach_px(user), target, user))
+			return UI_CLOSE
+		return UI_INTERACTIVE
+#endif
 	if(get_dist(target, user) > 1)
 		return UI_CLOSE
 
