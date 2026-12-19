@@ -70,8 +70,17 @@
 	alpha = 128
 	return ..()
 
-/datum/action/cooldown/spell/mermaid_toggle/cast(mob/living/carbon/human/user = usr)
+/datum/action/cooldown/spell/mermaid_toggle/get_caster_from_target(atom/target)
+	return target
+
+/datum/action/cooldown/spell/mermaid_toggle/is_valid_target(atom/cast_on)
+	return ..() && ishuman(cast_on)
+
+/datum/action/cooldown/spell/mermaid_toggle/cast(atom/cast_on)
 	. = ..()
+	var/mob/living/carbon/human/user = cast_on
+	if(!ishuman(user))
+		return
 
 	if(in_mermaid_form)
 		transform_to_legs(user)

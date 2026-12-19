@@ -108,7 +108,7 @@
 		if(owner.client?.prefs?.read_preference(/datum/preference/toggle/darkened_flash))
 			flash_type = /atom/movable/screen/fullscreen/flash/black
 		owner.overlay_fullscreen("flash", flash_type)
-		addtimer(CALLBACK(owner, TYPE_PROC_REF(/mob/living, clear_fullscreen), "flash", 1 SECONDS), 1 SECONDS)
+		owner.clear_fullscreen_delayed("flash", 1 SECONDS, 1 SECONDS)
 		qdel(src)
 		return FALSE
 

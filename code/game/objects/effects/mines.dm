@@ -89,8 +89,19 @@
 	if(foot_on_mine?.resolve())
 		return
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && ismovable(arrived) && arrived.dmrun_can_pixel_move() && !dmrun_pixel_hazard_touching(arrived, src, 11))
-		return
+	if(isliving(arrived))
+		var/mob/living/mine_mob = arrived
+		if(dmrun_mob_scale(mine_mob) <= 0.45 && dmrun_effective_scale(src) >= 1.0)
+			return
+	if(dmrun_cell_movement_enabled() && ismovable(arrived) && arrived.dmrun_can_pixel_move())
+		var/list/contact_box
+		if(isliving(arrived))
+			var/mob/living/arrived_living = arrived
+			contact_box = (arrived_living.body_position == LYING_DOWN) ? dmrun_body_box(arrived_living) : dmrun_foot_box(arrived_living)
+		else
+			contact_box = dmrun_nav_box(arrived)
+		if(!contact_box || !dmrun_box_hits_hazard(contact_box, src, 11))
+			return
 #endif
 
 	var/gonna_blow
@@ -126,8 +137,15 @@
 	if(foot_on_mine && !IS_WEAKREF_OF(gone, foot_on_mine))
 		return
 #ifdef DMRUN
-	if(!foot_on_mine && dmrun_cell_movement_enabled() && ismovable(gone) && gone.dmrun_can_pixel_move() && !dmrun_pixel_hazard_touching(gone, src, 11))
-		return
+	if(!foot_on_mine && dmrun_cell_movement_enabled() && ismovable(gone) && gone.dmrun_can_pixel_move())
+		var/list/contact_box
+		if(isliving(gone))
+			var/mob/living/gone_living = gone
+			contact_box = (gone_living.body_position == LYING_DOWN) ? dmrun_body_box(gone_living) : dmrun_foot_box(gone_living)
+		else
+			contact_box = dmrun_nav_box(gone)
+		if(!contact_box || !dmrun_box_hits_hazard(contact_box, src, 11))
+			return
 #endif
 
 	triggermine(gone)

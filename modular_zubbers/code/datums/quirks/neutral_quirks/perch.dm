@@ -32,6 +32,9 @@
 	check_flags = AB_CHECK_CONSCIOUS|AB_CHECK_LYING|AB_CHECK_INCAPACITATED
 	var/hangin = FALSE
 
+/datum/action/cooldown/spell/perch/is_valid_target(atom/cast_on)
+	return ..() && isliving(cast_on)
+
 /datum/action/cooldown/spell/perch/cast(mob/living/cast_on)
 	. = ..()
 	if(hangin)

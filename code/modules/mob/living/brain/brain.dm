@@ -68,7 +68,7 @@
 /mob/living/brain/blob_act(obj/structure/blob/B)
 	return
 
-/mob/living/brain/get_eye_protection()//no eyes
+/mob/living/brain/get_eye_protection(ignore_blindness = FALSE)//no eyes
 	return FLASH_PROTECTION_WELDER
 
 /mob/living/brain/get_ear_protection(ignore_deafness = FALSE)

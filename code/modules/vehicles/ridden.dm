@@ -68,6 +68,16 @@
 	if(!force && occupant_amount() >= max_occupants)
 		return FALSE
 
+#ifdef DMRUN
+	if(!force && isliving(M))
+		var/mob_scale = dmrun_mob_scale(M)
+		if(HAS_TRAIT(M, TRAIT_OVERSIZED))
+			mob_scale = max(mob_scale, 2.0)
+		if(mob_scale > dmrun_effective_scale(src) * 1.6)
+			to_chat(M, span_warning(LANG("obj.313f0031a1f3e683", null)))
+			return FALSE
+#endif
+
 	var/response = SEND_SIGNAL(M, COMSIG_VEHICLE_RIDDEN, src)
 	if(response & EJECT_FROM_VEHICLE)
 		return FALSE

@@ -17,6 +17,12 @@
 	button_icon_state = new_state
 	owner.update_action_buttons()
 
+/datum/action/cooldown/spell/beast_form/get_caster_from_target(atom/target)
+	return target
+
+/datum/action/cooldown/spell/beast_form/is_valid_target(atom/cast_on)
+	return ..() && iscarbon(cast_on)
+
 /datum/action/cooldown/spell/beast_form/cast(atom/target)
 	. = ..()
 	owner.visible_message(span_warning(LANG("datum.c29ff448b8d2b33b", list(owner))), span_danger(LANG("datum.b7188ef46c06540b", null)))
@@ -24,6 +30,8 @@
 	if(!do_after(owner, delay = 1.5 SECONDS)) //SPLURT EDIT ADD - Action timer; no jumpscaring people mid fight with it
 		return // SPLURT ADD
 	var/obj/item/organ/brain/lycan/brain = owner?.get_organ_slot(ORGAN_SLOT_BRAIN)
+	if(!istype(brain))
+		return
 	brain.toggle_beast_form(target)
 	if(!HAS_TRAIT(owner, TRAIT_BEAST_FORM))
 		update_button_state("lycan_form")

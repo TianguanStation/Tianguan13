@@ -39,24 +39,43 @@
 		var/atom/atom_b = neighbor
 		var/reach_px = isliving(mover) ? dmrun_reach_px(mover) : (isliving(neighbor) ? dmrun_reach_px(neighbor) : DMRUN_MELEE_REACH_PX)
 		var/tile_dist = get_dist(src, T0)
+		var/extended = reach_px > DMRUN_MELEE_REACH_PX \
+			|| dmrun_is_oversized_transform(target) || dmrun_is_oversized_transform(mover) \
+			|| dmrun_is_oversized_transform(atom_a) || dmrun_is_oversized_transform(atom_b) \
+			|| abs(atom_a.pixel_x) >= 16 || abs(atom_a.pixel_y) >= 16 \
+			|| abs(atom_b.pixel_x) >= 16 || abs(atom_b.pixel_y) >= 16
 		if(tile_dist > 2)
-			if(tile_dist > 8)
-				return FALSE
-			var/extended = reach_px > DMRUN_MELEE_REACH_PX || dmrun_is_oversized_transform(target) || dmrun_is_oversized_transform(mover) || dmrun_is_oversized_transform(atom_a) || dmrun_is_oversized_transform(atom_b)
-			if(!extended)
+			if(tile_dist > 8 || !extended)
 				return FALSE
 			if(dmrun_pixel_dist(atom_a, atom_b) > reach_px)
 				return FALSE
-			var/ax = dmrun_pixel_x(atom_a)
-			var/ay = dmrun_pixel_y(atom_a)
-			var/bx = dmrun_pixel_x(atom_b)
-			var/by = dmrun_pixel_y(atom_b)
-			if(isnull(ax) || isnull(ay) || isnull(bx) || isnull(by))
+			var/atom/ray_origin = mover || neighbor
+			var/atom/ray_goal = (target && target != ray_origin) ? target : (ray_origin == atom_a ? atom_b : atom_a)
+			var/ox = dmrun_pixel_x(ray_origin)
+			var/oy = dmrun_pixel_y(ray_origin)
+			if(isnull(ox) || isnull(oy))
 				return FALSE
-			return dmrun_pixel_ray_clear(bx, by, ax, ay, z, target || atom_a, mover || (ismovable(neighbor) ? neighbor : null), LETPASSTHROW | LETPASSCLICKS)
+			var/list/gbox = dmrun_visual_box(ray_goal)
+			var/gx = gbox ? clamp(ox, gbox[1], gbox[3]) : dmrun_pixel_x(ray_goal)
+			var/gy = gbox ? clamp(oy, gbox[2], gbox[4]) : dmrun_pixel_y(ray_goal)
+			if(isnull(gx) || isnull(gy))
+				return FALSE
+			return dmrun_pixel_ray_clear(ox, oy, gx, gy, z, ray_goal, ismovable(ray_origin) ? ray_origin : mover, LETPASSTHROW | LETPASSCLICKS)
 		if(dmrun_pixel_dist(atom_a, atom_b) > reach_px)
 			return FALSE
-		return dmrun_pixel_path_clear(T0, src, target, mover)
+		if(dmrun_pixel_path_clear(T0, src, target, mover))
+			return TRUE
+		if(extended)
+			var/atom/ray_origin2 = mover || neighbor
+			var/atom/ray_goal2 = (target && target != ray_origin2) ? target : (ray_origin2 == atom_a ? atom_b : atom_a)
+			var/ox2 = dmrun_pixel_x(ray_origin2)
+			var/oy2 = dmrun_pixel_y(ray_origin2)
+			var/list/gbox2 = dmrun_visual_box(ray_goal2)
+			if(isnum(ox2) && isnum(oy2) && gbox2)
+				var/gx2 = clamp(ox2, gbox2[1], gbox2[3])
+				var/gy2 = clamp(oy2, gbox2[2], gbox2[4])
+				return dmrun_pixel_ray_clear(ox2, oy2, gx2, gy2, z, ray_goal2, ismovable(ray_origin2) ? ray_origin2 : mover, LETPASSTHROW | LETPASSCLICKS)
+		return FALSE
 #endif
 
 	if(get_dist(src, T0) > 1 || z != T0.z) //too far

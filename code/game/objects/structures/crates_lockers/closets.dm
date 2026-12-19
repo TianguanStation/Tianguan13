@@ -532,6 +532,35 @@ GLOBAL_LIST_EMPTY(roundstart_station_closets)
 	var/atom/location = drop_location()
 	if(!location)
 		return
+#ifdef DMRUN
+	if(!mapload && dmrun_cell_movement_enabled() && isturf(location) && dmrun_effective_scale(src) > 1.25)
+		var/list/cbox = dmrun_nav_box(src)
+		if(cbox)
+			var/turf/center_t = location
+			var/min_tx = clamp(floor((cbox[1] + ICON_SIZE_X * 0.5) / ICON_SIZE_X) + 1, 1, world.maxx)
+			var/min_ty = clamp(floor((cbox[2] + ICON_SIZE_Y * 0.5) / ICON_SIZE_Y) + 1, 1, world.maxy)
+			var/max_tx = clamp(floor((cbox[3] + ICON_SIZE_X * 0.5) / ICON_SIZE_X) + 1, 1, world.maxx)
+			var/max_ty = clamp(floor((cbox[4] + ICON_SIZE_Y * 0.5) / ICON_SIZE_Y) + 1, 1, world.maxy)
+			var/list/seen = list()
+			var/full = FALSE
+			for(var/turf/T as anything in block(min_tx, min_ty, center_t.z, max_tx, max_ty, center_t.z))
+				for(var/atom/movable/AM in T)
+					if(AM == src || seen[AM])
+						continue
+					seen[AM] = TRUE
+					var/list/am_box = isliving(AM) ? dmrun_foot_box(AM) : dmrun_nav_box(AM)
+					if(!am_box || !dmrun_boxes_overlap(cbox, am_box))
+						continue
+					if(insert(AM, mapload) == LOCKER_FULL)
+						full = TRUE
+						break
+				if(full)
+					break
+			for(var/i in reverse_range(location.get_all_contents()))
+				var/atom/movable/thing = i
+				thing.atom_storage?.close_all()
+			return
+#endif
 	for(var/atom/movable/AM in location)
 #ifdef DMRUN
 		if(!mapload && dmrun_cell_movement_enabled() && (isliving(AM) || AM.density) && dmrun_pixel_dist(src, AM) > 18)
@@ -599,6 +628,22 @@ GLOBAL_LIST_EMPTY(roundstart_station_closets)
 		var/mob/living/L = AM
 		if(L.anchored || L.buckled || L.incorporeal_move || L.has_buckled_mobs())
 			return FALSE
+#ifdef DMRUN
+		var/mob_scale = dmrun_mob_scale(L)
+		var/closet_scale = dmrun_effective_scale(src)
+		if(mob_scale > closet_scale * 1.5)
+			return FALSE
+		if(L.mob_size > MOB_SIZE_TINY) // Tiny mobs are treated as items.
+			if(horizontal && L.density)
+				return FALSE
+			if(L.mob_size > max_mob_size && !(closet_scale > 1.25 && mob_scale <= closet_scale * 1.5))
+				return FALSE
+			var/mobs_stored = 0
+			for(var/mob/living/M in contents)
+				mobs_stored++
+				if(mobs_stored >= mob_storage_capacity)
+					return FALSE
+#else
 		if(L.mob_size > MOB_SIZE_TINY) // Tiny mobs are treated as items.
 			if(horizontal && L.density)
 				return FALSE
@@ -609,11 +654,16 @@ GLOBAL_LIST_EMPTY(roundstart_station_closets)
 				mobs_stored++
 				if(mobs_stored >= mob_storage_capacity)
 					return FALSE
+#endif
 		L.stop_pulling()
 
 	else if(istype(AM, /obj/structure/closet))
 		return FALSE
 	else if(isobj(AM))
+#ifdef DMRUN
+		if(dmrun_effective_scale(AM) > dmrun_effective_scale(src) * 1.8)
+			return FALSE
+#endif
 		if((!allow_dense && AM.density) || AM.anchored || AM.has_buckled_mobs() || ismecha(AM))
 			return FALSE
 		else if(isitem(AM) && !HAS_TRAIT(AM, TRAIT_NODROP))
@@ -1017,8 +1067,18 @@ GLOBAL_LIST_EMPTY(roundstart_station_closets)
 	var/actuallyismob = 0
 	if(isliving(O))
 		actuallyismob = 1
+#ifdef DMRUN
+		if(dmrun_mob_scale(O) > dmrun_effective_scale(src) * 1.5)
+			to_chat(user, span_warning(LANG("obj.704f939835cbf775", list(O, src))))
+			return
+#endif
 	else if(!isitem(O))
 		return
+#ifdef DMRUN
+	else if(dmrun_effective_scale(O) > dmrun_effective_scale(src) * 1.8)
+		to_chat(user, span_warning(LANG("obj.704f939835cbf775", list(O, src))))
+		return
+#endif
 	var/turf/T = get_turf(src)
 	add_fingerprint(user)
 	user.visible_message(span_warning(LANG("obj.fad6e6cbe00bf49d", list(user, actuallyismob ? "tries to ":"", O, src))), \

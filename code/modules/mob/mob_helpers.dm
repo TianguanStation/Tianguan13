@@ -178,7 +178,7 @@
 		var/shake_dur = max(duration, 2 SECONDS)
 
 		M.overlay_fullscreen("flash", type)
-		addtimer(CALLBACK(M, TYPE_PROC_REF(/mob, clear_fullscreen), "flash", 1 SECONDS), shake_dur)
+		M.clear_fullscreen_delayed("flash", shake_dur, 1 SECONDS)
 		return
 
 	//How much time to allot for each pixel moved
@@ -228,7 +228,7 @@
 		var/type = /atom/movable/screen/fullscreen/flash/black
 		var/shake_dur = max(duration, 2 SECONDS)
 		recoiled_mob.overlay_fullscreen("flash", type)
-		addtimer(CALLBACK(recoiled_mob, TYPE_PROC_REF(/mob, clear_fullscreen), "flash", 1 SECONDS), shake_dur)
+		recoiled_mob.clear_fullscreen_delayed("flash", shake_dur, 1 SECONDS)
 		return
 
 	animate(client_to_shake, pixel_x = oldx+mpx, pixel_y = oldy+mpy, time = duration, flags = ANIMATION_RELATIVE)

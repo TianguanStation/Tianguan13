@@ -11,6 +11,15 @@
 /datum/component/riding/vehicle/Initialize(mob/living/riding_mob, force = FALSE, ride_check_flags = (RIDER_NEEDS_LEGS | RIDER_NEEDS_ARMS))
 	if(!isvehicle(parent))
 		return COMPONENT_INCOMPATIBLE
+#ifdef DMRUN
+	if(!force && isliving(riding_mob))
+		var/mob_scale = dmrun_mob_scale(riding_mob)
+		if(HAS_TRAIT(riding_mob, TRAIT_OVERSIZED))
+			mob_scale = max(mob_scale, 2.0)
+		if(mob_scale > dmrun_effective_scale(parent) * 1.6)
+			to_chat(riding_mob, span_warning(LANG("obj.313f0031a1f3e683", null)))
+			return COMPONENT_INCOMPATIBLE
+#endif
 	return ..()
 
 /datum/component/riding/vehicle/RegisterWithParent()
@@ -87,6 +96,19 @@
 		return COMPONENT_DRIVER_BLOCK_MOVE
 
 	//BUBBER EDIT
+#ifdef DMRUN
+	if(isliving(user))
+		var/driver_scale = dmrun_mob_scale(user)
+		if(HAS_TRAIT(user, TRAIT_OVERSIZED))
+			driver_scale = max(driver_scale, 2.0)
+		if(driver_scale > dmrun_effective_scale(vehicle_parent) * 1.6)
+			if(ride_check_flags & UNBUCKLE_DISABLED_RIDER)
+				vehicle_parent.unbuckle_mob(user, TRUE)
+			if(COOLDOWN_FINISHED(src, message_cooldown))
+				to_chat(user, span_warning(LANG("obj.313f0031a1f3e683", null)))
+				COOLDOWN_START(src, message_cooldown, 5 SECONDS)
+			return COMPONENT_DRIVER_BLOCK_MOVE
+#endif
 	if(HAS_TRAIT(user, TRAIT_NO_VEHICLE))
 		if(ride_check_flags & UNBUCKLE_DISABLED_RIDER)
 			vehicle_parent.unbuckle_mob(user, TRUE)

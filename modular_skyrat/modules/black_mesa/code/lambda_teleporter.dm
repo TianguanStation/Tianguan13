@@ -37,7 +37,7 @@
 
 	if(isliving(target))
 		var/mob/living/teleporting_mob = target
-		teleporting_mob.flash_act(10, 1, 1, /atom/movable/screen/fullscreen/flash/lambda, length = 3 SECONDS)
+		teleporting_mob.flash_act(10, 1, 1, visual = TRUE, type = /atom/movable/screen/fullscreen/flash/lambda, length = 3 SECONDS)
 		teleporting_mob.Unconscious(15 SECONDS)
 
 /atom/movable/screen/fullscreen/flash/lambda

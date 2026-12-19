@@ -1620,11 +1620,20 @@
 	pixel_x = source.pixel_x - source.base_pixel_x
 	pixel_y = source.pixel_y - source.base_pixel_y
 #ifdef DMRUN
+	var/turf/orig_source_loc = source_loc
 	var/atom/source_carrier = dmrun_pixel_carrier(source)
 	if(ismovable(source_carrier))
 		var/atom/movable/movable_source = source_carrier
 		pixel_x += movable_source.step_x
 		pixel_y += movable_source.step_y
+	var/base_pixel_y_before_lift = pixel_y
+	var/lift_y = 0
+	var/mob/living/shooter_living = isliving(firer) ? firer : (isliving(source) ? source : null)
+	if(shooter_living && shooter_living.body_position != LYING_DOWN)
+		var/shooter_scale = dmrun_mob_scale(shooter_living)
+		if(shooter_scale > 1.15)
+			lift_y = round(clamp((shooter_scale - 1) * 16, 0, 96), 1)
+			pixel_y += lift_y
 #endif
 	original = target
 
@@ -1650,9 +1659,21 @@
 			var/turf/new_loc = get_step(source_loc, step_dir_y)
 			if(!istype(new_loc))
 				break
+			if(lift_y > 0 && tile_dy > 0)
+				var/blocked_lift = new_loc.density
+				if(!blocked_lift)
+					for(var/obj/blocker_obj in new_loc)
+						if(blocker_obj.density && !(blocker_obj.pass_flags_self & pass_flags))
+							blocked_lift = TRUE
+							break
+				if(blocked_lift)
+					break
 			source_loc = new_loc
 			stepped_y += tile_dy > 0 ? 1 : -1
 		pixel_y -= stepped_y * ICON_SIZE_Y
+		if(lift_y > 0 && stepped_y < tile_dy)
+			pixel_y = min(pixel_y, ICON_SIZE_Y * 0.5 - 1)
+	var/applied_lift_y = ((source_loc.y - orig_source_loc.y) * ICON_SIZE_Y + pixel_y) - base_pixel_y_before_lift
 #else
 	if (abs(pixel_x) > ICON_SIZE_X / 2)
 		for (var/i in 1 to floor(abs(pixel_x) + ICON_SIZE_X / 2) / ICON_SIZE_X)
@@ -1677,7 +1698,11 @@
 		forceMove(source_loc)
 
 	if(length(modifiers))
+#ifdef DMRUN
+		var/list/calculated = calculate_projectile_angle_and_pixel_offsets(source, target_loc && target, modifiers, applied_lift_y)
+#else
 		var/list/calculated = calculate_projectile_angle_and_pixel_offsets(source, target_loc && target, modifiers)
+#endif
 		p_x = calculated[2]
 		p_y = calculated[3]
 		set_angle(calculated[1] + deviation)
@@ -1716,7 +1741,11 @@
  *   - If this is not provided the  source atom must be a mob with a client.
  * - [modifiers][/list]: A list of click parameters used to modify the shot angle.
  */
+#ifdef DMRUN
+/proc/calculate_projectile_angle_and_pixel_offsets(atom/source, atom/target, modifiers, source_lift_y = 0)
+#else
 /proc/calculate_projectile_angle_and_pixel_offsets(atom/source, atom/target, modifiers)
+#endif
 	var/angle = 0
 	var/p_x = LAZYACCESS(modifiers, ICON_X) ? text2num(LAZYACCESS(modifiers, ICON_X)) : ICON_SIZE_X / 2 // ICON_(X|Y) are measured from the bottom left corner of the icon.
 	var/p_y = LAZYACCESS(modifiers, ICON_Y) ? text2num(LAZYACCESS(modifiers, ICON_Y)) : ICON_SIZE_Y / 2 // This centers the target if modifiers aren't passed.
@@ -1729,16 +1758,30 @@
 
 #ifdef DMRUN
 		if(dmrun_cell_movement_enabled())
-			var/click_dx = p_x - (ICON_SIZE_X / 2)
-			var/click_dy = p_y - (ICON_SIZE_Y / 2)
+			var/hw = ICON_SIZE_X * 0.5
+			var/hh = ICON_SIZE_Y * 0.5
+			if(target.icon && !isturf(target))
+				var/icon/target_icon = dmrun_get_cached_icon(target.icon)
+				if(target_icon)
+					var/tiw = target_icon.Width()
+					var/tih = target_icon.Height()
+					if(tiw > 0 && tih > 0)
+						hw = tiw * 0.5
+						hh = tih * 0.5
+			var/local_x = !isnull(LAZYACCESS(modifiers, ICON_X)) ? (p_x - hw) : 0
+			var/local_y = !isnull(LAZYACCESS(modifiers, ICON_Y)) ? (p_y - hh) : 0
 			var/matrix/target_mat = target.transform
 			if(dmrun_transform_is_non_identity(target_mat))
-				var/tx = target_mat.a * click_dx + target_mat.b * click_dy + target_mat.c
-				var/ty = target_mat.d * click_dx + target_mat.e * click_dy + target_mat.f
-				click_dx = tx
-				click_dy = ty
+				var/tx = target_mat.a * local_x + target_mat.b * local_y + target_mat.c
+				var/ty = target_mat.d * local_x + target_mat.e * local_y + target_mat.f
+				local_x = tx
+				local_y = ty
+			var/click_dx = (hw - ICON_SIZE_X * 0.5) + local_x
+			var/click_dy = (hh - ICON_SIZE_Y * 0.5) + local_y
 			dx = ((target_loc.x - source_loc.x) * ICON_SIZE_X) + (target.pixel_x + target.pixel_w - (source.pixel_x - source.base_pixel_x)) + click_dx
-			dy = ((target_loc.y - source_loc.y) * ICON_SIZE_Y) + (target.pixel_y + target.pixel_z - (source.pixel_y - source.base_pixel_y)) + click_dy
+			dy = ((target_loc.y - source_loc.y) * ICON_SIZE_Y) + (target.pixel_y + target.pixel_z - (source.pixel_y - source.base_pixel_y)) + click_dy - source_lift_y
+		else if(source_lift_y)
+			dy -= source_lift_y
 		var/atom/source_carrier = dmrun_pixel_carrier(source)
 		if(ismovable(source_carrier))
 			var/atom/movable/movable_source = source_carrier
@@ -1786,6 +1829,7 @@
 		else if(ismovable(user))
 			ox += user.step_x
 			oy += user.step_y
+	oy += source_lift_y
 #endif
 	angle = ATAN2(ty - oy, tx - ox)
 	return list(angle, p_x, p_y)

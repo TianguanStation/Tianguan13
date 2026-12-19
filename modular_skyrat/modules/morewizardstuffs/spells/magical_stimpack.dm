@@ -9,6 +9,12 @@
 	invocation = "STIMULUS CHEQ'US"
 	invocation_type = INVOCATION_SHOUT
 
+/datum/action/cooldown/spell/stimpack/get_caster_from_target(atom/target)
+	return target
+
+/datum/action/cooldown/spell/stimpack/is_valid_target(atom/cast_on)
+	return ..() && isliving(cast_on)
+
 /datum/action/cooldown/spell/stimpack/cast(mob/living/cast_on)
 	. = ..()
 	cast_on.balloon_alert(cast_on, LANG("datum.f2aa128966218e9c", null))

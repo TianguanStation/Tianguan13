@@ -113,14 +113,14 @@
 	icon = 'icons/obj/medical/organs/shadow_organs.dmi'
 	shade_color = "grey-ish"
 
-/datum/species/shadow/proc/on_flashed(source, mob/living/carbon/flashed, flash, deviation)
+/datum/species/shadow/proc/on_flashed(mob/living/carbon/flashed, intensity = 1, override_blindness_check = 0, affect_silicon = 0, visual = 0, type = /atom/movable/screen/fullscreen/flash, length = 25)
 	SIGNAL_HANDLER
 
-	if(deviation == DEVIATION_FULL) //If no deviation, we can assume it's a non-assembly flash and should do max flash damage.
-		flashed.apply_damage(16, BURN, attacking_item = flash)
+	if(intensity >= 2)
+		flashed.apply_damage(16, BURN)
 		flashed.adjust_confusion_up_to(3 SECONDS, 6 SECONDS)
-	else //If it's anything less than a full hit, it does less than stellar damage. Bear in mind that this damage is dished out much faster since flashes have a quicker cooldown on clicks.
-		flashed.apply_damage(8, BURN, attacking_item = flash)
+	else
+		flashed.apply_damage(8, BURN)
 		flashed.adjust_confusion_up_to(1 SECONDS, 3 SECONDS)
 
 	INVOKE_ASYNC(flashed, TYPE_PROC_REF(/mob, emote), "scream")

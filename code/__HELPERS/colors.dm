@@ -58,7 +58,7 @@
 		var/client/flashed_client = mob_or_client
 		flashed_mob = flashed_client.mob
 
-	if(!istype(flashed_mob))
+	if(!istype(flashed_mob) || QDELETED(flashed_mob))
 		return
 
 	var/datum/client_colour/temp/temp_color = new(flashed_mob)
@@ -66,7 +66,7 @@
 	temp_color.fade_in = flash_time * 0.25
 	temp_color.fade_out = flash_time * 0.25
 	QDEL_IN(temp_color, (flash_time * 0.5) + 1)
-	flashed_mob.add_client_colour(temp_color, TEMP_COLOR_SOURCE)
+	flashed_mob.add_client_colour(temp_color, TEMP_COLOR_SOURCE, force = TRUE)
 
 #undef TEMP_COLOR_SOURCE
 

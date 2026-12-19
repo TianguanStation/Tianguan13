@@ -17,6 +17,9 @@
 	/// The amount of firestacks to put people afflicted.
 	var/firestacks_to_give = 20
 
+/datum/action/cooldown/spell/aoe/sacred_flame/is_valid_target(atom/cast_on)
+	return ..() && isliving(cast_on)
+
 /datum/action/cooldown/spell/aoe/sacred_flame/get_things_to_cast_on(atom/center)
 	var/list/things = list()
 	for(var/mob/living/nearby_mob in view(aoe_radius, center))

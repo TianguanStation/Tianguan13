@@ -97,9 +97,21 @@
 		if(isliving(pulling))
 			var/mob/living/L = pulling
 			//SKYRAT EDIT ADDITION
+#ifdef DMRUN
+			var/target_scale = dmrun_mob_scale(L)
+			var/puller_scale = dmrun_mob_scale(src)
+			if(HAS_TRAIT(L, TRAIT_OVERSIZED))
+				target_scale = max(target_scale, 1.8)
+			if(HAS_TRAIT(src, TRAIT_OVERSIZED))
+				puller_scale = max(puller_scale, 1.8)
+			if((target_scale > puller_scale * 1.6 || (target_scale >= 1.8 && puller_scale < 1.8)) && !iscyborg(src))
+				add_or_update_variable_movespeed_modifier(/datum/movespeed_modifier/bulky_drag, multiplicative_slowdown = PULL_OVERSIZED_SLOWDOWN)
+				return
+#else
 			if(HAS_TRAIT(L, TRAIT_OVERSIZED) && !HAS_TRAIT(src, TRAIT_OVERSIZED) && !iscyborg(src))
 				add_or_update_variable_movespeed_modifier(/datum/movespeed_modifier/bulky_drag, multiplicative_slowdown = PULL_OVERSIZED_SLOWDOWN)
 				return
+#endif
 			//SKYRAT EDIT END
 
 			//BUBBER EDIT
@@ -121,6 +133,16 @@
 			return
 		if(isobj(pulling))
 			var/obj/structure/S = pulling
+#ifdef DMRUN
+			var/obj_scale = dmrun_effective_scale(pulling)
+			var/puller_scale = dmrun_mob_scale(src)
+			if(obj_scale > puller_scale * 1.6 && slowed_by_drag && !iscyborg(src))
+				add_or_update_variable_movespeed_modifier(/datum/movespeed_modifier/bulky_drag, multiplicative_slowdown = max(S.drag_slowdown, PULL_OVERSIZED_SLOWDOWN))
+				return
+			if(puller_scale >= obj_scale * 2.0)
+				remove_movespeed_modifier(/datum/movespeed_modifier/bulky_drag)
+				return
+#endif
 			if(!slowed_by_drag || !S.drag_slowdown)
 				remove_movespeed_modifier(/datum/movespeed_modifier/bulky_drag)
 				return

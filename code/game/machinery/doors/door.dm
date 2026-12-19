@@ -635,13 +635,17 @@
 #ifdef DMRUN
 		var/list/check_atoms = dmrun_cell_movement_enabled() ? dmrun_atoms_overlapping_door(src, -1) : get_turf(src)
 		for(var/atom/movable/M in check_atoms)
+			if(M.density && M != src && M != filler) //something is blocking the door
+				if(autoclose)
+					autoclose_in(DOOR_CLOSE_WAIT)
+				return FALSE
 #else
 		for(var/atom/movable/M in get_turf(src))
-#endif
 			if(M.density && M != src) //something is blocking the door
 				if(autoclose)
 					autoclose_in(DOOR_CLOSE_WAIT)
 				return FALSE
+#endif
 
 	operating = TRUE
 
@@ -692,9 +696,9 @@
 	if(dmrun_cell_movement_enabled())
 		var/list/overlapping = dmrun_atoms_overlapping_door(src, -1)
 		for(var/mob/living/future_pancake in overlapping)
-			crush_mobs += future_pancake
+			crush_mobs |= future_pancake
 		for(var/obj/vehicle/sealed/mecha/mech in overlapping)
-			crush_mechs += mech
+			crush_mechs |= mech
 	else
 		for(var/turf/checked_turf in locs)
 			for(var/mob/living/future_pancake in checked_turf)

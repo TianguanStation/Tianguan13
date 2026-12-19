@@ -65,6 +65,13 @@
 	. = ..()
 	set_density(FALSE)
 
+#ifdef DMRUN
+/obj/structure/closet/body_bag/insertion_allowed(atom/movable/AM)
+	if(isliving(AM) && dmrun_mob_scale(AM) > dmrun_effective_scale(src) * 1.5)
+		return FALSE
+	return ..()
+#endif
+
 /obj/structure/closet/body_bag/attack_hand_secondary(mob/user, list/modifiers)
 	. = ..()
 	if(. == SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN)

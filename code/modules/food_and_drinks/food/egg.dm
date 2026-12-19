@@ -39,6 +39,35 @@ GLOBAL_VAR_INIT(chicks_from_eggs, 0)
 /obj/item/food/egg/make_microwaveable()
 	AddElement(/datum/element/microwavable, /obj/item/food/boiledegg)
 
+#ifdef DMRUN
+/obj/item/food/egg/Initialize(mapload)
+	. = ..()
+	var/static/list/loc_connections = list(
+		COMSIG_ATOM_ENTERED = PROC_REF(dmrun_on_entered),
+	)
+	AddElement(/datum/element/connect_loc, loc_connections)
+
+/obj/item/food/egg/proc/dmrun_on_entered(datum/source, atom/movable/AM)
+	SIGNAL_HANDLER
+	if(!isliving(AM) || QDELETED(src) || !isturf(loc))
+		return
+	var/mob/living/L = AM
+	if(L.movement_type & MOVETYPES_NOT_TOUCHING_GROUND)
+		return
+	if(dmrun_mob_scale(L) < dmrun_effective_scale(src) * 3.0)
+		return
+	if(dmrun_cell_movement_enabled())
+		var/list/contact_box = (L.body_position == LYING_DOWN) ? dmrun_body_box(L) : dmrun_foot_box(L)
+		if(!contact_box || !dmrun_box_hits_hazard(contact_box, src, 8))
+			return
+	var/turf/hit_turf = get_turf(src)
+	L.visible_message(span_warning("[L] squashes [src] underfoot!"), span_notice("You squash [src] underfoot."))
+	playsound(hit_turf, 'sound/effects/splat.ogg', 50, TRUE)
+	new /obj/effect/decal/cleanable/food/egg_smudge(hit_turf)
+	reagents?.expose(hit_turf, TOUCH)
+	qdel(src)
+#endif
+
 /obj/item/food/egg/organic
 	name = "organic egg"
 	desc = "A 100% natural egg from the best hens."

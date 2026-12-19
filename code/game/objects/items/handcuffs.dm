@@ -508,8 +508,15 @@
 /obj/item/restraints/legcuffs/beartrap/proc/trap_stepped_on(datum/source, atom/movable/entering, ...)
 	SIGNAL_HANDLER
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && ismovable(entering) && entering.dmrun_can_pixel_move() && !dmrun_pixel_hazard_touching(entering, src, 10))
-		return
+	if(dmrun_cell_movement_enabled() && ismovable(entering) && entering.dmrun_can_pixel_move())
+		var/list/contact_box
+		if(isliving(entering))
+			var/mob/living/entering_living = entering
+			contact_box = (entering_living.body_position == LYING_DOWN) ? dmrun_body_box(entering_living) : dmrun_foot_box(entering_living)
+		else
+			contact_box = dmrun_nav_box(entering)
+		if(!contact_box || !dmrun_box_hits_hazard(contact_box, src, 10))
+			return
 #endif
 
 	spring_trap(entering)
@@ -535,10 +542,25 @@
 			return
 
 	//don't close the trap if they're as small as a mouse
+#ifdef DMRUN
+	var/mob_scale = dmrun_mob_scale(victim)
+	var/trap_scale = dmrun_effective_scale(src)
+	if(!ignore_movetypes && mob_scale <= 0.45 && trap_scale >= 1.0)
+		return
+	if(!ignore_movetypes && victim.mob_size <= MOB_SIZE_TINY && trap_scale >= 0.75)
+		return
+	if(!ignore_movetypes && (victim.movement_type & MOVETYPES_NOT_TOUCHING_GROUND))
+		return
+	if(!ignore_movetypes && mob_scale >= trap_scale * 3.0)
+		close_trap()
+		victim.visible_message(span_warning("[victim] crushes [src] underfoot, snapping it shut harmlessly!"), span_notice("You crush [src] underfoot, snapping it shut harmlessly!"))
+		return
+#else
 	if(victim.mob_size <= MOB_SIZE_TINY)
 		return
 	if(!ignore_movetypes && (victim.movement_type & MOVETYPES_NOT_TOUCHING_GROUND))
 		return
+#endif
 
 	close_trap()
 	if(ignore_movetypes)

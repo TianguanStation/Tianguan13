@@ -457,10 +457,10 @@ GLOBAL_LIST_EMPTY(station_turfs)
 		if(mover.dmrun_pixel_step_verified && mover.dmrun_step_destination == src)
 			dest_cx = (x - 1) * ICON_SIZE_X + mover.dmrun_step_x
 			dest_cy = (y - 1) * ICON_SIZE_Y + mover.dmrun_step_y
-			mover_dest_box = dmrun_pixel_box(mover, dest_cx, dest_cy)
+			mover_dest_box = dmrun_composite_nav_box(mover, dest_cx, dest_cy)
 			orig_cx = dmrun_pixel_x(mover)
 			orig_cy = dmrun_pixel_y(mover)
-			mover_orig_box = dmrun_pixel_box(mover)
+			mover_orig_box = dmrun_composite_nav_box(mover)
 #endif
 		for(var/atom/movable/thing as anything in contents)
 			if(thing == mover || thing == mover_loc) // Multi tile objects and moving out of other objects
@@ -471,7 +471,7 @@ GLOBAL_LIST_EMPTY(station_turfs)
 			if(leading_edge && thing == mover.moving_from_pull && thing.pulling == mover)
 				continue
 			if(mover_dest_box)
-				if((thing.density || (thing.flags_1 & ON_BORDER_1) || istype(thing, /obj/structure/plasticflaps)) && !dmrun_box_hits_atom(mover_dest_box, thing))
+				if((thing.density || (thing.flags_1 & ON_BORDER_1) || dmrun_is_nondense_blocker(thing)) && !dmrun_box_hits_atom(mover_dest_box, thing))
 					continue
 				if(isliving(mover) && isliving(thing))
 					var/mob/living/L_mover = mover

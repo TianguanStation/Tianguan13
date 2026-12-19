@@ -575,6 +575,16 @@ GAME_VERB_SRC(/obj/item, move_to_top, oview(1), "移至顶部", null)
 	if(!(user.mobility_flags & MOBILITY_PICKUP))
 		return
 
+#ifdef DMRUN
+	if(isliving(user) && !(item_flags & (ABSTRACT|HAND_ITEM)) && loc != user && (!loc || loc.loc != user) && !HAS_TRAIT(src, TRAIT_TELEKINESIS_CONTROLLED))
+		var/datum/dna/picker_dna = user.has_dna()
+		if(!(picker_dna?.check_mutation(/datum/mutation/telekinesis)))
+			var/item_scale = dmrun_effective_scale(src)
+			if(item_scale > 1.25 && item_scale > dmrun_mob_scale(user) * 2.0)
+				to_chat(user, span_warning("[src] is far too large for you to pick up!"))
+				return TRUE
+#endif
+
 	if(!skip_grav)
 		//Heavy gravity makes picking up things very slow.
 		var/grav = user.has_gravity()

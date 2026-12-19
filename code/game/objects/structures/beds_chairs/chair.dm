@@ -158,10 +158,25 @@
 	. = ..()
 	handle_layer()
 	//SKYRAT EDIT ADDITION
+#ifdef DMRUN
+	var/mob_scale = dmrun_mob_scale(M)
+	if(HAS_TRAIT(M, TRAIT_OVERSIZED))
+		mob_scale = max(mob_scale, 2.0)
+	if(mob_scale > dmrun_effective_scale(src) * 1.75 || HAS_TRAIT(M, TRAIT_NO_VEHICLE))
+		if(resistance_flags & INDESTRUCTIBLE)
+			to_chat(M, span_warning(LANG("obj.313f0031a1f3e683", null)))
+			unbuckle_mob(M, force = TRUE)
+			return
+		visible_message(span_warning(LANG("obj.5ea20cbf4ea35db5", list(src, M))))
+		playsound(src, 'modular_skyrat/modules/oversized/sound/chair_break.ogg', 70, TRUE)
+		deconstruct()
+		return
+#else
 	if(HAS_TRAIT(M, TRAIT_OVERSIZED) || HAS_TRAIT(M, TRAIT_NO_VEHICLE))
 		visible_message(span_warning(LANG("obj.5ea20cbf4ea35db5", list(src, M))))
 		playsound(src, 'modular_skyrat/modules/oversized/sound/chair_break.ogg', 70, TRUE)
 		deconstruct()
+#endif
 	//SKYRAT EDIT END
 	if (has_armrest)
 		update_appearance()

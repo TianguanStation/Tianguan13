@@ -129,6 +129,16 @@
 			playsound(src, 'sound/effects/snap.ogg', 50, TRUE)
 			pulse()
 			return FALSE
+#ifdef DMRUN
+		if(type == "feet")
+			var/mob_scale = dmrun_mob_scale(victim)
+			var/trap_scale = dmrun_effective_scale(host || src)
+			if(mob_scale >= trap_scale * 3.0)
+				victim.visible_message(span_warning("[victim] crushes [src] underfoot!"), span_notice("You crush [src] underfoot without feeling a thing."))
+				playsound(src, 'sound/effects/snap.ogg', 50, TRUE)
+				pulse()
+				return FALSE
+#endif
 		switch(type)
 			if("feet")
 				if(!victim.shoes)
@@ -200,8 +210,15 @@
 	SIGNAL_HANDLER
 	if(armed)
 #ifdef DMRUN
-		if(dmrun_cell_movement_enabled() && !dmrun_pixel_hazard_touching(AM, host || src, 7))
-			return
+		if(dmrun_cell_movement_enabled())
+			var/list/contact_box
+			if(isliving(AM))
+				var/mob/living/am_living = AM
+				contact_box = (am_living.body_position == LYING_DOWN) ? dmrun_body_box(am_living) : dmrun_foot_box(am_living)
+			else
+				contact_box = dmrun_nav_box(AM)
+			if(!contact_box || !dmrun_box_hits_hazard(contact_box, host || src, 7))
+				return
 #endif
 		if(ismob(AM))
 			var/mob/MM = AM

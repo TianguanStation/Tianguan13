@@ -787,7 +787,7 @@
 	if((check_flags & ITEM_SLOT_MASK) && wear_mask && (wear_mask.flags_cover & PEPPERPROOF))
 		return wear_mask
 
-/mob/living/carbon/human/get_eye_protection()
+/mob/living/carbon/human/get_eye_protection(ignore_blindness = FALSE)
 	. = ..()
 	for (var/obj/item/clothing/clothing in get_equipped_items())
 		. += clothing.flash_protect

@@ -422,7 +422,12 @@ GLOBAL_LIST_EMPTY(cached_storage_typecaches)
 	if((to_insert == parent) || (to_insert == real_location))
 		return FALSE
 
+#ifdef DMRUN
+	var/insert_w_class = dmrun_effective_w_class(to_insert)
+	if(insert_w_class > max_specific_storage)
+#else
 	if(to_insert.w_class > max_specific_storage)
+#endif
 		if(!is_type_in_typecache(to_insert, exception_hold))
 			if(messages && user)
 				user.balloon_alert(user, LANG("datum.a5e64cbb628dd24c", null))
@@ -437,7 +442,11 @@ GLOBAL_LIST_EMPTY(cached_storage_typecaches)
 			user.balloon_alert(user, LANG("datum.ad6c6384cbc2d930", null))
 		return FALSE
 
+#ifdef DMRUN
+	if(insert_w_class + get_total_weight() > max_total_storage)
+#else
 	if(to_insert.w_class + get_total_weight() > max_total_storage)
+#endif
 		if(messages && user && !silent_for_user)
 			user.balloon_alert(user, LANG("datum.ad6c6384cbc2d930", null))
 		return FALSE
@@ -470,18 +479,46 @@ GLOBAL_LIST_EMPTY(cached_storage_typecaches)
 	if(isitem(parent))
 		var/obj/item/item_parent = parent
 		var/datum/storage/smaller_fish = to_insert.atom_storage
+#ifdef DMRUN
+		if(smaller_fish && !allow_big_nesting && insert_w_class >= item_parent.w_class)
+#else
 		if(smaller_fish && !allow_big_nesting && to_insert.w_class >= item_parent.w_class)
+#endif
 			if(messages && user)
 				user.balloon_alert(user, LANG("datum.a5e64cbb628dd24c", null))
 			return FALSE
 
 	return TRUE
 
+#ifdef DMRUN
+/// Computes effective weight class of an item relative to this storage container's pixel scale.
+/datum/storage/proc/dmrun_effective_w_class(obj/item/item)
+	if(!item)
+		return WEIGHT_CLASS_TINY
+	var/eff = item.w_class
+	var/item_scale = dmrun_effective_scale(item)
+	var/parent_scale = parent ? dmrun_effective_scale(parent) : 1
+	if(parent_scale <= 0)
+		parent_scale = 1
+	var/ratio = item_scale / parent_scale
+	if(ratio >= 2.5)
+		return WEIGHT_CLASS_GIGANTIC
+	if(ratio >= 1.75)
+		return eff >= WEIGHT_CLASS_GIGANTIC ? eff : clamp(eff + 1, WEIGHT_CLASS_TINY, WEIGHT_CLASS_HUGE)
+	if(ratio <= 0.55)
+		return max(WEIGHT_CLASS_TINY, eff - 1)
+	return eff
+#endif
+
 /// Returns a count of how many items held due to exception_hold we have
 /datum/storage/proc/get_exception_count()
 	var/count = 0
 	for(var/obj/item/thing in real_location)
+#ifdef DMRUN
+		if(dmrun_effective_w_class(thing) > max_specific_storage && is_type_in_typecache(thing, exception_hold))
+#else
 		if(thing.w_class > max_specific_storage && is_type_in_typecache(thing, exception_hold))
+#endif
 			count += 1
 	return count
 
@@ -489,7 +526,11 @@ GLOBAL_LIST_EMPTY(cached_storage_typecaches)
 /datum/storage/proc/get_total_weight()
 	var/total_weight = 0
 	for(var/obj/item/thing in real_location)
+#ifdef DMRUN
+		total_weight += dmrun_effective_w_class(thing)
+#else
 		total_weight += thing.w_class
+#endif
 	return total_weight
 
 /**

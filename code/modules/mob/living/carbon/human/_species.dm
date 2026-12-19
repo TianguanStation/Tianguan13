@@ -561,8 +561,23 @@ GLOBAL_LIST_EMPTY(features_by_species)
 	if(!(I.slot_flags & slot))
 		var/excused = FALSE
 		// Anything that's small or smaller can fit into a pocket by default
+#ifdef DMRUN
+		var/pocket_eff_w = I.w_class
+		var/item_scale = dmrun_effective_scale(I)
+		var/mob_scale = max(0.25, dmrun_mob_scale(H))
+		var/pocket_ratio = item_scale / mob_scale
+		if(pocket_ratio >= 2.5)
+			pocket_eff_w = WEIGHT_CLASS_GIGANTIC
+		else if(pocket_ratio >= 1.75)
+			pocket_eff_w = I.w_class >= WEIGHT_CLASS_GIGANTIC ? I.w_class : clamp(I.w_class + 1, WEIGHT_CLASS_TINY, WEIGHT_CLASS_HUGE)
+		else if(pocket_ratio <= 0.55)
+			pocket_eff_w = max(WEIGHT_CLASS_TINY, I.w_class - 1)
+		if((slot & (ITEM_SLOT_RPOCKET|ITEM_SLOT_LPOCKET)) && pocket_eff_w <= POCKET_WEIGHT_CLASS)
+			excused = TRUE
+#else
 		if((slot & (ITEM_SLOT_RPOCKET|ITEM_SLOT_LPOCKET)) && I.w_class <= POCKET_WEIGHT_CLASS)
 			excused = TRUE
+#endif
 		else if(slot & (ITEM_SLOT_SUITSTORE|ITEM_SLOT_HANDS))
 			excused = TRUE
 		if(!excused)
@@ -641,6 +656,13 @@ GLOBAL_LIST_EMPTY(features_by_species)
 		if(ITEM_SLOT_LPOCKET)
 			if(HAS_TRAIT(I, TRAIT_NODROP)) //Pockets aren't visible, so you can't move TRAIT_NODROP items into them.
 				return FALSE
+#ifdef DMRUN
+			var/lp_scale = dmrun_effective_scale(I)
+			if(lp_scale > 1.25 && lp_scale > dmrun_mob_scale(H) * 2.0)
+				if(!disable_warning)
+					to_chat(H, span_warning("[I] is far too large to fit in your pocket!"))
+				return FALSE
+#endif
 			if(!isnull(H.l_store) && H.l_store != I) // no pocket swaps at all
 				return FALSE
 
@@ -654,6 +676,13 @@ GLOBAL_LIST_EMPTY(features_by_species)
 		if(ITEM_SLOT_RPOCKET)
 			if(HAS_TRAIT(I, TRAIT_NODROP))
 				return FALSE
+#ifdef DMRUN
+			var/rp_scale = dmrun_effective_scale(I)
+			if(rp_scale > 1.25 && rp_scale > dmrun_mob_scale(H) * 2.0)
+				if(!disable_warning)
+					to_chat(H, span_warning("[I] is far too large to fit in your pocket!"))
+				return FALSE
+#endif
 			if(!isnull(H.r_store) && H.r_store != I)
 				return FALSE
 

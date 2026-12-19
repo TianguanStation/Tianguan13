@@ -88,10 +88,23 @@
 	if(HAS_TRAIT(thrown_thing, TRAIT_DWARF))
 		power_throw++
 	//SKYRAT EDIT ADDITION
+#ifdef DMRUN
+	var/thrower_scale = dmrun_mob_scale(src)
+	if(HAS_TRAIT(src, TRAIT_OVERSIZED))
+		thrower_scale = max(thrower_scale, 1.8)
+	var/thrown_scale = isliving(thrown_thing) ? dmrun_mob_scale(thrown_thing) : dmrun_effective_scale(thrown_thing)
+	if(HAS_TRAIT(thrown_thing, TRAIT_OVERSIZED))
+		thrown_scale = max(thrown_scale, 1.8)
+	if(thrower_scale >= 1.8)
+		power_throw++
+	if(thrown_scale >= 1.8)
+		power_throw--
+#else
 	if(HAS_TRAIT(src, TRAIT_OVERSIZED))
 		power_throw++
 	if(HAS_TRAIT(thrown_thing, TRAIT_OVERSIZED))
 		power_throw--
+#endif
 	//SKYRAT EDIT END
 	if(neckgrab_throw)
 		power_throw++
@@ -234,6 +247,16 @@
 
 	if(offered_item.on_offer_taken(offerer, src)) // see if the item has special behavior for being accepted
 		return
+
+#ifdef DMRUN
+	if(!bypass && !(offered_item.item_flags & (ABSTRACT|HAND_ITEM)) && !HAS_TRAIT(offered_item, TRAIT_TELEKINESIS_CONTROLLED))
+		var/datum/dna/taker_dna = has_dna()
+		if(!(taker_dna?.check_mutation(/datum/mutation/telekinesis)))
+			var/offered_scale = dmrun_effective_scale(offered_item)
+			if(offered_scale > 1.25 && offered_scale > dmrun_mob_scale(src) * 2.0)
+				to_chat(src, span_warning("[offered_item] is far too large for you to hold!"))
+				return
+#endif
 
 	if(!offerer.temporarilyRemoveItemFromInventory(offered_item))
 		visible_message(span_notice(LANG("mob.2e286561e8b1aab3", list(offerer, offered_item))))

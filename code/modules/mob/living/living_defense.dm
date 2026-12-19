@@ -59,7 +59,7 @@
 	QDEL_NULL(inner_armor) //all ratings are 0, meaning we no longer have an intrinsic armor of some kind.
 
 /// This returns the mob's protection against eye damage (number between -1 and 2) from bright lights
-/mob/living/proc/get_eye_protection()
+/mob/living/proc/get_eye_protection(ignore_blindness = FALSE)
 	return 0
 
 /// This returns a number is subtracted from the severity of incoming emps against this mob.
@@ -758,7 +758,7 @@
 /mob/living/proc/flash_act(intensity = 1, override_blindness_check = 0, affect_silicon = 0, visual = 0, type = /atom/movable/screen/fullscreen/flash, length = 2.5 SECONDS)
 	if(HAS_TRAIT(src, TRAIT_NOFLASH))
 		return FALSE
-	if(get_eye_protection() >= intensity)
+	if(get_eye_protection(override_blindness_check) >= intensity)
 		return FALSE
 	if(is_blind() && !(override_blindness_check || affect_silicon))
 		return FALSE
@@ -770,7 +770,7 @@
 		type = /atom/movable/screen/fullscreen/flash/black
 
 	overlay_fullscreen("flash", type)
-	addtimer(CALLBACK(src, PROC_REF(clear_fullscreen), "flash", length), length)
+	clear_fullscreen_delayed("flash", length, length)
 	SEND_SIGNAL(src, COMSIG_MOB_FLASHED, intensity, override_blindness_check, affect_silicon, visual, type, length)
 	return TRUE
 

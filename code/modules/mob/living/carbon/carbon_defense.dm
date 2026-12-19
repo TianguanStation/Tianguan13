@@ -1,9 +1,9 @@
 // ZH EDIT - I18N CODEMOD - 玩家可见字符串已改写为 LANG()；请勿手改 key，见 modular_zh/modules/i18n/readme.md
 #define SHAKE_ANIMATION_OFFSET 4
 
-/mob/living/carbon/get_eye_protection()
+/mob/living/carbon/get_eye_protection(ignore_blindness = FALSE)
 	. = ..()
-	if(is_blind() && !is_blind_from(list(TRAIT_STATUS_EFFECT(/datum/status_effect/knocked_out::id), HYPNOCHAIR_TRAIT)))
+	if(!ignore_blindness && is_blind() && !is_blind_from(list(TRAIT_STATUS_EFFECT(/datum/status_effect/knocked_out::id), HYPNOCHAIR_TRAIT)))
 		return INFINITY //For all my homies that can not see in the world
 	var/obj/item/organ/eyes/eyes = get_organ_slot(ORGAN_SLOT_EYES)
 	if(!eyes)
@@ -469,19 +469,18 @@
 	return embeds
 
 /mob/living/carbon/flash_act(intensity = 1, override_blindness_check = 0, affect_silicon = 0, visual = 0, type = /atom/movable/screen/fullscreen/flash, length = 25)
-	if(SEND_SIGNAL(src, COMSIG_MOB_FLASH_OVERRIDE_CHECK, src) & FLASH_OVERRIDDEN) //Check for behavior overrides before doing the act itself. If we have a behavior override, we handle everything there and skip the rest
-		return FLASH_COMPLETED
-
 	var/obj/item/organ/eyes/eyes = get_organ_slot(ORGAN_SLOT_EYES)
 	if(!eyes) //can't flash what can't see!
 		return
 
 	. = ..()
 
-	var/damage = intensity - get_eye_protection()
+	var/damage = intensity - get_eye_protection(override_blindness_check)
 	if(.) // we've been flashed
 		if(visual)
 			return
+		if(SEND_SIGNAL(src, COMSIG_MOB_FLASH_OVERRIDE_CHECK, intensity, override_blindness_check, affect_silicon, visual, type, length) & FLASH_OVERRIDDEN) //Check for behavior overrides after confirming the flash succeeded
+			return FLASH_COMPLETED
 
 		switch(damage)
 			if(1)

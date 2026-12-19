@@ -59,7 +59,8 @@
 		// Defer checking src's own pull until dmrun_step_direction finishes stepping the pulled
 		// atom (prevents diagonal Move()'s second cardinal step from prematurely breaking pull).
 		if(!only_pulling && pulledby && moving_diagonally != FIRST_DIAG_STEP)
-			var/too_far = (z != pulledby.z) ? (!z_allowed || get_dist(src, pulledby) > 1) : (dmrun_cell_movement_enabled() ? (dmrun_pixel_dist(src, pulledby) > DMRUN_PULL_MAX_PX) : (get_dist(src, pulledby) > 1))
+			var/pull_max_px = isliving(pulledby) ? max(DMRUN_PULL_MAX_PX, dmrun_reach_px(pulledby)) : DMRUN_PULL_MAX_PX
+			var/too_far = (z != pulledby.z) ? (!z_allowed || get_dist(src, pulledby) > 1) : (dmrun_cell_movement_enabled() ? (dmrun_pixel_dist(src, pulledby) > pull_max_px) : (get_dist(src, pulledby) > 1))
 			if(too_far)
 				pulledby.stop_pulling()
 		return
@@ -338,8 +339,8 @@
 	// 2. Adjacent cross-turf hazards (covers tile-seam pixel offsets, <=3x scaled hazards, and oversized movers).
 	var/list/checked_refs
 	var/adj_rad = 1
-	if(dmrun_is_oversized_transform(src))
-		var/mover_span = max(cur_hbox[3] - cur_hbox[1], cur_hbox[4] - cur_hbox[2]) * 0.5
+	var/mover_span = max(cur_hbox[3] - cur_hbox[1], cur_hbox[4] - cur_hbox[2]) * 0.5
+	if(mover_span > 16 || dmrun_is_oversized_transform(src))
 		adj_rad = clamp(ceil(mover_span / ICON_SIZE_ALL), 1, 6)
 	var/list/adj_turfs = block(
 		max(1, T.x - adj_rad), max(1, T.y - adj_rad), T.z,
@@ -411,8 +412,8 @@
 	delta_x = clamp(delta_x, -ICON_SIZE_X, ICON_SIZE_X)
 	delta_y = clamp(delta_y, -ICON_SIZE_Y, ICON_SIZE_Y)
 	if(avoid_puller_turf && isturf(loc) && isturf(puller.loc))
-		var/list/pbox = dmrun_pixel_box(puller)
-		var/list/my_box = dmrun_pixel_box(src)
+		var/list/pbox = dmrun_composite_nav_box(puller)
+		var/list/my_box = dmrun_composite_nav_box(src)
 		if(pbox && my_box)
 			var/cx = dmrun_pixel_x(src)
 			var/cy = dmrun_pixel_y(src)
@@ -456,7 +457,8 @@
 /atom/movable/proc/dmrun_step_direction(direction, stride, update_direction = TRUE)
 	var/turf/origin = loc
 	var/atom/movable/dragged = pulling
-	var/tether_eligible = isturf(origin) && !moving_from_pull && dragged?.pulledby == src && !dragged.anchored && dragged.move_resist <= move_force && dragged.dmrun_can_pixel_move() && dragged.z == z && dmrun_in_pixel_reach(src, dragged, DMRUN_PULL_MAX_PX, src, dragged)
+	var/pull_max_px = isliving(src) ? max(DMRUN_PULL_MAX_PX, dmrun_reach_px(src)) : DMRUN_PULL_MAX_PX
+	var/tether_eligible = isturf(origin) && !moving_from_pull && dragged?.pulledby == src && !dragged.anchored && dragged.move_resist <= move_force && dragged.dmrun_can_pixel_move() && dragged.z == z && dmrun_in_pixel_reach(src, dragged, pull_max_px, src, dragged)
 	var/delta_x = stride * (!!(direction & EAST) - !!(direction & WEST))
 	var/delta_y = stride * (!!(direction & NORTH) - !!(direction & SOUTH))
 	if(tether_eligible)
@@ -498,26 +500,31 @@
 	var/turf/drag_origin = dragged.loc
 	var/drag_px = (dragged.x - 1) * ICON_SIZE_X + dragged.step_x
 	var/drag_py = (dragged.y - 1) * ICON_SIZE_Y + dragged.step_y
+	var/list/p_box = dmrun_composite_nav_box(src)
+	var/list/d_box = dmrun_composite_nav_box(dragged)
+	var/puller_rad = p_box ? max(p_box[3] - p_box[1], p_box[4] - p_box[2]) * 0.5 : 8
+	var/dragged_rad = d_box ? max(d_box[3] - d_box[1], d_box[4] - d_box[2]) * 0.5 : 8
+	var/tether_dist = max(ICON_SIZE_ALL, round(puller_rad + dragged_rad + 6, 1))
 	var/rx = puller_px - drag_px
 	var/ry = puller_py - drag_py
 	var/dist = sqrt(rx * rx + ry * ry)
-	if(dist <= ICON_SIZE_ALL)
+	if(dist <= tether_dist)
 		if(loc != origin)
 			check_pulling()
 		return
-	if(dist > ICON_SIZE_ALL * 2.5)
+	if(dist > tether_dist + ICON_SIZE_ALL * 1.5)
 		// Gap far exceeded normal pixel tether range; let grid pull handle it.
 		if(!dragged.pulling?.moving_from_pull)
 			dragged.move_from_pull(src, origin, glide_size)
 		if(!QDELETED(src))
 			check_pulling()
 		return
-	// Target position maintains a smooth 1-tile (32px) pixel-space tether along the pull vector.
-	var/target_x = puller_px - rx * (ICON_SIZE_ALL / dist)
-	var/target_y = puller_py - ry * (ICON_SIZE_ALL / dist)
+	// Target position maintains a smooth edge-aware pixel-space tether along the pull vector.
+	var/target_x = puller_px - rx * (tether_dist / dist)
+	var/target_y = puller_py - ry * (tether_dist / dist)
 	var/step_dx = clamp(round(target_x - drag_px, 1), -ICON_SIZE_X, ICON_SIZE_X)
 	var/step_dy = clamp(round(target_y - drag_py, 1), -ICON_SIZE_Y, ICON_SIZE_Y)
-	var/want_mag = clamp(max(max(abs(step_dx), abs(step_dy)), round(dist - ICON_SIZE_ALL, 1)), 0, ICON_SIZE_ALL)
+	var/want_mag = clamp(max(max(abs(step_dx), abs(step_dy)), round(dist - tether_dist, 1)), 0, ICON_SIZE_ALL)
 	var/avoid_puller_turf = density && dragged.density
 	if(step_dx || step_dy)
 		dragged.moving_from_pull = src
@@ -580,10 +587,10 @@
 				var/fin_rx = puller_px - cur_px
 				var/fin_ry = puller_py - cur_py
 				var/fin_dist = sqrt(fin_rx * fin_rx + fin_ry * fin_ry)
-				if(fin_dist > ICON_SIZE_ALL)
-					var/fin_dx = clamp(round(puller_px - fin_rx * (ICON_SIZE_ALL / fin_dist) - cur_px, 1), -ICON_SIZE_X, ICON_SIZE_X)
-					var/fin_dy = clamp(round(puller_py - fin_ry * (ICON_SIZE_ALL / fin_dist) - cur_py, 1), -ICON_SIZE_Y, ICON_SIZE_Y)
-					if(get_dist(src, dragged) <= 1)
+				if(fin_dist > tether_dist)
+					var/fin_dx = clamp(round(puller_px - fin_rx * (tether_dist / fin_dist) - cur_px, 1), -ICON_SIZE_X, ICON_SIZE_X)
+					var/fin_dy = clamp(round(puller_py - fin_ry * (tether_dist / fin_dist) - cur_py, 1), -ICON_SIZE_Y, ICON_SIZE_Y)
+					if(get_dist(src, dragged) <= max(1, ceil(tether_dist / ICON_SIZE_ALL)))
 						var/left_mag = want_mag - max(abs(cur_px - drag_px), abs(cur_py - drag_py))
 						if(left_mag > 0)
 							fin_dx = clamp(fin_dx, -left_mag, left_mag)
@@ -600,7 +607,8 @@
 	if(!QDELETED(src) && !QDELETED(dragged) && isturf(loc) && isturf(dragged.loc) && dragged.z == z && dragged.pulledby == src && pulling == dragged && !dragged.anchored && dragged.move_resist <= move_force && !dragged.pulling?.moving_from_pull)
 		var/drag_tile_dist = get_dist(src, dragged)
 		var/drag_px_dist = dmrun_pixel_dist(src, dragged)
-		if(drag_px_dist > DMRUN_PULL_MAX_PX || drag_tile_dist > 2 || (drag_tile_dist > 1 && drag_px_dist > DMRUN_MELEE_REACH_PX))
+		var/max_tile_dist = max(2, ceil(tether_dist / ICON_SIZE_ALL) + 1)
+		if(drag_px_dist > pull_max_px || drag_tile_dist > max_tile_dist || (drag_tile_dist > max_tile_dist - 1 && drag_px_dist > max(DMRUN_MELEE_REACH_PX, pull_max_px - 8)))
 			var/turf/fallback_turf
 			if(origin != loc && dragged.loc != origin && get_dist(src, origin) <= 1)
 				fallback_turf = origin
@@ -616,22 +624,41 @@
 	if(!QDELETED(src))
 		check_pulling()
 
-/// Sweeps src along a single cardinal axis (axis_dx or axis_dy, |delta| <= 16) against the 3x3 AABB neighborhood.
+/// Sweeps src along a single cardinal axis (axis_dx or axis_dy, |delta| <= 16) against the dynamically sized swept AABB neighborhood.
 /atom/movable/proc/dmrun_sweep_axis(axis_dx, axis_dy, update_direction = TRUE, ignore_mobswap = FALSE, suppress_bump = FALSE, atom/prev_blocker = null)
 	if((!axis_dx && !axis_dy) || !isturf(loc) || QDELETED(src))
 		return NONE
 	var/turf/origin = loc
-	var/list/cur_box = dmrun_pixel_box(src)
+	var/list/cur_box = dmrun_composite_nav_box(src)
 	if(!cur_box)
 		return NONE
 	var/cx = dmrun_pixel_x(src)
 	var/cy = dmrun_pixel_y(src)
+	var/horizontal = !!axis_dx
+	var/positive = horizontal ? (axis_dx > 0) : (axis_dy > 0)
+	var/is_living_src = isliving(src)
+	var/mob/living/L_src = is_living_src ? src : null
+	var/mob/M_src = ismob(src) ? src : null
+
+	// Giant doorway squeezing: a 2.1x-3.0x living mob crawling prone (LYING_DOWN) can narrow its
+	// cross-axis margin to ~28px to squeeze slowly through a 32px open doorway (standing >30px is blocked).
+	var/list/full_cur_box = null
+	var/squeeze_engaged = FALSE
+	if(is_living_src && L_src.body_position == LYING_DOWN && !length(buckled_mobs))
+		var/cross_span = horizontal ? (cur_box[4] - cur_box[2]) : (cur_box[3] - cur_box[1])
+		if(cross_span > 28 && cross_span <= (horizontal ? 42 : 68) && dmrun_mob_scale(L_src) <= 3.05)
+			full_cur_box = cur_box
+			if(horizontal)
+				var/mid_y = clamp((cur_box[2] + cur_box[4]) * 0.5, cy - 13, cy + 13)
+				cur_box = list(cur_box[1], mid_y - 14, cur_box[3], mid_y + 14)
+			else
+				var/mid_x = clamp((cur_box[1] + cur_box[3]) * 0.5, cx - 13, cx + 13)
+				cur_box = list(mid_x - 14, cur_box[2], mid_x + 14, cur_box[4])
+
 	var/x_left = cx - cur_box[1]
 	var/x_right = cur_box[3] - cx
 	var/y_bot = cy - cur_box[2]
 	var/y_top = cur_box[4] - cy
-	var/horizontal = !!axis_dx
-	var/positive = horizontal ? (axis_dx > 0) : (axis_dy > 0)
 	var/raw_tx = horizontal ? clamp(cx + axis_dx, -16, (world.maxx - 1) * ICON_SIZE_X + 15) : cx
 	var/raw_ty = horizontal ? cy : clamp(cy + axis_dy, -16, (world.maxy - 1) * ICON_SIZE_Y + 15)
 	var/best_t = horizontal ? raw_tx : raw_ty
@@ -644,13 +671,22 @@
 		var/swept_y1 = min(cy, raw_ty) - y_bot
 		var/swept_x2 = max(cx, raw_tx) + x_right
 		var/swept_y2 = max(cy, raw_ty) + y_top
-		var/is_living_src = isliving(src)
-		var/mob/living/L_src = is_living_src ? src : null
-		var/mob/M_src = ismob(src) ? src : null
-		var/list/nearby_turfs = block(
-			max(1, origin.x - 1), max(1, origin.y - 1), origin.z,
-			min(world.maxx, origin.x + 1), min(world.maxy, origin.y + 1), origin.z,
-		)
+		var/full_sx1 = full_cur_box ? (min(cx, raw_tx) - (cx - full_cur_box[1])) : swept_x1
+		var/full_sy1 = full_cur_box ? (min(cy, raw_ty) - (cy - full_cur_box[2])) : swept_y1
+		var/full_sx2 = full_cur_box ? (max(cx, raw_tx) + (full_cur_box[3] - cx)) : swept_x2
+		var/full_sy2 = full_cur_box ? (max(cy, raw_ty) + (full_cur_box[4] - cy)) : swept_y2
+		var/scan_x1 = min(swept_x1, full_sx1)
+		var/scan_y1 = min(swept_y1, full_sy1)
+		var/scan_x2 = max(swept_x2, full_sx2)
+		var/scan_y2 = max(swept_y2, full_sy2)
+		var/min_tx = clamp(min(origin.x - 1, floor(scan_x1 / ICON_SIZE_X) + 1), max(1, origin.x - 10), min(world.maxx, origin.x + 10))
+		var/min_ty = clamp(min(origin.y - 1, floor(scan_y1 / ICON_SIZE_Y) + 1), max(1, origin.y - 10), min(world.maxy, origin.y + 10))
+		var/max_tx = clamp(max(origin.x + 1, floor((scan_x2 + ICON_SIZE_X) / ICON_SIZE_X) + 1), max(1, origin.x - 10), min(world.maxx, origin.x + 10))
+		var/max_ty = clamp(max(origin.y + 1, floor((scan_y2 + ICON_SIZE_Y) / ICON_SIZE_Y) + 1), max(1, origin.y - 10), min(world.maxy, origin.y + 10))
+		var/list/nearby_turfs = block(min_tx, min_ty, origin.z, max_tx, max_ty, origin.z)
+		var/eps_axis = horizontal ? (positive ? min(1, axis_dx) : max(-1, axis_dx)) : (positive ? min(1, axis_dy) : max(-1, axis_dy))
+		var/bcx = (cur_box[1] + cur_box[3]) * 0.5
+		var/bcy = (cur_box[2] + cur_box[4]) * 0.5
 		for(var/turf/T as anything in nearby_turfs)
 			// 1. Check blocking turf itself (walls, cliffs, etc.) for non-origin turfs.
 			if(T != origin)
@@ -660,24 +696,40 @@
 				var/ty1 = tcy - 16
 				var/tx2 = tcx + 16
 				var/ty2 = tcy + 16
-				if(swept_x1 < tx2 && swept_x2 > tx1 && swept_y1 < ty2 && swept_y2 > ty1)
+				var/hit_swept = (swept_x1 < tx2 && swept_x2 > tx1 && swept_y1 < ty2 && swept_y2 > ty1)
+				if(!hit_swept && full_cur_box && !squeeze_engaged)
+					if(full_sx1 < tx2 && full_sx2 > tx1 && full_sy1 < ty2 && full_sy2 > ty1 && !T.CanPass(src, get_dir(T, origin)))
+						squeeze_engaged = TRUE
+				if(hit_swept)
 					if(!T.CanPass(src, get_dir(T, origin)))
 						var/cur_overlap = cur_box[1] < tx2 && cur_box[3] > tx1 && cur_box[2] < ty2 && cur_box[4] > ty1
 						var/allow_escape = FALSE
 						var/limit_t
 						if(horizontal)
 							if(cur_overlap)
-								if((cx - tcx) * axis_dx > 0)
+								var/cur_pen_x = min(cur_box[3], tx2) - max(cur_box[1], tx1)
+								var/probe_pen_x = max(0, min(cur_box[3] + eps_axis, tx2) - max(cur_box[1] + eps_axis, tx1))
+								if(probe_pen_x < cur_pen_x)
 									allow_escape = TRUE
-								else
+								else if(probe_pen_x == cur_pen_x)
+									var/cur_pen_y = min(cur_box[4], ty2) - max(cur_box[2], ty1)
+									if((bcx - tcx) * axis_dx > 0 || (bcx == tcx && cur_pen_y >= cur_pen_x))
+										allow_escape = TRUE
+								if(!allow_escape)
 									limit_t = cx
 							else
 								limit_t = positive ? (tx1 - x_right) : (tx2 + x_left)
 						else
 							if(cur_overlap)
-								if((cy - tcy) * axis_dy > 0)
+								var/cur_pen_y = min(cur_box[4], ty2) - max(cur_box[2], ty1)
+								var/probe_pen_y = max(0, min(cur_box[4] + eps_axis, ty2) - max(cur_box[2] + eps_axis, ty1))
+								if(probe_pen_y < cur_pen_y)
 									allow_escape = TRUE
-								else
+								else if(probe_pen_y == cur_pen_y)
+									var/cur_pen_x = min(cur_box[3], tx2) - max(cur_box[1], tx1)
+									if((bcy - tcy) * axis_dy > 0 || (bcy == tcy && cur_pen_x >= cur_pen_y))
+										allow_escape = TRUE
+								if(!allow_escape)
 									limit_t = cy
 							else
 								limit_t = positive ? (ty1 - y_top) : (ty2 + y_bot)
@@ -705,11 +757,14 @@
 				if(!m_boxes)
 					continue
 				var/any_hit = FALSE
+				var/any_full_hit = FALSE
 				for(var/list/obox as anything in m_boxes)
 					if(swept_x1 < obox[3] && swept_x2 > obox[1] && swept_y1 < obox[4] && swept_y2 > obox[2])
 						any_hit = TRUE
 						break
-				if(!any_hit)
+					if(full_cur_box && !squeeze_engaged && full_sx1 < obox[3] && full_sx2 > obox[1] && full_sy1 < obox[4] && full_sy2 > obox[2])
+						any_full_hit = TRUE
+				if(!any_hit && !any_full_hit)
 					continue
 				var/is_border = dmrun_is_directional_border(M)
 				var/check_dir = is_border ? M.dir : get_dir(M, src)
@@ -720,6 +775,9 @@
 					var/mob/living/L_other = M
 					if(L_src.move_intent != MOVE_INTENT_WALK && !L_other.buckled && !L_other.has_buckled_mobs() && L_src.can_mobswap_with(L_other))
 						continue
+				if(!any_hit)
+					squeeze_engaged = TRUE
+					continue
 				for(var/list/obox as anything in m_boxes)
 					if(!(swept_x1 < obox[3] && swept_x2 > obox[1] && swept_y1 < obox[4] && swept_y2 > obox[2]))
 						continue
@@ -743,10 +801,15 @@
 								if(!allow_escape)
 									limit_t = cx
 							else
-								var/sep = cx - ocx
-								if(sep * axis_dx > 0 || (!is_border && sep == 0))
+								var/cur_pen_x = min(cur_box[3], ox2) - max(cur_box[1], ox1)
+								var/probe_pen_x = max(0, min(cur_box[3] + eps_axis, ox2) - max(cur_box[1] + eps_axis, ox1))
+								if(probe_pen_x < cur_pen_x)
 									allow_escape = TRUE
-								else
+								else if(!is_border && probe_pen_x == cur_pen_x)
+									var/cur_pen_y = min(cur_box[4], oy2) - max(cur_box[2], oy1)
+									if((bcx - ocx) * axis_dx > 0 || (bcx == ocx && cur_pen_y >= cur_pen_x))
+										allow_escape = TRUE
+								if(!allow_escape)
 									limit_t = cx
 						else
 							limit_t = positive ? (ox1 - x_right) : (ox2 + x_left)
@@ -760,10 +823,15 @@
 								if(!allow_escape)
 									limit_t = cy
 							else
-								var/sep = cy - ocy
-								if(sep * axis_dy > 0 || (!is_border && sep == 0))
+								var/cur_pen_y = min(cur_box[4], oy2) - max(cur_box[2], oy1)
+								var/probe_pen_y = max(0, min(cur_box[4] + eps_axis, oy2) - max(cur_box[2] + eps_axis, oy1))
+								if(probe_pen_y < cur_pen_y)
 									allow_escape = TRUE
-								else
+								else if(!is_border && probe_pen_y == cur_pen_y)
+									var/cur_pen_x = min(cur_box[3], ox2) - max(cur_box[1], ox1)
+									if((bcy - ocy) * axis_dy > 0 || (bcy == ocy && cur_pen_x >= cur_pen_y))
+										allow_escape = TRUE
+								if(!allow_escape)
 									limit_t = cy
 						else
 							limit_t = positive ? (oy1 - y_top) : (oy2 + y_bot)
@@ -782,13 +850,13 @@
 						blocker = M
 						blocker_is_border = is_border
 
-		// 3. Check oversized transformed dense/blocking movables located outside the 3x3 neighborhood.
+		// 3. Check oversized transformed dense/blocking movables located outside the scanned turf block.
 		var/list/oversized_blockers = dmrun_get_oversized_atoms(origin.z)
 		if(length(oversized_blockers))
 			for(var/atom/movable/OM as anything in oversized_blockers)
 				if(OM == src || QDELETED(OM) || !isturf(OM.loc) || OM.z != origin.z)
 					continue
-				if(abs(OM.x - origin.x) <= 1 && abs(OM.y - origin.y) <= 1)
+				if(OM.x >= min_tx && OM.x <= max_tx && OM.y >= min_ty && OM.y <= max_ty)
 					continue
 				if(!OM.density && !(OM.flags_1 & ON_BORDER_1) && !dmrun_is_nondense_blocker(OM))
 					continue
@@ -830,20 +898,46 @@
 					var/limit_t
 					if(horizontal)
 						if(cur_overlap)
-							var/sep = cx - ocx
-							if(sep * axis_dx > 0 || (!om_is_border && sep == 0))
-								allow_escape = TRUE
+							if(om_is_border && (ox2 - ox1) <= 8)
+								if(OM.dir & EAST)
+									allow_escape = (origin.x > OM.x) ? (axis_dx > 0) : (axis_dx < 0)
+								else if(OM.dir & WEST)
+									allow_escape = (origin.x < OM.x) ? (axis_dx < 0) : (axis_dx > 0)
+								if(!allow_escape)
+									limit_t = cx
 							else
-								limit_t = cx
+								var/cur_pen_x = min(cur_box[3], ox2) - max(cur_box[1], ox1)
+								var/probe_pen_x = max(0, min(cur_box[3] + eps_axis, ox2) - max(cur_box[1] + eps_axis, ox1))
+								if(probe_pen_x < cur_pen_x)
+									allow_escape = TRUE
+								else if(!om_is_border && probe_pen_x == cur_pen_x)
+									var/cur_pen_y = min(cur_box[4], oy2) - max(cur_box[2], oy1)
+									if((bcx - ocx) * axis_dx > 0 || (bcx == ocx && cur_pen_y >= cur_pen_x))
+										allow_escape = TRUE
+								if(!allow_escape)
+									limit_t = cx
 						else
 							limit_t = positive ? (ox1 - x_right) : (ox2 + x_left)
 					else
 						if(cur_overlap)
-							var/sep = cy - ocy
-							if(sep * axis_dy > 0 || (!om_is_border && sep == 0))
-								allow_escape = TRUE
+							if(om_is_border && (oy2 - oy1) <= 8)
+								if(OM.dir & NORTH)
+									allow_escape = (origin.y > OM.y) ? (axis_dy > 0) : (axis_dy < 0)
+								else if(OM.dir & SOUTH)
+									allow_escape = (origin.y < OM.y) ? (axis_dy < 0) : (axis_dy > 0)
+								if(!allow_escape)
+									limit_t = cy
 							else
-								limit_t = cy
+								var/cur_pen_y = min(cur_box[4], oy2) - max(cur_box[2], oy1)
+								var/probe_pen_y = max(0, min(cur_box[4] + eps_axis, oy2) - max(cur_box[2] + eps_axis, oy1))
+								if(probe_pen_y < cur_pen_y)
+									allow_escape = TRUE
+								else if(!om_is_border && probe_pen_y == cur_pen_y)
+									var/cur_pen_x = min(cur_box[3], ox2) - max(cur_box[1], ox1)
+									if((bcy - ocy) * axis_dy > 0 || (bcy == ocy && cur_pen_x >= cur_pen_y))
+										allow_escape = TRUE
+								if(!allow_escape)
+									limit_t = cy
 						else
 							limit_t = positive ? (oy1 - y_top) : (oy2 + y_bot)
 					if(allow_escape)
@@ -863,6 +957,11 @@
 
 	var/final_x = horizontal ? round(best_t, 1) : cx
 	var/final_y = horizontal ? cy : round(best_t, 1)
+	if(squeeze_engaged)
+		if(horizontal && abs(final_x - cx) > 1)
+			final_x = cx + (final_x > cx ? max(1, round((final_x - cx) * 0.65, 1)) : min(-1, round((final_x - cx) * 0.65, 1)))
+		else if(!horizontal && abs(final_y - cy) > 1)
+			final_y = cy + (final_y > cy ? max(1, round((final_y - cy) * 0.65, 1)) : min(-1, round((final_y - cy) * 0.65, 1)))
 	var/moved_dx = final_x - cx
 	var/moved_dy = final_y - cy
 	var/moved_dir = NONE
@@ -1036,4 +1135,295 @@
 /obj/vehicle/sealed/proc/dmrun_clear_drive_offset()
 	if(step_x || step_y)
 		dmrun_set_cell_step(src, 0, 0)
+
+/// Internal helper: verifies every turf along segment (x0, y0) -> (x1, y1) is passable for AM so growth depenetration never pushes across walls.
+/proc/dmrun_growth_path_clear(atom/movable/AM, x0, y0, x1, y1, z)
+	var/turf/start_turf = locate(clamp(floor((x0 + 16) / ICON_SIZE_X) + 1, 1, world.maxx), clamp(floor((y0 + 16) / ICON_SIZE_Y) + 1, 1, world.maxy), z)
+	if(!start_turf)
+		return FALSE
+	var/dx = x1 - x0
+	var/dy = y1 - y0
+	var/steps = max(1, ceil(max(abs(dx), abs(dy)) / 16))
+	var/turf/prev_turf = start_turf
+	for(var/i in 1 to steps)
+		var/px = x0 + dx * (i / steps)
+		var/py = y0 + dy * (i / steps)
+		var/tx = clamp(floor((px + 16) / ICON_SIZE_X) + 1, 1, world.maxx)
+		var/ty = clamp(floor((py + 16) / ICON_SIZE_Y) + 1, 1, world.maxy)
+		var/turf/T = locate(tx, ty, z)
+		if(!T)
+			return FALSE
+		if(T != prev_turf)
+			if(T.density || !T.CanPass(AM, get_dir(T, prev_turf)))
+				return FALSE
+			// Reject crossing thin directional borders between prev_turf and T.
+			for(var/atom/movable/BM as anything in prev_turf.contents)
+				if(BM != AM && dmrun_is_directional_border(BM) && !BM.CanPass(AM, BM.dir))
+					var/list/b_boxes = dmrun_pixel_boxes(BM)
+					if(b_boxes)
+						for(var/list/bbox as anything in b_boxes)
+							if(dmrun_ray_aabb_hit_normal(x0, y0, x1, y1, bbox[1], bbox[2], bbox[3], bbox[4]))
+								return FALSE
+			for(var/atom/movable/BM as anything in T.contents)
+				if(BM != AM && dmrun_is_directional_border(BM) && !BM.CanPass(AM, BM.dir))
+					var/list/b_boxes = dmrun_pixel_boxes(BM)
+					if(b_boxes)
+						for(var/list/bbox as anything in b_boxes)
+							if(dmrun_ray_aabb_hit_normal(x0, y0, x1, y1, bbox[1], bbox[2], bbox[3], bbox[4]))
+								return FALSE
+			prev_turf = T
+	return TRUE
+
+/// Internal helper: probes overlaps of AM's composite nav box at (cand_cx, cand_cy, z) and computes minimum separation vector.
+/// Returns list(has_overlap, push_dx, push_dy, half_w, half_h).
+/proc/dmrun_growth_probe_overlaps(atom/movable/AM, cand_cx, cand_cy, z, list/fragile_out = null)
+	var/list/box = dmrun_composite_nav_box(AM, cand_cx, cand_cy)
+	if(!box)
+		return list(FALSE, 0, 0, 8, 8)
+	var/cur_tx = clamp(floor((cand_cx + 16) / ICON_SIZE_X) + 1, 1, world.maxx)
+	var/cur_ty = clamp(floor((cand_cy + 16) / ICON_SIZE_Y) + 1, 1, world.maxy)
+	var/turf/cur_turf = locate(cur_tx, cur_ty, z)
+	if(!cur_turf)
+		return list(FALSE, 0, 0, 8, 8)
+	var/min_tx = clamp(min(cur_tx - 1, floor(box[1] / ICON_SIZE_X) + 1), max(1, cur_tx - 10), min(world.maxx, cur_tx + 10))
+	var/min_ty = clamp(min(cur_ty - 1, floor(box[2] / ICON_SIZE_Y) + 1), max(1, cur_ty - 10), min(world.maxy, cur_ty + 10))
+	var/max_tx = clamp(max(cur_tx + 1, floor((box[3] + ICON_SIZE_X) / ICON_SIZE_X) + 1), max(1, cur_tx - 10), min(world.maxx, cur_tx + 10))
+	var/max_ty = clamp(max(cur_ty + 1, floor((box[4] + ICON_SIZE_Y) / ICON_SIZE_Y) + 1), max(1, cur_ty - 10), min(world.maxy, cur_ty + 10))
+	var/list/scan_turfs = block(min_tx, min_ty, z, max_tx, max_ty, z)
+	var/is_living_am = isliving(AM)
+	var/mob/living/L_am = is_living_am ? AM : null
+	var/mob/M_am = ismob(AM) ? AM : null
+	var/has_overlap = FALSE
+	var/push_pos_x = 0
+	var/push_neg_x = 0
+	var/push_pos_y = 0
+	var/push_neg_y = 0
+
+	for(var/turf/T as anything in scan_turfs)
+		if(T != cur_turf)
+			var/tx1 = (T.x - 1) * ICON_SIZE_X - 16
+			var/ty1 = (T.y - 1) * ICON_SIZE_Y - 16
+			var/tx2 = tx1 + ICON_SIZE_X
+			var/ty2 = ty1 + ICON_SIZE_Y
+			if(box[1] < tx2 && box[3] > tx1 && box[2] < ty2 && box[4] > ty1)
+				if(!T.CanPass(AM, get_dir(T, cur_turf)))
+					has_overlap = TRUE
+					var/d_left = box[3] - tx1
+					var/d_right = tx2 - box[1]
+					var/d_down = box[4] - ty1
+					var/d_up = ty2 - box[2]
+					var/m = min(d_left, d_right, d_down, d_up)
+					if(m == d_left)
+						push_neg_x = max(push_neg_x, d_left)
+					else if(m == d_right)
+						push_pos_x = max(push_pos_x, d_right)
+					else if(m == d_down)
+						push_neg_y = max(push_neg_y, d_down)
+					else
+						push_pos_y = max(push_pos_y, d_up)
+		for(var/atom/movable/M as anything in T.contents)
+			if(M == AM || QDELETED(M))
+				continue
+			if(!M.density && !(M.flags_1 & ON_BORDER_1) && !dmrun_is_nondense_blocker(M))
+				continue
+			if(AM.buckled_mobs && (M in AM.buckled_mobs))
+				continue
+			if(M_am && M == M_am.buckled)
+				continue
+			if(is_living_am && isliving(M))
+				var/mob/living/L_other = M
+				if(L_am.move_intent != MOVE_INTENT_WALK && !L_other.buckled && !L_other.has_buckled_mobs() && L_am.can_mobswap_with(L_other))
+					continue
+			var/list/m_boxes = dmrun_pixel_boxes(M)
+			if(!m_boxes)
+				continue
+			var/any_ov = FALSE
+			for(var/list/obox as anything in m_boxes)
+				if(box[1] < obox[3] && box[3] > obox[1] && box[2] < obox[4] && box[4] > obox[2])
+					any_ov = TRUE
+					break
+			if(!any_ov)
+				continue
+			var/is_border = dmrun_is_directional_border(M)
+			var/check_dir = is_border ? M.dir : get_dir(M, AM)
+			if(M.CanPass(AM, check_dir))
+				continue
+			for(var/list/obox as anything in m_boxes)
+				if(!(box[1] < obox[3] && box[3] > obox[1] && box[2] < obox[4] && box[4] > obox[2]))
+					continue
+				has_overlap = TRUE
+				if(fragile_out && (istype(M, /obj/structure/window) || istype(M, /obj/structure/grille) || istype(M, /obj/structure/table/wood)))
+					fragile_out |= M
+				var/d_left = box[3] - obox[1]
+				var/d_right = obox[3] - box[1]
+				var/d_down = box[4] - obox[2]
+				var/d_up = obox[4] - box[2]
+				var/m = min(d_left, d_right, d_down, d_up)
+				if(m == d_left)
+					push_neg_x = max(push_neg_x, d_left)
+				else if(m == d_right)
+					push_pos_x = max(push_pos_x, d_right)
+				else if(m == d_down)
+					push_neg_y = max(push_neg_y, d_down)
+				else
+					push_pos_y = max(push_pos_y, d_up)
+
+	var/list/oversized = dmrun_get_oversized_atoms(z)
+	if(length(oversized))
+		for(var/atom/movable/OM as anything in oversized)
+			if(OM == AM || QDELETED(OM) || !isturf(OM.loc) || OM.z != z)
+				continue
+			if(OM.x >= min_tx && OM.x <= max_tx && OM.y >= min_ty && OM.y <= max_ty)
+				continue
+			if(!OM.density && !(OM.flags_1 & ON_BORDER_1) && !dmrun_is_nondense_blocker(OM))
+				continue
+			if(AM.buckled_mobs && (OM in AM.buckled_mobs))
+				continue
+			if(M_am && OM == M_am.buckled)
+				continue
+			if(is_living_am && isliving(OM))
+				var/mob/living/L_other_om = OM
+				if(L_am.move_intent != MOVE_INTENT_WALK && !L_other_om.buckled && !L_other_om.has_buckled_mobs() && L_am.can_mobswap_with(L_other_om))
+					continue
+			var/list/om_boxes = dmrun_pixel_boxes(OM)
+			if(!om_boxes)
+				continue
+			var/om_ov = FALSE
+			for(var/list/obox as anything in om_boxes)
+				if(box[1] < obox[3] && box[3] > obox[1] && box[2] < obox[4] && box[4] > obox[2])
+					om_ov = TRUE
+					break
+			if(!om_ov)
+				continue
+			var/om_is_border = dmrun_is_directional_border(OM)
+			var/om_check_dir = om_is_border ? OM.dir : get_dir(OM, AM)
+			if(OM.CanPass(AM, om_check_dir))
+				continue
+			for(var/list/obox as anything in om_boxes)
+				if(!(box[1] < obox[3] && box[3] > obox[1] && box[2] < obox[4] && box[4] > obox[2]))
+					continue
+				has_overlap = TRUE
+				if(fragile_out && (istype(OM, /obj/structure/window) || istype(OM, /obj/structure/grille) || istype(OM, /obj/structure/table/wood)))
+					fragile_out |= OM
+				var/d_left = box[3] - obox[1]
+				var/d_right = obox[3] - box[1]
+				var/d_down = box[4] - obox[2]
+				var/d_up = obox[4] - box[2]
+				var/m = min(d_left, d_right, d_down, d_up)
+				if(m == d_left)
+					push_neg_x = max(push_neg_x, d_left)
+				else if(m == d_right)
+					push_pos_x = max(push_pos_x, d_right)
+				else if(m == d_down)
+					push_neg_y = max(push_neg_y, d_down)
+				else
+					push_pos_y = max(push_pos_y, d_up)
+
+	return list(has_overlap, push_pos_x - push_neg_x, push_pos_y - push_neg_y, (box[3] - box[1]) * 0.5, (box[4] - box[2]) * 0.5)
+
+/// Depenetrates AM out of overlapping walls/obstacles after in-place scaling or rotation.
+/// Iteratively pushes AM into valid free space (never across solid walls). Optionally crushes blocking fragile
+/// obstacles (windows, grilles, wooden tables) if allow_crush is TRUE, or returns FALSE if still embedded when revert_on_fail is TRUE.
+/proc/dmrun_resolve_growth_overlap(atom/movable/AM, allow_crush = FALSE, revert_on_fail = FALSE)
+	if(!AM || QDELETED(AM) || !isturf(AM.loc) || !dmrun_cell_movement_enabled())
+		return TRUE
+	if(isobserver(AM) || (AM.movement_type & PHASING) || AM.anchored || AM.throwing || AM.currently_z_moving)
+		return TRUE
+	if(AM.bound_x < 0 || AM.bound_y < 0 || AM.bound_x + AM.bound_width > ICON_SIZE_X || AM.bound_y + AM.bound_height > ICON_SIZE_Y)
+		return TRUE
+	if(isliving(AM))
+		var/mob/living/L_am = AM
+		if(L_am.incorporeal_move || L_am.buckled)
+			return TRUE
+	else if(ismob(AM))
+		var/mob/M_am = AM
+		if(M_am.buckled)
+			return TRUE
+	var/start_cx = dmrun_pixel_x(AM)
+	var/start_cy = dmrun_pixel_y(AM)
+	var/start_z = AM.z
+	if(isnull(start_cx) || isnull(start_cy) || !start_z)
+		return TRUE
+	var/cand_cx = start_cx
+	var/cand_cy = start_cy
+	var/max_x_px = (world.maxx - 1) * ICON_SIZE_X + 15
+	var/max_y_px = (world.maxy - 1) * ICON_SIZE_Y + 15
+
+	for(var/iter in 1 to 6)
+		var/list/probe = dmrun_growth_probe_overlaps(AM, cand_cx, cand_cy, start_z)
+		if(!probe[1])
+			break
+		var/pdx = probe[2] > 0 ? ceil(probe[2]) : (probe[2] < 0 ? -ceil(-probe[2]) : 0)
+		var/pdy = probe[3] > 0 ? ceil(probe[3]) : (probe[3] < 0 ? -ceil(-probe[3]) : 0)
+		if(!pdx && !pdy)
+			break
+		var/max_step = max(16, round((probe[4] + probe[5]) * 0.5, 1))
+		var/max_total = clamp(round(probe[4] + probe[5] + 16, 1), 16, 192)
+		var/next_cx = clamp(cand_cx + clamp(pdx, -max_step, max_step), max(-16, start_cx - max_total), min(max_x_px, start_cx + max_total))
+		var/next_cy = clamp(cand_cy + clamp(pdy, -max_step, max_step), max(-16, start_cy - max_total), min(max_y_px, start_cy + max_total))
+		if(next_cx == cand_cx && next_cy == cand_cy)
+			break
+		if(dmrun_growth_path_clear(AM, cand_cx, cand_cy, next_cx, next_cy, start_z))
+			cand_cx = next_cx
+			cand_cy = next_cy
+		else if(next_cx != cand_cx && dmrun_growth_path_clear(AM, cand_cx, cand_cy, next_cx, cand_cy, start_z))
+			cand_cx = next_cx
+		else if(next_cy != cand_cy && dmrun_growth_path_clear(AM, cand_cx, cand_cy, cand_cx, next_cy, start_z))
+			cand_cy = next_cy
+		else
+			break
+
+	var/list/fragile_list = allow_crush ? list() : null
+	var/list/final_probe = dmrun_growth_probe_overlaps(AM, cand_cx, cand_cy, start_z, fragile_list)
+	var/still_embedded = final_probe[1]
+
+	if(still_embedded && allow_crush && length(fragile_list))
+		for(var/obj/O as anything in fragile_list)
+			if(!QDELETED(O) && O.uses_integrity && O.get_integrity() > 0 && !(O.resistance_flags & INDESTRUCTIBLE))
+				O.take_damage(max(O.max_integrity, O.get_integrity()), BRUTE, "", TRUE)
+		if(QDELETED(AM) || !isturf(AM.loc) || AM.z != start_z)
+			return TRUE
+		for(var/iter2 in 1 to 2)
+			var/list/probe2 = dmrun_growth_probe_overlaps(AM, cand_cx, cand_cy, start_z)
+			if(!probe2[1])
+				break
+			var/pdx2 = probe2[2] > 0 ? ceil(probe2[2]) : (probe2[2] < 0 ? -ceil(-probe2[2]) : 0)
+			var/pdy2 = probe2[3] > 0 ? ceil(probe2[3]) : (probe2[3] < 0 ? -ceil(-probe2[3]) : 0)
+			if(!pdx2 && !pdy2)
+				break
+			var/max_step2 = max(16, round((probe2[4] + probe2[5]) * 0.5, 1))
+			var/max_total2 = clamp(round(probe2[4] + probe2[5] + 16, 1), 16, 192)
+			var/next_cx2 = clamp(cand_cx + clamp(pdx2, -max_step2, max_step2), max(-16, start_cx - max_total2), min(max_x_px, start_cx + max_total2))
+			var/next_cy2 = clamp(cand_cy + clamp(pdy2, -max_step2, max_step2), max(-16, start_cy - max_total2), min(max_y_px, start_cy + max_total2))
+			if(next_cx2 == cand_cx && next_cy2 == cand_cy)
+				break
+			if(dmrun_growth_path_clear(AM, cand_cx, cand_cy, next_cx2, next_cy2, start_z))
+				cand_cx = next_cx2
+				cand_cy = next_cy2
+			else if(next_cx2 != cand_cx && dmrun_growth_path_clear(AM, cand_cx, cand_cy, next_cx2, cand_cy, start_z))
+				cand_cx = next_cx2
+			else if(next_cy2 != cand_cy && dmrun_growth_path_clear(AM, cand_cx, cand_cy, cand_cx, next_cy2, start_z))
+				cand_cy = next_cy2
+			else
+				break
+		final_probe = dmrun_growth_probe_overlaps(AM, cand_cx, cand_cy, start_z)
+		still_embedded = final_probe[1]
+
+	if(still_embedded && revert_on_fail)
+		return FALSE
+
+	if((cand_cx != start_cx || cand_cy != start_cy) && !QDELETED(AM) && isturf(AM.loc) && AM.z == start_z)
+		var/ntx = clamp(floor((cand_cx + 16) / ICON_SIZE_X) + 1, 1, world.maxx)
+		var/nty = clamp(floor((cand_cy + 16) / ICON_SIZE_Y) + 1, 1, world.maxy)
+		var/turf/dest_turf = locate(ntx, nty, start_z)
+		if(dest_turf && !dest_turf.density && dest_turf.CanPass(AM, get_dir(dest_turf, AM.loc)))
+			var/nsx = clamp(round(cand_cx - (ntx - 1) * ICON_SIZE_X, 1), -16, 15)
+			var/nsy = clamp(round(cand_cy - (nty - 1) * ICON_SIZE_Y, 1), -16, 15)
+			if(dest_turf != AM.loc)
+				AM.forceMove(dest_turf)
+			if(!QDELETED(AM) && AM.loc == dest_turf)
+				dmrun_set_cell_step(AM, nsx, nsy)
+				AM.dmrun_sync_attachments()
+
+	return TRUE
 #endif

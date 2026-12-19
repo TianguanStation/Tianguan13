@@ -439,9 +439,18 @@
 		object.forceMove(drop_location())
 
 /obj/machinery/proc/can_be_occupant(atom/movable/occupant_atom)
+#ifdef DMRUN
+	if(isliving(occupant_atom) && dmrun_mob_scale(occupant_atom) > dmrun_effective_scale(src) * 1.5)
+		return FALSE
+#endif
 	return occupant_typecache ? is_type_in_typecache(occupant_atom, occupant_typecache) : isliving(occupant_atom)
 
 /obj/machinery/proc/close_machine(atom/movable/target, density_to_set = TRUE)
+#ifdef DMRUN
+	if(target && isliving(target) && dmrun_mob_scale(target) > dmrun_effective_scale(src) * 1.5)
+		to_chat(target, span_warning(LANG("obj.704f939835cbf775", list(target, src))))
+		return FALSE
+#endif
 	state_open = FALSE
 	set_density(density_to_set)
 	if (!density)
@@ -461,8 +470,15 @@
 				continue
 			if(isliving(current_atom))
 				var/mob/living/current_mob = atom
+#ifdef DMRUN
+				var/mob_scale = dmrun_mob_scale(current_mob)
+				var/mach_scale = dmrun_effective_scale(src)
+				if(current_mob.buckled || mob_scale > mach_scale * 1.5 || (current_mob.mob_size >= MOB_SIZE_LARGE && !(mach_scale > 1.25 && mob_scale <= mach_scale * 1.5)))
+					continue
+#else
 				if(current_mob.buckled || current_mob.mob_size >= MOB_SIZE_LARGE)
 					continue
+#endif
 			target = atom
 
 	var/mob/living/mobtarget = target

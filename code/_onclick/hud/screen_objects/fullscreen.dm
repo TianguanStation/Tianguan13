@@ -20,6 +20,14 @@
 	return screen
 
 /mob/proc/clear_fullscreen(category, animated = 10)
+	if(_active_timers)
+		for(var/datum/timedevent/timer as anything in _active_timers.Copy())
+			if(timer.spent || timer.callBack?.delegate != PROC_REF(clear_fullscreen))
+				continue
+			var/list/callback_args = timer.callBack.arguments
+			if(length(callback_args) && callback_args[1] == category)
+				qdel(timer)
+
 	var/atom/movable/screen/fullscreen/screen = screens[category]
 	if(!screen)
 		return
@@ -33,6 +41,25 @@
 		if(client)
 			client.screen -= screen
 		qdel(screen)
+
+/// Schedules clear_fullscreen(category, animated) after delay, cancelling any earlier pending clear for the same category.
+/// Keeps any existing pending clear scheduled to run later so a shorter flash cannot prematurely end a longer one.
+/mob/proc/clear_fullscreen_delayed(category, delay, animated = 10)
+	if(QDELETED(src))
+		return
+	var/effective_delay = max(CEILING(delay, world.tick_lag), world.tick_lag)
+	var/target_time = world.time + effective_delay
+	if(_active_timers)
+		for(var/datum/timedevent/timer as anything in _active_timers.Copy())
+			if(timer.spent || timer.callBack?.delegate != PROC_REF(clear_fullscreen))
+				continue
+			var/list/callback_args = timer.callBack.arguments
+			if(!length(callback_args) || callback_args[1] != category)
+				continue
+			if(timer.timeToRun > target_time)
+				return
+			qdel(timer)
+	addtimer(CALLBACK(src, PROC_REF(clear_fullscreen), category, animated), delay)
 
 /mob/proc/clear_fullscreen_after_animate(atom/movable/screen/fullscreen/screen)
 	if(client)

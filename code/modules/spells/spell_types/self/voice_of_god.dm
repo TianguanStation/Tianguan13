@@ -21,6 +21,9 @@
 	/// A list of spans to apply to commands given
 	var/list/spans = list("colossus", "yell")
 
+/datum/action/cooldown/spell/voice_of_god/is_valid_target(atom/cast_on)
+	return ..() && isliving(cast_on)
+
 /datum/action/cooldown/spell/voice_of_god/before_cast(atom/cast_on)
 	. = ..()
 	if(. & SPELL_CANCEL_CAST)

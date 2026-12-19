@@ -66,8 +66,15 @@
 /datum/component/caltrop/proc/on_entered(datum/source, atom/movable/arrived, atom/old_loc, list/atom/old_locs)
 	SIGNAL_HANDLER
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && ismovable(parent) && ismovable(arrived) && arrived.dmrun_can_pixel_move() && !dmrun_pixel_hazard_touching(arrived, parent, 12))
-		return
+	if(dmrun_cell_movement_enabled() && ismovable(parent) && ismovable(arrived) && arrived.dmrun_can_pixel_move())
+		var/list/contact_box
+		if(isliving(arrived))
+			var/mob/living/arrived_living = arrived
+			contact_box = (arrived_living.body_position == LYING_DOWN) ? dmrun_body_box(arrived_living) : dmrun_foot_box(arrived_living)
+		else
+			contact_box = dmrun_nav_box(arrived)
+		if(!contact_box || !dmrun_box_hits_hazard(contact_box, parent, 12))
+			return
 #endif
 
 	if(!prob(probability))
@@ -92,6 +99,20 @@
 
 	if(digitigrade_fan.body_position == LYING_DOWN && !(flags & CALTROP_NOCRAWL)) //if we're not standing we cant step on the caltrop
 		return
+
+#ifdef DMRUN
+	var/mob_scale = dmrun_mob_scale(digitigrade_fan)
+	var/trap_scale = isatom(parent) ? dmrun_effective_scale(parent) : 1
+	if(mob_scale >= trap_scale * 3.0)
+		if(istype(parent, /obj/item/shard))
+			playsound(parent, 'sound/effects/footstep/glass_step.ogg', 50, TRUE)
+			digitigrade_fan.visible_message(span_notice("[digitigrade_fan] crushes [parent] to dust underfoot!"), span_notice("You crush [parent] harmlessly underfoot."))
+			qdel(parent)
+		else if(istype(parent, /obj/item/light))
+			var/obj/item/light/bulb = parent
+			bulb.shatter(digitigrade_fan)
+		return
+#endif
 
 	var/picked_def_zone = pick(BODY_ZONE_L_LEG, BODY_ZONE_R_LEG)
 	var/obj/item/bodypart/leg = digitigrade_fan.get_bodypart(picked_def_zone)

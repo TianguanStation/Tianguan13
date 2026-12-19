@@ -68,12 +68,15 @@
 
 	return TRUE
 
+/datum/action/cooldown/spell/charged/is_valid_target(atom/cast_on)
+	return ..() && isliving(cast_on)
+
 /datum/action/cooldown/spell/charged/before_cast(atom/cast_on)
 	. = ..()
 	if(. & SPELL_CANCEL_CAST)
 		return
 
-	to_chat(cast_on, channel_message)
+	to_chat(owner, channel_message)
 
 	if(charge_sound_instance)
 		playsound(cast_on, charge_sound_instance, 50, FALSE)
@@ -91,13 +94,15 @@
 	. = ..()
 	stop_channel_effect(cast_on)
 
-/// Interrupts the chanelling effect, removing any overlay or sound playing (for the passed mob)
-/datum/action/cooldown/spell/charged/proc/stop_channel_effect(mob/for_who)
+/// Interrupts the chanelling effect, removing any overlay or sound playing (for the passed atom)
+/datum/action/cooldown/spell/charged/proc/stop_channel_effect(atom/for_who)
 	if(charge_overlay_instance)
 		for_who.cut_overlay(charge_overlay_instance)
 
 	if(charge_sound_instance)
-		for_who.stop_sound_channel(CHANNEL_CHARGED_SPELL)
+		if(ismob(for_who))
+			var/mob/mob_for_who = for_who
+			mob_for_who.stop_sound_channel(CHANNEL_CHARGED_SPELL)
 		// Play a null sound in to cancel the sound playing, because byond
 		playsound(for_who, sound(null, repeat = 0, channel = CHANNEL_CHARGED_SPELL), 50, FALSE)
 
@@ -131,7 +136,7 @@
 
 	initial_target = get_target(cast_on)
 	if(isnull(initial_target))
-		cast_on.balloon_alert(cast_on, LANG("datum.41e497a406158c8b", null))
+		cast_on.balloon_alert(owner, LANG("datum.41e497a406158c8b", null))
 		stop_channel_effect(cast_on)
 		return . | SPELL_CANCEL_CAST
 

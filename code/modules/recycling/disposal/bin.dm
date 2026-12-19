@@ -185,6 +185,11 @@ GLOBAL_VAR_INIT(disposals_animals_spawned, 0)
 
 /// Moves an item into the diposal bin
 /obj/machinery/disposal/proc/place_item_in_disposal(obj/item/disposing_item, mob/user)
+#ifdef DMRUN
+	if(dmrun_effective_scale(disposing_item) > dmrun_effective_scale(src) * 1.8)
+		to_chat(user, span_warning(LANG("obj.704f939835cbf775", list(disposing_item, src))))
+		return FALSE
+#endif
 	if(!user.transferItemToLoc(disposing_item, newloc = src))
 		return FALSE
 	user.visible_message(
@@ -215,9 +220,17 @@ GLOBAL_VAR_INIT(disposals_animals_spawned, 0)
 		return FALSE
 	if(target.buckled || target.has_buckled_mobs())
 		return FALSE
+#ifdef DMRUN
+	var/mob_scale = dmrun_mob_scale(target)
+	var/bin_scale = dmrun_effective_scale(src)
+	if(mob_scale > bin_scale * 1.5 || (target.mob_size > MOB_SIZE_HUMAN && !(bin_scale > 1.25 && mob_scale <= bin_scale * 1.5)))
+		to_chat(user, span_warning(LANG("obj.704f939835cbf775", list(target, src))))
+		return FALSE
+#else
 	if(target.mob_size > MOB_SIZE_HUMAN)
 		to_chat(user, span_warning(LANG("obj.704f939835cbf775", list(target, src))))
 		return FALSE
+#endif
 	add_fingerprint(user)
 	if(user == target)
 		user.visible_message(span_warning(LANG("obj.b2bccafa6ee25d27", list(user, src))), span_notice(LANG("obj.3b91193d1147d5f2", list(src))))
@@ -398,6 +411,10 @@ GLOBAL_VAR_INIT(disposals_animals_spawned, 0)
 	SIGNAL_HANDLER
 	if((shove_flags & SHOVE_KNOCKDOWN_BLOCKED) || !(shove_flags & SHOVE_BLOCKED))
 		return
+#ifdef DMRUN
+	if(dmrun_mob_scale(target) > dmrun_effective_scale(src) * 1.5)
+		return
+#endif
 	var/cur_density = density
 	density = FALSE
 	if (!target.Move(get_turf(src), get_dir(target, src)))
@@ -566,6 +583,10 @@ GLOBAL_VAR_INIT(disposals_animals_spawned, 0)
 
 
 /obj/machinery/disposal/bin/hitby(atom/movable/AM, skipcatch, hitpush, blocked, datum/thrownthing/throwingdatum)
+#ifdef DMRUN
+	if(isitem(AM) && dmrun_effective_scale(AM) > dmrun_effective_scale(src) * 1.8)
+		return ..()
+#endif
 	if(isitem(AM) && AM.CanEnterDisposals())
 		var/mob/thrower = throwingdatum?.get_thrower()
 		if((istype(thrower) && HAS_TRAIT(thrower, TRAIT_THROWINGARM)) || prob(75))
@@ -717,6 +738,13 @@ GLOBAL_VAR_INIT(disposals_animals_spawned, 0)
 /obj/machinery/disposal/delivery_chute/Bumped(atom/movable/AM) //Go straight into the chute
 	if(QDELETED(AM) || !AM.CanEnterDisposals())
 		return
+#ifdef DMRUN
+	if(isliving(AM) && dmrun_mob_scale(AM) > dmrun_effective_scale(src) * 1.5)
+		to_chat(AM, span_warning(LANG("obj.704f939835cbf775", list(AM, src))))
+		return
+	if(!isliving(AM) && dmrun_effective_scale(AM) > dmrun_effective_scale(src) * 1.8)
+		return
+#endif
 #ifdef DMRUN
 	if(dmrun_cell_movement_enabled())
 		if(dmrun_pixel_cardinal_dir(src, AM) != dir)

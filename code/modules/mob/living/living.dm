@@ -330,6 +330,19 @@
 		they_can_move = other_living.mobility_flags & MOBILITY_MOVE
 
 	var/too_strong = other.move_resist > move_force
+#ifdef DMRUN
+	if(isliving(other))
+		var/my_s = dmrun_mob_scale(src)
+		var/other_s = dmrun_mob_scale(other)
+		if(HAS_TRAIT(src, TRAIT_OVERSIZED))
+			my_s = max(my_s, 1.8)
+		if(HAS_TRAIT(other, TRAIT_OVERSIZED))
+			other_s = max(other_s, 1.8)
+		if(other_s > my_s * 1.6)
+			too_strong = TRUE
+		else if(my_s > other_s * 1.6)
+			too_strong = FALSE
+#endif
 
 	// They cannot move, see if we can push through them
 	if (!they_can_move)
@@ -375,6 +388,31 @@
 
 //Called when we bump onto an obj
 /mob/living/proc/ObjBump(obj/O)
+#ifdef DMRUN
+	if(!O || QDELETED(O) || incapacitated || (O.resistance_flags & INDESTRUCTIBLE))
+		return
+	if(!(combat_mode || move_intent == MOVE_INTENT_RUN) || HAS_TRAIT(src, TRAIT_PACIFISM))
+		return
+	var/my_scale = dmrun_mob_scale(src)
+	if(my_scale < 2.5)
+		return
+	var/obj_scale = dmrun_effective_scale(O)
+	if(my_scale < obj_scale * 2.0)
+		return
+	if(istype(O, /obj/structure/window) || istype(O, /obj/structure/grille) || istype(O, /obj/structure/table/wood) || istype(O, /obj/structure/table/glass) || istype(O, /obj/structure/barricade/wooden))
+		var/static/list/giant_bump_cd = list()
+		var/cd_key = REF(src)
+		if(giant_bump_cd[cd_key] && world.time < giant_bump_cd[cd_key])
+			return
+		if(length(giant_bump_cd) > 256)
+			giant_bump_cd.Cut()
+		giant_bump_cd[cd_key] = world.time + (combat_mode ? 0.6 SECONDS : 1.0 SECONDS)
+		var/impact_dmg = clamp(round(12 * (my_scale / max(1, obj_scale)) * (combat_mode ? 1.5 : 1), 1), 15, 75)
+		do_attack_animation(O, ATTACK_EFFECT_SMASH)
+		visible_message(span_danger("[src] crashes into [O]!"), span_warning("You crash into [O]!"), vision_distance = COMBAT_MESSAGE_RANGE)
+		O.take_damage(impact_dmg, BRUTE, MELEE, TRUE, get_dir(src, O))
+		return TRUE
+#endif
 	return
 
 //Called when we want to push an atom/movable
@@ -385,6 +423,20 @@
 		return TRUE
 	if(!client && (mob_size < MOB_SIZE_SMALL))
 		return
+#ifdef DMRUN
+	var/pusher_scale = dmrun_mob_scale(src)
+	if(HAS_TRAIT(src, TRAIT_OVERSIZED))
+		pusher_scale = max(pusher_scale, 1.8)
+	var/target_scale = isliving(AM) ? dmrun_mob_scale(AM) : dmrun_effective_scale(AM)
+	if(HAS_TRAIT(AM, TRAIT_OVERSIZED))
+		target_scale = max(target_scale, 1.8)
+	if(isliving(AM) && target_scale > pusher_scale * 1.6)
+		return FALSE
+	if(pusher_scale >= 1.8 || target_scale >= 1.8 || pusher_scale <= 0.6 || target_scale <= 0.6)
+		var/max_ratio = (combat_mode && pusher_scale >= 2.5) ? 3.5 : 2.2
+		var/scale_ratio = clamp(pusher_scale / max(0.25, target_scale), 0.25, max_ratio)
+		force = round(force * scale_ratio, 1)
+#endif
 	if(SEND_SIGNAL(AM, COMSIG_MOVABLE_BUMP_PUSHED, src, force) & COMPONENT_NO_PUSH)
 		return
 	now_pushing = TRUE
@@ -406,10 +458,18 @@
 
 	var/push_anchored = FALSE
 	if((AM.move_resist * MOVE_FORCE_CRUSH_RATIO) <= force)
+#ifdef DMRUN
+		if(move_crush(AM, force, dir_to_target))
+#else
 		if(move_crush(AM, move_force, dir_to_target))
+#endif
 			push_anchored = TRUE
 	if((AM.move_resist * MOVE_FORCE_FORCEPUSH_RATIO) <= force) //trigger move_crush and/or force_push regardless of if we can push it normally
+#ifdef DMRUN
+		if(force_push(AM, force, dir_to_target, push_anchored))
+#else
 		if(force_push(AM, move_force, dir_to_target, push_anchored))
+#endif
 			push_anchored = TRUE
 	if(ismob(AM))
 		var/mob/mob_to_push = AM
@@ -1374,10 +1434,23 @@ GAME_VERB_PROC(/mob/living, mob_sleep, "睡眠", "IC")
 		if(HAS_TRAIT(src, TRAIT_SLIPPERY))
 			resist_chance += AKULA_GRAB_RESIST_BONUS
 		// Oversized grab resist
+#ifdef DMRUN
+		var/src_scale = dmrun_mob_scale(src)
+		var/puller_scale = isliving(pulledby) ? dmrun_mob_scale(pulledby) : dmrun_effective_scale(pulledby)
+		if(HAS_TRAIT(src, TRAIT_OVERSIZED))
+			src_scale = max(src_scale, 1.8)
+		if(HAS_TRAIT(pulledby, TRAIT_OVERSIZED))
+			puller_scale = max(puller_scale, 1.8)
+		if(src_scale > puller_scale * 1.6 || (src_scale >= 1.8 && puller_scale < 1.8))
+			resist_chance += OVERSIZED_GRAB_RESIST_BONUS
+		else if(puller_scale > src_scale * 1.6 || (puller_scale >= 1.8 && src_scale < 1.8))
+			resist_chance -= OVERSIZED_GRAB_RESIST_BONUS
+#else
 		if(HAS_TRAIT(src, TRAIT_OVERSIZED))
 			resist_chance += OVERSIZED_GRAB_RESIST_BONUS
 		if(HAS_TRAIT(pulledby, TRAIT_OVERSIZED))
 			resist_chance -= OVERSIZED_GRAB_RESIST_BONUS
+#endif
 		//SKYRAT EDIT END
 
 		if(prob(resist_chance))

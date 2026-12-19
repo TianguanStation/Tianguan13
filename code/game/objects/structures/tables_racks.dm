@@ -232,6 +232,8 @@
 
 	if(direction == dir)
 #ifdef DMRUN
+		if(isliving(leaving) && dmrun_mob_scale(leaving) >= dmrun_effective_scale(src) * 2.5)
+			return
 		if(leaving.dmrun_pixel_step_verified && leaving.dmrun_step_destination)
 			var/dest_cx = (leaving.dmrun_step_destination.x - 1) * ICON_SIZE_X + leaving.dmrun_step_x
 			var/dest_cy = (leaving.dmrun_step_destination.y - 1) * ICON_SIZE_Y + leaving.dmrun_step_y
@@ -246,6 +248,16 @@
 	if(.)
 		return
 
+#ifdef DMRUN
+	if(isliving(mover))
+		var/mob/living/living_mover = mover
+		var/mob_scale = dmrun_mob_scale(living_mover)
+		var/table_scale = dmrun_effective_scale(src)
+		if(mob_scale >= table_scale * 2.5)
+			return TRUE
+		if(!is_flipped && mob_scale <= table_scale * 0.5 && !(living_mover.movement_type & MOVETYPES_NOT_TOUCHING_GROUND))
+			return TRUE
+#endif
 	if(!is_flipped)
 		return FALSE
 
@@ -634,6 +646,15 @@
 /obj/structure/table/glass/proc/check_break(mob/living/M)
 	if(is_flipped)
 		return FALSE
+#ifdef DMRUN
+	var/mob_scale = dmrun_mob_scale(M)
+	var/table_scale = dmrun_effective_scale(src)
+	if(mob_scale <= table_scale * 0.5)
+		return FALSE
+	if(M.has_gravity() && !(M.movement_type & MOVETYPES_NOT_TOUCHING_GROUND) && mob_scale >= table_scale * 2.5)
+		table_shatter(M)
+		return TRUE
+#endif
 	if(M.has_gravity() && M.mob_size > MOB_SIZE_SMALL && !(M.movement_type & MOVETYPES_NOT_TOUCHING_GROUND) && (!isteshari(M))) //SKYRAT EDIT ADDITION - Allows Teshari to climb on glassies safely. - This should be a component
 		table_shatter(M)
 
@@ -646,6 +667,11 @@
 	new frame(loc)
 
 	var/obj/item/shard/shard = new glass_shard_type(loc)
+#ifdef DMRUN
+	if(isliving(victim) && dmrun_mob_scale(victim) >= dmrun_effective_scale(src) * 2.5)
+		qdel(src)
+		return
+#endif
 	shard.throw_impact(victim)
 
 	victim.Paralyze(100)

@@ -1434,6 +1434,8 @@
 			blocking_candidates = list()
 			for(var/turf/checked_turf in locs)
 				blocking_candidates += checked_turf.contents
+			if(multi_tile && filler && isturf(filler.loc) && !(filler.loc in locs))
+				blocking_candidates += filler.loc.contents
 		for(var/atom/movable/blocking as anything in blocking_candidates)
 			if(blocking == src || blocking == filler)
 				continue
@@ -1442,7 +1444,7 @@
 				dangerous_close = TRUE
 				continue
 
-			if(blocking.density)
+			if(blocking.density || (length(blocking.buckled_mobs) && (locate(/mob/living) in blocking.buckled_mobs)))
 				autoclose_in(DOOR_CLOSE_WAIT)
 				return FALSE
 #else

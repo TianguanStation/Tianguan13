@@ -136,12 +136,12 @@
 /datum/action/cooldown/spell/pointed/projectile/cast(atom/cast_on)
 	. = ..()
 	var/atom/caster = get_caster_from_target(owner)
-	if(!isturf(caster.loc))
+	if(!isturf(caster?.loc))
 		return FALSE
 
 	var/turf/caster_turf = caster.loc
 	// Get the tile infront of the caster, based on their direction
-	var/turf/caster_front_turf = get_step(owner, owner.dir)
+	var/turf/caster_front_turf = get_step(caster, caster.dir)
 
 	fire_projectile(cast_on)
 	owner.newtonian_move(get_angle(caster_front_turf, caster_turf))

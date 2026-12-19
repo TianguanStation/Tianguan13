@@ -434,8 +434,15 @@ GLOBAL_LIST_INIT(plastitaniumglass_recipes, list(
 /obj/item/shard/proc/on_entered(datum/source, atom/movable/AM)
 	SIGNAL_HANDLER
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && !dmrun_pixel_hazard_touching(AM, src, 12))
-		return
+	if(dmrun_cell_movement_enabled())
+		var/list/contact_box
+		if(isliving(AM))
+			var/mob/living/am_living = AM
+			contact_box = (am_living.body_position == LYING_DOWN) ? dmrun_body_box(am_living) : dmrun_foot_box(am_living)
+		else
+			contact_box = dmrun_nav_box(AM)
+		if(!contact_box || !dmrun_box_hits_hazard(contact_box, src, 12))
+			return
 #endif
 	if(isliving(AM))
 		var/mob/living/L = AM

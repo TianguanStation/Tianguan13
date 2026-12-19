@@ -66,7 +66,11 @@
 
 /datum/component/chasm/proc/exited(datum/source, atom/movable/exited)
 	SIGNAL_HANDLER
+#ifdef DMRUN
+	UnregisterSignal(exited, list(COMSIG_MOVETYPE_FLAG_DISABLED, COMSIG_LIVING_SET_BUCKLED, COMSIG_MOVABLE_THROW_LANDED, COMSIG_DMRUN_PIXEL_STEP))
+#else
 	UnregisterSignal(exited, list(COMSIG_MOVETYPE_FLAG_DISABLED, COMSIG_LIVING_SET_BUCKLED, COMSIG_MOVABLE_THROW_LANDED))
+#endif
 
 /datum/component/chasm/proc/initialized_on(datum/source, atom/movable/movable, mapload)
 	SIGNAL_HANDLER
@@ -79,7 +83,11 @@
 	SIGNAL_HANDLER
 	UnregisterSignal(source, list(COMSIG_ATOM_ENTERED, COMSIG_ATOM_EXITED, COMSIG_ATOM_AFTER_SUCCESSFUL_INITIALIZED_ON))
 	for(var/atom/movable/movable as anything in source)
+#ifdef DMRUN
+		UnregisterSignal(movable, list(COMSIG_MOVETYPE_FLAG_DISABLED, COMSIG_LIVING_SET_BUCKLED, COMSIG_MOVABLE_THROW_LANDED, COMSIG_DMRUN_PIXEL_STEP))
+#else
 		UnregisterSignal(movable, list(COMSIG_MOVETYPE_FLAG_DISABLED, COMSIG_LIVING_SET_BUCKLED, COMSIG_MOVABLE_THROW_LANDED))
+#endif
 
 /datum/component/chasm/proc/on_chasm_no_longer_stopped(datum/source)
 	SIGNAL_HANDLER
@@ -105,6 +113,18 @@
 				INVOKE_ASYNC(src, PROC_REF(drop), thing)
 			if(CHASM_REGISTER_SIGNALS)
 				RegisterSignals(thing, list(COMSIG_MOVETYPE_FLAG_DISABLED, COMSIG_LIVING_SET_BUCKLED, COMSIG_MOVABLE_THROW_LANDED), PROC_REF(drop_stuff), TRUE)
+#ifdef DMRUN
+				RegisterSignal(thing, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_pixel_step), override = TRUE)
+#endif
+
+#ifdef DMRUN
+/datum/component/chasm/proc/dmrun_on_pixel_step(atom/movable/mover, old_sx, old_sy, new_sx, new_sy)
+	SIGNAL_HANDLER
+	if(QDELETED(mover) || mover.loc != parent)
+		UnregisterSignal(mover, COMSIG_DMRUN_PIXEL_STEP)
+		return
+	drop_stuff(mover)
+#endif
 
 /datum/component/chasm/proc/droppable(atom/movable/dropped_thing)
 	var/datum/weakref/falling_ref = WEAKREF(dropped_thing)
@@ -119,6 +139,10 @@
 	for(var/atom/thing_to_check as anything in parent)
 		if(HAS_TRAIT(thing_to_check, TRAIT_CHASM_STOPPER))
 			return CHASM_NOT_DROPPING
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && dmrun_pit_overlap_fraction(dropped_thing) <= 0.5)
+		return CHASM_REGISTER_SIGNALS
+#endif
 
 	if(!ismob(dropped_thing))
 		return CHASM_DROPPING

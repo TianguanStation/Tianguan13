@@ -26,7 +26,7 @@
 	RegisterSignal(parent, COMSIG_MOB_STATCHANGE, PROC_REF(on_stat_changed))
 
 /datum/component/basic_ranged_ready_overlay/UnregisterFromParent()
-	UnregisterSignal(parent, list(COMSIG_BASICMOB_POST_ATTACK_RANGED, COMSIG_LIVING_REVIVE))
+	UnregisterSignal(parent, list(COMSIG_BASICMOB_POST_ATTACK_RANGED, COMSIG_MOB_STATCHANGE))
 	return ..()
 
 /datum/component/basic_ranged_ready_overlay/Destroy(force)

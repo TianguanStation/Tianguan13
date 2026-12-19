@@ -21,16 +21,24 @@
 	. = ..()
 	REMOVE_TRAIT(remove_from, TRAIT_MIMING, "[type]")
 
+/datum/action/cooldown/spell/vow_of_silence/get_caster_from_target(atom/target)
+	return target
+
+/datum/action/cooldown/spell/vow_of_silence/is_valid_target(atom/cast_on)
+	return ..() && ismob(cast_on)
+
 /datum/action/cooldown/spell/vow_of_silence/before_cast(atom/cast_on)
 	if(tgui_alert(usr, LANG("datum.86d9c12b6222b573", null), LANG("datum.5865789161944402", null), list("I'm Sure", "Abort")) != "I'm Sure")
 		return SPELL_CANCEL_CAST
 	return ..()
 
-/datum/action/cooldown/spell/vow_of_silence/cast(mob/living/carbon/human/cast_on)
+/datum/action/cooldown/spell/vow_of_silence/cast(mob/cast_on)
 	. = ..()
 	to_chat(cast_on, span_notice(LANG("datum.ad27cffc46597c02", null)))
 	cast_on.log_message("broke [cast_on.p_their()] vow of silence.", LOG_GAME)
-	cast_on.add_mood_event("vow", /datum/mood_event/broken_vow)
+	if(isliving(cast_on))
+		var/mob/living/living_caster = cast_on
+		living_caster.add_mood_event("vow", /datum/mood_event/broken_vow)
 	REMOVE_TRAIT(cast_on, TRAIT_MIMING, "[type]")
 	var/datum/job/mime/mime_job = SSjob.get_job(JOB_MIME)
 	mime_job.total_positions += 1

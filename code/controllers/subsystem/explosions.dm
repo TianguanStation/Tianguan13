@@ -422,10 +422,18 @@ ADMIN_VERB(check_bomb_impacts, R_DEBUG, "检查炸弹威力", "See what the effe
 		for(var/mob/living/L in viewers(flash_range, epicenter))
 #ifdef DMRUN
 			if(dmrun_cell_movement_enabled() && isnum(origin_px) && isnum(origin_py))
-				var/lx = dmrun_pixel_x(L)
-				var/ly = dmrun_pixel_y(L)
-				if(isnum(lx) && isnum(ly) && sqrt((lx - origin_px) ** 2 + (ly - origin_py) ** 2) > (flash_range + 0.5) * ICON_SIZE_ALL)
-					continue
+				if(dmrun_is_oversized_transform(L))
+					var/list/lbox = dmrun_visual_box(L)
+					if(lbox)
+						var/fdx = (origin_px < lbox[1]) ? (lbox[1] - origin_px) : ((origin_px > lbox[3]) ? (origin_px - lbox[3]) : 0)
+						var/fdy = (origin_py < lbox[2]) ? (lbox[2] - origin_py) : ((origin_py > lbox[4]) ? (origin_py - lbox[4]) : 0)
+						if(sqrt(fdx * fdx + fdy * fdy) > (flash_range + 0.5) * ICON_SIZE_ALL)
+							continue
+				else
+					var/lx = dmrun_pixel_x(L)
+					var/ly = dmrun_pixel_y(L)
+					if(isnum(lx) && isnum(ly) && sqrt((lx - origin_px) ** 2 + (ly - origin_py) ** 2) > (flash_range + 0.5) * ICON_SIZE_ALL)
+						continue
 #endif
 			L.flash_act()
 
@@ -437,6 +445,9 @@ ADMIN_VERB(check_bomb_impacts, R_DEBUG, "检查炸弹威力", "See what the effe
 	// This is gonna be an array, index'd by turfs
 	var/list/cached_exp_block = list()
 	var/list/held_throwturf = src.held_throwturf
+#ifdef DMRUN
+	var/list/dmrun_turf_severity = list()
+#endif
 
 	//lists are guaranteed to contain at least 1 turf at this point
 	//we presuppose that we'll be iterating away from the epicenter
@@ -486,6 +497,10 @@ ADMIN_VERB(check_bomb_impacts, R_DEBUG, "检查炸弹威力", "See what the effe
 				SSexplosions.medturf += explode
 			if(EXPLODE_LIGHT)
 				SSexplosions.lowturf += explode
+#ifdef DMRUN
+		if(severity != EXPLODE_NONE)
+			dmrun_turf_severity[explode] = severity
+#endif
 
 		if(prob(40) && dist < flame_range && !isspaceturf(explode) && !explode.density)
 			flameturf += explode
@@ -514,6 +529,41 @@ ADMIN_VERB(check_bomb_impacts, R_DEBUG, "检查炸弹威力", "See what the effe
 			explode.explosion_throw_details = list(max_range - dist, epicenter, max_range, severity)
 #endif
 			held_throwturf += explode
+
+#ifdef DMRUN
+	var/list/atom/movable/oversized_targets = dmrun_get_oversized_atoms(z0)
+	if(length(oversized_targets))
+		var/blast_px = isnum(origin_px) ? origin_px : (x0 - 1) * ICON_SIZE_X
+		var/blast_py = isnum(origin_py) ? origin_py : (y0 - 1) * ICON_SIZE_Y
+		for(var/atom/movable/oversized_atom as anything in oversized_targets)
+			if(QDELETED(oversized_atom) || !isturf(oversized_atom.loc) || dmrun_turf_severity[oversized_atom.loc])
+				continue
+			var/list/vbox = dmrun_visual_box(oversized_atom)
+			if(!vbox)
+				continue
+			var/near_x = clamp(blast_px, vbox[1], vbox[3])
+			var/near_y = clamp(blast_py, vbox[2], vbox[4])
+			var/edge_dx = near_x - blast_px
+			var/edge_dy = near_y - blast_py
+			var/edge_dist = sqrt(edge_dx * edge_dx + edge_dy * edge_dy) / ICON_SIZE_ALL
+			if(explosion_arc < 360 && (edge_dx || edge_dy))
+				if(abs(closer_angle_difference(explosion_direction, delta_to_angle(edge_dx, edge_dy))) > explosion_arc * 0.5)
+					continue
+			var/edge_severity = EXPLODE_NONE
+			if(edge_dist < devastation_range)
+				edge_severity = EXPLODE_DEVASTATE
+			else if(edge_dist < heavy_impact_range)
+				edge_severity = EXPLODE_HEAVY
+			else if(edge_dist < light_impact_range)
+				edge_severity = EXPLODE_LIGHT
+			switch(edge_severity)
+				if(EXPLODE_DEVASTATE)
+					SSexplosions.high_mov_atom += oversized_atom
+				if(EXPLODE_HEAVY)
+					SSexplosions.med_mov_atom += oversized_atom
+				if(EXPLODE_LIGHT)
+					SSexplosions.low_mov_atom += oversized_atom
+#endif
 
 
 	var/took = (REALTIMEOFDAY - started_at) / 10
@@ -828,6 +878,11 @@ ADMIN_VERB(check_bomb_impacts, R_DEBUG, "检查炸弹威力", "See what the effe
 					// We want to have our distance matter, but we do want to bias to a lot of throw, for the vibe
 					var/atom_throw_range = rand(throw_range, max_range) + max_range * 0.3
 #ifdef DMRUN
+					var/movable_scale = isliving(movable) ? dmrun_mob_scale(movable) : dmrun_effective_scale(movable)
+					if(movable_scale > 1)
+						atom_throw_range = round(atom_throw_range / max(1, movable_scale), 1)
+						if(atom_throw_range < 1)
+							continue
 					if(dmrun_cell_movement_enabled() && isnum(origin_px) && isnum(origin_py))
 						var/mx = dmrun_pixel_x(movable)
 						var/my = dmrun_pixel_y(movable)
@@ -837,7 +892,8 @@ ADMIN_VERB(check_bomb_impacts, R_DEBUG, "检查炸弹威力", "See what the effe
 							var/rand_ang = rand(0, 359)
 							vx = sin(rand_ang)
 							vy = cos(rand_ang)
-						dmrun_throw_along_vector(movable, vx, vy, atom_throw_range, EXPLOSION_THROW_SPEED)
+						var/throw_spd = movable_scale > 1 ? max(1, round(EXPLOSION_THROW_SPEED / max(1, sqrt(movable_scale)), 1)) : EXPLOSION_THROW_SPEED
+						dmrun_throw_along_vector(movable, vx, vy, atom_throw_range, throw_spd)
 						continue
 #endif
 					var/turf/throw_at = get_ranged_target_turf_direct(movable, center, atom_throw_range, 180) // Throw 180 degrees away from the explosion source

@@ -26,6 +26,9 @@
 
 	return ..()
 
+/datum/action/cooldown/spell/jaunt/is_valid_target(atom/cast_on)
+	return ..() && isliving(cast_on)
+
 /datum/action/cooldown/spell/jaunt/PreActivate(atom/target)
 	if(SEND_SIGNAL(target, COMSIG_MOB_PRE_JAUNT, target) & COMPONENT_BLOCK_JAUNT)
 		return FALSE

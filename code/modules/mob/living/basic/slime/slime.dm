@@ -304,7 +304,7 @@
 
 	if(iscyborg(target))
 		var/mob/living/silicon/robot/borg_target = target
-		borg_target.flash_act()
+		borg_target.flash_act(affect_silicon = TRUE)
 		do_sparks(5, TRUE, borg_target)
 		var/stunprob = our_slime.powerlevel * SLIME_SHOCK_PERCENTAGE_PER_LEVEL + SLIME_BASE_SHOCK_PERCENTAGE
 		if(prob(stunprob) && our_slime.powerlevel >= SLIME_EXTRA_SHOCK_COST)

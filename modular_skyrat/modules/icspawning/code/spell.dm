@@ -13,13 +13,25 @@
 	return TRUE
 
 
+/datum/action/cooldown/spell/return_back/get_caster_from_target(atom/target)
+	return target
+
+
 /datum/action/cooldown/spell/return_back/cast(atom/cast_on)
 	. = ..()
-	var/mob/living/carbon/human/user = cast_on
-	if(!istype(cast_on))
+	if(!ismob(cast_on) || isobserver(cast_on))
+		return
+	var/mob/user = cast_on
+	if(!user.key || IS_FAKE_KEY(user.key))
 		return
 
+	if(istype(user.loc, /obj/vehicle/sealed))
+		var/obj/vehicle/sealed/sealed_vehicle = user.loc
+		sealed_vehicle.mob_exit(user, silent = TRUE)
+
 	var/mob/dead/observer/ghost = user.ghostize(FALSE)
+	if(!ghost)
+		return
 
 	do_sparks(10, TRUE, user, spark_type = /datum/effect_system/basic/spark_spread/quantum)
 

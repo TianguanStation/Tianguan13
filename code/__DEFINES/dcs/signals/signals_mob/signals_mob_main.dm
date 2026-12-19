@@ -234,7 +234,7 @@
 
 ///from living/flash_act(), when a mob is successfully flashed.
 #define COMSIG_MOB_FLASHED "mob_flashed"
-/// from /obj/item/assembly/flash/flash_mob, to the mob being flashed
+/// from /mob/living/carbon/flash_act(), to the mob being flashed: (intensity, override_blindness_check, affect_silicon, visual, type, length)
 #define COMSIG_MOB_FLASH_OVERRIDE_CHECK "mob_flash_override_check"
 	/// Has the flash effect been overridden?
 	#define FLASH_OVERRIDDEN (1<<0)

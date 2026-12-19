@@ -105,8 +105,8 @@ var/global/list/dmrun_nondense_blocker_typecache
 		return INFINITY
 	var/atom/CA = dmrun_pixel_carrier(A)
 	var/atom/CB = dmrun_pixel_carrier(B)
-	var/a_wall = (abs(A.pixel_x) > 16 || abs(A.pixel_y) > 16)
-	var/b_wall = (abs(B.pixel_x) > 16 || abs(B.pixel_y) > 16)
+	var/a_wall = (abs(A.pixel_x) >= 16 || abs(A.pixel_y) >= 16)
+	var/b_wall = (abs(B.pixel_x) >= 16 || abs(B.pixel_y) >= 16)
 	var/use_visual = a_wall || b_wall \
 		|| (!isturf(CA) && dmrun_is_oversized_transform(CA)) \
 		|| (!isturf(CB) && dmrun_is_oversized_transform(CB))
@@ -273,8 +273,9 @@ var/global/list/dmrun_nondense_blocker_typecache
 	if(get_dist(TA, TB) > 2)
 		var/ax = dmrun_pixel_x(A)
 		var/ay = dmrun_pixel_y(A)
-		var/bx = dmrun_pixel_x(B)
-		var/by = dmrun_pixel_y(B)
+		var/list/bbox = dmrun_visual_box(B)
+		var/bx = (bbox && isnum(ax)) ? clamp(ax, bbox[1], bbox[3]) : dmrun_pixel_x(B)
+		var/by = (bbox && isnum(ay)) ? clamp(ay, bbox[2], bbox[4]) : dmrun_pixel_y(B)
 		if(isnull(ax) || isnull(ay) || isnull(bx) || isnull(by))
 			return FALSE
 		return dmrun_pixel_ray_clear(ax, ay, bx, by, TA.z, target || B, mover || (ismovable(A) ? A : null), LETPASSTHROW | LETPASSCLICKS)
@@ -328,6 +329,40 @@ var/global/list/dmrun_nondense_blocker_typecache
 	if(!istype(M))
 		return FALSE
 	return (abs(M.a) + abs(M.b) > 1.25) || (abs(M.d) + abs(M.e) > 1.25) || abs(M.c) > 8 || abs(M.f) > 8
+
+/// Returns the rotation-invariant affine transform scale factor of atom A (1 for identity/null transform).
+/proc/dmrun_effective_scale(atom/A)
+	if(!A || isturf(A))
+		return 1
+	var/matrix/M = A.transform
+	if(!dmrun_transform_is_non_identity(M))
+		return 1
+	var/sx = sqrt(M.a * M.a + M.d * M.d)
+	var/sy = sqrt(M.b * M.b + M.e * M.e)
+	var/s = max(sx, sy)
+	return s > 0.01 ? s : 1
+
+/// Returns effective physical scale of a living mob, combining transform scale, logical resize size,
+/// and natural icon size for 64x64 / 96x96 non-human mobs (1.0 for normal humans, 0.5 for 0.5x micro, 4.0 for 4x giant).
+/proc/dmrun_mob_scale(mob/living/L)
+	if(!L)
+		return 1
+	if(!isliving(L))
+		return dmrun_effective_scale(L)
+	var/xf_scale = dmrun_effective_scale(L)
+	var/logical_size = ishuman(L) ? L.current_size : (L.current_size != RESIZE_DEFAULT_SIZE ? L.current_size : L.size_multiplier)
+	if(!isnum(logical_size) || logical_size <= 0)
+		logical_size = 1
+	var/scale = (abs(xf_scale - 1) > 0.01) ? xf_scale : logical_size
+	if(!ishuman(L) && L.icon && L.icon_state)
+		var/list/abox = dmrun_icon_alpha_box(L.icon, L.icon_state, L.dir)
+		if(abox && (abox[5] > ICON_SIZE_X || abox[6] > ICON_SIZE_Y))
+			var/opaque_span = max(abox[3] - abox[1] + 1, abox[4] - abox[2] + 1)
+			var/nat_scale = max(1, opaque_span / ICON_SIZE_ALL)
+			if(initial(L.mob_size) >= MOB_SIZE_LARGE)
+				nat_scale = max(nat_scale, min(max(abox[5], abox[6]) / ICON_SIZE_ALL, 4))
+			scale *= nat_scale
+	return scale > 0.01 ? scale : 1
 
 /// Transforms a local box [lx1, ly1, lx2, ly2] centered around (cx, cy) through affine /matrix M into world-pixel AABB.
 /proc/dmrun_transform_aabb(cx, cy, lx1, ly1, lx2, ly2, matrix/M, max_half = 512)
@@ -528,9 +563,19 @@ var/global/list/dmrun_nondense_blocker_typecache
 		return 16
 	if(isliving(A))
 		var/mob/living/L = A
-		if(L.mob_size <= MOB_SIZE_SMALL)
+		if(!ishuman(L) && L.icon && L.icon_state)
+			var/list/abox = dmrun_icon_alpha_box(L.icon, L.icon_state, L.dir)
+			if(abox && (abox[5] > ICON_SIZE_X || abox[6] > ICON_SIZE_Y))
+				var/ow = abox[3] - abox[1] + 1
+				var/oh = abox[4] - abox[2] + 1
+				var/icon_max = max(abox[5], abox[6])
+				if(icon_max >= 96)
+					return clamp(round(max(ow, oh) * 0.38, 1), 24, 38)
+				return clamp(round(max(ow, oh) * 0.38, 1), 12, 24)
+		var/base_mob_size = initial(L.mob_size)
+		if(base_mob_size <= MOB_SIZE_SMALL)
 			return 5
-		if(L.mob_size >= MOB_SIZE_LARGE)
+		if(base_mob_size >= MOB_SIZE_LARGE)
 			return 12
 		return 8
 	if(istype(A, /obj/vehicle/sealed/car/speedwagon))
@@ -568,7 +613,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 	return 10
 
 /// Returns corridor/navigation collision AABB list(x1, y1, x2, y2) for atom A, or null.
-/// Keeps living mobs clamped to [3..14] half-extent without M.f vertical shift so resized mobs never softlock in 32px corridors.
+/// Living mobs use their true transform-scaled 2.5D ground-contact footprint via dmrun_foot_box (capped at 256px half-extent).
 /proc/dmrun_nav_box(atom/A, cx_override = null, cy_override = null)
 	if(!A)
 		return null
@@ -596,16 +641,9 @@ var/global/list/dmrun_nondense_blocker_typecache
 					return list(cx - 16, cy - 16, cx - 12, cy + 16)
 				else
 					return list(cx - 16, cy - 16, cx + 16, cy + 16)
-	var/half = dmrun_base_half(A)
 	if(isliving(A))
-		var/matrix/LM = A.transform
-		if(dmrun_transform_is_non_identity(LM))
-			// Scale mob physical collision box without 2.5D vertical height shift M.f and keep <= 28x28px
-			// so resized/giant characters feel larger without softlocking in 32px standard corridors/airlocks.
-			var/lhw = clamp(abs(LM.a) * half + abs(LM.b) * half, 3, 14)
-			var/lhh = clamp(abs(LM.d) * half + abs(LM.e) * half, 3, 14)
-			return list(cx - lhw, cy - lhh, cx + lhw, cy + lhh)
-		return list(cx - half, cy - half, cx + half, cy + half)
+		return dmrun_foot_box(A, cx, cy)
+	var/half = dmrun_base_half(A)
 	if(dmrun_has_native_pixel_ops())
 		return dmrun_native_atom_transform_box(A, -half, -half, half, half, 0, 256, cx, cy)
 	var/matrix/XM = A.transform
@@ -616,6 +654,44 @@ var/global/list/dmrun_nondense_blocker_typecache
 /// Returns list(x1, y1, x2, y2) world-pixel navigation AABB for atom A (backwards-compatible alias for dmrun_nav_box).
 /proc/dmrun_pixel_box(atom/A, cx_override = null, cy_override = null)
 	return dmrun_nav_box(A, cx_override, cy_override)
+
+/// Returns navigation AABB of AM unioned with the dmrun_nav_box of every buckled mob on AM
+/// (shifted by candidate displacement when cx_override/cy_override are supplied).
+/proc/dmrun_composite_nav_box(atom/movable/AM, cx_override = null, cy_override = null)
+	if(!AM)
+		return null
+	var/list/base_box = dmrun_nav_box(AM, cx_override, cy_override)
+	if(!base_box || !ismovable(AM) || !length(AM.buckled_mobs))
+		return base_box
+	var/cur_cx = dmrun_pixel_x(AM)
+	var/cur_cy = dmrun_pixel_y(AM)
+	if(isnull(cur_cx) || isnull(cur_cy))
+		return base_box
+	var/shift_x = isnum(cx_override) ? (cx_override - cur_cx) : 0
+	var/shift_y = isnum(cy_override) ? (cy_override - cur_cy) : 0
+	var/x1 = base_box[1]
+	var/y1 = base_box[2]
+	var/x2 = base_box[3]
+	var/y2 = base_box[4]
+	for(var/mob/rider as anything in AM.buckled_mobs)
+		if(!rider || QDELETED(rider))
+			continue
+		var/rcx = dmrun_pixel_x(rider)
+		var/rcy = dmrun_pixel_y(rider)
+		if(isnull(rcx) || isnull(rcy))
+			continue
+		var/list/rbox = dmrun_nav_box(rider, rcx + shift_x, rcy + shift_y)
+		if(!rbox)
+			continue
+		if(rbox[1] < x1)
+			x1 = rbox[1]
+		if(rbox[2] < y1)
+			y1 = rbox[2]
+		if(rbox[3] > x2)
+			x2 = rbox[3]
+		if(rbox[4] > y2)
+			y2 = rbox[4]
+	return list(x1, y1, x2, y2)
 
 /// Returns full unclamped (up to 512px half-extent) transform + pixel_x/y/w/z visual body AABB list(x1, y1, x2, y2) for atom A.
 /proc/dmrun_visual_box(atom/A, cx_override = null, cy_override = null)
@@ -678,58 +754,112 @@ var/global/list/dmrun_nondense_blocker_typecache
 /proc/dmrun_body_box(atom/A, cx_override = null, cy_override = null)
 	return dmrun_visual_box(A, cx_override, cy_override)
 
-/// Returns transformed sole/foot AABB list(x1, y1, x2, y2) for micro/macro trampling and floor sole contact.
-/proc/dmrun_foot_box(mob/living/mover, cx_override = null, cy_override = null)
-	if(!mover)
+/// Returns 2.5D ground-contact / foot footprint AABB list(x1, y1, x2, y2) for atom A.
+/// Standing humans scale proportionally around their anchored feet (micro <=1x centered min 3px; 2x = 28x22px; 4x = 56x44px; 6x = 84x66px; max half 256px).
+/// Lying, rotated, or raw VV-scaled humans use transformed body box [-7,-12,7,10].
+/proc/dmrun_foot_box(atom/A, cx_override = null, cy_override = null)
+	if(!A)
 		return null
-	var/cx = isnum(cx_override) ? cx_override : dmrun_pixel_x(mover)
-	var/cy = isnum(cy_override) ? cy_override : dmrun_pixel_y(mover)
+	var/cx = isnum(cx_override) ? cx_override : dmrun_pixel_x(A)
+	var/cy = isnum(cy_override) ? cy_override : dmrun_pixel_y(A)
 	if(isnull(cx) || isnull(cy))
 		return null
+	if(isturf(A))
+		return list(cx - 16, cy - 16, cx + 16, cy + 16)
 	var/use_native = dmrun_has_native_pixel_ops()
-	if(ishuman(mover))
+	if(ishuman(A))
+		var/mob/living/carbon/human/H = A
+		var/matrix/HM = H.transform
+		var/has_xf = dmrun_transform_is_non_identity(HM)
+		var/standing = (H.body_position == STANDING_UP && !H.lying_angle)
+		if(!has_xf)
+			return list(cx - 8, cy - 8, cx + 8, cy + 8)
+		var/sx = sqrt(HM.a * HM.a + HM.d * HM.d)
+		var/sy = sqrt(HM.b * HM.b + HM.e * HM.e)
+		var/s = max(sx, sy)
+		if(s <= 0.01)
+			s = 1
+		if(standing && abs(HM.b) < 0.01 && abs(HM.d) < 0.01)
+			if(s <= 1)
+				var/hw = clamp(8 * sx, 3, 8)
+				var/hh = clamp(8 * sy, 3, 8)
+				return list(cx - hw, cy - hh, cx + hw, cy + hh)
+			if(HM.f > 0)
+				// Bottom-anchored update_transform(): transform local foot/lower-stance [-7,-15,7,-4],
+				// smoothly blended from [-8,-8,8,8] over s in [1.0, 1.5], keeping (cx, cy) inside the box.
+				var/fx1 = -7 * sx + HM.c
+				var/fx2 = 7 * sx + HM.c
+				var/fy1 = -15 * sy + HM.f
+				var/fy2 = -4 * sy + HM.f
+				if(s < 1.5)
+					var/t = clamp((s - 1) * 2, 0, 1)
+					fx1 = -8 * (1 - t) + fx1 * t
+					fx2 = 8 * (1 - t) + fx2 * t
+					fy1 = -8 * (1 - t) + fy1 * t
+					fy2 = 8 * (1 - t) + fy2 * t
+				if(abs(HM.c) < 8)
+					fx1 = min(fx1, -2)
+					fx2 = max(fx2, 2)
+				fy1 = min(fy1, -2)
+				fy2 = max(fy2, 2)
+				var/fcx = (fx1 + fx2) * 0.5
+				var/fcy = (fy1 + fy2) * 0.5
+				var/fhw = clamp((fx2 - fx1) * 0.5, 3, 256)
+				var/fhh = clamp((fy2 - fy1) * 0.5, 3, 256)
+				return list(cx + fcx - fhw, cy + fcy - fhh, cx + fcx + fhw, cy + fcy + fhh)
+		// Raw VV centered scale (M.f <= 0), rotated, or lying human: transform body box [-7, -12, 7, 10] up to 256px half.
 		if(use_native)
-			return dmrun_native_atom_transform_box(mover, -7, -14, 7, -6, 1, 512, cx, cy)
-		var/hpx = mover.pixel_x + mover.pixel_w
-		var/hpy = mover.pixel_y + mover.pixel_z
-		var/matrix/HM = mover.transform
-		return dmrun_transform_aabb(cx + hpx, cy + hpy, -7, -14, 7, -6, istype(HM) ? HM : null, 512)
-	var/lx1
-	var/ly1
-	var/lx2
-	var/ly2
-	var/pivot_cx = cx
-	var/pivot_cy = cy
-	if(mover.icon && mover.icon_state)
-		var/list/abox = dmrun_icon_alpha_box(mover.icon, mover.icon_state, mover.dir)
-		if(abox)
-			var/hw = abox[5] * 0.5
-			var/hh = abox[6] * 0.5
-			lx1 = (abox[1] - 1) - hw
-			ly1 = (abox[2] - 1) - hh
-			lx2 = abox[3] - hw
-			ly2 = (ly1 + (abox[4] - hh)) * 0.5
-			pivot_cx = cx + hw - 16
-			pivot_cy = cy + hh - 16
-	if(isnull(lx1))
-		var/half = dmrun_base_half(mover)
-		lx1 = -half
-		ly1 = -half
-		lx2 = half
-		ly2 = 0
-	if(use_native)
-		return dmrun_native_atom_transform_box(mover, lx1, ly1, lx2, ly2, 1, 512, pivot_cx, pivot_cy)
-	var/px = mover.pixel_x + mover.pixel_w
-	var/py = mover.pixel_y + mover.pixel_z
-	var/matrix/FM = mover.transform
-	return dmrun_transform_aabb(pivot_cx + px, pivot_cy + py, lx1, ly1, lx2, ly2, istype(FM) ? FM : null, 512)
+			return dmrun_native_atom_transform_box(H, -7, -12, 7, 10, 0, 256, cx, cy)
+		return dmrun_transform_aabb(cx, cy, -7, -12, 7, 10, HM, 256)
+	if(isliving(A))
+		var/mob/living/L = A
+		var/half = dmrun_base_half(L)
+		var/ly1 = (half > 14) ? -14 : -half
+		var/matrix/LM = L.transform
+		if(!dmrun_transform_is_non_identity(LM))
+			return list(cx - half, cy + ly1, cx + half, cy + half)
+		var/lsx = sqrt(LM.a * LM.a + LM.d * LM.d)
+		var/lsy = sqrt(LM.b * LM.b + LM.e * LM.e)
+		var/ls = max(lsx, lsy)
+		if(ls <= 0.01)
+			ls = 1
+		if(L.body_position == STANDING_UP && !L.lying_angle && abs(LM.b) < 0.01 && abs(LM.d) < 0.01)
+			if(ls <= 1)
+				var/lhw = clamp(half * lsx, 3, half)
+				var/lhh = clamp(half * lsy, 3, half)
+				return list(cx - lhw, cy - lhh, cx + lhw, cy + lhh)
+			if(LM.f > 0)
+				var/bhx = (half == 8) ? 7 : half
+				var/lfx1 = -bhx * lsx + LM.c
+				var/lfx2 = bhx * lsx + LM.c
+				var/lfy1 = -15 * lsy + LM.f
+				var/lfy2 = (half > 14 ? (half - 16) : -4) * lsy + LM.f
+				if(ls < 1.5)
+					var/lt = clamp((ls - 1) * 2, 0, 1)
+					lfx1 = -half * (1 - lt) + lfx1 * lt
+					lfx2 = half * (1 - lt) + lfx2 * lt
+					lfy1 = ly1 * (1 - lt) + lfy1 * lt
+					lfy2 = half * (1 - lt) + lfy2 * lt
+				if(abs(LM.c) < 8)
+					lfx1 = min(lfx1, -2)
+					lfx2 = max(lfx2, 2)
+				lfy1 = min(lfy1, -2)
+				lfy2 = max(lfy2, 2)
+				var/lfcx = (lfx1 + lfx2) * 0.5
+				var/lfcy = (lfy1 + lfy2) * 0.5
+				var/lfhw = clamp((lfx2 - lfx1) * 0.5, 3, 256)
+				var/lfhh = clamp((lfy2 - lfy1) * 0.5, 3, 256)
+				return list(cx + lfcx - lfhw, cy + lfcy - lfhh, cx + lfcx + lfhw, cy + lfcy + lfhh)
+		if(use_native)
+			return dmrun_native_atom_transform_box(L, -half, ly1, half, half, 0, 256, cx, cy)
+		return dmrun_transform_aabb(cx, cy, -half, ly1, half, half, LM, 256)
+	return dmrun_nav_box(A, cx, cy)
 
 /// Returns user's melee/interaction reach in pixels, scaled by living mob size (clamped to [28, 112]).
 /proc/dmrun_reach_px(atom/user)
 	if(!isliving(user))
 		return DMRUN_MELEE_REACH_PX
-	var/mob/living/L = user
-	var/size = ishuman(L) ? L.current_size : (L.current_size != RESIZE_DEFAULT_SIZE ? L.current_size : get_size(L))
+	var/size = dmrun_mob_scale(user)
 	if(!isnum(size) || size <= 0)
 		return DMRUN_MELEE_REACH_PX
 	return clamp(round(DMRUN_MELEE_REACH_PX * clamp(size, 0.5, 2.5), 1), 28, 112)
@@ -974,11 +1104,15 @@ var/global/list/dmrun_nondense_blocker_typecache
 	var/t_max_x = dx > 0 ? ((cur_x * ICON_SIZE_X - 16 - x0) / dx) : (dx < 0 ? (((cur_x - 1) * ICON_SIZE_X - 16 - x0) / dx) : INFINITY)
 	var/t_max_y = dy > 0 ? ((cur_y * ICON_SIZE_Y - 16 - y0) / dy) : (dy < 0 ? (((cur_y - 1) * ICON_SIZE_Y - 16 - y0) / dy) : INFINITY)
 	var/max_steps = min(64, abs(end_x - cur_x) + abs(end_y - cur_y) + 2)
+	var/list/oversized_atoms = !mover_phasing ? dmrun_get_oversized_atoms(z) : null
+	var/list/visited_turfs = length(oversized_atoms) ? list() : null
 
 	for(var/iter = 0; iter < max_steps; iter++)
 		var/turf/T = locate(cur_x, cur_y, z)
 		if(!T)
 			return FALSE
+		if(visited_turfs)
+			visited_turfs[T] = TRUE
 		var/at_end = (cur_x == end_x && cur_y == end_y)
 		if(!mover_phasing)
 			if(T.density && T != target && T != target_turf && T != mover_turf && !(at_end && target_wall_mounted))
@@ -1026,6 +1160,33 @@ var/global/list/dmrun_nondense_blocker_typecache
 			t_max_y += t_delta_y
 		if(cur_x < 1 || cur_x > world.maxx || cur_y < 1 || cur_y > world.maxy)
 			return FALSE
+	// Check oversized transformed dense /obj blockers whose center turf was outside the traversed DDA cells.
+	if(length(oversized_atoms))
+		var/ray_x1 = min(x0, x1)
+		var/ray_y1 = min(y0, y1)
+		var/ray_x2 = max(x0, x1)
+		var/ray_y2 = max(y0, y1)
+		for(var/atom/movable/OM as anything in oversized_atoms)
+			if(!isobj(OM) || OM == target || OM == mover || !OM.density || QDELETED(OM))
+				continue
+			if(visited_turfs && visited_turfs[OM.loc])
+				continue
+			if(pass_flags && (OM.pass_flags_self & pass_flags))
+				continue
+			var/om_is_border = dmrun_is_directional_border(OM)
+			var/list/om_boxes = dmrun_pixel_boxes(OM)
+			if(!om_boxes)
+				continue
+			for(var/list/obox as anything in om_boxes)
+				if(ray_x2 < obox[1] || ray_x1 > obox[3] || ray_y2 < obox[2] || ray_y1 > obox[4])
+					continue
+				if(!om_is_border)
+					if(x0 >= obox[1] && x0 <= obox[3] && y0 >= obox[2] && y0 <= obox[4])
+						continue
+					if(x1 >= obox[1] && x1 <= obox[3] && y1 >= obox[2] && y1 <= obox[4])
+						continue
+				if(dmrun_ray_aabb_hit_normal(x0, y0, x1, y1, obox[1], obox[2], obox[3], obox[4]))
+					return FALSE
 	return TRUE
 
 /// Returns list of /mob/living within circular radius_px and <= half_arc_deg of aim_angle (BYOND degrees: 0=N, 90=E).
@@ -1163,43 +1324,80 @@ var/global/list/dmrun_nondense_blocker_typecache
 	var/list/dest_box = dmrun_nav_box(leaving, dest_cx, dest_cy)
 	return !!(dest_box && !dmrun_box_hits_atom(dest_box, border_obj))
 
-/// Scans 3x3 around door_obj.locs and returns movables whose dmrun_pixel_box overlaps dmrun_pixel_boxes(door_obj) adjusted by pad.
+/// Scans dynamically around door_obj's nav box (including multi-tile filler & scaled doors) plus oversized atoms on z,
+/// returning movables whose dmrun_composite_nav_box overlaps the door box(es) adjusted by pad.
 /proc/dmrun_atoms_overlapping_door(obj/door_obj, pad = -1)
 	var/list/results = list()
 	if(!door_obj || QDELETED(door_obj))
 		return results
+	var/turf/door_turf = get_turf(door_obj)
+	if(!door_turf)
+		return results
 	var/list/door_boxes = dmrun_pixel_boxes(door_obj)
 	if(!door_boxes)
 		return results
-	var/list/turf/seed_turfs = length(door_obj.locs) ? door_obj.locs : list(get_turf(door_obj))
-	var/list/seen_turfs = list()
+	door_boxes = door_boxes.Copy()
+	var/atom/filler_obj = null
+	if(istype(door_obj, /obj/machinery/door))
+		var/obj/machinery/door/D = door_obj
+		if(D.filler && !QDELETED(D.filler) && isturf(D.filler.loc))
+			filler_obj = D.filler
+			var/list/fboxes = dmrun_pixel_boxes(filler_obj)
+			if(fboxes)
+				door_boxes += fboxes
+	var/env_x1 = door_boxes[1][1]
+	var/env_y1 = door_boxes[1][2]
+	var/env_x2 = door_boxes[1][3]
+	var/env_y2 = door_boxes[1][4]
+	for(var/list/dbox as anything in door_boxes)
+		if(dbox[1] < env_x1)
+			env_x1 = dbox[1]
+		if(dbox[2] < env_y1)
+			env_y1 = dbox[2]
+		if(dbox[3] > env_x2)
+			env_x2 = dbox[3]
+		if(dbox[4] > env_y2)
+			env_y2 = dbox[4]
+	var/extra_pad = max(0, pad) + 48
+	var/min_tx = clamp(floor((env_x1 - extra_pad + 16) / ICON_SIZE_X) + 1, max(1, door_turf.x - 10), min(world.maxx, door_turf.x + 10))
+	var/min_ty = clamp(floor((env_y1 - extra_pad + 16) / ICON_SIZE_Y) + 1, max(1, door_turf.y - 10), min(world.maxy, door_turf.y + 10))
+	var/max_tx = clamp(floor((env_x2 + extra_pad + 16) / ICON_SIZE_X) + 1, max(1, door_turf.x - 10), min(world.maxx, door_turf.x + 10))
+	var/max_ty = clamp(floor((env_y2 + extra_pad + 16) / ICON_SIZE_Y) + 1, max(1, door_turf.y - 10), min(world.maxy, door_turf.y + 10))
 	var/list/seen_movables = list()
-	for(var/turf/DT in seed_turfs)
-		if(!DT)
-			continue
-		var/list/scan_turfs = block(
-			max(1, DT.x - 1), max(1, DT.y - 1), DT.z,
-			min(world.maxx, DT.x + 1), min(world.maxy, DT.y + 1), DT.z,
-		)
-		for(var/turf/T as anything in scan_turfs)
-			if(seen_turfs[T])
+	var/list/scan_turfs = block(min_tx, min_ty, door_turf.z, max_tx, max_ty, door_turf.z)
+	for(var/turf/T as anything in scan_turfs)
+		for(var/atom/movable/M as anything in T.contents)
+			if(M == door_obj || M == filler_obj || QDELETED(M) || seen_movables[M])
 				continue
-			seen_turfs[T] = TRUE
-			for(var/atom/movable/M as anything in T.contents)
-				if(M == door_obj || QDELETED(M) || seen_movables[M])
-					continue
-				seen_movables[M] = TRUE
-				var/list/mbox = dmrun_nav_box(M)
-				if(!mbox)
-					continue
-				for(var/list/dbox as anything in door_boxes)
-					var/dx1 = dbox[1] - pad
-					var/dy1 = dbox[2] - pad
-					var/dx2 = dbox[3] + pad
-					var/dy2 = dbox[4] + pad
-					if(dx1 < dx2 && dy1 < dy2 && dx1 < mbox[3] && dx2 > mbox[1] && dy1 < mbox[4] && dy2 > mbox[2])
-						results += M
-						break
+			seen_movables[M] = TRUE
+			var/list/mbox = dmrun_composite_nav_box(M)
+			if(!mbox)
+				continue
+			for(var/list/dbox as anything in door_boxes)
+				var/dx1 = dbox[1] - pad
+				var/dy1 = dbox[2] - pad
+				var/dx2 = dbox[3] + pad
+				var/dy2 = dbox[4] + pad
+				if(dx1 < dx2 && dy1 < dy2 && dx1 < mbox[3] && dx2 > mbox[1] && dy1 < mbox[4] && dy2 > mbox[2])
+					results += M
+					break
+	var/list/oversized = dmrun_get_oversized_atoms(door_turf.z)
+	if(length(oversized))
+		for(var/atom/movable/OM as anything in oversized)
+			if(OM == door_obj || OM == filler_obj || QDELETED(OM) || seen_movables[OM] || !isturf(OM.loc))
+				continue
+			seen_movables[OM] = TRUE
+			var/list/ombox = dmrun_composite_nav_box(OM)
+			if(!ombox)
+				continue
+			for(var/list/dbox as anything in door_boxes)
+				var/dx1 = dbox[1] - pad
+				var/dy1 = dbox[2] - pad
+				var/dx2 = dbox[3] + pad
+				var/dy2 = dbox[4] + pad
+				if(dx1 < dx2 && dy1 < dy2 && dx1 < ombox[3] && dx2 > ombox[1] && dy1 < ombox[4] && dy2 > ombox[2])
+					results += OM
+					break
 	return results
 
 /// Pixel-aware replacement for in_range(source, user).
@@ -1226,10 +1424,16 @@ var/global/list/dmrun_nondense_blocker_typecache
 		return dmrun_pixel_dist_tiles(source, other) <= given_range + 0.5
 	return get_dist(T1, T2) <= given_range
 
-/// Returns mover's visual footprint AABB for floor hazard checks (full transform-aware feet/body box).
+/// Returns mover's ground-contact footprint AABB for floor hazard checks
+/// (dmrun_foot_box for standing living mobs, dmrun_body_box for lying living mobs, transformed nav box for non-living).
 /proc/dmrun_mover_hazard_box(atom/movable/mover, cx_override = null, cy_override = null)
 	if(!mover)
 		return null
+	if(isliving(mover))
+		var/mob/living/L = mover
+		if(L.body_position == LYING_DOWN || L.lying_angle)
+			return dmrun_body_box(L, cx_override, cy_override)
+		return dmrun_foot_box(L, cx_override, cy_override)
 	var/cx = isnum(cx_override) ? cx_override : dmrun_pixel_x(mover)
 	var/cy = isnum(cy_override) ? cy_override : dmrun_pixel_y(mover)
 	if(isnull(cx) || isnull(cy))
@@ -1239,13 +1443,6 @@ var/global/list/dmrun_nondense_blocker_typecache
 	var/px = clamp(raw_px, -16, 16)
 	var/py = clamp(raw_py, -16, 16)
 	var/use_native = dmrun_has_native_pixel_ops() && (px == raw_px && py == raw_py)
-	if(ishuman(mover))
-		// Standing human sprite spans [-7..+7] x [-14..+8] (feet to shoulders); full transform rotates
-		// lying humans automatically and preserves anchored feet when resized via update_transform().
-		if(use_native)
-			return dmrun_native_atom_transform_box(mover, -7, -14, 7, 8, 1, 512, cx, cy)
-		var/matrix/HM = mover.transform
-		return dmrun_transform_aabb(cx + px, cy + py, -7, -14, 7, 8, istype(HM) ? HM : null, 512)
 	var/half = dmrun_base_half(mover)
 	if(use_native)
 		return dmrun_native_atom_transform_box(mover, -half, -half, half, half, 1, 512, cx, cy)

@@ -195,8 +195,13 @@
 			return
 #endif
 #ifdef DMRUN
-	else if(isturf(source) && dmrun_cell_movement_enabled() && ismovable(parent) && arrived.dmrun_can_pixel_move() && !dmrun_pixel_hazard_touching(arrived, parent, 10))
-		return
+	else if(isturf(source) && dmrun_cell_movement_enabled() && ismovable(parent))
+		if(arrived.dmrun_can_pixel_move() && !dmrun_pixel_hazard_touching(arrived, parent, 10))
+			return
+		// Proportional item slip resistance: a giant >= 3x larger than a loose slippery floor item
+		// (e.g. 4x giant vs 1x banana peel) steps right over it, whereas a scaled peel still slips them.
+		if(isitem(parent) && !holder && dmrun_mob_scale(arrived) >= dmrun_effective_scale(parent) * 3)
+			return
 #endif
 	var/mob/living/victim = arrived
 	if((victim.movement_type & MOVETYPES_NOT_TOUCHING_GROUND) && !(lube_flags & SLIP_IN_NOGRAV))
@@ -283,7 +288,7 @@
 	qdel(GetComponent(/datum/component/connect_loc_behalf))
 
 #ifdef DMRUN
-/// Returns TRUE if mover's visual footprint covers >= 40% of the wet turf or its center lies strictly inside it.
+/// Returns TRUE if mover's foot footprint covers >= 40% of min(foot_area, turf_area) or its foot center lies strictly inside the wet turf.
 /datum/component/slippery/proc/dmrun_turf_coverage_ok(turf/T, atom/movable/arrived)
 	if(!T || !arrived)
 		return TRUE
@@ -295,20 +300,21 @@
 	var/ty1 = (T.y - 1) * ICON_SIZE_Y - 16
 	var/tx2 = tx1 + ICON_SIZE_X
 	var/ty2 = ty1 + ICON_SIZE_Y
-	var/list/hbox = dmrun_mover_hazard_box(arrived)
-	if(hbox)
-		var/hw = max(1, hbox[3] - hbox[1])
-		var/hh = max(1, hbox[4] - hbox[2])
-		var/ix1 = max(hbox[1], tx1)
-		var/iy1 = max(hbox[2], ty1)
-		var/ix2 = min(hbox[3], tx2)
-		var/iy2 = min(hbox[4], ty2)
+	var/list/fbox = dmrun_foot_box(arrived)
+	if(fbox)
+		var/fw = max(1, fbox[3] - fbox[1])
+		var/fh = max(1, fbox[4] - fbox[2])
+		var/ix1 = max(fbox[1], tx1)
+		var/iy1 = max(fbox[2], ty1)
+		var/ix2 = min(fbox[3], tx2)
+		var/iy2 = min(fbox[4], ty2)
 		var/inter_area = (ix2 > ix1 && iy2 > iy1) ? ((ix2 - ix1) * (iy2 - iy1)) : 0
-		if(inter_area >= 0.4 * hw * hh)
+		var/ref_area = min(fw * fh, ICON_SIZE_X * ICON_SIZE_Y)
+		if(inter_area >= 0.4 * ref_area)
 			return TRUE
-		var/hcx = (hbox[1] + hbox[3]) * 0.5
-		var/hcy = (hbox[2] + hbox[4]) * 0.5
-		return (hcx > tx1 + 2 && hcx < tx2 - 2 && hcy > ty1 + 2 && hcy < ty2 - 2)
+		var/fcx = (fbox[1] + fbox[3]) * 0.5
+		var/fcy = (fbox[2] + fbox[4]) * 0.5
+		return (fcx > tx1 + 2 && fcx < tx2 - 2 && fcy > ty1 + 2 && fcy < ty2 - 2)
 	return (ax > tx1 + 2 && ax < tx2 - 2 && ay > ty1 + 2 && ay < ty2 - 2)
 
 /datum/component/slippery/proc/dmrun_watch_edge_mover(atom/movable/arrived)

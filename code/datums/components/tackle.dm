@@ -590,7 +590,7 @@
 			user.emote("scream")
 			user.gain_trauma(/datum/brain_trauma/severe/paralysis/paraplegic) // oopsie indeed!
 			shake_camera(user, 7, 7)
-			user.flash_act(1, TRUE, TRUE, length = 4.5)
+			user.flash_act(1, TRUE, TRUE, length = 4.5 SECONDS)
 
 		if(97 to 98)
 			user.visible_message(span_danger(LANG("datum.e1096c0a47a1ab5d", list(user, hit, user.p_their()))), span_userdanger(LANG("datum.4782b3e77a638b3f", list(hit))))
@@ -601,7 +601,7 @@
 			playsound(user, 'sound/effects/splat.ogg', 70, TRUE)
 			user.emote("gurgle")
 			shake_camera(user, 7, 7)
-			user.flash_act(1, TRUE, TRUE, length = 4.5)
+			user.flash_act(1, TRUE, TRUE, length = 4.5 SECONDS)
 
 		if(93 to 96)
 			user.visible_message(span_danger(LANG("datum.e525fce8f2d2998b", list(user, hit))), span_userdanger(LANG("datum.2cc72c4425a472ef", list(hit))))
@@ -611,7 +611,7 @@
 			user.gain_trauma_type(BRAIN_TRAUMA_MILD)
 			user.playsound_local(get_turf(user), 'sound/items/weapons/flashbang.ogg', 100, TRUE, 8)
 			shake_camera(user, 6, 6)
-			user.flash_act(1, TRUE, TRUE, length = 3.5)
+			user.flash_act(1, TRUE, TRUE, length = 3.5 SECONDS)
 
 		if(86 to 92)
 			user.visible_message(span_danger(LANG("datum.bc4389ab42f7ec23", list(user, hit))), span_userdanger(LANG("datum.3898c584036ac26d", list(hit))))
@@ -623,7 +623,7 @@
 			user.playsound_local(get_turf(user), 'sound/items/weapons/flashbang.ogg', 100, TRUE, 8)
 			user.Knockdown(4 SECONDS)
 			shake_camera(user, 5, 5)
-			user.flash_act(1, TRUE, TRUE, length = 2.5)
+			user.flash_act(1, TRUE, TRUE, length = 2.5 SECONDS)
 
 		if(68 to 85)
 			user.visible_message(span_danger(LANG("datum.6ed8ff40223f34e6", list(user, hit, user.p_them()))), span_userdanger(LANG("datum.d5cf3f01f7449662", list(hit))))

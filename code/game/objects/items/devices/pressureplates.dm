@@ -60,8 +60,21 @@
 	if(!can_trigger || !active)
 		return
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && !dmrun_pixel_hazard_touching(AM, src, 11))
-		return
+	if(dmrun_cell_movement_enabled())
+		var/list/contact_box
+		if(isliving(AM))
+			var/mob/living/am_living = AM
+			contact_box = (am_living.body_position == LYING_DOWN) ? dmrun_body_box(am_living) : dmrun_foot_box(am_living)
+		else
+			contact_box = dmrun_nav_box(AM)
+		if(!contact_box || !dmrun_box_hits_hazard(contact_box, src, 11))
+			return
+	if(isliving(AM))
+		var/mob/living/plate_mob = AM
+		if(plate_mob.movement_type & MOVETYPES_NOT_TOUCHING_GROUND)
+			return
+		if(dmrun_mob_scale(plate_mob) <= 0.45 && dmrun_effective_scale(src) >= 1.0)
+			return
 #endif
 	if(trigger_item && !istype(AM, specific_item))
 		return

@@ -231,6 +231,15 @@
 /mob/proc/put_in_hands(obj/item/I, del_on_fail = FALSE, merge_stacks = TRUE, forced = FALSE, ignore_animation = TRUE, visuals_only = FALSE)
 	if(QDELETED(I))
 		return FALSE
+#ifdef DMRUN
+	if(!forced && !del_on_fail && !visuals_only && isliving(src) && isitem(I) && !(I.item_flags & (ABSTRACT|HAND_ITEM)) && I.loc != src && (!I.loc || I.loc.loc != src) && !HAS_TRAIT(I, TRAIT_TELEKINESIS_CONTROLLED))
+		var/datum/dna/holder_dna = has_dna()
+		if(!(holder_dna?.check_mutation(/datum/mutation/telekinesis)))
+			var/item_scale = dmrun_effective_scale(I)
+			if(item_scale > 1.25 && item_scale > dmrun_mob_scale(src) * 2.0)
+				to_chat(src, span_warning("[I] is far too large for you to hold!"))
+				return FALSE
+#endif
 
 	// If the item is a stack and we're already holding a stack then merge
 	if (isstack(I))

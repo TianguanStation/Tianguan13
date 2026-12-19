@@ -34,6 +34,15 @@
 		to_chat(M, span_warning(LANG("obj.fa257debf5c311aa", null)))
 		log_message("Permission denied (Attached mobs).", LOG_MECHA)
 		return FALSE
+#ifdef DMRUN
+	var/mob_scale = isliving(M) ? dmrun_mob_scale(M) : dmrun_effective_scale(M)
+	if(HAS_TRAIT(M, TRAIT_OVERSIZED))
+		mob_scale = max(mob_scale, 2.0)
+	if(mob_scale > dmrun_effective_scale(src) * 1.6)
+		to_chat(M, span_warning(LANG("obj.313f0031a1f3e683", null)))
+		log_message("Permission denied (Pilot too large).", LOG_MECHA)
+		return FALSE
+#endif
 
 	for(var/obj/item/thing in M.held_items)
 		if(!(thing.item_flags & (ABSTRACT|HAND_ITEM)))

@@ -47,6 +47,8 @@
 	if(. & SPELL_CANCEL_CAST)
 		return
 
-	var/mob/living/carbon/caster = cast_on
+	if(!iscarbon(owner))
+		return . | SPELL_CANCEL_CAST
+	var/mob/living/carbon/caster = owner
 	if(caster.incapacitated || !caster.is_holding(target))
 		return . | SPELL_CANCEL_CAST

@@ -1,6 +1,6 @@
 // ZH EDIT - I18N CODEMOD - 玩家可见字符串已改写为 LANG()；请勿手改 key，见 modular_zh/modules/i18n/readme.md
 
-/mob/living/carbon/alien/get_eye_protection()
+/mob/living/carbon/alien/get_eye_protection(ignore_blindness = FALSE)
 	return ..() + FLASH_PROTECTION_WELDER //potential cyber implants + natural eye protection
 
 /mob/living/carbon/alien/get_ear_protection(ignore_deafness = FALSE)

@@ -357,21 +357,27 @@
 		stop_effects()
 	return ..()
 
+/datum/action/cooldown/spell/charged/psychic_booster/is_valid_target(atom/cast_on)
+	return ..() && isliving(cast_on)
+
 /datum/action/cooldown/spell/charged/psychic_booster/cast(atom/cast_on)
 	. = ..()
-	if(boosted)
+	if(boosted || !owner)
 		return
 	boosted = TRUE
 	to_chat(owner, span_boldnotice(LANG("datum.cacc16052531d28d", null)))
-	ADD_TRAIT(cast_on, TRAIT_DOUBLE_TAP, type)
-	RegisterSignal(cast_on, COMSIG_PROJECTILE_FIRER_BEFORE_FIRE, PROC_REF(modify_projectile))
+	ADD_TRAIT(owner, TRAIT_DOUBLE_TAP, type)
+	RegisterSignal(owner, COMSIG_PROJECTILE_FIRER_BEFORE_FIRE, PROC_REF(modify_projectile))
 	addtimer(CALLBACK(src, PROC_REF(stop_effects)), effect_time)
 
 /datum/action/cooldown/spell/charged/psychic_booster/proc/stop_effects()
+	if(!boosted)
+		return
 	boosted = FALSE
-	to_chat(owner, span_danger(LANG("datum.a95d82b3d2f545cc", null)))
-	REMOVE_TRAIT(owner, TRAIT_DOUBLE_TAP, type)
-	UnregisterSignal(owner, COMSIG_PROJECTILE_FIRER_BEFORE_FIRE)
+	if(owner)
+		to_chat(owner, span_danger(LANG("datum.a95d82b3d2f545cc", null)))
+		REMOVE_TRAIT(owner, TRAIT_DOUBLE_TAP, type)
+		UnregisterSignal(owner, COMSIG_PROJECTILE_FIRER_BEFORE_FIRE)
 
 /datum/action/cooldown/spell/charged/psychic_booster/proc/modify_projectile(datum/source, obj/projectile/bullet, atom/firer, atom/original_target)
 	var/atom/target = original_target

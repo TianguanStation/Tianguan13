@@ -18,6 +18,9 @@
 	/// Tracks how many victims the spell has chosen, lowers the cooldown for each target
 	var/victims_counter
 
+/datum/action/cooldown/spell/aoe/fiery_rebirth/is_valid_target(atom/cast_on)
+	return ..() && isliving(cast_on)
+
 /datum/action/cooldown/spell/aoe/fiery_rebirth/before_cast(atom/cast_on)
 	. = ..()
 	if(. & SPELL_CANCEL_CAST)

@@ -148,6 +148,11 @@
 		SEND_SIGNAL(src, COMSIG_ATOM_VV_MODIFY_TRANSFORM)
 #ifdef DMRUN
 		dmrun_register_scaled_atom(src)
+		if(ismovable(src) && isturf(loc))
+			dmrun_resolve_growth_overlap(src)
+		if(isliving(src))
+			var/mob/living/L_vv = src
+			L_vv.dmrun_sync_scale_camera(0)
 #endif
 
 	if(href_list[VV_HK_SPIN_ANIMATION])
@@ -179,6 +184,9 @@
 			animate(src, transform = null, flags = ANIMATION_END_NOW) // Literally just fucking stop animating entirely because admin said so
 #ifdef DMRUN
 			dmrun_register_scaled_atom(src)
+			if(isliving(src))
+				var/mob/living/L_stop = src
+				L_stop.dmrun_sync_scale_camera(0)
 #endif
 		return
 
@@ -321,6 +329,11 @@
 #ifdef DMRUN
 		if(NAMEOF(src, transform))
 			dmrun_register_scaled_atom(src)
+			if(ismovable(src) && isturf(loc))
+				dmrun_resolve_growth_overlap(src)
+			if(isliving(src))
+				var/mob/living/L_edit = src
+				L_edit.dmrun_sync_scale_camera(0)
 #endif
 
 /atom/proc/vv_auto_rename(newname)

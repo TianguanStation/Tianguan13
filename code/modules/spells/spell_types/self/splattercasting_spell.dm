@@ -16,6 +16,9 @@
 	antimagic_flags = MAGIC_RESISTANCE|MAGIC_RESISTANCE_HOLY
 	spell_max_level = 1
 
+/datum/action/cooldown/spell/splattercasting/is_valid_target(atom/cast_on)
+	return ..() && iscarbon(cast_on)
+
 /datum/action/cooldown/spell/splattercasting/cast(mob/living/cast_on)
 	. = ..()
 

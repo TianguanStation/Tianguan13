@@ -19,7 +19,9 @@
 	return ..()
 
 /datum/action/cooldown/spell/apply_mutations/is_valid_target(atom/cast_on)
-	var/mob/living/carbon/human/human_caster = cast_on // Requires human anyways
+	if(!..() || !ishuman(cast_on))
+		return FALSE
+	var/mob/living/carbon/human/human_caster = cast_on
 	return !!human_caster.dna
 
 /datum/action/cooldown/spell/apply_mutations/cast(mob/living/carbon/human/cast_on)

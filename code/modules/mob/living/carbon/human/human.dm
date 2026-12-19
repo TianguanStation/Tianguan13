@@ -1009,9 +1009,21 @@
 	else if(carrydelay <= 4 SECONDS)
 		skills_space = " quickly"
 	//SKYRAT EDIT ADDITION
+#ifdef DMRUN
+	var/target_scale = dmrun_mob_scale(target)
+	var/user_scale = dmrun_mob_scale(src)
+	if(HAS_TRAIT(target, TRAIT_OVERSIZED))
+		target_scale = max(target_scale, 1.8)
+	if(HAS_TRAIT(src, TRAIT_OVERSIZED))
+		user_scale = max(user_scale, 1.8)
+	if(target_scale > user_scale * 1.6 || (target_scale >= 1.8 && user_scale < 1.8))
+		visible_message(span_warning(LANG("mob.8607e51ced81c547", list(src, target))))
+		return
+#else
 	else if(HAS_TRAIT(target, TRAIT_OVERSIZED) && !HAS_TRAIT(src, TRAIT_OVERSIZED))
 		visible_message(span_warning(LANG("mob.8607e51ced81c547", list(src, target))))
 		return
+#endif
 	//SKYRAT EDIT END
 	visible_message(span_notice(LANG("mob.4bcde1ab571e6e64", list(src, skills_space, target, p_their()))),
 		span_notice(LANG("mob.e648f57204d36d36", list(skills_space, target))))
@@ -1043,7 +1055,17 @@
 		target.visible_message(span_warning(LANG("mob.fbabef4e5b5d24bf", list(target, src))))
 		return
 	//SKYRAT EDIT START
+#ifdef DMRUN
+	var/target_scale = dmrun_mob_scale(target)
+	var/user_scale = dmrun_mob_scale(src)
+	if(HAS_TRAIT(target, TRAIT_OVERSIZED))
+		target_scale = max(target_scale, 1.8)
+	if(HAS_TRAIT(src, TRAIT_OVERSIZED))
+		user_scale = max(user_scale, 1.8)
+	if(target_scale > user_scale * 1.6 || (target_scale >= 1.8 && user_scale < 1.8))
+#else
 	if(HAS_TRAIT(target, TRAIT_OVERSIZED) && !HAS_TRAIT(src, TRAIT_OVERSIZED))
+#endif
 		target.visible_message(span_warning(LANG("mob.a44e8ac1b6b27be3", list(target, src))))
 		var/dam_zone = pick(BODY_ZONE_CHEST, BODY_ZONE_L_LEG, BODY_ZONE_R_LEG)
 		var/obj/item/bodypart/affecting = get_bodypart(ran_zone(dam_zone))

@@ -79,7 +79,7 @@
 		borg.SetLockdown(FALSE)
 	borg.set_anchored(FALSE)
 	REMOVE_TRAIT(borg, TRAIT_NO_TRANSFORM, REF(src))
-	borg.update_transform(borg.update_transform(borg.current_size > 0 ? (resize_amount*0.01 / borg.current_size) : 1))
+	borg.update_transform(borg.current_size > 0 ? (resize_amount * 0.01 / borg.current_size) : 1)
 
 /obj/item/borg/upgrade/resize/deactivate(mob/living/silicon/robot/borg, mob/living/user = usr)
 	. = ..()

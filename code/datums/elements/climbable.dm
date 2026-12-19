@@ -92,6 +92,15 @@
 	if(HAS_TRAIT(user, TRAIT_STUBBY_BODY)) //hold on, gimme a moment, my tiny legs can't get over the goshdamn table
 		adjusted_climb_time *= 1.5
 		adjusted_climb_stun *= 1.5
+#ifdef DMRUN
+	var/climber_scale = dmrun_mob_scale(user)
+	var/thing_scale = dmrun_effective_scale(climbed_thing)
+	if(climber_scale >= thing_scale * 2.5)
+		adjusted_climb_time = 0
+		adjusted_climb_stun = 0
+	else if(climber_scale <= thing_scale * 0.55)
+		adjusted_climb_time *= 1.5
+#endif
 	LAZYADDASSOCLIST(current_climbers, climbed_thing, user)
 	if(do_after(user, adjusted_climb_time, climbed_thing))
 		if(QDELETED(climbed_thing)) //Checking if structure has been destroyed
@@ -104,7 +113,12 @@
 				user.Stun(adjusted_climb_stun)
 			var/atom/movable/buckle_target = climbed_thing
 			if(istype(buckle_target))
+#ifdef DMRUN
+				var/is_giant_on_table = istype(buckle_target, /obj/structure/table) && (HAS_TRAIT(user, TRAIT_OVERSIZED) || dmrun_mob_scale(user) >= dmrun_effective_scale(buckle_target) * 1.75)
+				if(buckle_target.is_buckle_possible(user) && !is_giant_on_table)
+#else
 				if(buckle_target.is_buckle_possible(user) && !(istype(buckle_target, /obj/structure/table) && HAS_TRAIT(user, TRAIT_OVERSIZED))) // BUBBER EDIT CHANGE - Skip buckling if this is an Oversized player on a table (they should use Alt+drag to sit) - Original: if(buckle_target.is_buckle_possible(user))
+#endif
 					buckle_target.buckle_mob(user)
 			user.mind?.adjust_experience(/datum/skill/athletics, round(ATHLETICS_SKILL_MISC_EXP/(fitness_level || 1), 1)) //Get a bit fitter with every climb. But it has diminishing returns at a certain point.
 		else
@@ -174,7 +188,11 @@
 	// BUBBER EDIT ADDITION BEGIN - OVERSIZED QUIRK
 	// Check if this is an Oversized player trying to sit on a table with Alt held
 	var/list/modifiers = params2list(params)
+#ifdef DMRUN
+	if(istype(climbed_thing, /obj/structure/table) && (HAS_TRAIT(living_target, TRAIT_OVERSIZED) || dmrun_mob_scale(living_target) >= dmrun_effective_scale(climbed_thing) * 1.75) && LAZYACCESS(modifiers, ALT_CLICK))
+#else
 	if(istype(climbed_thing, /obj/structure/table) && HAS_TRAIT(living_target, TRAIT_OVERSIZED) && LAZYACCESS(modifiers, ALT_CLICK))
+#endif
 		if(living_target.mobility_flags & MOBILITY_MOVE)
 			INVOKE_ASYNC(src, PROC_REF(sit_on_table), climbed_thing, living_target)
 		return COMPONENT_CANCEL_MOUSEDROPPED_ONTO

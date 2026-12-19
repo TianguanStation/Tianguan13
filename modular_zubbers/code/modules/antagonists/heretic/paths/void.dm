@@ -85,6 +85,9 @@
 
 	cooldown_time = 2 SECONDS
 
+/datum/action/cooldown/spell/void_stealth/is_valid_target(atom/cast_on)
+	return ..() && isliving(cast_on)
+
 /datum/action/cooldown/spell/void_stealth/before_cast(mob/living/cast_on)
 	. = ..()
 	// We handle the CD on our own

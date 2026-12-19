@@ -65,8 +65,8 @@
 	return ..()
 
 /datum/action/cooldown/spell/charged/beam/fire_blast/cast(atom/cast_on)
-	var/mob/living/caster = get_caster_from_target(cast_on)
-	if(istype(caster))
+	var/mob/living/caster = isliving(cast_on) ? cast_on : (isliving(owner) ? owner : null)
+	if(caster)
 		// Caster becomes fireblasted, but in a good way - heals damage over time
 		caster.apply_status_effect(/datum/status_effect/fire_blasted, beam_duration, -2)
 	return ..()

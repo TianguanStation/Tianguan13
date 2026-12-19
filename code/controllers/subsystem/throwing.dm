@@ -127,6 +127,12 @@ SUBSYSTEM_DEF(throwing)
 		src.thrower = WEAKREF(thrower)
 	src.diagonals_first = diagonals_first
 	src.force = force
+#ifdef DMRUN
+	if(ismovable(src.thrownthing))
+		var/thrown_scale = isliving(src.thrownthing) ? dmrun_mob_scale(src.thrownthing) : dmrun_effective_scale(src.thrownthing)
+		if(thrown_scale > 1.25 || thrown_scale < 0.75)
+			src.force = round(src.force * clamp(thrown_scale, 0.5, 2.5), 1)
+#endif
 	src.gentle = gentle
 	src.callback = callback
 	src.target_zone = target_zone
@@ -192,69 +198,97 @@ SUBSYSTEM_DEF(throwing)
 	var/turf/T0 = AM.loc
 	if(!istype(T0))
 		return null
+	var/thrown_half = 2
+	var/list/am_vbox = dmrun_visual_box(AM)
+	if(am_vbox)
+		var/am_span = max((am_vbox[3] - am_vbox[1]) * 0.5, (am_vbox[4] - am_vbox[2]) * 0.5)
+		var/am_scale = isliving(AM) ? dmrun_mob_scale(AM) : dmrun_effective_scale(AM)
+		if(am_scale > 1.25 || am_span > 18)
+			thrown_half = clamp(round(am_span, 1), 2, 128)
 	var/list/turf/scan_turfs = list(T0)
 	var/t1x = clamp(floor((x1 + ICON_SIZE_X / 2) / ICON_SIZE_X) + 1, 1, world.maxx)
 	var/t1y = clamp(floor((y1 + ICON_SIZE_Y / 2) / ICON_SIZE_Y) + 1, 1, world.maxy)
 	var/turf/T1 = locate(t1x, t1y, T0.z)
-	if(T1 && T1 != T0 && !T1.density)
+	if(T1 && T1 != T0 && (!T1.density || thrown_half > 16))
 		scan_turfs += T1
 
-	var/t0_cx = (T0.x - 1) * ICON_SIZE_X
-	var/t0_cy = (T0.y - 1) * ICON_SIZE_Y
-	var/edge_x = ICON_SIZE_X / 2 - 10
-	var/edge_y = ICON_SIZE_Y / 2 - 10
-	var/near_e = (max(x0, x1) >= t0_cx + edge_x)
-	var/near_w = (min(x0, x1) <= t0_cx - edge_x)
-	var/near_n = (max(y0, y1) >= t0_cy + edge_y)
-	var/near_s = (min(y0, y1) <= t0_cy - edge_y)
-	if(near_e)
-		var/turf/east_t = get_step(T0, EAST)
-		if(east_t && !east_t.density && !(east_t in scan_turfs))
-			scan_turfs += east_t
-	if(near_w)
-		var/turf/west_t = get_step(T0, WEST)
-		if(west_t && !west_t.density && !(west_t in scan_turfs))
-			scan_turfs += west_t
-	if(near_n)
-		var/turf/north_t = get_step(T0, NORTH)
-		if(north_t && !north_t.density && !(north_t in scan_turfs))
-			scan_turfs += north_t
-	if(near_s)
-		var/turf/south_t = get_step(T0, SOUTH)
-		if(south_t && !south_t.density && !(south_t in scan_turfs))
-			scan_turfs += south_t
-	if(near_n && near_e)
-		var/turf/ne_t = get_step(T0, NORTHEAST)
-		if(ne_t && !ne_t.density && !(ne_t in scan_turfs))
-			scan_turfs += ne_t
-	if(near_n && near_w)
-		var/turf/nw_t = get_step(T0, NORTHWEST)
-		if(nw_t && !nw_t.density && !(nw_t in scan_turfs))
-			scan_turfs += nw_t
-	if(near_s && near_e)
-		var/turf/se_t = get_step(T0, SOUTHEAST)
-		if(se_t && !se_t.density && !(se_t in scan_turfs))
-			scan_turfs += se_t
-	if(near_s && near_w)
-		var/turf/sw_t = get_step(T0, SOUTHWEST)
-		if(sw_t && !sw_t.density && !(sw_t in scan_turfs))
-			scan_turfs += sw_t
+	if(thrown_half > 16)
+		var/extra_rad = clamp(ceil((thrown_half + 10) / ICON_SIZE_ALL), 1, 5)
+		var/min_sx = clamp(floor((min(x0, x1) - thrown_half + ICON_SIZE_X / 2) / ICON_SIZE_X) + 1, max(1, T0.x - extra_rad), world.maxx)
+		var/max_sx = clamp(floor((max(x0, x1) + thrown_half + ICON_SIZE_X / 2) / ICON_SIZE_X) + 1, 1, min(world.maxx, T0.x + extra_rad))
+		var/min_sy = clamp(floor((min(y0, y1) - thrown_half + ICON_SIZE_Y / 2) / ICON_SIZE_Y) + 1, max(1, T0.y - extra_rad), world.maxy)
+		var/max_sy = clamp(floor((max(y0, y1) + thrown_half + ICON_SIZE_Y / 2) / ICON_SIZE_Y) + 1, 1, min(world.maxy, T0.y + extra_rad))
+		for(var/turf/BT as anything in block(min_sx, min_sy, T0.z, max_sx, max_sy, T0.z))
+			if(!(BT in scan_turfs))
+				scan_turfs += BT
+	else
+		var/t0_cx = (T0.x - 1) * ICON_SIZE_X
+		var/t0_cy = (T0.y - 1) * ICON_SIZE_Y
+		var/edge_x = ICON_SIZE_X / 2 - 10
+		var/edge_y = ICON_SIZE_Y / 2 - 10
+		var/near_e = (max(x0, x1) >= t0_cx + edge_x)
+		var/near_w = (min(x0, x1) <= t0_cx - edge_x)
+		var/near_n = (max(y0, y1) >= t0_cy + edge_y)
+		var/near_s = (min(y0, y1) <= t0_cy - edge_y)
+		if(near_e)
+			var/turf/east_t = get_step(T0, EAST)
+			if(east_t && !east_t.density && !(east_t in scan_turfs))
+				scan_turfs += east_t
+		if(near_w)
+			var/turf/west_t = get_step(T0, WEST)
+			if(west_t && !west_t.density && !(west_t in scan_turfs))
+				scan_turfs += west_t
+		if(near_n)
+			var/turf/north_t = get_step(T0, NORTH)
+			if(north_t && !north_t.density && !(north_t in scan_turfs))
+				scan_turfs += north_t
+		if(near_s)
+			var/turf/south_t = get_step(T0, SOUTH)
+			if(south_t && !south_t.density && !(south_t in scan_turfs))
+				scan_turfs += south_t
+		if(near_n && near_e)
+			var/turf/ne_t = get_step(T0, NORTHEAST)
+			if(ne_t && !ne_t.density && !(ne_t in scan_turfs))
+				scan_turfs += ne_t
+		if(near_n && near_w)
+			var/turf/nw_t = get_step(T0, NORTHWEST)
+			if(nw_t && !nw_t.density && !(nw_t in scan_turfs))
+				scan_turfs += nw_t
+		if(near_s && near_e)
+			var/turf/se_t = get_step(T0, SOUTHEAST)
+			if(se_t && !se_t.density && !(se_t in scan_turfs))
+				scan_turfs += se_t
+		if(near_s && near_w)
+			var/turf/sw_t = get_step(T0, SOUTHWEST)
+			if(sw_t && !sw_t.density && !(sw_t in scan_turfs))
+				scan_turfs += sw_t
 
-	var/atom/movable/best_obstacle = null
+	var/atom/best_obstacle = null
 	var/best_t = INFINITY
 	var/best_hx = x1
 	var/best_hy = y1
-	var/pad = (x0 == x1 && y0 == y1) ? 3 : 2
+	var/pad = max((x0 == x1 && y0 == y1) ? 3 : 2, thrown_half)
+	var/thrower_grace = max(16, thrown_half + 12)
 	var/seg_dx = x1 - x0
 	var/seg_dy = y1 - y0
 	var/has_vel = (dmrun_vx || dmrun_vy)
 	var/inc_angle = has_vel ? delta_to_angle(-dmrun_vx, -dmrun_vy) : null
 	for(var/turf/T as anything in scan_turfs)
+		if(T.density && T != T0 && thrown_half > 16)
+			if(!T.CanPass(AM, get_dir(T, T0) || REVERSE_DIR(init_dir)))
+				var/list/wall_hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, T, max(0, thrown_half - 2), FALSE)
+				if(wall_hit && (wall_hit[1] > 0 || (seg_dx * wall_hit[4] + seg_dy * wall_hit[5] < 0)))
+					if(wall_hit[1] < best_t)
+						best_t = wall_hit[1]
+						best_obstacle = T
+						best_hx = wall_hit[2]
+						best_hy = wall_hit[3]
+			continue
 		var/is_extra = (T != T0 && T != T1)
 		for(var/atom/movable/obstacle as anything in T)
 			if(obstacle == AM || QDELETED(obstacle))
 				continue
-			if(obstacle == thrower && (!ismob(AM) || dmrun_px_travelled < 16))
+			if(obstacle == thrower && (!ismob(AM) || dmrun_px_travelled < thrower_grace))
 				continue
 			if(ismob(obstacle) && (AM.pass_flags & PASSMOB) && (obstacle != actual_target))
 				continue
@@ -270,7 +304,7 @@ SUBSYSTEM_DEF(throwing)
 						continue
 					if(obstacle.CanPass(AM, obstacle.dir))
 						continue
-				hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, obstacle, 0, FALSE)
+				hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, obstacle, thrown_half > 16 ? thrown_half : 0, FALSE)
 				if(!hit)
 					continue
 				if(is_extra && (hit[1] <= 0 || (seg_dx * hit[4] + seg_dy * hit[5] >= 0)))
@@ -279,7 +313,7 @@ SUBSYSTEM_DEF(throwing)
 					continue
 			else
 				var/is_oversized = dmrun_is_oversized_transform(obstacle)
-				if(is_extra && !is_oversized && !obstacle.step_x && !obstacle.step_y && !obstacle.pixel_x && !obstacle.pixel_y && !obstacle.pixel_w && !obstacle.pixel_z && obstacle.bound_width <= ICON_SIZE_X && obstacle.bound_height <= ICON_SIZE_Y)
+				if(is_extra && thrown_half <= 16 && !is_oversized && !obstacle.step_x && !obstacle.step_y && !obstacle.pixel_x && !obstacle.pixel_y && !obstacle.pixel_w && !obstacle.pixel_z && obstacle.bound_width <= ICON_SIZE_X && obstacle.bound_height <= ICON_SIZE_Y)
 					continue
 				if(obstacle != actual_target)
 					if(!obstacle.density)
@@ -305,7 +339,7 @@ SUBSYSTEM_DEF(throwing)
 		for(var/atom/movable/obstacle as anything in oversized_atoms)
 			if(obstacle == AM || QDELETED(obstacle) || (obstacle.loc in scan_turfs))
 				continue
-			if(obstacle == thrower && (!ismob(AM) || dmrun_px_travelled < 16))
+			if(obstacle == thrower && (!ismob(AM) || dmrun_px_travelled < thrower_grace))
 				continue
 			if(ismob(obstacle) && (AM.pass_flags & PASSMOB) && (obstacle != actual_target))
 				continue
@@ -444,7 +478,7 @@ SUBSYSTEM_DEF(throwing)
 
 		var/list/seg_hit = dmrun_find_segment_hit(AM, seg_x0, seg_y0, seg_x1, seg_y1, actual_target, thrower)
 		if(seg_hit)
-			var/atom/movable/hit_obs = seg_hit[1]
+			var/atom/hit_obs = seg_hit[1]
 			var/hit_t = seg_hit[2]
 			var/hit_hx = seg_hit[3]
 			var/hit_hy = seg_hit[4]
@@ -588,6 +622,11 @@ SUBSYSTEM_DEF(throwing)
 	if (isitem(thrownthing))
 		var/obj/item/thrownitem = thrownthing
 		drift_force *= WEIGHT_TO_NEWTONS(thrownitem.w_class)
+#ifdef DMRUN
+	var/thrown_scale = isliving(thrownthing) ? dmrun_mob_scale(thrownthing) : dmrun_effective_scale(thrownthing)
+	var/impact_scale_mult = clamp(thrown_scale, 0.5, 2.5)
+	drift_force *= impact_scale_mult
+#endif
 
 #ifdef DMRUN
 	var/drift_angle = (dmrun_pixel_active && (dmrun_vx || dmrun_vy)) ? delta_to_angle(dmrun_vx, dmrun_vy) : delta_to_angle(dist_x, dist_y)
@@ -614,6 +653,22 @@ SUBSYSTEM_DEF(throwing)
 		thrownthing.throw_impact(target, src)
 		if(QDELETED(thrownthing)) //throw_impact can delete things, such as glasses smashing
 			return //deletion should already be handled by on_thrownthing_qdel()
+#ifdef DMRUN
+		if(!gentle && impact_scale_mult > 1.25 && isliving(target) && thrownthing.loc != target && !blocked)
+			var/mob/living/hit_living = target
+			if(!QDELETED(hit_living))
+				var/base_throw_dmg = 10
+				if(isitem(thrownthing))
+					var/obj/item/impact_item = thrownthing
+					base_throw_dmg = max(4, impact_item.throwforce)
+				var/bonus_dmg = clamp(round(base_throw_dmg * (impact_scale_mult - 1) * 0.5, 1), 0, 25)
+				if(bonus_dmg > 0)
+					hit_living.apply_damage(bonus_dmg, BRUTE)
+				if(!QDELETED(hit_living) && !hit_living.anchored && dmrun_mob_scale(hit_living) < thrown_scale * 1.2)
+					if(dmrun_cell_movement_enabled() && hit_living.dmrun_can_pixel_move() && dmrun_pixel_active && (dmrun_vx || dmrun_vy))
+						var/kb_px = clamp(round((impact_scale_mult - 1) * 18, 1), 4, 28)
+						hit_living.dmrun_step_pixels(round(dmrun_vx * kb_px, 1), round(dmrun_vy * kb_px, 1), FALSE)
+#endif
 
 	if (callback)
 		callback.Invoke()

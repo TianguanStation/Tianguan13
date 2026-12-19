@@ -25,6 +25,9 @@
 	/// The damage bonus applied to the rod on cast
 	var/rod_damage_bonus = 0
 
+/datum/action/cooldown/spell/rod_form/is_valid_target(atom/cast_on)
+	return ..() && isliving(cast_on)
+
 /datum/action/cooldown/spell/rod_form/cast(atom/cast_on)
 	. = ..()
 	// The destination turf of the rod - just a bit over the max range we calculated, for safety

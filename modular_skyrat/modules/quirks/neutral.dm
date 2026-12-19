@@ -323,6 +323,9 @@ GLOBAL_VAR_INIT(DNR_trait_overlay, generate_DNR_trait_overlay())
 	spell_requirements = NONE
 	check_flags = AB_CHECK_CONSCIOUS|AB_CHECK_INCAPACITATED
 
+/datum/action/cooldown/spell/sniff/is_valid_target(atom/cast_on)
+	return ..() && isliving(cast_on)
+
 /datum/action/cooldown/spell/sniff/cast(mob/living/caster)
 	. = ..()
 	try_sniff_item(caster)

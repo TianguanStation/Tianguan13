@@ -136,6 +136,13 @@
 /obj/structure/railing/CanPass(atom/movable/mover, border_dir)
 	. = ..()
 	if(border_dir & dir)
+#ifdef DMRUN
+		if(isliving(mover))
+			var/mob_scale = dmrun_mob_scale(mover)
+			var/rail_scale = dmrun_effective_scale(src)
+			if(mob_scale >= rail_scale * 2.5 || mob_scale <= rail_scale * 0.5)
+				return TRUE
+#endif
 		return . || mover.throwing || (mover.movement_type & MOVETYPES_NOT_TOUCHING_GROUND)
 	return TRUE
 
@@ -166,6 +173,11 @@
 		return
 
 #ifdef DMRUN
+	if(isliving(leaving))
+		var/mob_scale = dmrun_mob_scale(leaving)
+		var/rail_scale = dmrun_effective_scale(src)
+		if(mob_scale >= rail_scale * 2.5 || mob_scale <= rail_scale * 0.5)
+			return
 	if(leaving.dmrun_pixel_step_verified && leaving.dmrun_step_destination)
 		var/dest_cx = (leaving.dmrun_step_destination.x - 1) * ICON_SIZE_X + leaving.dmrun_step_x
 		var/dest_cy = (leaving.dmrun_step_destination.y - 1) * ICON_SIZE_Y + leaving.dmrun_step_y

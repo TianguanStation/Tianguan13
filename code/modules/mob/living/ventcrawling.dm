@@ -47,6 +47,12 @@
 		if(provide_feedback)
 			to_chat(src, span_warning(LANG("mob.aae96c568c89efed", null)))
 		return
+#ifdef DMRUN
+	if(!(HAS_TRAIT(src, TRAIT_MOVE_VENTCRAWLING) && istype(loc, /obj/machinery/atmospherics)) && dmrun_mob_scale(src) > 1.2)
+		if(provide_feedback)
+			to_chat(src, span_warning(LANG("obj.313f0031a1f3e683", null)))
+		return
+#endif
 	if(iscarbon(src) && required_nudity && !signal_result) // BUBBER CHANGE - VENTCRAWLING SIGNAL
 		if(length(get_equipped_items(INCLUDE_POCKETS|INCLUDE_HELD)))
 			if(provide_feedback)

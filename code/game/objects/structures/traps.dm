@@ -77,8 +77,15 @@
 	if(is_type_in_typecache(victim, ignore_typecache))
 		return
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && ismovable(victim) && victim.dmrun_can_pixel_move() && !dmrun_pixel_hazard_touching(victim, src, 11))
-		return
+	if(dmrun_cell_movement_enabled() && ismovable(victim) && victim.dmrun_can_pixel_move())
+		var/list/contact_box
+		if(isliving(victim))
+			var/mob/living/victim_living = victim
+			contact_box = (victim_living.body_position == LYING_DOWN) ? dmrun_body_box(victim_living) : dmrun_foot_box(victim_living)
+		else
+			contact_box = dmrun_nav_box(victim)
+		if(!contact_box || !dmrun_box_hits_hazard(contact_box, src, 11))
+			return
 #endif
 	if(ismob(victim))
 		var/mob/mob_victim = victim
@@ -134,8 +141,15 @@
 		if(!living_victim.mind?.has_antag_datum(/datum/antagonist/fugitive))
 			return
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && ismovable(victim) && victim.dmrun_can_pixel_move() && !dmrun_pixel_hazard_touching(victim, src, 11))
-		return
+	if(dmrun_cell_movement_enabled() && ismovable(victim) && victim.dmrun_can_pixel_move())
+		var/list/contact_box
+		if(isliving(victim))
+			var/mob/living/victim_living = victim
+			contact_box = (victim_living.body_position == LYING_DOWN) ? dmrun_body_box(victim_living) : dmrun_foot_box(victim_living)
+		else
+			contact_box = dmrun_nav_box(victim)
+		if(!contact_box || !dmrun_box_hits_hazard(contact_box, src, 11))
+			return
 #endif
 	caught = TRUE
 	. = ..()
