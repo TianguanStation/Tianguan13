@@ -507,6 +507,10 @@
 
 /obj/item/restraints/legcuffs/beartrap/proc/trap_stepped_on(datum/source, atom/movable/entering, ...)
 	SIGNAL_HANDLER
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && ismovable(entering) && entering.dmrun_can_pixel_move() && !dmrun_pixel_hazard_touching(entering, src, 10))
+		return
+#endif
 
 	spring_trap(entering)
 

@@ -1013,7 +1013,11 @@ GLOBAL_LIST_EMPTY(features_by_species)
 		return FALSE
 	if(user == target)
 		return FALSE
+#ifdef DMRUN
+	if(!dmrun_cell_movement_enabled() && user.loc == target.loc)
+#else
 	if(user.loc == target.loc)
+#endif
 		return FALSE
 	user.disarm(target)
 

@@ -455,6 +455,10 @@
 			to_chat(user, span_danger(LANG("mob.33f0d7171743e3fd", list(src))))
 			if(!buckled && !density)
 				Move(user.loc)
+#ifdef DMRUN
+				if(dmrun_cell_movement_enabled() && isturf(loc) && loc == user.loc)
+					dmrun_set_cell_step(src, user.step_x, user.step_y)
+#endif
 		if(GRAB_KILL)
 			log_combat(user, src, "strangled", addition="kill grab")
 			visible_message(span_danger(LANG("mob.0e871a757525d030", list(user, src))), \
@@ -462,6 +466,10 @@
 			to_chat(user, span_danger(LANG("mob.789d764f77f79e78", list(src))))
 			if(!buckled && !density)
 				Move(user.loc)
+#ifdef DMRUN
+				if(dmrun_cell_movement_enabled() && isturf(loc) && loc == user.loc)
+					dmrun_set_cell_step(src, user.step_x, user.step_y)
+#endif
 	user.set_pull_offsets(src, user.grab_state)
 	return TRUE
 
@@ -808,7 +816,16 @@
 
 /// Simplified ricochet angle calculation for mobs (also the base version doesn't work on mobs)
 /mob/living/handle_ricochet(obj/projectile/ricocheting_projectile)
+#ifdef DMRUN
+	var/pixel_motion = dmrun_cell_movement_enabled()
+	var/proj_px = ricocheting_projectile.pixel_x + (pixel_motion ? ricocheting_projectile.step_x : 0)
+	var/proj_py = ricocheting_projectile.pixel_y + (pixel_motion ? ricocheting_projectile.step_y : 0)
+	var/self_px = pixel_x + (pixel_motion ? step_x : 0)
+	var/self_py = pixel_y + (pixel_motion ? step_y : 0)
+	var/face_angle = get_angle_raw(ricocheting_projectile.x, ricocheting_projectile.y, proj_px, proj_py, x, y, self_px, self_py)
+#else
 	var/face_angle = get_angle_raw(ricocheting_projectile.x, ricocheting_projectile.pixel_x, ricocheting_projectile.pixel_y, ricocheting_projectile.p_y, x, y, pixel_x, pixel_y)
+#endif
 	var/new_angle_s = SIMPLIFY_DEGREES(face_angle + GET_ANGLE_OF_INCIDENCE(face_angle, (ricocheting_projectile.angle + 180)))
 	ricocheting_projectile.set_angle(new_angle_s)
 	return TRUE
@@ -834,10 +851,70 @@
 
 	SEND_SIGNAL(target, COMSIG_LIVING_DISARM_HIT, src, zone_selected, weapon)
 #ifdef DMRUN
-	var/shove_dir = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(src, target) || get_dir(loc, target.loc)) : get_dir(loc, target.loc)
+	var/pixel_shove = dmrun_cell_movement_enabled() && target.dmrun_can_pixel_move()
+	var/shove_dir = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(src, target) || get_dir(loc, target.loc) || dir) : get_dir(loc, target.loc)
+	var/turf/target_shove_turf = get_step(target.loc, shove_dir)
+	var/turf/target_old_turf = target.loc
+
+	if(pixel_shove)
+		var/atom/pixel_blocker = null
+		target.dmrun_last_pixel_blocker = null
+		if(shove_flags & SHOVE_CAN_MOVE)
+			var/raw_dx = dmrun_pixel_dx(src, target)
+			var/raw_dy = dmrun_pixel_dy(src, target)
+			var/mag = sqrt(raw_dx * raw_dx + raw_dy * raw_dy)
+			var/vx = 0
+			var/vy = 0
+			if(mag > 0)
+				vx = raw_dx / mag
+				vy = raw_dy / mag
+			else
+				var/fx = !!(shove_dir & EAST) - !!(shove_dir & WEST)
+				var/fy = !!(shove_dir & NORTH) - !!(shove_dir & SOUTH)
+				var/fmag = sqrt(fx * fx + fy * fy)
+				if(fmag > 0)
+					vx = fx / fmag
+					vy = fy / fmag
+			// Two ~14px sub-steps (~28px total knockback) stopping cleanly at the first pixel AABB obstacle.
+			var/dx1 = round(vx * 14, 1)
+			var/dy1 = round(vy * 14, 1)
+			var/dx2 = round(vx * 28, 1) - dx1
+			var/dy2 = round(vy * 28, 1) - dy1
+			if(dx1 || dy1)
+				target.dmrun_step_pixels(dx1, dy1, update_direction = FALSE, ignore_mobswap = TRUE, suppress_bump = TRUE)
+				pixel_blocker = target.dmrun_last_pixel_blocker
+			if(!pixel_blocker && !QDELETED(target) && target.dmrun_can_pixel_move() && (dx2 || dy2))
+				target.dmrun_step_pixels(dx2, dy2, update_direction = FALSE, ignore_mobswap = TRUE, suppress_bump = TRUE)
+				pixel_blocker = target.dmrun_last_pixel_blocker
+			if(QDELETED(target))
+				return
+			if(pixel_blocker)
+				shove_flags |= SHOVE_BLOCKED
+				target_shove_turf = get_turf(pixel_blocker)
+				if(dmrun_is_directional_border(pixel_blocker))
+					shove_flags |= SHOVE_DIRECTIONAL_BLOCKED
+				else if(target_shove_turf)
+					SEND_SIGNAL(target_shove_turf, COMSIG_LIVING_DISARM_PRESHOVE, src, target, weapon)
+			else
+				target_shove_turf = null
+				// Shoving into an open closet/locker closes it onto the target on pixel overlap.
+				if(isturf(target.loc))
+					var/list/tbox = dmrun_pixel_box(target)
+					for(var/obj/structure/closet/open_closet in target.loc)
+						if(open_closet.opened && dmrun_box_hits_atom(tbox, open_closet))
+							target_shove_turf = target.loc
+							break
+	else
+		//Are we hitting anything? or
+		if(shove_flags & SHOVE_CAN_MOVE)
+			if(SEND_SIGNAL(target_shove_turf, COMSIG_LIVING_DISARM_PRESHOVE, src, target, weapon) & COMSIG_LIVING_ACT_SOLID)
+				shove_flags |= SHOVE_BLOCKED
+			else
+				target.Move(target_shove_turf, shove_dir)
+				if(get_turf(target) == target_old_turf)
+					shove_flags |= SHOVE_BLOCKED
 #else
 	var/shove_dir = get_dir(loc, target.loc)
-#endif
 	var/turf/target_shove_turf = get_step(target.loc, shove_dir)
 	var/turf/target_old_turf = target.loc
 
@@ -849,12 +926,17 @@
 			target.Move(target_shove_turf, shove_dir)
 			if(get_turf(target) == target_old_turf)
 				shove_flags |= SHOVE_BLOCKED
+#endif
 
 	if(!(shove_flags & SHOVE_BLOCKED))
 		target.setGrabState(GRAB_PASSIVE)
 
 	//Directional checks to make sure that we're not shoving through a windoor or something like that
+#ifdef DMRUN
+	if(!pixel_shove && (shove_flags & SHOVE_BLOCKED) && (shove_dir in GLOB.cardinals))
+#else
 	if((shove_flags & SHOVE_BLOCKED) && (shove_dir in GLOB.cardinals))
+#endif
 		var/target_turf = get_turf(target)
 		for(var/obj/obj_content in target_turf)
 			if(obj_content.flags_1 & ON_BORDER_1 && obj_content.dir == shove_dir && obj_content.density)
@@ -868,7 +950,7 @@
 
 	if(shove_flags & SHOVE_CAN_HIT_SOMETHING)
 		//Don't hit people through windows, ok?
-		if(!(shove_flags & SHOVE_DIRECTIONAL_BLOCKED) && (SEND_SIGNAL(target_shove_turf, COMSIG_LIVING_DISARM_COLLIDE, src, target, shove_flags, weapon) & COMSIG_LIVING_SHOVE_HANDLED))
+		if(target_shove_turf && !(shove_flags & SHOVE_DIRECTIONAL_BLOCKED) && (SEND_SIGNAL(target_shove_turf, COMSIG_LIVING_DISARM_COLLIDE, src, target, shove_flags, weapon) & COMSIG_LIVING_SHOVE_HANDLED))
 			return
 		if((shove_flags & SHOVE_BLOCKED) && !(shove_flags & (SHOVE_KNOCKDOWN_BLOCKED|SHOVE_CAN_KICK_SIDE)))
 			var/knocked_down = target.Knockdown(SHOVE_KNOCKDOWN_SOLID, daze_amount = 3 SECONDS)
@@ -910,7 +992,11 @@
 
 ///Check if the universal conditions for disarming/shoving are met.
 /mob/living/proc/can_disarm(mob/living/target)
+#ifdef DMRUN
+	if(body_position != STANDING_UP || src == target || (!dmrun_cell_movement_enabled() && loc == target.loc))
+#else
 	if(body_position != STANDING_UP || src == target || loc == target.loc)
+#endif
 		return FALSE
 	return TRUE
 

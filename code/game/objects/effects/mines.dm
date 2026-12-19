@@ -88,6 +88,10 @@
 	// Someone already on it
 	if(foot_on_mine?.resolve())
 		return
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && ismovable(arrived) && arrived.dmrun_can_pixel_move() && !dmrun_pixel_hazard_touching(arrived, src, 11))
+		return
+#endif
 
 	var/gonna_blow
 	if(arrived.flags_1 & ON_BORDER_1)
@@ -121,6 +125,10 @@
 	// Check that the guy who's on it is stepping off
 	if(foot_on_mine && !IS_WEAKREF_OF(gone, foot_on_mine))
 		return
+#ifdef DMRUN
+	if(!foot_on_mine && dmrun_cell_movement_enabled() && ismovable(gone) && gone.dmrun_can_pixel_move() && !dmrun_pixel_hazard_touching(gone, src, 11))
+		return
+#endif
 
 	triggermine(gone)
 	foot_on_mine = null

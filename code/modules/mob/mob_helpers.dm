@@ -408,9 +408,20 @@
 ///Clicks a random nearby mob with the source from this mob
 /mob/proc/click_random_mob()
 	var/list/nearby_mobs = list()
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		for(var/mob/living/L in range(2, src))
+			if(L != src && dmrun_in_pixel_reach(src, L, DMRUN_MELEE_REACH_PX, L, src))
+				nearby_mobs |= L
+	else
+		for(var/mob/living/L in range(1, src))
+			if(L != src)
+				nearby_mobs |= L
+#else
 	for(var/mob/living/L in range(1, src))
 		if(L != src)
 			nearby_mobs |= L
+#endif
 	if(nearby_mobs.len)
 		var/mob/living/T = pick(nearby_mobs)
 		ClickOn(T)

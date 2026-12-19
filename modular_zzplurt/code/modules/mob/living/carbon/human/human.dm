@@ -15,5 +15,9 @@
 
 /mob/living/carbon/human/on_entered(datum/source, mob/living/carbon/human/moving)
 	. = ..()
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && moving != src && !dmrun_boxes_overlap(dmrun_pixel_box(src), dmrun_pixel_box(moving)))
+		return
+#endif
 	if(istype(moving) && resting && resolve_intent_name(moving) != "help")
 		moving.handle_micro_bump_other(src)

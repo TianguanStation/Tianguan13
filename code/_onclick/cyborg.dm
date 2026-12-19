@@ -212,7 +212,11 @@
 		return
 
 	// BUBBER EDIT ADDITION START - Cyborgs can pull things
+#ifdef DMRUN
+	if((isturf(src) || istype(src, /obj/structure/table) || istype(src, /obj/machinery/conveyor)) && (dmrun_cell_movement_enabled() ? dmrun_in_pixel_reach(user, src, DMRUN_MELEE_REACH_PX, src, user) : (get_dist(user, src) <= 1)))
+#else
 	if((isturf(src) || istype(src, /obj/structure/table) || istype(src, /obj/machinery/conveyor)) && get_dist(user, src) <= 1)
+#endif
 		user.Move_Pulled(src)
 		return
 	// BUBBER EDIT ADDITION END

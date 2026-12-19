@@ -126,12 +126,26 @@
 
 /mob/living/carbon/human/proc/disarm_precollide(datum/source, mob/living/shover, mob/living/target, obj/item/weapon)
 	SIGNAL_HANDLER
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && target.dmrun_can_pixel_move())
+		if(src == target || src == shover)
+			return
+		if(target.dmrun_last_pixel_blocker != src && !dmrun_boxes_overlap(dmrun_pixel_box(src), dmrun_pixel_box(target)))
+			return
+#endif
 	return COMSIG_LIVING_ACT_SOLID
 
 /mob/living/carbon/human/proc/disarm_collision(datum/source, mob/living/shover, mob/living/target, shove_flags, obj/item/weapon)
 	SIGNAL_HANDLER
 	if(src == target || LAZYFIND(target.buckled_mobs, src) || !iscarbon(target))
 		return
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && target.dmrun_can_pixel_move())
+		if(src == shover)
+			return
+		if(target.dmrun_last_pixel_blocker != src && !dmrun_boxes_overlap(dmrun_pixel_box(src), dmrun_pixel_box(target)))
+			return
+#endif
 	if(!(shove_flags & SHOVE_KNOCKDOWN_BLOCKED))
 		target.Knockdown(SHOVE_KNOCKDOWN_HUMAN, daze_amount = 3 SECONDS)
 	if(!HAS_TRAIT(src, TRAIT_BRAWLING_KNOCKDOWN_BLOCKED))

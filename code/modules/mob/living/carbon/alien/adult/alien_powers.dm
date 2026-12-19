@@ -179,7 +179,11 @@ Doesn't work on other aliens/AI.*/
 	if(QDELETED(donation_target) || QDELETED(src) || QDELETED(owner) || !IsAvailable(feedback = TRUE) || isnull(amount) || amount <= 0)
 		return FALSE
 
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() ? !dmrun_in_pixel_reach(owner, donation_target, DMRUN_MELEE_REACH_PX, donation_target, owner) : (get_dist(owner, donation_target) > 1))
+#else
 	if(get_dist(owner, donation_target) > 1)
+#endif
 		to_chat(owner, span_noticealien(LANG("datum.0c0f2d84504f9077", null)))
 		return FALSE
 
@@ -222,7 +226,11 @@ Doesn't work on other aliens/AI.*/
 	on_who.update_icons()
 
 /datum/action/cooldown/alien/acid/corrosion/PreActivate(atom/target)
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() ? !dmrun_in_pixel_reach(owner, target, DMRUN_MELEE_REACH_PX, target, owner) : (get_dist(owner, target) > 1))
+#else
 	if(get_dist(owner, target) > 1)
+#endif
 		return FALSE
 	if(ismob(target)) //If it could corrode mobs, it would one-shot them.
 		owner.balloon_alert(owner, LANG("datum.78868d382db32c78", null))

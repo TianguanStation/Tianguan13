@@ -69,7 +69,11 @@
 	var/mob/living/basic/living_pawn = controller.pawn
 	if(QDELETED(unclean_target))
 		return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_FAILED
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() ? !dmrun_in_pixel_reach(living_pawn, unclean_target, 20, unclean_target, living_pawn) : (get_dist(living_pawn, unclean_target) > 0))
+#else
 	if(get_dist(living_pawn, unclean_target) > 0)
+#endif
 		return AI_BEHAVIOR_INSTANT
 	living_pawn.melee_attack(unclean_target)
 	return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_SUCCEEDED

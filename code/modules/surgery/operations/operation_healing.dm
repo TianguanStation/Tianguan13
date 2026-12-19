@@ -170,9 +170,20 @@
 	for(var/obj/machinery/vitals_reader/vitals in view(4, patient))
 		if(vitals.patient == patient)
 			return TRUE
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		for(var/obj/machinery/computer/operating/op_pc in range(2, patient))
+			if(op_pc.table?.patient == patient && dmrun_pixel_dist(patient, op_pc) <= DMRUN_MELEE_REACH_PX + 16)
+				return TRUE
+	else
+		for(var/obj/machinery/computer/operating/op_pc in range(1, patient))
+			if(op_pc.table?.patient == patient)
+				return TRUE
+#else
 	for(var/obj/machinery/computer/operating/op_pc in range(1, patient))
 		if(op_pc.table?.patient == patient)
 			return TRUE
+#endif
 	for(var/obj/item/mod/control/modsuit in surgeon.get_equipped_items())
 		if(modsuit.active && istype(modsuit.selected_module, /obj/item/mod/module/health_analyzer))
 			return TRUE

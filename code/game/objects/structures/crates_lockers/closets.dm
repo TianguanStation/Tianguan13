@@ -524,6 +524,10 @@ GLOBAL_LIST_EMPTY(roundstart_station_closets)
 	if(!location)
 		return
 	for(var/atom/movable/AM in location)
+#ifdef DMRUN
+		if(!mapload && dmrun_cell_movement_enabled() && (isliving(AM) || AM.density) && dmrun_pixel_dist(src, AM) > 18)
+			continue
+#endif
 		if(AM != src && insert(AM, mapload) == LOCKER_FULL) // limit reached
 			if(mapload) // Yea, it's a mapping issue. Blame mappers.
 				log_mapping("Closet storage capacity of [type] exceeded on mapload at [AREACOORD(src)]")
@@ -1023,6 +1027,10 @@ GLOBAL_LIST_EMPTY(roundstart_station_closets)
 				O.forceMove(src)
 			else
 				O.forceMove(T)
+#ifdef DMRUN
+				if(dmrun_cell_movement_enabled() && (step_x || step_y) && O.loc == T)
+					dmrun_set_cell_step(O, step_x, step_y)
+#endif
 				close()
 			log_combat(user, O, "stuffed", addition = "inside of [src]")
 	else
@@ -1043,7 +1051,11 @@ GLOBAL_LIST_EMPTY(roundstart_station_closets)
 	if(.)
 		return
 
+#ifdef DMRUN
+	if(user.body_position == LYING_DOWN && (dmrun_cell_movement_enabled() ? (dmrun_pixel_dist(src, user) > 20) : (get_dist(src, user) > 0)))
+#else
 	if(user.body_position == LYING_DOWN && get_dist(src, user) > 0)
+#endif
 		return
 
 	if(toggle(user))

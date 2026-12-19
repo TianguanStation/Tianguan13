@@ -431,6 +431,10 @@
 //called when something steps onto a human
 /mob/living/carbon/human/proc/on_entered(datum/source, atom/movable/AM)
 	SIGNAL_HANDLER
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && AM != src && !dmrun_boxes_overlap(dmrun_pixel_box(src), dmrun_pixel_box(AM)))
+		return
+#endif
 	spreadFire(AM)
 
 /mob/living/carbon/human/proc/canUseHUD()

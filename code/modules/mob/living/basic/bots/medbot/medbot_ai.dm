@@ -70,7 +70,11 @@
 /datum/bt_node/ai_behavior/acquire_target/update_interaction_target/medbot_patient
 
 /datum/bt_node/ai_behavior/acquire_target/update_interaction_target/medbot_patient/on_target_found(datum/ai_controller/controller, atom/target, datum/targeting_strategy/strategy)
+#ifdef DMRUN
+	if(QDELETED(controller.pawn) || (dmrun_cell_movement_enabled() ? dmrun_in_pixel_reach(controller.pawn, target, DMRUN_MELEE_REACH_PX, target, controller.pawn) : (get_dist(controller.pawn, target) <= 1)))
+#else
 	if(QDELETED(controller.pawn) || get_dist(controller.pawn, target) <= 1)
+#endif
 		return
 	var/datum/action/cooldown/bot_announcement/announcement = controller.blackboard[BB_ANNOUNCE_ABILITY]
 	announcement?.announce(pick(controller.blackboard[BB_WAIT_SPEECH]))
@@ -85,7 +89,11 @@
 	if(QDELETED(patient) || patient.stat == DEAD)
 		EVLOG_TEXT(controller, EVLOG_CATEGORY_AI_BEHAVIORS, "[controller.pawn] tend_to_patient: patient gone (deleted=[QDELETED(patient)], stat=[patient?.stat])")
 		return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_FAILED
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() ? !dmrun_in_pixel_reach(controller.pawn, patient, DMRUN_MELEE_REACH_PX, patient, controller.pawn) : (get_dist(controller.pawn, patient) > 1))
+#else
 	if(get_dist(controller.pawn, patient) > 1)
+#endif
 		return AI_BEHAVIOR_INSTANT | AI_BEHAVIOR_SUCCEEDED //We technically failed, but we want to try again so succeed.
 	var/mob/living/basic/bot/medbot/bot_pawn = controller.pawn
 	if(check_if_healed(patient, bot_pawn.heal_threshold, bot_pawn.damage_type_healer, bot_pawn.bot_access_flags))

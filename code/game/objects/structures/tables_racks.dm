@@ -231,6 +231,13 @@
 		return
 
 	if(direction == dir)
+#ifdef DMRUN
+		if(leaving.dmrun_pixel_step_verified && leaving.dmrun_step_destination)
+			var/dest_cx = (leaving.dmrun_step_destination.x - 1) * ICON_SIZE_X + leaving.dmrun_step_x
+			var/dest_cy = (leaving.dmrun_step_destination.y - 1) * ICON_SIZE_Y + leaving.dmrun_step_y
+			if(!dmrun_box_hits_atom(dmrun_pixel_box(leaving, dest_cx, dest_cy), src))
+				return
+#endif
 		leaving.Bump(src)
 		return COMPONENT_ATOM_BLOCK_EXIT
 
@@ -291,7 +298,12 @@
 		if(!LAZYACCESS(user.do_afters, interaction_key)) // To avoid balloon alert spam
 			user.balloon_alert_to_viewers(LANG("obj.31844d17b46b24a7", null))
 		if(do_after(user, max_integrity * 0.25, src, interaction_key = interaction_key))
+#ifdef DMRUN
+			var/flip_dir = dmrun_cell_movement_enabled() ? (dmrun_pixel_cardinal_dir(user, src) || user.dir) : get_dir(user, src)
+			flip_table(flip_dir)
+#else
 			flip_table(get_dir(user, src))
+#endif
 		return SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN
 
 	if(!LAZYACCESS(user.do_afters, interaction_key)) // To avoid balloon alert spam

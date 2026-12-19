@@ -227,11 +227,31 @@
 	if(isobj(obstacle))
 		var/obj/obj_obstacle = obstacle
 		if(!obj_obstacle.anchored && obj_obstacle.move_resist <= move_force)
+#ifdef DMRUN
+			if(dmrun_cell_movement_enabled() && obj_obstacle.dmrun_can_pixel_move())
+				var/push_dx = (ICON_SIZE_X / 2) * (!!(dir & EAST) - !!(dir & WEST))
+				var/push_dy = (ICON_SIZE_Y / 2) * (!!(dir & NORTH) - !!(dir & SOUTH))
+				obj_obstacle.set_glide_size(glide_size)
+				obj_obstacle.dmrun_step_pixels(push_dx, push_dy, FALSE)
+			else
+				step(obstacle, dir)
+#else
 			step(obstacle, dir)
+#endif
 	else if(ismob(obstacle))
 		var/mob/mob_obstacle = obstacle
 		if(mob_obstacle.move_resist <= move_force)
+#ifdef DMRUN
+			if(dmrun_cell_movement_enabled() && mob_obstacle.dmrun_can_pixel_move())
+				var/push_dx = (ICON_SIZE_X / 2) * (!!(dir & EAST) - !!(dir & WEST))
+				var/push_dy = (ICON_SIZE_Y / 2) * (!!(dir & NORTH) - !!(dir & SOUTH))
+				mob_obstacle.set_glide_size(glide_size)
+				mob_obstacle.dmrun_step_pixels(push_dx, push_dy, FALSE)
+			else
+				step(obstacle, dir)
+#else
 			step(obstacle, dir)
+#endif
 
 //Following procs are camera static update related and are basically ripped off of code\modules\mob\living\silicon\silicon_movement.dm
 

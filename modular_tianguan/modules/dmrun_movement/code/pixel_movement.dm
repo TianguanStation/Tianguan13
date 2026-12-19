@@ -23,6 +23,17 @@
 	var/tmp/dmrun_pixel_accum = 0
 	var/tmp/dmrun_pixel_accum_time = 0
 	var/tmp/dmrun_pixel_tether_handled = FALSE
+	/// True while a Move() tile crossing was already verified by 3x3 AABB sweep.
+	var/tmp/dmrun_pixel_step_verified = FALSE
+	/// Last physical obstacle hit during a pixel sweep (turf or movable).
+	var/tmp/atom/dmrun_last_pixel_blocker
+	/// Rate-limit timestamp for repeated Bump() / mob bump signal emissions.
+	var/tmp/dmrun_last_bump_time = 0
+	/// Active pixel step displacement (consumed by PushAM for continuous pixel pushing).
+	var/tmp/dmrun_active_step_dx = 0
+	var/tmp/dmrun_active_step_dy = 0
+	/// Recursion guard while PushAM advances the pusher behind a pushed movable.
+	var/tmp/dmrun_pixel_push_guard = FALSE
 
 /// Movement budget at an occupied edge. Keep no strong reference to the blocker.
 /datum/dmrun_edge_approach
@@ -54,7 +65,7 @@
 
 /mob/living/set_buckled(atom/movable/new_buckled)
 	. = ..()
-	if(istype(buckled, /obj/vehicle/ridden))
+	if(ismovable(buckled))
 		dmrun_set_cell_step(src, buckled.step_x, buckled.step_y)
 	else if(step_x || step_y)
 		dmrun_set_cell_step(src, 0, 0)
@@ -84,8 +95,8 @@
 	return FALSE
 
 /mob/dmrun_has_riding_step()
-	var/obj/vehicle/ridden/ride = buckled
-	return istype(ride) && isturf(loc) && loc == ride.loc && (src in ride.buckled_mobs) && step_x == ride.step_x && step_y == ride.step_y
+	var/atom/movable/ride = buckled
+	return ismovable(ride) && isturf(loc) && loc == ride.loc && (src in ride.buckled_mobs) && step_x == ride.step_x && step_y == ride.step_y
 
 /atom/movable/proc/dmrun_face_step(direction)
 	var/facing = direction
@@ -171,33 +182,89 @@
 	return limited
 
 /atom/movable/proc/dmrun_apply_cell_step(offset_x, offset_y, update_direction = TRUE)
-	var/delta_x = offset_x - step_x
-	var/delta_y = offset_y - step_y
+	var/old_step_x = step_x
+	var/old_step_y = step_y
+	var/turf/T = loc
+	var/delta_x = offset_x - old_step_x
+	var/delta_y = offset_y - old_step_y
 	var/direction = (delta_x > 0 ? EAST : delta_x < 0 ? WEST : NONE) | (delta_y > 0 ? NORTH : delta_y < 0 ? SOUTH : NONE)
 	if(!direction || !dmrun_set_cell_step(src, offset_x, offset_y))
 		return NONE
 	dmrun_step_travel = min(ICON_SIZE_ALL, dmrun_step_travel + max(abs(delta_x), abs(delta_y)))
+	if(length(buckled_mobs))
+		for(var/mob/rider as anything in buckled_mobs)
+			if(rider.loc == loc)
+				dmrun_set_cell_step(rider, step_x, step_y)
 	if(update_direction)
 		dmrun_face_step(direction)
+	// Intra-tile storage reachability check (close storage UI if stepped past reach).
+	if(ismob(src))
+		var/mob/M = src
+		if(M.active_storage && !M.active_storage.can_be_reached_by(M))
+			M.active_storage.hide_contents(M)
+	if(length(atom_storage?.is_using))
+		atom_storage.close_distance()
+	// Localized floor hazard probe: trigger COMSIG_ATOM_ENTERED when newly touching an intra-tile hazard.
+	if(!isobserver(src) && isturf(T) && loc == T)
+		var/old_cx = (T.x - 1) * ICON_SIZE_X + old_step_x
+		var/old_cy = (T.y - 1) * ICON_SIZE_Y + old_step_y
+		var/list/prev_box = dmrun_pixel_box(src, old_cx, old_cy)
+		var/list/cur_box = dmrun_pixel_box(src)
+		if(prev_box && cur_box)
+			var/newly_touched_hazard = FALSE
+			for(var/atom/movable/hazard as anything in T.contents)
+				if(hazard == src)
+					continue
+				if(ishuman(hazard) || istype(hazard, /obj/effect/portal))
+					var/list/hbox = dmrun_pixel_box(hazard)
+					if(hbox && dmrun_boxes_overlap(cur_box, hbox) && !dmrun_boxes_overlap(prev_box, hbox))
+						newly_touched_hazard = TRUE
+						break
+				else
+					var/hazard_radius = 0
+					if(istype(hazard, /obj/item/restraints/legcuffs/beartrap) || istype(hazard, /obj/structure/tripwire))
+						hazard_radius = 10
+					else if(istype(hazard, /obj/effect/mine) || istype(hazard, /obj/structure/trap))
+						hazard_radius = 11
+					else if(hazard.GetComponent(/datum/component/caltrop))
+						hazard_radius = 12
+					else if(hazard.GetComponent(/datum/component/slippery))
+						hazard_radius = 10
+					if(hazard_radius > 0 && dmrun_pixel_hazard_touching(src, hazard, hazard_radius))
+						var/hx = dmrun_pixel_x(hazard) + clamp(hazard.pixel_x, -16, 16)
+						var/hy = dmrun_pixel_y(hazard) + clamp(hazard.pixel_y, -16, 16)
+						if(!dmrun_boxes_overlap(prev_box, list(hx - hazard_radius, hy - hazard_radius, hx + hazard_radius, hy + hazard_radius)))
+							newly_touched_hazard = TRUE
+							break
+			if(newly_touched_hazard)
+				SEND_SIGNAL(T, COMSIG_ATOM_ENTERED, src, T, null)
+				if(QDELETED(src))
+					return NONE
 	return direction
 
 /atom/movable/proc/dmrun_step_pull_pixels(atom/movable/puller, delta_x, delta_y, avoid_puller_turf)
 	delta_x = clamp(delta_x, -ICON_SIZE_X, ICON_SIZE_X)
 	delta_y = clamp(delta_y, -ICON_SIZE_Y, ICON_SIZE_Y)
-	if(avoid_puller_turf && isturf(loc) && isturf(puller.loc) && loc != puller.loc)
-		var/half_w = ICON_SIZE_X / 2
-		var/half_h = ICON_SIZE_Y / 2
-		var/cross_x = (step_x + delta_x >= half_w) ? 1 : (step_x + delta_x < -half_w ? -1 : 0)
-		var/cross_y = (step_y + delta_y >= half_h) ? 1 : (step_y + delta_y < -half_h ? -1 : 0)
-		if((cross_x || cross_y) && x + cross_x == puller.x && y + cross_y == puller.y)
-			if(cross_x && !cross_y)
-				delta_x = (cross_x > 0 ? (half_w - 1) : -half_w) - step_x
-			else if(cross_y && !cross_x)
-				delta_y = (cross_y > 0 ? (half_h - 1) : -half_h) - step_y
-			else if(abs(delta_x) >= abs(delta_y))
-				delta_y = (cross_y > 0 ? (half_h - 1) : -half_h) - step_y
-			else
-				delta_x = (cross_x > 0 ? (half_w - 1) : -half_w) - step_x
+	if(avoid_puller_turf && isturf(loc) && isturf(puller.loc))
+		var/list/pbox = dmrun_pixel_box(puller)
+		var/list/my_box = dmrun_pixel_box(src)
+		if(pbox && my_box)
+			var/cx = dmrun_pixel_x(src)
+			var/cy = dmrun_pixel_y(src)
+			var/xl = cx - my_box[1]
+			var/xr = my_box[3] - cx
+			var/yb = cy - my_box[2]
+			var/yt = my_box[4] - cy
+			if(delta_x && (cy + delta_y - yb < pbox[4] && cy + delta_y + yt > pbox[2]))
+				if(delta_x > 0 && cx + xr <= pbox[1] && cx + delta_x + xr > pbox[1])
+					delta_x = pbox[1] - (cx + xr)
+				else if(delta_x < 0 && cx - xl >= pbox[3] && cx + delta_x - xl < pbox[3])
+					delta_x = pbox[3] - (cx - xl)
+			if(delta_y && (cx + delta_x - xl < pbox[3] && cx + delta_x + xr > pbox[1]))
+				if(delta_y > 0 && cy + yt <= pbox[2] && cy + delta_y + yt > pbox[2])
+					delta_y = pbox[2] - (cy + yt)
+				else if(delta_y < 0 && cy - yb >= pbox[4] && cy + delta_y - yb < pbox[4])
+					delta_y = pbox[4] - (cy - yb)
 	if(!delta_x && !delta_y)
 		return NONE
 	return dmrun_step_pixels(delta_x, delta_y, FALSE)
@@ -384,92 +451,280 @@
 	if(!QDELETED(src))
 		check_pulling()
 
-/atom/movable/proc/dmrun_step_pixels(delta_x, delta_y, update_direction = TRUE)
-	if(!dmrun_can_pixel_move() || (!delta_x && !delta_y))
+/// Sweeps src along a single cardinal axis (axis_dx or axis_dy, |delta| <= 16) against the 3x3 AABB neighborhood.
+/atom/movable/proc/dmrun_sweep_axis(axis_dx, axis_dy, update_direction = TRUE, ignore_mobswap = FALSE, suppress_bump = FALSE, atom/prev_blocker = null)
+	if((!axis_dx && !axis_dy) || !isturf(loc) || QDELETED(src))
 		return NONE
 	var/turf/origin = loc
-	var/old_step_x = step_x
-	var/old_step_y = step_y
-	var/stride = max(abs(delta_x), abs(delta_y))
-	var/direction = (delta_x > 0 ? EAST : delta_x < 0 ? WEST : NONE) | (delta_y > 0 ? NORTH : delta_y < 0 ? SOUTH : NONE)
-	if(dmrun_approach_x && !dmrun_approach_x.continues(origin, direction, old_step_x))
-		dmrun_approach_x = null
-	if(dmrun_approach_y && !dmrun_approach_y.continues(origin, direction, old_step_y))
-		dmrun_approach_y = null
-	var/offset_x = old_step_x + delta_x
-	var/offset_y = old_step_y + delta_y
-	var/half_width = ICON_SIZE_X / 2
-	var/half_height = ICON_SIZE_Y / 2
-	var/edge_x = ICON_SIZE_X / 4
-	var/edge_y = ICON_SIZE_Y / 4
-
-	// A center-cell step keeps the original Move checks for the actual crossing.
-	// Check a leading edge separately when it reaches a neighboring turf first.
-	if((offset_x > edge_x && offset_x < half_width && offset_x > step_x) || (offset_x < -edge_x && offset_x >= -half_width && offset_x < step_x))
-		offset_x = dmrun_contact_offset(origin, direction, offset_x > 0 ? EAST : WEST, old_step_x, offset_x, half_width)
-	if(loc != origin || QDELETED(src))
-		return FALSE
-	if((offset_y > edge_y && offset_y < half_height && offset_y > step_y) || (offset_y < -edge_y && offset_y >= -half_height && offset_y < step_y))
-		offset_y = dmrun_contact_offset(origin, direction, offset_y > 0 ? NORTH : SOUTH, old_step_y, offset_y, half_height)
-	if(loc != origin || QDELETED(src))
-		return FALSE
-
-	var/crossing_dir = (offset_x >= half_width ? EAST : offset_x < -half_width ? WEST : NONE) | (offset_y >= half_height ? NORTH : offset_y < -half_height ? SOUTH : NONE)
-	if(!crossing_dir)
-		var/moved_axis = dmrun_apply_cell_step(offset_x, offset_y, update_direction)
-		if(moved_axis)
-			return moved_axis
-		// Spending a slow stride against a movable contact uses the same
-		// input cooldown. It emits no tile step, drag or movement signal.
-		if((dmrun_approach_x && dmrun_approach_x.last_attempt == world.time) || (dmrun_approach_y && dmrun_approach_y.last_attempt == world.time))
-			return direction
+	var/list/cur_box = dmrun_pixel_box(src)
+	if(!cur_box)
 		return NONE
+	var/cx = dmrun_pixel_x(src)
+	var/cy = dmrun_pixel_y(src)
+	var/x_left = cx - cur_box[1]
+	var/x_right = cur_box[3] - cx
+	var/y_bot = cy - cur_box[2]
+	var/y_top = cur_box[4] - cy
+	var/horizontal = !!axis_dx
+	var/positive = horizontal ? (axis_dx > 0) : (axis_dy > 0)
+	var/raw_tx = horizontal ? clamp(cx + axis_dx, -16, (world.maxx - 1) * ICON_SIZE_X + 15) : cx
+	var/raw_ty = horizontal ? cy : clamp(cy + axis_dy, -16, (world.maxy - 1) * ICON_SIZE_Y + 15)
+	var/best_t = horizontal ? raw_tx : raw_ty
+	var/atom/blocker = null
+	var/blocker_is_border = FALSE
 
+	// Observers and PHASING movables do not stop on physical obstacles.
+	if(!isobserver(src) && !(movement_type & PHASING))
+		var/swept_x1 = min(cx, raw_tx) - x_left
+		var/swept_y1 = min(cy, raw_ty) - y_bot
+		var/swept_x2 = max(cx, raw_tx) + x_right
+		var/swept_y2 = max(cy, raw_ty) + y_top
+		var/is_living_src = isliving(src)
+		var/mob/living/L_src = is_living_src ? src : null
+		var/mob/M_src = ismob(src) ? src : null
+		var/list/nearby_turfs = block(
+			max(1, origin.x - 1), max(1, origin.y - 1), origin.z,
+			min(world.maxx, origin.x + 1), min(world.maxy, origin.y + 1), origin.z,
+		)
+		for(var/turf/T as anything in nearby_turfs)
+			// 1. Check blocking turf itself (walls, cliffs, etc.) for non-origin turfs.
+			if(T != origin)
+				var/tcx = (T.x - 1) * ICON_SIZE_X
+				var/tcy = (T.y - 1) * ICON_SIZE_Y
+				var/tx1 = tcx - 16
+				var/ty1 = tcy - 16
+				var/tx2 = tcx + 16
+				var/ty2 = tcy + 16
+				if(swept_x1 < tx2 && swept_x2 > tx1 && swept_y1 < ty2 && swept_y2 > ty1)
+					if(!T.CanPass(src, get_dir(T, origin)))
+						var/cur_overlap = cur_box[1] < tx2 && cur_box[3] > tx1 && cur_box[2] < ty2 && cur_box[4] > ty1
+						var/allow_escape = FALSE
+						var/limit_t
+						if(horizontal)
+							if(cur_overlap)
+								if((cx - tcx) * axis_dx > 0)
+									allow_escape = TRUE
+								else
+									limit_t = cx
+							else
+								limit_t = positive ? (tx1 - x_right) : (tx2 + x_left)
+						else
+							if(cur_overlap)
+								if((cy - tcy) * axis_dy > 0)
+									allow_escape = TRUE
+								else
+									limit_t = cy
+							else
+								limit_t = positive ? (ty1 - y_top) : (ty2 + y_bot)
+						if(!allow_escape)
+							limit_t = positive ? max(horizontal ? cx : cy, limit_t) : min(horizontal ? cx : cy, limit_t)
+							var/strictly_closer = positive ? (limit_t < best_t) : (limit_t > best_t)
+							if(strictly_closer || (limit_t == best_t && !blocker))
+								best_t = limit_t
+								blocker = T
+								blocker_is_border = FALSE
+
+			// 2. Check blocking movables in T.contents (including origin for same-turf objects & border slabs).
+			for(var/atom/movable/M as anything in T.contents)
+				if(M == src)
+					continue
+				if(!M.density && !(M.flags_1 & ON_BORDER_1) && !istype(M, /obj/structure/plasticflaps))
+					continue
+				if(buckled_mobs && (M in buckled_mobs))
+					continue
+				if(M_src && M == M_src.buckled)
+					continue
+				if(M == moving_from_pull && M.pulling == src && (!density || !M.density))
+					continue
+				var/list/m_boxes = dmrun_pixel_boxes(M)
+				if(!m_boxes)
+					continue
+				var/any_hit = FALSE
+				for(var/list/obox as anything in m_boxes)
+					if(swept_x1 < obox[3] && swept_x2 > obox[1] && swept_y1 < obox[4] && swept_y2 > obox[2])
+						any_hit = TRUE
+						break
+				if(!any_hit)
+					continue
+				var/is_border = dmrun_is_directional_border(M)
+				var/check_dir = is_border ? M.dir : get_dir(M, src)
+				if(M.CanPass(src, check_dir))
+					continue
+				// Help-intent smooth pass-through between living mobs (disabled during disarm knockback).
+				if(!ignore_mobswap && is_living_src && isliving(M))
+					var/mob/living/L_other = M
+					if(L_src.move_intent != MOVE_INTENT_WALK && !L_other.buckled && !L_other.has_buckled_mobs() && L_src.can_mobswap_with(L_other))
+						continue
+				for(var/list/obox as anything in m_boxes)
+					if(!(swept_x1 < obox[3] && swept_x2 > obox[1] && swept_y1 < obox[4] && swept_y2 > obox[2]))
+						continue
+					var/ox1 = obox[1]
+					var/oy1 = obox[2]
+					var/ox2 = obox[3]
+					var/oy2 = obox[4]
+					var/ocx = (ox1 + ox2) * 0.5
+					var/ocy = (oy1 + oy2) * 0.5
+					var/cur_overlap = cur_box[1] < ox2 && cur_box[3] > ox1 && cur_box[2] < oy2 && cur_box[4] > oy1
+					var/allow_escape = FALSE
+					var/limit_t
+					if(horizontal)
+						if(cur_overlap)
+							var/sep = cx - ocx
+							if(sep * axis_dx > 0 || (!is_border && sep == 0))
+								allow_escape = TRUE
+							else
+								limit_t = cx
+						else
+							limit_t = positive ? (ox1 - x_right) : (ox2 + x_left)
+					else
+						if(cur_overlap)
+							var/sep = cy - ocy
+							if(sep * axis_dy > 0 || (!is_border && sep == 0))
+								allow_escape = TRUE
+							else
+								limit_t = cy
+						else
+							limit_t = positive ? (oy1 - y_top) : (oy2 + y_bot)
+					if(allow_escape)
+						continue
+					limit_t = positive ? max(horizontal ? cx : cy, limit_t) : min(horizontal ? cx : cy, limit_t)
+					var/strictly_closer = positive ? (limit_t < best_t) : (limit_t > best_t)
+					var/better_tie = FALSE
+					if(limit_t == best_t)
+						if(!blocker || isturf(blocker))
+							better_tie = TRUE
+						else if((is_border || M.layer > blocker.layer) && !blocker_is_border)
+							better_tie = TRUE
+					if(strictly_closer || better_tie)
+						best_t = limit_t
+						blocker = M
+						blocker_is_border = is_border
+
+	var/final_x = horizontal ? round(best_t, 1) : cx
+	var/final_y = horizontal ? cy : round(best_t, 1)
+	var/moved_dx = final_x - cx
+	var/moved_dy = final_y - cy
+	var/moved_dir = NONE
+
+	if(moved_dx || moved_dy)
+		var/origin_cx = (origin.x - 1) * ICON_SIZE_X
+		var/origin_cy = (origin.y - 1) * ICON_SIZE_Y
+		var/new_offset_x = final_x - origin_cx
+		var/new_offset_y = final_y - origin_cy
+		var/half_w = ICON_SIZE_X / 2
+		var/half_h = ICON_SIZE_Y / 2
+		var/crossing_dir = (new_offset_x >= half_w ? EAST : new_offset_x < -half_w ? WEST : NONE) | (new_offset_y >= half_h ? NORTH : new_offset_y < -half_h ? SOUTH : NONE)
+		if(!crossing_dir)
+			moved_dir = dmrun_apply_cell_step(new_offset_x, new_offset_y, update_direction)
+		else
+			var/turf/destination = get_step(origin, crossing_dir)
+			if(destination)
+				var/step_stride = max(abs(moved_dx), abs(moved_dy))
+				dmrun_step_destination = destination
+				dmrun_step_origin = origin
+				dmrun_previous_step_x = step_x
+				dmrun_previous_step_y = step_y
+				dmrun_partial_step_dir = NONE
+				dmrun_step_x = new_offset_x - (destination.x - origin.x) * ICON_SIZE_X
+				dmrun_step_y = new_offset_y - (destination.y - origin.y) * ICON_SIZE_Y
+				dmrun_pixel_step_verified = TRUE
+				dmrun_suppress_step_effects = dmrun_step_travel + step_stride < ICON_SIZE_ALL
+				var/moved = dmrun_cross_cell(destination, crossing_dir, update_direction)
+				var/committed = !dmrun_step_destination && loc == destination && step_x == dmrun_step_x && step_y == dmrun_step_y
+				if(loc == destination)
+					dmrun_step_travel = min(ICON_SIZE_ALL, dmrun_step_travel + step_stride - (dmrun_suppress_step_effects ? 0 : ICON_SIZE_ALL))
+				dmrun_suppress_step_effects = FALSE
+				dmrun_pixel_step_verified = FALSE
+				dmrun_step_destination = null
+				dmrun_step_origin = null
+				if((moved || committed) && loc == destination)
+					moved_dir = crossing_dir
+				else if(loc != origin)
+					moved_dir = crossing_dir
+
+	if(blocker && !QDELETED(src))
+		dmrun_last_pixel_blocker = blocker
+		var/atom/movable/M_blocker = ismovable(blocker) ? blocker : null
+		if(!suppress_bump && !(M_blocker && M_blocker == moving_from_pull && M_blocker.pulling == src))
+			var/can_continuous_push = M_blocker && !M_blocker.anchored && !dmrun_pixel_push_guard && (!isliving(M_blocker) || (isliving(src) && resolve_intent_name(src) != "help"))
+			if(can_continuous_push || blocker != prev_blocker || world.time >= dmrun_last_bump_time + 2)
+				var/rem_dx = horizontal ? (axis_dx - moved_dx) : 0
+				var/rem_dy = horizontal ? 0 : (axis_dy - moved_dy)
+				var/saved_dx = dmrun_active_step_dx
+				var/saved_dy = dmrun_active_step_dy
+				dmrun_active_step_dx = rem_dx
+				dmrun_active_step_dy = rem_dy
+				Bump(blocker)
+				dmrun_active_step_dx = saved_dx
+				dmrun_active_step_dy = saved_dy
+				if(!QDELETED(src) && world.time >= dmrun_last_bump_time + 2)
+					dmrun_last_bump_time = world.time
+
+	return moved_dir
+
+/atom/movable/proc/dmrun_step_pixels(delta_x, delta_y, update_direction = TRUE, ignore_mobswap = FALSE, suppress_bump = FALSE)
+	if(!dmrun_can_pixel_move() || (!delta_x && !delta_y))
+		return NONE
+	var/turf/start_loc = loc
+	var/start_z = start_loc.z
+	var/start_px = dmrun_pixel_x(src)
+	var/start_py = dmrun_pixel_y(src)
+	var/direction = (delta_x > 0 ? EAST : delta_x < 0 ? WEST : NONE) | (delta_y > 0 ? NORTH : delta_y < 0 ? SOUTH : NONE)
+	var/atom/prev_blocker = dmrun_last_pixel_blocker
+	dmrun_last_pixel_blocker = null
 	dmrun_approach_x = null
 	dmrun_approach_y = null
+	if(update_direction)
+		dmrun_face_step(direction)
+	var/saved_active_dx = dmrun_active_step_dx
+	var/saved_active_dy = dmrun_active_step_dy
+	dmrun_active_step_dx = delta_x
+	dmrun_active_step_dy = delta_y
 
-	var/turf/destination = get_step(origin, crossing_dir)
-	if(!destination)
-		return FALSE
-	dmrun_step_destination = destination
-	dmrun_step_origin = origin
-	dmrun_previous_step_x = old_step_x
-	dmrun_previous_step_y = old_step_y
-	dmrun_partial_step_dir = NONE
-	dmrun_step_x = offset_x - (destination.x - origin.x) * ICON_SIZE_X
-	dmrun_step_y = offset_y - (destination.y - origin.y) * ICON_SIZE_Y
-	dmrun_suppress_step_effects = dmrun_step_travel + stride < ICON_SIZE_ALL
-	var/moved = dmrun_cross_cell(destination, crossing_dir, update_direction)
-	// A friendly bump can finish our requested crossing with a nested Move,
-	// even when turf/Enter refuses the outer Move after handling the bump.
-	var/committed = !dmrun_step_destination && loc == destination && step_x == dmrun_step_x && step_y == dmrun_step_y
-	var/completed_dir = dmrun_partial_step_dir && loc == get_step(origin, dmrun_partial_step_dir) ? dmrun_partial_step_dir : NONE
-	if(loc == destination || completed_dir)
-		dmrun_step_travel = min(ICON_SIZE_ALL, dmrun_step_travel + stride - (dmrun_suppress_step_effects ? 0 : ICON_SIZE_ALL))
-	dmrun_suppress_step_effects = FALSE
-	dmrun_step_destination = null
-	dmrun_step_origin = null
-	if((moved || committed) && loc == destination)
-		if(update_direction)
-			dmrun_face_step(direction)
+	var/max_comp = max(abs(delta_x), abs(delta_y))
+	var/steps = max(1, ceil(max_comp / (ICON_SIZE_ALL / 2)))
+	var/done_x = 0
+	var/done_y = 0
+	for(var/i in 1 to steps)
+		var/target_dx = round(delta_x * i / steps, 1)
+		var/target_dy = round(delta_y * i / steps, 1)
+		var/sub_dx = target_dx - done_x
+		var/sub_dy = target_dy - done_y
+		done_x = target_dx
+		done_y = target_dy
+		if(sub_dx)
+			dmrun_sweep_axis(sub_dx, 0, FALSE, ignore_mobswap, suppress_bump, prev_blocker)
+			if(QDELETED(src) || !isturf(loc) || z != start_z)
+				break
+		if(sub_dy)
+			dmrun_sweep_axis(0, sub_dy, FALSE, ignore_mobswap, suppress_bump, prev_blocker)
+			if(QDELETED(src) || !isturf(loc) || z != start_z)
+				break
+		if(suppress_bump && dmrun_last_pixel_blocker)
+			break
+
+	dmrun_active_step_dx = saved_active_dx
+	dmrun_active_step_dy = saved_active_dy
+
+	if(QDELETED(src))
+		return NONE
+	if(!isturf(loc) || z != start_z)
 		return direction
-	if(completed_dir)
-		return completed_dir
-	// A blocked crossing must still allow the other axis of a diagonal to advance.
-	if(loc == origin && !QDELETED(src) && ISDIAGONALDIR(direction) && !ISDIAGONALDIR(crossing_dir))
-		if(EWCOMPONENT(crossing_dir))
-			return dmrun_apply_cell_step(old_step_x, offset_y, update_direction)
-		return dmrun_apply_cell_step(offset_x, old_step_y, update_direction)
-	return NONE
+	var/total_dx = dmrun_pixel_x(src) - start_px
+	var/total_dy = dmrun_pixel_y(src) - start_py
+	var/moved_dir = (total_dx > 0 ? EAST : total_dx < 0 ? WEST : NONE) | (total_dy > 0 ? NORTH : total_dy < 0 ? SOUTH : NONE)
+	if(update_direction && moved_dir && moved_dir != direction)
+		dmrun_face_step(moved_dir)
+	return moved_dir
 
 /atom/movable/proc/dmrun_commit_cell_step(atom/newloc)
 	var/turf/destination = dmrun_step_destination
 	if(!destination)
-		// Keep buckled riders synchronized with their ridden vehicle across tile crossings.
+		// Keep buckled riders synchronized with their buckled movable across tile crossings.
 		if(ismob(src))
 			var/mob/mover = src
-			var/obj/vehicle/ridden/ride = mover.buckled
-			if(istype(ride) && isturf(newloc) && newloc == ride.loc)
+			var/atom/movable/ride = mover.buckled
+			if(ismovable(ride) && isturf(newloc) && newloc == ride.loc)
 				dmrun_set_cell_step(src, ride.step_x, ride.step_y)
 				return
 		// Non-pixel native movement (forceMove, conveyors, lockers, throwing, etc.)

@@ -230,8 +230,19 @@
 	if(isprojectile(mover))
 		return TRUE
 
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		var/approach_dir = border_dir || dmrun_pixel_dir(src, mover) || mover.dir
+		if(approach_dir == dir || approach_dir == REVERSE_DIR(dir))
+			return TRUE
+		if(isturf(mover.loc) && mover.loc == loc && mover.dmrun_can_pixel_move() && !dmrun_pixel_hazard_touching(mover, src, 10))
+			return TRUE
+	else if(mover.dir == dir || mover.dir == REVERSE_DIR(dir))
+		return TRUE
+#else
 	if(mover.dir == dir || mover.dir == REVERSE_DIR(dir))
 		return TRUE
+#endif
 
 	if(!mover.has_gravity())
 		return TRUE
@@ -259,6 +270,10 @@
 /obj/structure/tripwire/proc/on_entered(datum/source, atom/movable/entered)
 	if(!ismecha(entered))
 		return
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && entered.dmrun_can_pixel_move() && !dmrun_pixel_hazard_touching(entered, src, 10))
+		return
+#endif
 
 	var/obj/vehicle/sealed/mecha/falling_down = entered
 	if(falling_down.toppled) // did you trip directly into a tripwire? We don't want this to chain, however amusing the image might be.

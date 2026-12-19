@@ -107,6 +107,22 @@
 		if(remote.controlling_machine_or_bot == src_object)
 			return UI_INTERACTIVE
 
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		var/px_dist = dmrun_pixel_dist(src_object, src)
+		// If the object is obscured or too far away, close it.
+		if(px_dist > 5 * ICON_SIZE_ALL + 16 || (viewcheck && !(src_object in view(5, src))))
+			return UI_CLOSE
+		// Disable if further than 2 tiles
+		if(px_dist > 2 * ICON_SIZE_ALL + 16)
+			return UI_DISABLED
+		// Update but block interactions if further than melee reach away
+		if(px_dist > DMRUN_MELEE_REACH_PX)
+			return UI_UPDATE
+		// Open and interact if within melee reach.
+		return UI_INTERACTIVE
+#endif
+
 	var/dist = get_dist(src_object, src)
 	// If the object is obscured or too far away, close it.
 	if (dist > 5 || (viewcheck && !(src_object in view(5, src))))

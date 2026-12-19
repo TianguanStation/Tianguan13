@@ -179,6 +179,10 @@
 		var/turf/turf = get_turf(source)
 		if(HAS_TRAIT(turf, TRAIT_TURF_IGNORE_SLIPPERY))
 			return
+#ifdef DMRUN
+	else if(isturf(source) && dmrun_cell_movement_enabled() && ismovable(parent) && arrived.dmrun_can_pixel_move() && !dmrun_pixel_hazard_touching(arrived, parent, 10))
+		return
+#endif
 	var/mob/living/victim = arrived
 	if((victim.movement_type & MOVETYPES_NOT_TOUCHING_GROUND) && !(lube_flags & SLIP_IN_NOGRAV))
 		return

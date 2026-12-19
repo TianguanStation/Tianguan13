@@ -633,6 +633,34 @@
 		if(pulling_mob.buckled && pulling_mob.buckled.buckle_prevents_pull) //if they're buckled to something that disallows pulling, prevent it
 			stop_pulling()
 			return FALSE
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		var/dx = dmrun_pixel_dx(pulling, moving_atom)
+		var/dy = dmrun_pixel_dy(pulling, moving_atom)
+		var/move_dir = dmrun_pixel_dir(pulling, moving_atom) || get_dir(pulling.loc, moving_atom)
+		if(!dx && !dy)
+			return FALSE
+		if(density && pulling.density)
+			var/list/puller_box = dmrun_pixel_box(src)
+			var/tx = dmrun_pixel_x(moving_atom)
+			var/ty = dmrun_pixel_y(moving_atom)
+			if(puller_box && dmrun_boxes_overlap(puller_box, dmrun_pixel_box(pulling, tx, ty)))
+				return FALSE
+		if(!Process_Spacemove(move_dir))
+			return FALSE
+		if(pulling.dmrun_can_pixel_move())
+			var/step_dx = clamp(dx, -ICON_SIZE_X, ICON_SIZE_X)
+			var/step_dy = clamp(dy, -ICON_SIZE_Y, ICON_SIZE_Y)
+			var/atom/movable/pulled = pulling
+			pulled.moving_from_pull = src
+			pulled.set_glide_size(glide_size)
+			pulled.dmrun_step_pull_pixels(src, step_dx, step_dy, density && pulled.density)
+			if(!QDELETED(pulled))
+				pulled.moving_from_pull = null
+			return TRUE
+		pulling.Move(get_step(pulling.loc, move_dir), move_dir, glide_size)
+		return TRUE
+#endif
 	if(get_turf(moving_atom) == loc && pulling.density)
 		return FALSE
 	var/move_dir = get_dir(pulling.loc, moving_atom)

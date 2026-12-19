@@ -172,9 +172,24 @@
 		if(!HAS_TRAIT(offered, TRAIT_CAN_HOLD_ITEMS))
 			to_chat(src, span_warning(LANG("mob.4410cf3a8138d254", list(offered.p_They()))))
 			return
+#ifdef DMRUN
+	else
+		var/found_nearby = FALSE
+		if(dmrun_cell_movement_enabled())
+			for(var/mob/living/nearby in range(2, src))
+				if(nearby != src && dmrun_in_pixel_reach(src, nearby, DMRUN_MELEE_REACH_PX, nearby, src))
+					found_nearby = TRUE
+					break
+		else if(locate(/mob/living) in orange(1, src))
+			found_nearby = TRUE
+		if(!found_nearby)
+			to_chat(src, span_warning(LANG("mob.8dd4bef355b9dbda", null)))
+			return
+#else
 	else if(!(locate(/mob/living) in orange(1, src)))
 		to_chat(src, span_warning(LANG("mob.8dd4bef355b9dbda", null)))
 		return
+#endif
 
 	if(offered_item.on_offered(src)) // see if the item interrupts with its own behavior
 		return
@@ -199,7 +214,11 @@
 	if(src.incapacitated)
 		to_chat(src, span_warning(LANG("mob.3b05dcda77e6ba81", null)))
 		return
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() ? !dmrun_in_pixel_reach(src, offerer, DMRUN_MELEE_REACH_PX, offerer, src) : (get_dist(src, offerer) > 1))
+#else
 	if(get_dist(src, offerer) > 1)
+#endif
 		to_chat(src, span_warning(LANG("mob.cc991ad9a4a5e062", list(offerer))))
 		return
 	if(!offered_item || offerer.get_active_held_item() != offered_item && !bypass)

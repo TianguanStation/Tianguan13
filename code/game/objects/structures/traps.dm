@@ -71,6 +71,10 @@
 	// Don't want the traps triggered by sparks, ghosts or projectiles.
 	if(is_type_in_typecache(victim, ignore_typecache))
 		return
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && ismovable(victim) && victim.dmrun_can_pixel_move() && !dmrun_pixel_hazard_touching(victim, src, 11))
+		return
+#endif
 	if(ismob(victim))
 		var/mob/mob_victim = victim
 		if(mob_victim.mind in immune_minds)
@@ -124,6 +128,10 @@
 		var/mob/living/living_victim = victim
 		if(!living_victim.mind?.has_antag_datum(/datum/antagonist/fugitive))
 			return
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && ismovable(victim) && victim.dmrun_can_pixel_move() && !dmrun_pixel_hazard_touching(victim, src, 11))
+		return
+#endif
 	caught = TRUE
 	. = ..()
 

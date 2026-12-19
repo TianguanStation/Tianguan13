@@ -56,7 +56,11 @@
 	if(QDELETED(target))
 		EVLOG_TEXT(controller, EVLOG_CATEGORY_AI_BEHAVIORS, "[living_pawn] execute_clean: target deleted")
 		return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_FAILED
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() ? !dmrun_in_pixel_reach(living_pawn, target, DMRUN_MELEE_REACH_PX, target, living_pawn) : (get_dist(living_pawn, target) > 1))
+#else
 	if(get_dist(living_pawn, target) > 1)
+#endif
 		return AI_BEHAVIOR_INSTANT | AI_BEHAVIOR_FAILED
 	EVLOG_MAPTEXT(controller, EVLOG_CATEGORY_AI_BEHAVIORS, "[living_pawn] cleaning [target]", get_turf(target), "Cleaning")
 	living_pawn.UnarmedAttack(target, proximity_flag = TRUE)

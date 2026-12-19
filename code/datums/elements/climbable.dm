@@ -40,7 +40,11 @@
 /datum/element/climbable/proc/can_climb(atom/source, mob/user)
 	if (!source.IsReachableBy(user))
 		return FALSE
+#ifdef DMRUN
+	var/dir_step = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(user, source.loc) || get_dir(user, source.loc)) : get_dir(user, source.loc)
+#else
 	var/dir_step = get_dir(user, source.loc)
+#endif
 	//To jump over a railing you have to be standing next to it, not far behind it.
 	if(source.flags_1 & ON_BORDER_1 && user.loc != source.loc && (dir_step & source.dir) == source.dir)
 		return FALSE
@@ -113,10 +117,19 @@
 		return
 	climbed_thing.set_density(FALSE)
 	var/dir_step = get_dir(user, climbed_thing.loc)
+#ifdef DMRUN
+	var/pixel_mode = dmrun_cell_movement_enabled()
+	var/side_dir = pixel_mode ? (dmrun_pixel_dir(user, climbed_thing.loc) || dir_step) : dir_step
+	var/turf/target_turf = get_turf(climbed_thing)
+#endif
 	var/same_loc = climbed_thing.loc == user.loc
 	// on-border objects can be vaulted over and into the next turf.
 	// The reverse dir check is for when normal behavior should apply instead (e.g. John Doe hops east of a railing facing west, ending on the same turf as it).
+#ifdef DMRUN
+	if(climbed_thing.flags_1 & ON_BORDER_1 && (same_loc || !(side_dir & REVERSE_DIR(climbed_thing.dir))))
+#else
 	if(climbed_thing.flags_1 & ON_BORDER_1 && (same_loc || !(dir_step & REVERSE_DIR(climbed_thing.dir))))
+#endif
 		//it can be vaulted over in two different cardinal directions. we choose one.
 		if(ISDIAGONALDIR(climbed_thing.dir) && same_loc)
 			if(params) //we check the icon x and y parameters of the click-drag to determine step_dir.
@@ -124,10 +137,29 @@
 				var/x_dist = (text2num(LAZYACCESS(modifiers, ICON_X)) - ICON_SIZE_X/2) * (climbed_thing.dir & WEST ? -1 : 1)
 				var/y_dist = (text2num(LAZYACCESS(modifiers, ICON_Y)) - ICON_SIZE_Y/2) * (climbed_thing.dir & SOUTH ? -1 : 1)
 				dir_step = (x_dist >= y_dist ? (EAST|WEST) : (NORTH|SOUTH)) & climbed_thing.dir
+#ifdef DMRUN
+			target_turf = get_step(user, dir_step)
+#endif
 		else
+#ifdef DMRUN
+			target_turf = get_step(climbed_thing, climbed_thing.dir)
+			dir_step = get_dir(user, target_turf)
+#else
 			dir_step = get_dir(user, get_step(climbed_thing, climbed_thing.dir))
+#endif
+#ifdef DMRUN
+	if(pixel_mode && target_turf && get_dist(user, target_turf) > 1)
+		if(step(user, get_dir(user, target_turf)) && !QDELETED(user) && !QDELETED(climbed_thing) && user.loc != target_turf)
+			. = step(user, get_dir(user, target_turf))
+		else
+			. = (!QDELETED(user) && user.loc == target_turf)
+	else
+		. = step(user, dir_step)
+#else
 	. = step(user, dir_step)
-	climbed_thing.set_density(TRUE)
+#endif
+	if(!QDELETED(climbed_thing))
+		climbed_thing.set_density(TRUE)
 
 ///Handles climbing onto the atom when you click-drag
 /datum/element/climbable/proc/mousedrop_receive(atom/climbed_thing, atom/movable/dropped_atom, mob/user, params)

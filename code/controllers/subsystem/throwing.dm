@@ -91,6 +91,26 @@ SUBSYSTEM_DEF(throwing)
 	var/last_move = 0
 	/// If our thrownthing has been blocked
 	var/blocked = FALSE
+#ifdef DMRUN
+	/// Whether continuous pixel-space throwing is active for this throw.
+	var/dmrun_pixel_active = FALSE
+	/// Continuous world-pixel X position of the thrown atom.
+	var/dmrun_px = 0
+	/// Continuous world-pixel Y position of the thrown atom.
+	var/dmrun_py = 0
+	/// Normalized direction vector X component (pixels per pixel traveled).
+	var/dmrun_vx = 0
+	/// Normalized direction vector Y component (pixels per pixel traveled).
+	var/dmrun_vy = 0
+	/// Target world-pixel X coordinate.
+	var/dmrun_target_px = 0
+	/// Target world-pixel Y coordinate.
+	var/dmrun_target_py = 0
+	/// Total world-pixel distance from launch position to intended target.
+	var/dmrun_target_dist = 0
+	/// Total world-pixel distance traveled so far along the throw vector.
+	var/dmrun_px_travelled = 0
+#endif
 
 /datum/thrownthing/New(thrownthing, target, init_dir, maxrange, speed, thrower, diagonals_first, force, gentle, callback, target_zone)
 	. = ..()
@@ -110,6 +130,27 @@ SUBSYSTEM_DEF(throwing)
 	src.gentle = gentle
 	src.callback = callback
 	src.target_zone = target_zone
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && ismovable(src.thrownthing) && src.thrownthing.dmrun_can_pixel_move())
+		var/start_px = dmrun_pixel_x(src.thrownthing)
+		var/start_py = dmrun_pixel_y(src.thrownthing)
+		var/targ_px = dmrun_pixel_x(target)
+		var/targ_py = dmrun_pixel_y(target)
+		if(isnum(start_px) && isnum(start_py) && isnum(targ_px) && isnum(targ_py) && src.starting_turf && src.target_turf && src.starting_turf.z == src.target_turf.z)
+			var/vec_dx = targ_px - start_px
+			var/vec_dy = targ_py - start_py
+			var/vec_len = sqrt(vec_dx * vec_dx + vec_dy * vec_dy)
+			if(vec_len > 0)
+				dmrun_px = start_px
+				dmrun_py = start_py
+				dmrun_target_px = targ_px
+				dmrun_target_py = targ_py
+				dmrun_target_dist = vec_len
+				dmrun_vx = vec_dx / vec_len
+				dmrun_vy = vec_dy / vec_len
+				dmrun_px_travelled = 0
+				dmrun_pixel_active = TRUE
+#endif
 
 /datum/thrownthing/Destroy()
 	SSthrowing.processing -= thrownthing
@@ -133,6 +174,239 @@ SUBSYSTEM_DEF(throwing)
 	if(isnull(.))
 		thrower = null
 
+#ifdef DMRUN
+/// Checks if AM can still perform continuous pixel throwing (ignoring AM.throwing itself).
+/datum/thrownthing/proc/dmrun_can_pixel_throw(atom/movable/AM)
+	if(!isturf(AM.loc) || AM.anchored || AM.currently_z_moving)
+		return FALSE
+	if(AM.bound_x < 0 || AM.bound_y < 0 || AM.bound_x + AM.bound_width > ICON_SIZE_X || AM.bound_y + AM.bound_height > ICON_SIZE_Y)
+		return FALSE
+	if(isliving(AM))
+		var/mob/living/L = AM
+		if(L.stat == DEAD || L.remote_control || L.incorporeal_move || L.buckled || L.has_buckled_mobs())
+			return FALSE
+	return TRUE
+
+/// Scans the segment (x0, y0) -> (x1, y1) for the earliest pixel-AABB obstacle hit. Returns list(obstacle, t, hx, hy) or null.
+/datum/thrownthing/proc/dmrun_find_segment_hit(atom/movable/AM, x0, y0, x1, y1, atom/movable/actual_target, atom/thrower)
+	var/turf/T0 = AM.loc
+	if(!istype(T0))
+		return null
+	var/list/turf/scan_turfs = list(T0)
+	var/t1x = clamp(floor((x1 + ICON_SIZE_X / 2) / ICON_SIZE_X) + 1, 1, world.maxx)
+	var/t1y = clamp(floor((y1 + ICON_SIZE_Y / 2) / ICON_SIZE_Y) + 1, 1, world.maxy)
+	var/turf/T1 = locate(t1x, t1y, T0.z)
+	if(T1 && T1 != T0 && !T1.density)
+		scan_turfs += T1
+
+	var/t0_cx = (T0.x - 1) * ICON_SIZE_X
+	var/t0_cy = (T0.y - 1) * ICON_SIZE_Y
+	var/edge_x = ICON_SIZE_X / 2 - 10
+	var/edge_y = ICON_SIZE_Y / 2 - 10
+	if(max(x0, x1) >= t0_cx + edge_x)
+		var/turf/east_t = get_step(T0, EAST)
+		if(east_t && !east_t.density && !(east_t in scan_turfs))
+			scan_turfs += east_t
+	if(min(x0, x1) <= t0_cx - edge_x)
+		var/turf/west_t = get_step(T0, WEST)
+		if(west_t && !west_t.density && !(west_t in scan_turfs))
+			scan_turfs += west_t
+	if(max(y0, y1) >= t0_cy + edge_y)
+		var/turf/north_t = get_step(T0, NORTH)
+		if(north_t && !north_t.density && !(north_t in scan_turfs))
+			scan_turfs += north_t
+	if(min(y0, y1) <= t0_cy - edge_y)
+		var/turf/south_t = get_step(T0, SOUTH)
+		if(south_t && !south_t.density && !(south_t in scan_turfs))
+			scan_turfs += south_t
+
+	var/atom/movable/best_obstacle = null
+	var/best_t = INFINITY
+	var/best_hx = x1
+	var/best_hy = y1
+	var/pad = (x0 == x1 && y0 == y1) ? 3 : 2
+	for(var/turf/T as anything in scan_turfs)
+		var/is_extra = (T != T0 && T != T1)
+		for(var/atom/movable/obstacle as anything in T)
+			if(obstacle == AM || QDELETED(obstacle))
+				continue
+			if(obstacle == thrower && (!ismob(AM) || dmrun_px_travelled < 16))
+				continue
+			if(is_extra && !obstacle.step_x && !obstacle.step_y && obstacle.bound_width <= ICON_SIZE_X && obstacle.bound_height <= ICON_SIZE_Y)
+				continue
+			if(ismob(obstacle) && (AM.pass_flags & PASSMOB) && (obstacle != actual_target))
+				continue
+			if(obstacle.pass_flags_self & LETPASSTHROW)
+				continue
+			if(obstacle.flags_1 & ON_BORDER_1)
+				continue
+			if((obstacle in AM.buckled_mobs) || (AM in obstacle.buckled_mobs))
+				continue
+			if(obstacle != actual_target)
+				if(!obstacle.density)
+					continue
+				if(obstacle.CanPass(AM, get_dir(obstacle, AM) || REVERSE_DIR(init_dir)))
+					continue
+			var/list/hit = dmrun_ray_hits_atom(x0, y0, x1, y1, obstacle, pad)
+			if(!hit)
+				continue
+			if(hit[1] < best_t || (hit[1] == best_t && obstacle == actual_target))
+				best_t = hit[1]
+				best_obstacle = obstacle
+				best_hx = hit[2]
+				best_hy = hit[3]
+
+	if(best_obstacle)
+		return list(best_obstacle, best_t, best_hx, best_hy)
+	return null
+
+/// Applies a single <=15px sub-step for a thrown atom, keeping AM.throwing set across tile crossings.
+/datum/thrownthing/proc/dmrun_pixel_step(atom/movable/AM, step_dx, step_dy, glide)
+	if(!step_dx && !step_dy)
+		return TRUE
+	var/turf/origin = AM.loc
+	if(!istype(origin))
+		return FALSE
+	var/new_sx = AM.step_x + step_dx
+	var/new_sy = AM.step_y + step_dy
+	var/half_w = ICON_SIZE_X / 2
+	var/half_h = ICON_SIZE_Y / 2
+	var/crossing_dir = (new_sx >= half_w ? EAST : new_sx < -half_w ? WEST : NONE) | (new_sy >= half_h ? NORTH : new_sy < -half_h ? SOUTH : NONE)
+	var/move_dir = init_dir || ((step_dx > 0 ? EAST : step_dx < 0 ? WEST : NONE) | (step_dy > 0 ? NORTH : step_dy < 0 ? SOUTH : NONE))
+	if(!crossing_dir)
+		AM.set_glide_size(glide)
+		if(AM.set_dir_on_move && move_dir && AM.dir != move_dir)
+			AM.setDir(move_dir)
+		dmrun_set_cell_step(AM, new_sx, new_sy)
+		return !QDELETED(AM) && !QDELETED(src) && AM.throwing == src
+
+	var/turf/destination = get_step(origin, crossing_dir)
+	if(!destination)
+		finalize()
+		return FALSE
+	AM.dmrun_step_destination = destination
+	AM.dmrun_step_origin = origin
+	AM.dmrun_previous_step_x = AM.step_x
+	AM.dmrun_previous_step_y = AM.step_y
+	AM.dmrun_partial_step_dir = NONE
+	AM.dmrun_step_x = new_sx - (destination.x - origin.x) * ICON_SIZE_X
+	AM.dmrun_step_y = new_sy - (destination.y - origin.y) * ICON_SIZE_Y
+	AM.dmrun_pixel_step_verified = TRUE
+	var/moved = AM.Move(destination, crossing_dir, glide)
+	if(!QDELETED(AM))
+		AM.dmrun_pixel_step_verified = FALSE
+		AM.dmrun_step_destination = null
+		AM.dmrun_step_origin = null
+	if(!moved)
+		if(!QDELETED(AM) && !QDELETED(src) && AM.throwing == src)
+			finalize()
+		return FALSE
+	if(QDELETED(AM) || QDELETED(src) || AM.throwing != src)
+		return FALSE
+	if(AM.loc != destination)
+		var/resync_px = dmrun_pixel_x(AM)
+		var/resync_py = dmrun_pixel_y(AM)
+		if(isnum(resync_px) && isnum(resync_py))
+			dmrun_px = resync_px
+			dmrun_py = resync_py
+	return TRUE
+
+/// Smooth continuous pixel-space tick for thrown atoms.
+/datum/thrownthing/proc/dmrun_pixel_tick(atom/movable/AM, atom/movable/actual_target, atom/thrower)
+	// Sync continuous coordinates if something externally teleported/moved AM between ticks.
+	var/actual_px = dmrun_pixel_x(AM)
+	var/actual_py = dmrun_pixel_y(AM)
+	if(!isnum(actual_px) || !isnum(actual_py))
+		finalize()
+		return
+	if(abs(actual_px - dmrun_px) > ICON_SIZE_X || abs(actual_py - dmrun_py) > ICON_SIZE_Y)
+		dmrun_px = actual_px
+		dmrun_py = actual_py
+
+	// Catch sneaky obstacles that walked into AM's pixel footprint between ticks.
+	if(dmrun_px_travelled > 0)
+		var/list/idle_hit = dmrun_find_segment_hit(AM, dmrun_px, dmrun_py, dmrun_px, dmrun_py, actual_target, thrower)
+		if(idle_hit)
+			finalize(TRUE, idle_hit[1])
+			return
+
+	if(last_move && world.time <= last_move)
+		return
+	var/dt = last_move ? clamp(world.time - last_move, world.tick_lag, MAX_TICKS_TO_MAKE_UP * world.tick_lag) : world.tick_lag
+	last_move = world.time
+	var/px_to_move = dt * speed * ICON_SIZE_ALL
+	var/glide = DELAY_TO_GLIDE_SIZE(1 / speed)
+
+	var/max_px = maxrange * ICON_SIZE_ALL
+	var/has_grav = AM.has_gravity(AM.loc)
+	var/stop_px = min(max_px, dmrun_target_dist)
+	if(has_grav)
+		if(dmrun_px_travelled >= stop_px)
+			if(actual_target && !(actual_target.pass_flags_self & LETPASSTHROW) && dmrun_ray_hits_atom(dmrun_px, dmrun_py, dmrun_px, dmrun_py, actual_target, 4))
+				finalize(TRUE, actual_target)
+				return
+			finalize()
+			return
+		px_to_move = min(px_to_move, stop_px - dmrun_px_travelled)
+
+	if(px_to_move <= 0)
+		return
+
+	var/remaining = px_to_move
+	while(remaining > 0 && !QDELETED(AM) && !QDELETED(src) && AM.throwing == src && isturf(AM.loc))
+		var/step_len = min(remaining, 8)
+		var/seg_x0 = dmrun_px
+		var/seg_y0 = dmrun_py
+		var/seg_x1 = seg_x0 + dmrun_vx * step_len
+		var/seg_y1 = seg_y0 + dmrun_vy * step_len
+
+		var/list/seg_hit = dmrun_find_segment_hit(AM, seg_x0, seg_y0, seg_x1, seg_y1, actual_target, thrower)
+		if(seg_hit)
+			var/atom/movable/hit_obs = seg_hit[1]
+			var/hit_t = seg_hit[2]
+			var/hit_hx = seg_hit[3]
+			var/hit_hy = seg_hit[4]
+			var/cur_ix = dmrun_pixel_x(AM)
+			var/cur_iy = dmrun_pixel_y(AM)
+			if(isnum(cur_ix) && isnum(cur_iy))
+				var/to_hit_dx = clamp(round(hit_hx, 1) - cur_ix, -15, 15)
+				var/to_hit_dy = clamp(round(hit_hy, 1) - cur_iy, -15, 15)
+				if((to_hit_dx || to_hit_dy) && abs(AM.step_x + to_hit_dx) < ICON_SIZE_X / 2 && abs(AM.step_y + to_hit_dy) < ICON_SIZE_Y / 2)
+					dmrun_set_cell_step(AM, AM.step_x + to_hit_dx, AM.step_y + to_hit_dy)
+			dmrun_px_travelled += step_len * hit_t
+			dist_travelled = round(dmrun_px_travelled / ICON_SIZE_ALL)
+			finalize(TRUE, hit_obs)
+			return
+
+		var/cur_ix = dmrun_pixel_x(AM)
+		var/cur_iy = dmrun_pixel_y(AM)
+		if(!isnum(cur_ix) || !isnum(cur_iy))
+			finalize()
+			return
+		var/step_dx = clamp(round(seg_x1, 1) - cur_ix, -15, 15)
+		var/step_dy = clamp(round(seg_y1, 1) - cur_iy, -15, 15)
+		dmrun_px = seg_x1
+		dmrun_py = seg_y1
+		dmrun_px_travelled += step_len
+		dist_travelled = round(dmrun_px_travelled / ICON_SIZE_ALL)
+		remaining -= step_len
+
+		if(!dmrun_pixel_step(AM, step_dx, step_dy, glide))
+			return
+
+		if(dmrun_px_travelled > MAX_THROWING_DIST * ICON_SIZE_ALL)
+			finalize()
+			return
+
+		has_grav = AM.has_gravity(AM.loc)
+		if(has_grav && dmrun_px_travelled >= stop_px)
+			if(actual_target && !(actual_target.pass_flags_self & LETPASSTHROW) && dmrun_ray_hits_atom(dmrun_px, dmrun_py, dmrun_px, dmrun_py, actual_target, 4))
+				finalize(TRUE, actual_target)
+				return
+			finalize()
+			return
+#endif
+
 /datum/thrownthing/proc/tick()
 	var/atom/movable/AM = thrownthing
 	if (!isturf(AM.loc) || !AM.throwing)
@@ -145,6 +419,16 @@ SUBSYSTEM_DEF(throwing)
 
 	var/atom/movable/actual_target = initial_target?.resolve()
 	var/atom/thrower = get_thrower()
+
+#ifdef DMRUN
+	if(dmrun_pixel_active)
+		if(dmrun_cell_movement_enabled() && dmrun_can_pixel_throw(AM))
+			dmrun_pixel_tick(AM, actual_target, thrower)
+			return
+		dmrun_pixel_active = FALSE
+		if(AM.step_x || AM.step_y)
+			dmrun_set_cell_step(AM, 0, 0)
+#endif
 
 	if(dist_travelled) //to catch sneaky things moving on our tile while we slept
 		for(var/atom/movable/obstacle as anything in get_turf(thrownthing))

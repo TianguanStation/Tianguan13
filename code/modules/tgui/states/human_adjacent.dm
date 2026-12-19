@@ -15,7 +15,12 @@ GLOBAL_DATUM_INIT(human_adjacent_state, /datum/ui_state/human_adjacent_state, ne
 /datum/ui_state/human_adjacent_state/can_use_topic(src_object, mob/user)
 	. = user.default_can_use_topic(src_object)
 
+#ifdef DMRUN
+	var/too_far = dmrun_cell_movement_enabled() ? !dmrun_in_pixel_reach(src_object, user, DMRUN_MELEE_REACH_PX, src_object, user) : (get_dist(src_object, user) > 1)
+	if(too_far || (!ishuman(user)))
+#else
 	var/dist = get_dist(src_object, user)
 	if((dist > 1) || (!ishuman(user)))
+#endif
 		// Can't be used unless adjacent and human, even with TK
 		. = min(., UI_UPDATE)

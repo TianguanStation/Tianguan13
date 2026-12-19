@@ -166,7 +166,9 @@
 	. = buckled_mob
 	buckled_mob.set_buckled(null)
 #ifdef DMRUN
-	if(buckled_mob.step_x || buckled_mob.step_y)
+	if(dmrun_cell_movement_enabled() && !anchored && (src.step_x || src.step_y) && isturf(buckled_mob.loc) && buckled_mob.loc == loc && buckled_mob.stat != DEAD)
+		dmrun_set_cell_step(buckled_mob, src.step_x, src.step_y)
+	else if(buckled_mob.step_x || buckled_mob.step_y)
 		dmrun_set_cell_step(buckled_mob, 0, 0)
 #endif
 	buckled_mob.set_anchored(initial(buckled_mob.anchored))
@@ -330,7 +332,12 @@
 
 	// If the mob we're attempting to buckle is not stood on this atom's turf and it isn't the user buckling themselves,
 	// we'll try it with a 2 second do_after delay.
+#ifdef DMRUN
+	var/not_on_src = dmrun_cell_movement_enabled() ? (dmrun_pixel_dist(M, src) > 20) : (get_turf(M) != get_turf(src))
+	if(M != user && not_on_src)
+#else
 	if(M != user && (get_turf(M) != get_turf(src)))
+#endif
 		M.visible_message(span_warning(LANG("atom.fd9e0033b392397a", list(user, M, src))),\
 			span_userdanger(LANG("atom.1b8e86bdd51562de", list(user, src))),\
 			span_hear(LANG("atom.4ea246f9d4c98190", null)))

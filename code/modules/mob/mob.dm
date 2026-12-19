@@ -597,10 +597,17 @@ GAME_VERB_CONTEXT(/mob, examinate, "检查", "", null, /atom)
 	if(is_blind()) //blind people see things differently (through touch)
 		if(!blind_examine_check(examinify))
 			return
+#ifdef DMRUN
+	else if(examine_turf && !(examine_turf.luminosity || examine_turf.get_dynamic_lumcount()) && \
+		(dmrun_cell_movement_enabled() ? !dmrun_in_pixel_reach(src, examinify, DMRUN_MELEE_REACH_PX, examinify, src) : (get_dist(src, examine_turf) > 1)) && \
+		!has_nightvision()) // If you aren't blind, it's in darkness (that you can't see) and farther then next to you
+		return
+#else
 	else if(examine_turf && !(examine_turf.luminosity || examine_turf.get_dynamic_lumcount()) && \
 		get_dist(src, examine_turf) > 1 && \
 		!has_nightvision()) // If you aren't blind, it's in darkness (that you can't see) and farther then next to you
 		return
+#endif
 
 	face_atom(examinify)
 	var/result_combined

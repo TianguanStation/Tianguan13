@@ -65,6 +65,10 @@
 
 /datum/component/caltrop/proc/on_entered(datum/source, atom/movable/arrived, atom/old_loc, list/atom/old_locs)
 	SIGNAL_HANDLER
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && ismovable(parent) && ismovable(arrived) && arrived.dmrun_can_pixel_move() && !dmrun_pixel_hazard_touching(arrived, parent, 12))
+		return
+#endif
 
 	if(!prob(probability))
 		return

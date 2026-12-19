@@ -167,6 +167,13 @@
 		return
 
 	if(direction == dir && density)
+#ifdef DMRUN
+		if(leaving.dmrun_pixel_step_verified && leaving.dmrun_step_destination)
+			var/dest_cx = (leaving.dmrun_step_destination.x - 1) * ICON_SIZE_X + leaving.dmrun_step_x
+			var/dest_cy = (leaving.dmrun_step_destination.y - 1) * ICON_SIZE_Y + leaving.dmrun_step_y
+			if(!dmrun_box_hits_atom(dmrun_pixel_box(leaving, dest_cx, dest_cy), src))
+				return
+#endif
 		leaving.Bump(src)
 		return COMPONENT_ATOM_BLOCK_EXIT
 
@@ -317,7 +324,13 @@
 /obj/structure/window/proc/can_be_reached(mob/user)
 	if(fulltile)
 		return TRUE
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && get_turf(user) == loc)
+		return TRUE
+	var/checking_dir = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(user, src) || get_dir(user, src)) : get_dir(user, src)
+#else
 	var/checking_dir = get_dir(user, src)
+#endif
 	if(!(checking_dir & dir))
 		return TRUE // Only windows on the other side may be blocked by other things.
 	checking_dir = REVERSE_DIR(checking_dir)

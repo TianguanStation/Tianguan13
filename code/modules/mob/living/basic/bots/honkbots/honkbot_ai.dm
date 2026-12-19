@@ -121,7 +121,11 @@
 	var/mob/living/living_target = controller.blackboard[target_key]
 	if(QDELETED(living_target))
 		return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_FAILED
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() ? !dmrun_in_pixel_reach(controller.pawn, living_target, DMRUN_MELEE_REACH_PX, living_target, controller.pawn) : (get_dist(controller.pawn, living_target) > 1))
+#else
 	if(get_dist(controller.pawn, living_target) > 1)
+#endif
 		return AI_BEHAVIOR_INSTANT
 	var/mob/living/living_pawn = controller.pawn
 	living_pawn.manual_emote(LANG("datum.7a01e7ead1892c7d", list(living_target)))

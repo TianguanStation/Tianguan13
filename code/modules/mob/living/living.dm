@@ -187,10 +187,20 @@
 	if(SEND_SIGNAL(M, COMSIG_LIVING_PRE_MOB_BUMP, src) & COMPONENT_LIVING_BLOCK_PRE_MOB_BUMP)
 		return TRUE
 
+#ifdef DMRUN
+	var/pixel_motion = dmrun_cell_movement_enabled()
+	var/emit_bump_signals = !pixel_motion || world.time >= dmrun_last_bump_time + 2
+	if(emit_bump_signals)
+		SEND_SIGNAL(src, COMSIG_LIVING_MOB_BUMP, M)
+		SEND_SIGNAL(M, COMSIG_LIVING_MOB_BUMPED, src)
+		//Even if we don't push/swap places, we "touched" them, so spread fire
+		spreadFire(M)
+#else
 	SEND_SIGNAL(src, COMSIG_LIVING_MOB_BUMP, M)
 	SEND_SIGNAL(M, COMSIG_LIVING_MOB_BUMPED, src)
 	//Even if we don't push/swap places, we "touched" them, so spread fire
 	spreadFire(M)
+#endif
 
 	if(now_pushing)
 		return TRUE
@@ -198,15 +208,18 @@
 	if(isliving(M))
 		var/mob/living/L = M
 		//Also spread diseases
-		for(var/thing in diseases)
-			var/datum/disease/D = thing
-			if(D.spread_flags & DISEASE_SPREAD_CONTACT_SKIN)
-				L.ContactContractDisease(D)
+#ifdef DMRUN
+		if(emit_bump_signals)
+#endif
+			for(var/thing in diseases)
+				var/datum/disease/D = thing
+				if(D.spread_flags & DISEASE_SPREAD_CONTACT_SKIN)
+					L.ContactContractDisease(D)
 
-		for(var/thing in L.diseases)
-			var/datum/disease/D = thing
-			if(D.spread_flags & DISEASE_SPREAD_CONTACT_SKIN)
-				ContactContractDisease(D)
+			for(var/thing in L.diseases)
+				var/datum/disease/D = thing
+				if(D.spread_flags & DISEASE_SPREAD_CONTACT_SKIN)
+					ContactContractDisease(D)
 
 		//Should stop you pushing a restrained person out of the way
 		if(L.pulledby && L.pulledby != src && HAS_TRAIT(L, TRAIT_RESTRAINED))
@@ -234,6 +247,12 @@
 
 	if(!M.buckled && !M.has_buckled_mobs())
 		if(can_mobswap_with(M))
+#ifdef DMRUN
+			// During pixel movement, help-intent living pass-through is handled smoothly in dmrun_sweep_axis
+			// without snap-teleporting to opposite tile centers.
+			if(pixel_motion && (dmrun_active_step_dx || dmrun_active_step_dy))
+				return TRUE
+#endif
 			//switch our position with M
 			if(loc && !loc.Adjacent(M.loc))
 				return TRUE
@@ -370,7 +389,11 @@
 		return
 	now_pushing = TRUE
 	SEND_SIGNAL(src, COMSIG_LIVING_PUSHING_MOVABLE, AM)
+#ifdef DMRUN
+	var/dir_to_target = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(src, AM) || get_dir(src, AM)) : get_dir(src, AM)
+#else
 	var/dir_to_target = get_dir(src, AM)
+#endif
 
 	// If there's no dir_to_target then the player is on the same turf as the atom they're trying to push.
 	// This can happen when a player is stood on the same turf as a directional window. All attempts to push
@@ -407,6 +430,46 @@
 				return
 	if(pulling == AM)
 		stop_pulling()
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && !dmrun_pixel_push_guard && AM.dmrun_can_pixel_move())
+		var/push_dx = dmrun_active_step_dx
+		var/push_dy = dmrun_active_step_dy
+		if(!push_dx && !push_dy)
+			var/raw_dx = dmrun_pixel_dx(src, AM)
+			var/raw_dy = dmrun_pixel_dy(src, AM)
+			var/mag = sqrt(raw_dx * raw_dx + raw_dy * raw_dy)
+			if(mag > 0)
+				push_dx = round(raw_dx * 8 / mag, 1)
+				push_dy = round(raw_dy * 8 / mag, 1)
+			else
+				push_dx = 8 * (!!(dir_to_target & EAST) - !!(dir_to_target & WEST))
+				push_dy = 8 * (!!(dir_to_target & NORTH) - !!(dir_to_target & SOUTH))
+		var/old_px = dmrun_pixel_x(AM)
+		var/old_py = dmrun_pixel_y(AM)
+		var/old_z = AM.z
+		var/saved_dir
+		if(isliving(AM))
+			saved_dir = AM.dir
+		AM.set_glide_size(glide_size)
+		AM.dmrun_step_pixels(push_dx, push_dy, update_direction = FALSE)
+		if(saved_dir && !QDELETED(AM))
+			AM.setDir(saved_dir)
+		var/moved_x = 0
+		var/moved_y = 0
+		if(!QDELETED(AM) && isturf(AM.loc) && AM.z == old_z && !isnull(old_px) && !isnull(old_py))
+			moved_x = dmrun_pixel_x(AM) - old_px
+			moved_y = dmrun_pixel_y(AM) - old_py
+		if(moved_x || moved_y)
+			AM.add_fingerprint(src)
+			if(!QDELETED(src) && dmrun_can_pixel_move())
+				dmrun_pixel_push_guard = TRUE
+				dmrun_step_pixels(moved_x, moved_y, update_direction = FALSE)
+				dmrun_pixel_push_guard = FALSE
+			now_pushing = FALSE
+			return TRUE
+		now_pushing = FALSE
+		return FALSE
+#endif
 	var/current_dir
 	if(isliving(AM))
 		current_dir = AM.dir

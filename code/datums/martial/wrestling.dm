@@ -176,7 +176,11 @@ If you make a derivative work from this code, you must include this notification
 
 		if (attacker && defender)
 
+#ifdef DMRUN
+			if (dmrun_cell_movement_enabled() ? !dmrun_in_pixel_reach(attacker, defender, DMRUN_MELEE_REACH_PX, defender, attacker) : (get_dist(attacker, defender) > 1))
+#else
 			if (get_dist(attacker, defender) > 1)
+#endif
 				to_chat(attacker, span_warning(LANG("datum.d8fecc167f13b0d3", list(defender))))
 				return
 
@@ -199,7 +203,11 @@ If you make a derivative work from this code, you must include this notification
 	if (attacker && defender)
 		// These are necessary because of the sleep call.
 
+#ifdef DMRUN
+		if (dmrun_cell_movement_enabled() ? !dmrun_in_pixel_reach(attacker, defender, DMRUN_MELEE_REACH_PX, defender, attacker) : (get_dist(attacker, defender) > 1))
+#else
 		if (get_dist(attacker, defender) > 1)
+#endif
 			to_chat(attacker, span_warning(LANG("datum.d8fecc167f13b0d3", list(defender))))
 			return
 
@@ -262,7 +270,11 @@ If you make a derivative work from this code, you must include this notification
 				if (WEST)
 					defender.pixel_x = attacker.pixel_x + 8
 
+#ifdef DMRUN
+			if (dmrun_cell_movement_enabled() ? !dmrun_in_pixel_reach(attacker, defender, DMRUN_MELEE_REACH_PX, defender, attacker) : (get_dist(attacker, defender) > 1))
+#else
 			if (get_dist(attacker, defender) > 1)
+#endif
 				to_chat(attacker, span_warning(LANG("datum.d8fecc167f13b0d3", list(defender))))
 				attacker.pixel_x = attacker.base_pixel_x
 				attacker.pixel_y = attacker.base_pixel_y
@@ -294,7 +306,11 @@ If you make a derivative work from this code, you must include this notification
 		defender.pixel_x = defender.base_pixel_x
 		defender.pixel_y = defender.base_pixel_y
 
+#ifdef DMRUN
+		if (dmrun_cell_movement_enabled() ? !dmrun_in_pixel_reach(attacker, defender, DMRUN_MELEE_REACH_PX, defender, attacker) : (get_dist(attacker, defender) > 1))
+#else
 		if (get_dist(attacker, defender) > 1)
+#endif
 			to_chat(attacker, span_warning(LANG("datum.d8fecc167f13b0d3", list(defender))))
 			return
 
@@ -342,7 +358,11 @@ If you make a derivative work from this code, you must include this notification
 	return
 
 /datum/martial_art/wrestling/proc/CheckStrikeTurf(mob/living/attacker, turf/T)
+#ifdef DMRUN
+	if (attacker && (T && isturf(T) && (dmrun_cell_movement_enabled() ? dmrun_in_pixel_reach(attacker, T, DMRUN_MELEE_REACH_PX, T, attacker) : (get_dist(attacker, T) <= 1))))
+#else
 	if (attacker && (T && isturf(T) && get_dist(attacker, T) <= 1))
+#endif
 		attacker.forceMove(T)
 
 /datum/martial_art/wrestling/proc/strike(mob/living/attacker, mob/living/defender)
@@ -414,7 +434,14 @@ If you make a derivative work from this code, you must include this notification
 	if (attacker && defender)
 		// These are necessary because of the sleep call.
 
+#ifdef DMRUN
+		var/too_far = dmrun_cell_movement_enabled() ? \
+			((falling == 0 && !dmrun_in_pixel_reach(attacker, defender, DMRUN_MELEE_REACH_PX, defender, attacker)) || (falling == 1 && dmrun_pixel_dist(attacker, defender) > DMRUN_MELEE_REACH_PX + ICON_SIZE_ALL)) : \
+			((falling == 0 && get_dist(attacker, defender) > 1) || (falling == 1 && get_dist(attacker, defender) > 2))
+		if (too_far) // We climbed onto stuff.
+#else
 		if ((falling == 0 && get_dist(attacker, defender) > 1) || (falling == 1 && get_dist(attacker, defender) > 2)) // We climbed onto stuff.
+#endif
 			attacker.pixel_y = attacker.base_pixel_y
 			if (falling == 1)
 				attacker.visible_message(span_danger(LANG("datum.879d9bffe5ac1c03", null)), \

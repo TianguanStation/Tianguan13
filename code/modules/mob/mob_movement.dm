@@ -412,12 +412,25 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 /mob/get_spacemove_backup(moving_direction, continuous_move, include_floors = FALSE)
 	var/atom/secondary_backup
 	var/list/priority_dirs = (moving_direction in GLOB.cardinals) ? GLOB.cardinals : GLOB.diagonals
+#ifdef DMRUN
+	var/pixel_mode = dmrun_cell_movement_enabled()
+	var/list/candidates = pixel_mode ? range(2, get_turf(src)) : range(1, get_turf(src))
+	for(var/atom/pushover as anything in candidates)
+#else
 	for(var/atom/pushover as anything in range(1, get_turf(src)))
+#endif
 		if(pushover == src)
 			continue
 		if(isarea(pushover))
 			continue
+#ifdef DMRUN
+		if(pixel_mode && dmrun_pixel_dist(src, pushover) > DMRUN_MELEE_REACH_PX)
+			continue
+		var/push_dir = pixel_mode ? (dmrun_pixel_dir(src, pushover) || get_dir(src, pushover)) : get_dir(src, pushover)
+		var/is_priority = pushover.loc == loc || (push_dir in priority_dirs)
+#else
 		var/is_priority = pushover.loc == loc || (get_dir(src, pushover) in priority_dirs)
+#endif
 		if(isturf(pushover))
 			var/turf/turf = pushover
 			if(isspaceturf(turf))
@@ -438,7 +451,11 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 			if(lover.buckled)
 				continue
 
+#ifdef DMRUN
+		var/pass_allowed = rebound.CanPass(src, pixel_mode ? (dmrun_pixel_dir(rebound, src) || get_dir(rebound, src)) : get_dir(rebound, src))
+#else
 		var/pass_allowed = rebound.CanPass(src, get_dir(rebound, src))
+#endif
 		if(!rebound.density && pass_allowed && !istype(rebound, /obj/structure/lattice))
 			continue
 		//Sometime this tick, this pushed off something. Doesn't count as a valid pushoff target
@@ -447,10 +464,18 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 		if(continuous_move && !pass_allowed)
 			var/datum/move_loop/smooth_move/rebound_engine = GLOB.move_manager.processing_on(rebound, SSnewtonian_movement)
 			// If you're moving toward it and you're both going the same direction, stop
+#ifdef DMRUN
+			if(moving_direction == push_dir && rebound_engine && moving_direction == angle2dir(rebound_engine.angle))
+#else
 			if(moving_direction == get_dir(src, pushover) && rebound_engine && moving_direction == angle2dir(rebound_engine.angle))
+#endif
 				continue
 		else if(!pass_allowed)
+#ifdef DMRUN
+			if(moving_direction == push_dir) // Can't push "off" of something that you're walking into
+#else
 			if(moving_direction == get_dir(src, pushover)) // Can't push "off" of something that you're walking into
+#endif
 				continue
 		if(rebound.anchored)
 			if (is_priority)
