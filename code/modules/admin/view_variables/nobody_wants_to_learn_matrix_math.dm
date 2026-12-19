@@ -74,6 +74,9 @@
 /datum/nobody_wants_to_learn_matrix_math/proc/set_transform()
 	animate(target, transform = testing_matrix, time = 0.5 SECONDS)
 	testing_matrix = matrix(target.transform)
+#ifdef DMRUN
+	dmrun_register_scaled_hazard(target)
+#endif
 
 /client/proc/open_matrix_tester(atom/in_atom)
 	if(holder)

@@ -34,6 +34,8 @@
 	var/tmp/dmrun_active_step_dy = 0
 	/// Recursion guard while PushAM advances the pusher behind a pushed movable.
 	var/tmp/dmrun_pixel_push_guard = FALSE
+	/// Next world.time when this client mob may scan nearby viewport turfs for oversized scaled hazards.
+	var/tmp/dmrun_scaled_scan_cd = 0
 
 /// Movement budget at an occupied edge. Keep no strong reference to the blocker.
 /datum/dmrun_edge_approach
@@ -204,43 +206,170 @@
 			M.active_storage.hide_contents(M)
 	if(length(atom_storage?.is_using))
 		atom_storage.close_distance()
-	// Localized floor hazard probe: trigger COMSIG_ATOM_ENTERED when newly touching an intra-tile hazard.
+	// Localized & cross-turf scaled floor hazard probe (exact transformed sprite pixels).
 	if(!isobserver(src) && isturf(T) && loc == T)
 		var/old_cx = (T.x - 1) * ICON_SIZE_X + old_step_x
 		var/old_cy = (T.y - 1) * ICON_SIZE_Y + old_step_y
+		dmrun_probe_hazards(old_cx, old_cy, T)
+		if(QDELETED(src))
+			return NONE
+	return direction
+
+/// Directly invokes a cross-turf floor hazard's entry handler without firing unrelated COMSIG_ATOM_ENTERED listeners on hazard.loc.
+/atom/movable/proc/dmrun_trigger_cross_turf_hazard(atom/movable/hazard, turf/old_turf)
+	if(QDELETED(src) || QDELETED(hazard) || !isturf(hazard.loc))
+		return
+	var/turf/hazard_turf = hazard.loc
+	var/datum/component/slippery/slip_comp = hazard.GetComponent(/datum/component/slippery)
+	if(slip_comp)
+		slip_comp.Slip(hazard_turf, src, old_turf, null)
+		if(QDELETED(src) || QDELETED(hazard))
+			return
+	var/datum/component/caltrop/caltrop_comp = hazard.GetComponent(/datum/component/caltrop)
+	if(caltrop_comp)
+		caltrop_comp.on_entered(hazard_turf, src, old_turf, null)
+		if(QDELETED(src) || QDELETED(hazard))
+			return
+	if(istype(hazard, /obj/item/restraints/legcuffs/beartrap))
+		var/obj/item/restraints/legcuffs/beartrap/bt = hazard
+		bt.trap_stepped_on(hazard_turf, src)
+	else if(istype(hazard, /obj/effect/mine))
+		var/obj/effect/mine/mine_obj = hazard
+		mine_obj.on_entered(hazard_turf, src, old_turf)
+	else if(istype(hazard, /obj/structure/trap))
+		var/obj/structure/trap/trap_obj = hazard
+		trap_obj.on_entered(hazard_turf, src)
+	else if(istype(hazard, /obj/structure/tripwire))
+		var/obj/structure/tripwire/wire_obj = hazard
+		wire_obj.on_entered(hazard_turf, src)
+
+/// Probes same-turf intra-tile hazards, adjacent 3x3 seam-crossing hazards, and globally tracked oversized scaled hazards.
+/atom/movable/proc/dmrun_probe_hazards(old_cx, old_cy, turf/old_turf)
+	if(isobserver(src) || QDELETED(src) || !isturf(loc))
+		return
+	var/turf/T = loc
+	var/crossed_turf = (old_turf != T)
+	var/list/prev_hbox = dmrun_mover_hazard_box(src, old_cx, old_cy)
+	var/list/cur_hbox = dmrun_mover_hazard_box(src)
+	if(!prev_hbox || !cur_hbox)
+		return
+
+	// Lightweight viewport discovery for client mobs: catches hazards scaled via proccall or before hot-reload.
+	if(ismob(src))
+		var/mob/M_self = src
+		if(M_self.client && world.time >= dmrun_scaled_scan_cd)
+			dmrun_scaled_scan_cd = world.time + 2 SECONDS
+			var/list/scan_turfs = block(
+				max(1, T.x - 7), max(1, T.y - 7), T.z,
+				min(world.maxx, T.x + 7), min(world.maxy, T.y + 7), T.z,
+			)
+			for(var/turf/ST as anything in scan_turfs)
+				for(var/atom/movable/cand as anything in ST.contents)
+					if(cand.transform && dmrun_is_oversized_transform(cand) && dmrun_hazard_radius(cand))
+						dmrun_register_scaled_hazard(cand)
+
+	// 1. Same-turf intra-tile probe (skip on turf crossing since Move() already fired COMSIG_ATOM_ENTERED on T).
+	if(!crossed_turf)
 		var/list/prev_box = dmrun_pixel_box(src, old_cx, old_cy)
 		var/list/cur_box = dmrun_pixel_box(src)
-		if(prev_box && cur_box)
-			var/newly_touched_hazard = FALSE
-			for(var/atom/movable/hazard as anything in T.contents)
-				if(hazard == src)
-					continue
-				if(ishuman(hazard) || istype(hazard, /obj/effect/portal))
+		var/newly_touched_same = FALSE
+		for(var/atom/movable/hazard as anything in T.contents)
+			if(hazard == src)
+				continue
+			if(ishuman(hazard) || istype(hazard, /obj/effect/portal))
+				if(prev_box && cur_box)
 					var/list/hbox = dmrun_pixel_box(hazard)
 					if(hbox && dmrun_boxes_overlap(cur_box, hbox) && !dmrun_boxes_overlap(prev_box, hbox))
-						newly_touched_hazard = TRUE
+						newly_touched_same = TRUE
 						break
-				else
-					var/hazard_radius = 0
-					if(istype(hazard, /obj/item/restraints/legcuffs/beartrap) || istype(hazard, /obj/structure/tripwire))
-						hazard_radius = 10
-					else if(istype(hazard, /obj/effect/mine) || istype(hazard, /obj/structure/trap))
-						hazard_radius = 11
-					else if(hazard.GetComponent(/datum/component/caltrop))
-						hazard_radius = 12
-					else if(hazard.GetComponent(/datum/component/slippery))
-						hazard_radius = 10
-					if(hazard_radius > 0 && dmrun_pixel_hazard_touching(src, hazard, hazard_radius))
-						var/hx = dmrun_pixel_x(hazard) + clamp(hazard.pixel_x, -16, 16)
-						var/hy = dmrun_pixel_y(hazard) + clamp(hazard.pixel_y, -16, 16)
-						if(!dmrun_boxes_overlap(prev_box, list(hx - hazard_radius, hy - hazard_radius, hx + hazard_radius, hy + hazard_radius)))
-							newly_touched_hazard = TRUE
-							break
-			if(newly_touched_hazard)
-				SEND_SIGNAL(T, COMSIG_ATOM_ENTERED, src, T, null)
-				if(QDELETED(src))
-					return NONE
-	return direction
+			else
+				var/hazard_radius = dmrun_hazard_radius(hazard)
+				if(hazard_radius > 0 && dmrun_box_hits_hazard(cur_hbox, hazard, hazard_radius) && !dmrun_box_hits_hazard(prev_hbox, hazard, hazard_radius))
+					newly_touched_same = TRUE
+					break
+		if(newly_touched_same)
+			SEND_SIGNAL(T, COMSIG_ATOM_ENTERED, src, T, null)
+			if(QDELETED(src) || loc != T)
+				return
+
+	// 2. Adjacent cross-turf hazards (covers tile-seam pixel offsets, <=3x scaled hazards, and oversized movers).
+	var/list/checked_refs
+	var/adj_rad = 1
+	if(dmrun_is_oversized_transform(src))
+		var/mover_span = max(cur_hbox[3] - cur_hbox[1], cur_hbox[4] - cur_hbox[2]) * 0.5
+		adj_rad = clamp(ceil(mover_span / ICON_SIZE_ALL), 1, 6)
+	var/list/adj_turfs = block(
+		max(1, T.x - adj_rad), max(1, T.y - adj_rad), T.z,
+		min(world.maxx, T.x + adj_rad), min(world.maxy, T.y + adj_rad), T.z,
+	)
+	for(var/turf/AT as anything in adj_turfs)
+		if(AT == T)
+			continue
+		for(var/atom/movable/hazard as anything in AT.contents)
+			if(hazard == src)
+				continue
+			var/hazard_radius = dmrun_hazard_radius(hazard)
+			if(hazard_radius <= 0)
+				continue
+			var/oversized = dmrun_is_oversized_transform(hazard)
+			if(oversized)
+				dmrun_register_scaled_hazard(hazard)
+			var/cur_hit = dmrun_box_hits_hazard(cur_hbox, hazard, hazard_radius)
+			if(!cur_hit)
+				if(istype(hazard, /obj/effect/mine))
+					var/obj/effect/mine/mine_exit = hazard
+					if(mine_exit.foot_on_mine && IS_WEAKREF_OF(src, mine_exit.foot_on_mine))
+						mine_exit.on_exited(AT, src, dir)
+						if(QDELETED(src) || loc != T)
+							return
+				continue
+			if(!oversized && adj_rad == 1 && !dmrun_turf_adj_clear(T, AT, hazard, src))
+				continue
+			if(!crossed_turf && dmrun_box_hits_hazard(prev_hbox, hazard, hazard_radius))
+				continue
+			LAZYSET(checked_refs, REF(hazard), TRUE)
+			dmrun_trigger_cross_turf_hazard(hazard, old_turf)
+			if(QDELETED(src) || loc != T)
+				return
+
+	// 3. Globally tracked oversized transformed hazards (arbitrarily large scale spanning many tiles).
+	if(length(dmrun_scaled_hazards))
+		var/list/stale_keys
+		for(var/key in dmrun_scaled_hazards)
+			var/datum/weakref/wr = dmrun_scaled_hazards[key]
+			var/atom/movable/hazard = wr?.resolve()
+			if(!hazard || QDELETED(hazard) || !isturf(hazard.loc) || !dmrun_is_oversized_transform(hazard))
+				LAZYADD(stale_keys, key)
+				continue
+			if(hazard == src || hazard.z != T.z || hazard.loc == T)
+				continue
+			if(checked_refs && checked_refs[key])
+				continue
+			var/hazard_radius = dmrun_hazard_radius(hazard)
+			if(hazard_radius <= 0)
+				LAZYADD(stale_keys, key)
+				continue
+			var/cur_hit = dmrun_box_hits_hazard(cur_hbox, hazard, hazard_radius)
+			if(!cur_hit)
+				if(istype(hazard, /obj/effect/mine))
+					var/obj/effect/mine/mine_exit = hazard
+					if(mine_exit.foot_on_mine && IS_WEAKREF_OF(src, mine_exit.foot_on_mine))
+						mine_exit.on_exited(hazard.loc, src, dir)
+						if(QDELETED(src) || loc != T)
+							if(stale_keys)
+								dmrun_scaled_hazards -= stale_keys
+							return
+				continue
+			if(!crossed_turf && dmrun_box_hits_hazard(prev_hbox, hazard, hazard_radius))
+				continue
+			if(stale_keys)
+				dmrun_scaled_hazards -= stale_keys
+				stale_keys = null
+			dmrun_trigger_cross_turf_hazard(hazard, old_turf)
+			if(QDELETED(src) || loc != T)
+				return
+		if(stale_keys)
+			dmrun_scaled_hazards -= stale_keys
 
 /atom/movable/proc/dmrun_step_pull_pixels(atom/movable/puller, delta_x, delta_y, avoid_puller_turf)
 	delta_x = clamp(delta_x, -ICON_SIZE_X, ICON_SIZE_X)
@@ -641,6 +770,8 @@
 					moved_dir = crossing_dir
 				else if(loc != origin)
 					moved_dir = crossing_dir
+				if(!QDELETED(src) && isturf(loc) && loc != origin)
+					dmrun_probe_hazards(cx, cy, origin)
 
 	if(blocker && !QDELETED(src))
 		dmrun_last_pixel_blocker = blocker

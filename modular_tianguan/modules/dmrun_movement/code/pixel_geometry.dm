@@ -245,6 +245,106 @@
 		return TRUE
 	return !!(A.flags_1 & ON_BORDER_1)
 
+/// Weakrefs of oversized transformed floor hazards keyed by REF(hazard) for cross-turf pixel detection.
+var/global/list/dmrun_scaled_hazards
+/// Cached /icon handles keyed by "[icon_resource]" for fast O(1) GetPixel sprite alpha queries.
+var/global/list/dmrun_icon_cache
+/// Cached valid icon dir (dir or SOUTH) keyed by "[icon_resource]|[icon_state]|[dir]" for GetPixel lookups.
+var/global/list/dmrun_icon_dir_cache
+
+/// Returns TRUE if M is a non-identity /matrix transform.
+/proc/dmrun_transform_is_non_identity(matrix/M)
+	if(!istype(M))
+		return FALSE
+	return M.a != 1 || M.b != 0 || M.c != 0 || M.d != 0 || M.e != 1 || M.f != 0
+
+/// Returns TRUE if atom A has a transform matrix that scales it past 1.25x or translates it past 8px.
+/proc/dmrun_is_oversized_transform(atom/A)
+	if(!A || !istype(A.transform, /matrix))
+		return FALSE
+	var/matrix/M = A.transform
+	return (abs(M.a) + abs(M.b) > 1.25) || (abs(M.d) + abs(M.e) > 1.25) || abs(M.c) > 8 || abs(M.f) > 8
+
+/// Transforms a local box [lx1, ly1, lx2, ly2] centered around (cx, cy) through affine /matrix M into world-pixel AABB.
+/proc/dmrun_transform_aabb(cx, cy, lx1, ly1, lx2, ly2, matrix/M, max_half = 512)
+	var/lcx = (lx1 + lx2) * 0.5
+	var/lcy = (ly1 + ly2) * 0.5
+	var/lhw = (lx2 - lx1) * 0.5
+	var/lhh = (ly2 - ly1) * 0.5
+	if(!dmrun_transform_is_non_identity(M))
+		return list(cx + lx1, cy + ly1, cx + lx2, cy + ly2)
+	var/tcx = cx + M.a * lcx + M.b * lcy + M.c
+	var/tcy = cy + M.d * lcx + M.e * lcy + M.f
+	var/thw = min(max_half, max(1, abs(M.a) * lhw + abs(M.b) * lhh))
+	var/thh = min(max_half, max(1, abs(M.d) * lhw + abs(M.e) * lhh))
+	return list(tcx - thw, tcy - thh, tcx + thw, tcy + thh)
+
+/// Returns the base localized hazard radius in pixels (> 0 if atom is a floor hazard, else 0).
+/proc/dmrun_hazard_radius(atom/movable/hazard)
+	if(!hazard)
+		return 0
+	if(istype(hazard, /obj/item/restraints/legcuffs/beartrap) || istype(hazard, /obj/structure/tripwire))
+		return 10
+	if(istype(hazard, /obj/effect/mine) || istype(hazard, /obj/structure/trap))
+		return 11
+	if(hazard.GetComponent(/datum/component/caltrop))
+		return 12
+	if(hazard.GetComponent(/datum/component/slippery))
+		return 10
+	return 0
+
+/// Registers or removes an oversized transformed floor hazard in the global weakref registry.
+/proc/dmrun_register_scaled_hazard(atom/A)
+	if(!ismovable(A) || QDELETED(A))
+		return
+	var/atom/movable/AM = A
+	var/key = REF(AM)
+	if(!isturf(AM.loc) || !dmrun_is_oversized_transform(AM) || !dmrun_hazard_radius(AM))
+		if(dmrun_scaled_hazards)
+			dmrun_scaled_hazards -= key
+		return
+	if(!dmrun_scaled_hazards)
+		dmrun_scaled_hazards = list()
+	dmrun_scaled_hazards[key] = WEAKREF(AM)
+
+/// Returns a cached /icon handle for icon_file so GetPixel queries avoid repeated /icon allocations.
+/proc/dmrun_get_cached_icon(icon_file)
+	if(!icon_file)
+		return null
+	if(!dmrun_icon_cache)
+		dmrun_icon_cache = list()
+	var/icon_key = "[icon_file]"
+	if(!icon_key)
+		return null
+	var/icon/I = dmrun_icon_cache[icon_key]
+	if(!istype(I))
+		I = icon(icon_file)
+		if(!istype(I))
+			return null
+		if(length(dmrun_icon_cache) >= 256)
+			dmrun_icon_cache.Cut()
+		dmrun_icon_cache[icon_key] = I
+	return I
+
+/// Resolves whether (icon_file, state) supports dir (else falls back to SOUTH for 1-dir states), cached.
+/proc/dmrun_get_icon_dir(icon_file, state, dir)
+	if(!dir || dir == SOUTH)
+		return SOUTH
+	if(!dmrun_icon_dir_cache)
+		dmrun_icon_dir_cache = list()
+	var/dkey = "[icon_file]|[state]|[dir]"
+	var/cached = dmrun_icon_dir_cache[dkey]
+	if(cached)
+		return cached
+	var/resolved = SOUTH
+	var/list/states = icon_states(icon(icon_file, state, dir))
+	if(length(states) && (state in states))
+		resolved = dir
+	if(length(dmrun_icon_dir_cache) >= 1024)
+		dmrun_icon_dir_cache.Cut()
+	dmrun_icon_dir_cache[dkey] = resolved
+	return resolved
+
 /// Returns list(x1, y1, x2, y2) world-pixel AABB for atom A, or null if A has no turf and overrides aren't numeric.
 /proc/dmrun_pixel_box(atom/A, cx_override = null, cy_override = null)
 	if(!A)
@@ -282,6 +382,14 @@
 			half = 12
 		else
 			half = 8
+		if(dmrun_transform_is_non_identity(L.transform))
+			var/matrix/LM = L.transform
+			// Scale mob physical collision box without 2.5D vertical height shift M.f and keep <= 28x28px
+			// so resized/giant characters feel larger without softlocking in 32px standard corridors/airlocks.
+			var/lhw = clamp(abs(LM.a) * half + abs(LM.b) * half, 3, 14)
+			var/lhh = clamp(abs(LM.d) * half + abs(LM.e) * half, 3, 14)
+			return list(cx - lhw, cy - lhh, cx + lhw, cy + lhh)
+		return list(cx - half, cy - half, cx + half, cy + half)
 	else if(istype(A, /obj/vehicle))
 		half = 13
 	else if(istype(A, /obj/machinery/door) || istype(A, /obj/structure/window) || istype(A, /obj/structure/grille) || istype(A, /obj/machinery/vending) || istype(A, /obj/machinery/disposal))
@@ -298,6 +406,8 @@
 		half = 10
 	else if(istype(A, /obj/machinery) || istype(A, /obj/structure))
 		half = 12
+	if(dmrun_transform_is_non_identity(A.transform))
+		return dmrun_transform_aabb(cx, cy, -half, -half, half, half, A.transform, 256)
 	return list(cx - half, cy - half, cx + half, cy + half)
 
 /// Returns a list of 1 AABB (or 2 cardinal edge slabs for diagonal ON_BORDER_1 objects) for true L-shape checks.
@@ -409,19 +519,145 @@
 		return dmrun_pixel_dist(source, user) <= DMRUN_MELEE_REACH_PX
 	return get_dist(T1, T2) <= 1
 
-/// Returns TRUE if mover's pixel AABB overlaps a localized floor hazard's visual footprint (radius_px half-size).
-/proc/dmrun_pixel_hazard_touching(atom/movable/mover, atom/hazard, radius_px = 10)
-	if(!mover || !hazard)
-		return FALSE
-	var/list/mover_box = dmrun_pixel_box(mover)
-	if(!mover_box)
+/// Returns mover's visual footprint AABB for floor hazard checks (full transform-aware feet/body box).
+/proc/dmrun_mover_hazard_box(atom/movable/mover, cx_override = null, cy_override = null)
+	if(!mover)
+		return null
+	var/cx = isnum(cx_override) ? cx_override : dmrun_pixel_x(mover)
+	var/cy = isnum(cy_override) ? cy_override : dmrun_pixel_y(mover)
+	if(isnull(cx) || isnull(cy))
+		return null
+	var/px = clamp(mover.pixel_x + mover.pixel_w, -16, 16)
+	var/py = clamp(mover.pixel_y + mover.pixel_z, -16, 16)
+	if(ishuman(mover))
+		// Standing human sprite spans [-7..+7] x [-14..+8] (feet to shoulders); full transform rotates
+		// lying humans automatically and preserves anchored feet when resized via update_transform().
+		return dmrun_transform_aabb(cx + px, cy + py, -7, -14, 7, 8, mover.transform, 512)
+	var/half = 10
+	if(isliving(mover))
+		var/mob/living/L = mover
+		if(L.mob_size <= MOB_SIZE_SMALL)
+			half = 5
+		else if(L.mob_size >= MOB_SIZE_LARGE)
+			half = 12
+		else
+			half = 8
+	else if(istype(mover, /obj/vehicle))
+		half = 13
+	return dmrun_transform_aabb(cx + px, cy + py, -half, -half, half, half, mover.transform, 512)
+
+/// Tests whether mover_box overlaps hazard's actual transformed non-transparent sprite pixels
+/// (falling back to transformed radius_px AABB when icon metadata is unavailable or for thin tripwires).
+/proc/dmrun_box_hits_hazard(list/mover_box, atom/hazard, radius_px = 10)
+	if(!mover_box || !hazard)
 		return FALSE
 	var/hx = dmrun_pixel_x(hazard)
 	var/hy = dmrun_pixel_y(hazard)
 	if(isnull(hx) || isnull(hy))
 		return FALSE
-	if(!isturf(hazard))
-		hx += clamp(hazard.pixel_x, -16, 16)
-		hy += clamp(hazard.pixel_y, -16, 16)
-	return dmrun_boxes_overlap(mover_box, list(hx - radius_px, hy - radius_px, hx + radius_px, hy + radius_px))
+	if(isturf(hazard))
+		return dmrun_boxes_overlap(mover_box, list(hx - 16, hy - 16, hx + 16, hy + 16))
+	var/px = hazard.pixel_x + hazard.pixel_w
+	var/py = hazard.pixel_y + hazard.pixel_z
+	var/matrix/M = istype(hazard.transform, /matrix) ? hazard.transform : null
+	var/has_xf = dmrun_transform_is_non_identity(M)
+
+	var/use_sprite = FALSE
+	var/icon/I = null
+	var/iw = ICON_SIZE_X
+	var/ih = ICON_SIZE_Y
+	if(hazard.icon && !istype(hazard, /obj/structure/tripwire) && icon_exists(hazard.icon, hazard.icon_state))
+		I = dmrun_get_cached_icon(hazard.icon)
+		if(I)
+			iw = I.Width()
+			ih = I.Height()
+			if(iw > 0 && ih > 0)
+				use_sprite = TRUE
+
+	if(!use_sprite)
+		var/list/hbox = has_xf ? dmrun_transform_aabb(hx + px, hy + py, -radius_px, -radius_px, radius_px, radius_px, M, 2048) : list(hx + px - radius_px, hy + py - radius_px, hx + px + radius_px, hy + py + radius_px)
+		return dmrun_boxes_overlap(mover_box, hbox)
+
+	var/hw = iw * 0.5
+	var/hh = ih * 0.5
+	var/pivot_x = hx - 16 + hw + px
+	var/pivot_y = hy - 16 + hh + py
+	var/list/broad_box = has_xf ? dmrun_transform_aabb(pivot_x, pivot_y, -hw, -hh, hw, hh, M, 2048) : list(pivot_x - hw, pivot_y - hh, pivot_x + hw, pivot_y + hh)
+	if(!dmrun_boxes_overlap(mover_box, broad_box))
+		return FALSE
+
+	var/ox1 = max(mover_box[1], broad_box[1])
+	var/oy1 = max(mover_box[2], broad_box[2])
+	var/ox2 = min(mover_box[3], broad_box[3])
+	var/oy2 = min(mover_box[4], broad_box[4])
+	if(ox1 >= ox2 || oy1 >= oy2)
+		return FALSE
+
+	var/check_dir = dmrun_get_icon_dir(hazard.icon, hazard.icon_state, hazard.dir)
+	var/ma = has_xf ? M.a : 1
+	var/mb = has_xf ? M.b : 0
+	var/mc = has_xf ? M.c : 0
+	var/md = has_xf ? M.d : 0
+	var/me = has_xf ? M.e : 1
+	var/mf = has_xf ? M.f : 0
+	var/det = ma * me - mb * md
+	if(abs(det) < 0.0001)
+		return FALSE
+	var/inv_det = 1 / det
+
+	var/ux1 = ox1 - pivot_x - mc
+	var/uy1 = oy1 - pivot_y - mf
+	var/ux2 = ox2 - pivot_x - mc
+	var/uy2 = oy2 - pivot_y - mf
+
+	var/c1x = (me * ux1 - mb * uy1) * inv_det + hw
+	var/c1y = (ma * uy1 - md * ux1) * inv_det + hh
+	var/c2x = (me * ux2 - mb * uy1) * inv_det + hw
+	var/c2y = (ma * uy1 - md * ux2) * inv_det + hh
+	var/c3x = (me * ux1 - mb * uy2) * inv_det + hw
+	var/c3y = (ma * uy2 - md * ux1) * inv_det + hh
+	var/c4x = (me * ux2 - mb * uy2) * inv_det + hw
+	var/c4y = (ma * uy2 - md * ux2) * inv_det + hh
+
+	var/min_x = min(c1x, c2x, c3x, c4x)
+	var/max_x = max(c1x, c2x, c3x, c4x)
+	var/min_y = min(c1y, c2y, c3y, c4y)
+	var/max_y = max(c1y, c2y, c3y, c4y)
+	if(max_x <= 0 || min_x >= iw || max_y <= 0 || min_y >= ih)
+		return FALSE
+
+	var/ix_min = clamp(floor(min_x) + 1, 1, iw)
+	var/ix_max = clamp(floor(max_x - 0.0001) + 1, ix_min, iw)
+	var/iy_min = clamp(floor(min_y) + 1, 1, ih)
+	var/iy_max = clamp(floor(max_y - 0.0001) + 1, iy_min, ih)
+
+	var/span_x = ix_max - ix_min
+	var/span_y = iy_max - iy_min
+	var/step_x_px = span_x > 10 ? max(1, round(span_x / 8, 1)) : 1
+	var/step_y_px = span_y > 10 ? max(1, round(span_y / 8, 1)) : 1
+	var/is_rotated = (mb != 0 || md != 0)
+	var/cell_hx = is_rotated ? (abs(ma) + abs(mb)) * 0.5 : 0
+	var/cell_hy = is_rotated ? (abs(md) + abs(me)) * 0.5 : 0
+
+	for(var/iy = iy_min; iy <= iy_max; iy += step_y_px)
+		var/ly = iy - 0.5 - hh
+		for(var/ix = ix_min; ix <= ix_max; ix += step_x_px)
+			if(is_rotated)
+				var/lx = ix - 0.5 - hw
+				var/wx = pivot_x + ma * lx + mb * ly + mc
+				var/wy = pivot_y + md * lx + me * ly + mf
+				if(wx + cell_hx < ox1 || wx - cell_hx > ox2 || wy + cell_hy < oy1 || wy - cell_hy > oy2)
+					continue
+			if(I.GetPixel(ix, iy, hazard.icon_state, check_dir))
+				return TRUE
+	return FALSE
+
+/// Returns TRUE if mover's visual footprint overlaps a localized floor hazard's transformed sprite pixels.
+/proc/dmrun_pixel_hazard_touching(atom/movable/mover, atom/hazard, radius_px = 10)
+	if(!mover || !hazard)
+		return FALSE
+	var/list/mover_box = dmrun_mover_hazard_box(mover)
+	if(!mover_box)
+		return FALSE
+	return dmrun_box_hits_hazard(mover_box, hazard, radius_px)
 #endif

@@ -312,6 +312,10 @@
 		if(NAMEOF(src, color))
 			add_atom_colour(color, ADMIN_COLOUR_PRIORITY)
 			update_appearance()
+#ifdef DMRUN
+		if(NAMEOF(src, transform))
+			dmrun_register_scaled_hazard(src)
+#endif
 
 /atom/proc/vv_auto_rename(newname)
 	name = newname
