@@ -167,30 +167,28 @@ GLOBAL_LIST_INIT(unrecommended_builds, list(
 	var/dmrun_resolved_hsrc = FALSE
 	if(isnull(hsrc) && href_list["src"])
 		var/src_ref = href_list["src"]
-		if(mob && REF(mob) == src_ref)
+		if(mob && (REF(mob) == src_ref || text_ref(mob) == src_ref))
 			hsrc = mob
-		else if(REF(src) == src_ref)
+		else if(REF(src) == src_ref || text_ref(src) == src_ref)
 			hsrc = src
-		else if(prefs && REF(prefs) == src_ref)
+		else if(prefs && (REF(prefs) == src_ref || text_ref(prefs) == src_ref))
 			hsrc = prefs
-		else if(holder && REF(holder) == src_ref)
+		else if(holder && (REF(holder) == src_ref || text_ref(holder) == src_ref))
 			hsrc = holder
 		else if(mob)
-			if(mob.machine && REF(mob.machine) == src_ref)
-				hsrc = mob.machine
-			if(isnull(hsrc) && islist(mob.actions))
+			if(islist(mob.actions))
 				for(var/datum/A as anything in mob.actions)
-					if(REF(A) == src_ref)
+					if(REF(A) == src_ref || text_ref(A) == src_ref)
 						hsrc = A
 						break
 			if(isnull(hsrc))
 				for(var/atom/A as anything in mob.contents)
-					if(REF(A) == src_ref)
+					if(REF(A) == src_ref || text_ref(A) == src_ref)
 						hsrc = A
 						break
 			if(isnull(hsrc) && isturf(mob.loc))
 				for(var/atom/A in view(2, mob))
-					if(REF(A) == src_ref)
+					if(REF(A) == src_ref || text_ref(A) == src_ref)
 						hsrc = A
 						break
 		if(isnull(hsrc) && holder)
