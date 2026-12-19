@@ -490,8 +490,10 @@ it is often confused with the mech weapon of the same name, since it is a bit mo
 		. += LANG("obj.f0ee0dba79ce2cde", null)
 
 /obj/item/gun/energy/marksman_revolver/process(seconds_per_tick)
+	. = ..()
 	if(!max_coins || coin_count >= max_coins)
-		STOP_PROCESSING(SSobj, src)
+		if(!selfcharge)
+			STOP_PROCESSING(SSobj, src)
 		return
 
 	if(COOLDOWN_FINISHED(src, coin_regen_cd))
