@@ -274,9 +274,13 @@
 
 	if(show_bolt_icon)
 		if (bolt_type == BOLT_TYPE_LOCKING)
-			. += "[icon_state]_bolt[bolt_locked ? "_locked" : ""]"
+			var/bolt_state = "[icon_state]_bolt[bolt_locked ? "_locked" : ""]"
+			if(icon_exists(icon, bolt_state))
+				. += bolt_state
 		if (bolt_type == BOLT_TYPE_OPEN && bolt_locked)
-			. += "[icon_state]_bolt"
+			var/open_bolt_state = "[icon_state]_bolt"
+			if(icon_exists(icon, open_bolt_state))
+				. += open_bolt_state
 
 	if(suppressed && can_unsuppress) // if it can't be unsuppressed, we assume the suppressor is integrated into the gun itself and don't generate an overlay
 		var/mutable_appearance/MA = mutable_appearance(icon, "[icon_state]_suppressor")
