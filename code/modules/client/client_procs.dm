@@ -164,6 +164,42 @@ GLOBAL_LIST_INIT(unrecommended_builds, list(
 		if("vars")
 			return view_var_Topic(href,href_list,hsrc)
 
+	var/dmrun_resolved_hsrc = FALSE
+	if(isnull(hsrc) && href_list["src"])
+		var/src_ref = href_list["src"]
+		if(mob && REF(mob) == src_ref)
+			hsrc = mob
+		else if(REF(src) == src_ref)
+			hsrc = src
+		else if(prefs && REF(prefs) == src_ref)
+			hsrc = prefs
+		else if(holder && REF(holder) == src_ref)
+			hsrc = holder
+		else if(mob)
+			if(mob.machine && REF(mob.machine) == src_ref)
+				hsrc = mob.machine
+			if(isnull(hsrc) && islist(mob.actions))
+				for(var/datum/A as anything in mob.actions)
+					if(REF(A) == src_ref)
+						hsrc = A
+						break
+			if(isnull(hsrc))
+				for(var/atom/A as anything in mob.contents)
+					if(REF(A) == src_ref)
+						hsrc = A
+						break
+			if(isnull(hsrc) && isturf(mob.loc))
+				for(var/atom/A in view(2, mob))
+					if(REF(A) == src_ref)
+						hsrc = A
+						break
+		if(isnull(hsrc) && holder)
+			var/vv_cached = debug_variables(null, src_ref)
+			if(isdatum(vv_cached))
+				hsrc = vv_cached
+		if(hsrc)
+			dmrun_resolved_hsrc = TRUE
+
 	switch(href_list["action"])
 		if("openLink")
 			src << link(href_list["link"])
@@ -183,6 +219,9 @@ GLOBAL_LIST_INIT(unrecommended_builds, list(
 	//overloaded
 	if(hsrc && hsrc != holder && DEFAULT_TRY_QUEUE_VERB(VERB_CALLBACK(src, PROC_REF(_Topic), hsrc, href, href_list)))
 		return
+	if(dmrun_resolved_hsrc && isdatum(hsrc))
+		var/datum/resolved_datum = hsrc
+		return resolved_datum.Topic(href, href_list)
 	..() //redirect to hsrc.Topic()
 
 ///dumb workaround because byond doesnt seem to recognize the Topic() typepath for /datum/proc/Topic() from the client Topic,
