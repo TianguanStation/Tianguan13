@@ -1501,12 +1501,7 @@
 		var/mob/thrower_mob = thrower
 		target_zone = thrower_mob.zone_selected
 
-#ifdef DMRUN
-	var/throw_init_dir = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(src, target) || get_dir(src, target)) : get_dir(src, target)
-	var/datum/thrownthing/thrown_thing = new throw_datum_typepath(src, target, throw_init_dir, range, speed, thrower, diagonals_first, force, gentle, callback, target_zone)
-#else
 	var/datum/thrownthing/thrown_thing = new throw_datum_typepath(src, target, get_dir(src, target), range, speed, thrower, diagonals_first, force, gentle, callback, target_zone)
-#endif
 
 	var/dist_x = abs(target.x - src.x)
 	var/dist_y = abs(target.y - src.y)

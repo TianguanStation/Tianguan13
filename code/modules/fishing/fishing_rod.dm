@@ -359,11 +359,7 @@
 
 
 	//Bluespace fishing lines are simplier and only check the distance and if there're r-walls in the way.
-#ifdef DMRUN
-	if(source.target.z != loc.z || (dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(loc, source.target) > cast_range) : (get_dist(loc, source.target) > cast_range)))
-#else
 	if(source.target.z != loc.z || get_dist(loc, source.target) > cast_range)
-#endif
 		qdel(source)
 		return BEAM_CANCEL_DRAW
 
@@ -417,11 +413,7 @@
 		return
 	var/cast_range = get_cast_range(user)
 	// Inside of storages, or camera weirdness
-#ifdef DMRUN
-	if(target.z != user.z || (dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(user, target) > (cast_range + 3)) : (get_dist(user, target) > (cast_range + 3))))
-#else
 	if(target.z != user.z || get_dist(user, target) > (cast_range + 3))
-#endif
 		return
 	COOLDOWN_START(src, casting_cd, 1 SECONDS)
 	// skip firing a projectile if the target is adjacent and can be reached (no order windows in the way),

@@ -252,11 +252,7 @@
 
 /obj/item/gun/proc/shoot_live_shot(mob/living/user, pointblank = FALSE, atom/pbtarget = null, message = TRUE)
 	if(!tk_firing(user))
-#ifdef DMRUN
-		var/actual_angle = dmrun_cell_movement_enabled() ? dmrun_pixel_angle((user || get_turf(src)), pbtarget) : get_angle((user || get_turf(src)), pbtarget)
-#else
 		var/actual_angle = get_angle((user || get_turf(src)), pbtarget)
-#endif
 		simulate_recoil(user, recoil, actual_angle)
 	fire_sounds()
 	muzzle_flash_on()

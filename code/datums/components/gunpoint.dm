@@ -64,11 +64,7 @@
 	RegisterSignals(targ, list(COMSIG_LIVING_DISARM_HIT, COMSIG_LIVING_GET_PULLED), PROC_REF(cancel))
 	RegisterSignals(weapon, list(COMSIG_ITEM_DROPPED, COMSIG_ITEM_EQUIPPED), PROC_REF(cancel))
 
-#ifdef DMRUN
-	distance = max(dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(shooter, target) : get_dist(shooter, target), 1)
-#else
 	distance = max(get_dist(shooter, target), 1) //var/distance = max(get_dist(shooter, target), 1) // treat 0 distance as adjacent - Bubber edit - tracking initial distance for use in damage calculations
-#endif
 	var/distance_description = (distance <= 1 ? "point blank " : "")
 
 	shooter.visible_message(span_danger(LANG("datum.7833d4dc3af75be8", list(shooter, weapon, distance_description, target))),
@@ -175,11 +171,6 @@
 /datum/component/gunpoint/proc/check_deescalate()
 	SIGNAL_HANDLER
 
-#ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && dmrun_pixel_dist_tiles(parent, target) > GUNPOINT_SHOOTER_STRAY_RANGE + 0.5)
-		cancel()
-		return TRUE
-#endif
 	if(!can_see(parent, target, GUNPOINT_SHOOTER_STRAY_RANGE))
 		cancel()
 		return TRUE

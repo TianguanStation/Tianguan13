@@ -135,11 +135,7 @@
 /mob/living/simple_animal/hostile/proc/sidestep()
 	if(!target || !isturf(target.loc) || !isturf(loc) || stat == DEAD)
 		return
-#ifdef DMRUN
-	var/target_dir = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(src, target) || get_dir(src, target)) : get_dir(src, target)
-#else
 	var/target_dir = get_dir(src,target)
-#endif
 
 	var/static/list/cardinal_sidestep_directions = list(-90,-45,0,45,90)
 	var/static/list/diagonal_sidestep_directions = list(-45,0,45)
@@ -169,11 +165,7 @@
 
 /mob/living/simple_animal/hostile/bullet_act(obj/projectile/proj)
 	if(!IS_UNCONSCIOUS_OR_CRIT(src) && !target && AIStatus != AI_OFF && !client)
-#ifdef DMRUN
-		if(proj.firer && (dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(src, proj.firer) : get_dist(src, proj.firer)) <= aggro_vision_range)
-#else
 		if(proj.firer && get_dist(src, proj.firer) <= aggro_vision_range)
-#endif
 			FindTarget(list(proj.firer))
 		Goto(proj.starting, move_to_delay, 3)
 	return ..()
@@ -241,13 +233,8 @@
 		var/atom/target_from = GET_TARGETS_FROM(src)
 		for(var/pos_targ in Targets)
 			var/atom/A = pos_targ
-#ifdef DMRUN
-			var/target_dist = dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(target_from, target) : get_dist(target_from, target)
-			var/possible_target_distance = dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(target_from, A) : get_dist(target_from, A)
-#else
 			var/target_dist = get_dist(target_from, target)
 			var/possible_target_distance = get_dist(target_from, A)
-#endif
 			if(target_dist < possible_target_distance)
 				Targets -= A
 	if(!Targets.len)//We didnt find nothin!
@@ -343,11 +330,7 @@
 		if(target.z != T.z)
 			LoseTarget()
 			return 0
-#ifdef DMRUN
-		var/target_distance = dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(target_from, target) : get_dist(target_from, target)
-#else
 		var/target_distance = get_dist(target_from,target)
-#endif
 		if(ranged) //We ranged? Shoot at em
 			if(!target.Adjacent(target_from) && ranged_cooldown <= world.time) //But make sure they're not in range for a melee attack and our range attack is off cooldown
 				OpenFire(target)
@@ -375,11 +358,7 @@
 			return 1
 		return 0
 	if(environment_smash)
-#ifdef DMRUN
-		if(target.loc != null && (dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(target_from, target.loc) : get_dist(target_from, target.loc)) <= vision_range) //We can't see our target, but he's in our vision range still
-#else
 		if(target.loc != null && get_dist(target_from, target.loc) <= vision_range) //We can't see our target, but he's in our vision range still
-#endif
 			if(ranged_ignores_vision && ranged_cooldown <= world.time) //we can't see our target... but we can fire at them!
 				OpenFire(target)
 			if(environment_smash >= ENVIRONMENT_SMASH_WALLS) //If we're capable of smashing through walls, forget about vision completely after finding our target
@@ -513,11 +492,7 @@
 	if(projectiletype)
 		fire_projectile(projectiletype, targeted_atom, projectilesound)
 		if(AIStatus != AI_ON)//Don't want mindless mobs to have their movement screwed up firing in space
-#ifdef DMRUN
-			newtonian_move(dmrun_cell_movement_enabled() ? dmrun_pixel_angle(targeted_atom, target_from) : get_angle(targeted_atom, target_from))
-#else
 			newtonian_move(get_angle(targeted_atom, target_from))
-#endif
 
 
 /mob/living/simple_animal/hostile/proc/CanSmashTurfs(turf/T)
@@ -572,11 +547,7 @@
 	if(environment_smash)
 		EscapeConfinement()
 		var/atom/target_from = GET_TARGETS_FROM(src)
-#ifdef DMRUN
-		var/dir_to_target = (dmrun_cell_movement_enabled() && target) ? (dmrun_pixel_dir(target_from, target) || get_dir(target_from, target)) : get_dir(target_from, target)
-#else
 		var/dir_to_target = get_dir(target_from, target)
-#endif
 		var/dir_list = list()
 		if(ISDIAGONALDIR(dir_to_target)) //it's diagonal, so we need two directions to hit
 			for(var/direction in GLOB.cardinals)
@@ -670,11 +641,7 @@
 	. = list()
 	for (var/I in SSmobs.clients_by_zlevel[_Z])
 		var/mob/M = I
-#ifdef DMRUN
-		if ((dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(M, src) : get_dist(M, src)) < vision_range)
-#else
 		if (get_dist(M, src) < vision_range)
-#endif
 			if (isturf(M.loc))
 				. += M
 			else if (M.loc.type in hostile_machines)

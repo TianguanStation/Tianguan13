@@ -15,27 +15,15 @@
 
 	var/best_distance = 0
 	var/turf/chosen_turf
-#ifdef DMRUN
-	var/pixel_mode = dmrun_cell_movement_enabled()
-#endif
 	for(var/turf/open/potential_destination in oview(range, living_target))
 		if(potential_destination.is_blocked_turf())
 			continue
-#ifdef DMRUN
-		var/new_distance = pixel_mode ? dmrun_pixel_dist_tiles(potential_destination, living_target) : get_dist(potential_destination, living_target)
-#else
 		var/new_distance = get_dist(potential_destination, living_target)
-#endif
 		if(new_distance > best_distance)
 			chosen_turf = potential_destination
 			best_distance = new_distance
-#ifdef DMRUN
-		if(!pixel_mode && best_distance == range)
-			break // already at the furthest possible distance
-#else
 		if(best_distance == range)
 			break // already at the furthest possible distance
-#endif
 
 	if(isnull(chosen_turf))
 		return AI_BEHAVIOR_INSTANT | AI_BEHAVIOR_FAILED

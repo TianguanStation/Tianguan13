@@ -122,13 +122,8 @@ MAPPING_DIRECTIONAL_HELPERS(/obj/machinery/vitals_reader/advanced, 32)
 
 /obj/machinery/vitals_reader/proc/connected_moved(...)
 	SIGNAL_HANDLER
-#ifdef DMRUN
-	if(dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(src, connected) > connection_range) : (get_dist(src, connected) > connection_range))
-		set_connection(null)
-#else
 	if(get_dist(src, connected) > connection_range)
 		set_connection(null)
-#endif
 
 /// Sets the machine as connected to this vitals reader
 /// If there is already a connection, it will be unset first.
@@ -226,12 +221,7 @@ MAPPING_DIRECTIONAL_HELPERS(/obj/machinery/vitals_reader/advanced, 32)
 		. += span_warning(LANG("obj.c1fd6a523cbe68b8", null))
 		return
 
-#ifdef DMRUN
-	var/too_far = dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(src, user) > 2.5) : (get_dist(src, user) > 2)
-	if(!issilicon(user) && !isobserver(user) && too_far)
-#else
 	if(!issilicon(user) && !isobserver(user) && get_dist(src, user) > 2)
-#endif
 		. += span_notice(LANG("obj.4fe03d1b32004a2c", null))
 	else if(HAS_TRAIT(user, TRAIT_DUMB) || !user.can_read(src, reading_check_flags = READING_CHECK_LITERACY, silent = TRUE))
 		. += span_warning(LANG("obj.3cc803089013f286", null))

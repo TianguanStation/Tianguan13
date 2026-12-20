@@ -89,12 +89,7 @@
 
 	for (var/datum/weakref/targetref in localMotionTargets)
 		var/mob/target = targetref.resolve()
-#ifdef DMRUN
-		var/too_far = dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(src, target) > 7) : (get_dist(src, target) > 7)
-		if(QDELETED(target) || target.stat == DEAD || too_far || get_area(src) != get_area(target))
-#else
 		if(QDELETED(target) || target.stat == DEAD || get_dist(src, target) > 7 || get_area(src) != get_area(target))
-#endif
 			localMotionTargets -= targetref
 
 	if (localMotionTargets.len)

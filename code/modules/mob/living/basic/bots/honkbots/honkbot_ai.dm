@@ -69,11 +69,7 @@
 		return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_FAILED
 	EVLOG_MAPTEXT(controller, EVLOG_CATEGORY_AI_BEHAVIORS, "[our_mob] releasing [victim]!", get_turf(our_mob), "HONK!")
 	var/list/possible_dirs = GLOB.alldirs.Copy()
-#ifdef DMRUN
-	possible_dirs -= (dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(our_mob, victim) || get_dir(our_mob, victim)) : get_dir(our_mob, victim))
-#else
 	possible_dirs -= get_dir(our_mob, victim)
-#endif
 	for(var/direction in possible_dirs)
 		var/turf/possible_turf = get_step(our_mob, direction)
 		if(possible_turf.is_blocked_turf(source_atom = our_mob))

@@ -327,10 +327,8 @@
 #ifdef DMRUN
 	if(dmrun_cell_movement_enabled() && get_turf(user) == loc)
 		return TRUE
-	var/checking_dir = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(user, src) || get_dir(user, src)) : get_dir(user, src)
-#else
-	var/checking_dir = get_dir(user, src)
 #endif
+	var/checking_dir = get_dir(user, src)
 	if(!(checking_dir & dir))
 		return TRUE // Only windows on the other side may be blocked by other things.
 	checking_dir = REVERSE_DIR(checking_dir)

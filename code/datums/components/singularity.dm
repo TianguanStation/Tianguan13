@@ -251,11 +251,7 @@
 	var/drifting_dir = pick(GLOB.alldirs - last_failed_movement)
 
 	if (!QDELETED(target) && prob(chance_to_move_to_target))
-#ifdef DMRUN
-		drifting_dir = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(parent, target) || get_dir(parent, target)) : get_dir(parent, target)
-#else
 		drifting_dir = get_dir(parent, target)
-#endif
 
 	step(parent, drifting_dir)
 

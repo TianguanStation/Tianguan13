@@ -366,10 +366,6 @@
 
 /// Allows for specific side of airlocks to be unrestricted (IE, can exit maint freely, but need access to enter)
 /obj/machinery/door/proc/unrestricted_side(mob/opener)
-#ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		return (dmrun_pixel_dir(src, opener) || get_dir(src, opener)) & unres_sides
-#endif
 	return get_dir(src, opener) & unres_sides
 
 /// Initiates a do_after to open the door after a delay for unrestricted openers

@@ -15,17 +15,7 @@
 		return FALSE
 
 	var/atom/movable/pawn = controller.pawn
-#ifdef DMRUN
-	var/pixel_mode = dmrun_cell_movement_enabled()
-	var/dist = pixel_mode ? dmrun_pixel_dist_tiles(pawn, target) : get_dist(pawn, target)
-	var/reachable = !require_reach || target.IsReachableBy(pawn)
-	if(pixel_mode)
-		var/max_ok = (maximum_distance == -1) || (dist <= maximum_distance + 0.5)
-		var/min_ok = (min_distance <= 0) || (dist >= min_distance - 0.5)
-		return max_ok && min_ok && reachable
-#else
 	var/dist = get_dist(pawn, target)
 	var/reachable = !require_reach || target.IsReachableBy(pawn)
-#endif
 
 	return (maximum_distance == -1 || dist <= maximum_distance) && dist >= min_distance && reachable

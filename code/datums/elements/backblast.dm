@@ -41,10 +41,6 @@
 	if(HAS_TRAIT(user, TRAIT_PACIFISM))
 		return
 
-	var/turf/origin = get_turf(weapon)
-#ifdef DMRUN
-	var/backblast_angle = dmrun_cell_movement_enabled() ? dmrun_pixel_angle(target, user || weapon) : get_angle(target, origin)
-#else
+	var/atom/origin = isturf(user?.loc) ? user : get_turf(weapon)
 	var/backblast_angle = get_angle(target, origin)
-#endif
 	explosion(weapon, devastation_range = dev_range, heavy_impact_range = heavy_range, light_impact_range = light_range, flame_range = flame_range, adminlog = FALSE, protect_epicenter = TRUE, explosion_direction = backblast_angle, explosion_arc = blast_angle)

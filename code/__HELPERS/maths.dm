@@ -2,17 +2,12 @@
 /proc/get_angle(atom/movable/start, atom/movable/end)
 	if(!start || !end)
 		return 0
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && isatom(start) && isatom(end))
+		return dmrun_pixel_angle(start, end)
+#endif
 	var/dy =(ICON_SIZE_Y * end.y + end.pixel_y) - (ICON_SIZE_Y * start.y + start.pixel_y)
 	var/dx =(ICON_SIZE_X * end.x + end.pixel_x) - (ICON_SIZE_X * start.x + start.pixel_x)
-#ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		if(ismovable(end) && isturf(end.loc))
-			dx += end.step_x
-			dy += end.step_y
-		if(ismovable(start) && isturf(start.loc))
-			dx -= start.step_x
-			dy -= start.step_y
-#endif
 	return delta_to_angle(dx, dy)
 
 /// Calculate the angle produced by a pair of x and y deltas

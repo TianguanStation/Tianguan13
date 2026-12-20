@@ -45,11 +45,7 @@
 	if(!lavaland_equipment_pressure_check(get_turf(user)) && !(obj_flags & EMAGGED))
 		user.balloon_alert(user, LANG("obj.cc2994cca664e4dd", null))
 		return ITEM_INTERACT_BLOCKING
-#ifdef DMRUN
-	if(dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(user, target) > 9) : (get_dist(user, target) > 9))
-#else
 	if(get_dist(user, target) > 9)
-#endif
 		user.balloon_alert(user, LANG("obj.a462ee7cec0ddb47", null))
 		return ITEM_INTERACT_BLOCKING
 
@@ -123,11 +119,7 @@
 	var/atom/target = zipline.target
 	if(isnull(target))
 		return
-#ifdef DMRUN
-	if(dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(source, target) > zipline.max_distance) : (get_dist(source, target) > zipline.max_distance))
-#else
 	if(get_dist(source, target) > zipline.max_distance)
-#endif
 		cancel_hook()
 
 /obj/item/grapple_gun/proc/apply_throw_traits(mob/living/source, list/arguements)
@@ -135,11 +127,7 @@
 	var/atom/target_atom = arguements[1]
 	if(isnull(target_atom))
 		return
-#ifdef DMRUN
-	var/dir_to_turn = dmrun_cell_movement_enabled() ? dmrun_pixel_angle(source, target_atom) : get_angle(source, target_atom)
-#else
 	var/dir_to_turn = get_angle(source, target_atom)
-#endif
 	if(dir_to_turn > 175 && dir_to_turn < 190)
 		dir_to_turn = 0
 	source.add_traits(traits_on_zipline, LEAPING_TRAIT)

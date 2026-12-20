@@ -33,11 +33,7 @@
 		var/turf/cardinal_turf = get_ranged_target_turf(target, dir, minimum_distance)
 		if(cardinal_turf.is_blocked_turf())
 			continue
-#ifdef DMRUN
-		var/distance_to = dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(controller.pawn, cardinal_turf) : get_dist(controller.pawn, cardinal_turf)
-#else
 		var/distance_to = get_dist(controller.pawn, cardinal_turf)
-#endif
 		if(distance_to >= closest)
 			continue
 		closest = distance_to
@@ -53,20 +49,10 @@
 	var/atom/target = controller.blackboard[target_key]
 	if(QDELETED(target))
 		return AI_BEHAVIOR_INSTANT | AI_BEHAVIOR_FAILED
-#ifdef DMRUN
-	var/pixel_mode = dmrun_cell_movement_enabled()
-	var/distance_to_target = pixel_mode ? dmrun_pixel_dist_tiles(controller.pawn, target) : get_dist(controller.pawn, target)
-	if(distance_to_target > maximum_distance)
-		return AI_BEHAVIOR_INSTANT | AI_BEHAVIOR_FAILED
-	var/dir_to_target = pixel_mode ? (dmrun_pixel_dir(controller.pawn, target) || get_dir(controller.pawn, target)) : get_dir(controller.pawn, target)
-	var/eff_min_dist = pixel_mode ? max(0, minimum_distance - 0.35) : minimum_distance
-	if(!(dir_to_target in GLOB.cardinals) || distance_to_target < eff_min_dist)
-#else
 	var/distance_to_target = get_dist(controller.pawn, target)
 	if(distance_to_target > maximum_distance)
 		return AI_BEHAVIOR_INSTANT | AI_BEHAVIOR_FAILED
 	if(!(get_dir(controller.pawn, target) in GLOB.cardinals) || distance_to_target < minimum_distance)
-#endif
 		move_towards_nearest_cardinal(controller, target)
 		return AI_BEHAVIOR_INSTANT
 	return AI_BEHAVIOR_INSTANT | AI_BEHAVIOR_SUCCEEDED

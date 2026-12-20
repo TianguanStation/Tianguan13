@@ -574,12 +574,7 @@
 
 // Allows Silicons to disable thermal sensor
 /obj/machinery/firealarm/BorgCtrlClick(mob/living/silicon/robot/user)
-#ifdef DMRUN
-	var/in_range_check = dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(src, user) <= user.interaction_range) : (get_dist(src, user) <= user.interaction_range)
-	if(in_range_check && !(user.control_disabled))
-#else
 	if(get_dist(src,user) <= user.interaction_range && !(user.control_disabled))
-#endif
 		AICtrlClick(user)
 		return
 	return ..()

@@ -1378,12 +1378,7 @@
 	SIGNAL_HANDLER
 
 	// Check if the mask is inside of us, or if its being *directly held* by someone and not in their backpack
-#ifdef DMRUN
-	var/mask_in_range = dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(breath_mask, src) <= 1.5) : in_range(breath_mask, src)
-	if (breath_mask.loc == src || (isturf(breath_mask.loc?.loc) && mask_in_range))
-#else
 	if (breath_mask.loc == src || (isturf(breath_mask.loc?.loc) && in_range(breath_mask, src)))
-#endif
 		return
 
 	if(isliving(loc))

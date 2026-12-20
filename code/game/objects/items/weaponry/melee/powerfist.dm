@@ -51,11 +51,7 @@
 
 /obj/item/melee/powerfist/examine(mob/user)
 	. = ..()
-#ifdef DMRUN
-	if(!dmrun_in_range(user, src))
-#else
 	if(!in_range(user, src))
-#endif
 		. += span_notice(LANG("obj.019d2a69da853da8", null))
 		return
 	if(tank)

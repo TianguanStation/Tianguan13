@@ -24,24 +24,12 @@
 	user.changeNext_move(next_delay)
 
 	if(!tk_firing(user, fired_from))
-#ifdef DMRUN
-		user.newtonian_move(dmrun_cell_movement_enabled() ? dmrun_pixel_angle(target, user) : get_angle(target, user), drift_force = newtonian_force)
-#else
 		user.newtonian_move(get_angle(target, user), drift_force = newtonian_force)
-#endif
 	else if(ismovable(fired_from))
 		var/atom/movable/firer = fired_from
-#ifdef DMRUN
-		var/recoil_angle = dmrun_cell_movement_enabled() ? dmrun_pixel_angle(target, fired_from) : get_angle(target, fired_from)
-		if(!firer.newtonian_move(recoil_angle, instant = TRUE, drift_force = newtonian_force))
-			var/recoil_dir = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(target, fired_from) || get_dir(target, fired_from)) : get_dir(target, fired_from)
-			var/throwtarget = get_step(fired_from, recoil_dir)
-			firer.safe_throw_at(throwtarget, 1, 2)
-#else
 		if(!firer.newtonian_move(get_angle(target, fired_from), instant = TRUE, drift_force = newtonian_force))
 			var/throwtarget = get_step(fired_from, get_dir(target, fired_from))
 			firer.safe_throw_at(throwtarget, 1, 2)
-#endif
 	update_appearance()
 	shot_timestamp = world.time
 	SEND_SIGNAL(src, COMSIG_FIRE_CASING, target, user, fired_from, randomspread, spread, zone_override, params, distro, thrown_proj)
@@ -96,11 +84,7 @@
 
 	var/firing_dir
 	if(loaded_projectile.firer)
-#ifdef DMRUN
-		firing_dir = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(fired_from, target) || get_dir(fired_from, target)) : get_dir(fired_from, target)
-#else
 		firing_dir = get_dir(fired_from, target)
-#endif
 	if(!loaded_projectile.suppressed && firing_effect_type && !tk_firing(user, fired_from))
 		new firing_effect_type(user || get_turf(src), firing_dir)
 

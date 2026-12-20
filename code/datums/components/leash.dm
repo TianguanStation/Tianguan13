@@ -107,12 +107,7 @@
 		return NONE
 
 	var/turf/new_location_turf = get_turf(new_location)
-#ifdef DMRUN
-	var/within_leash = dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(new_location_turf, owner) <= distance + 0.5) : (get_dist(new_location_turf, owner) <= distance)
-	if (within_leash)
-#else
 	if (get_dist(new_location_turf, owner) <= distance)
-#endif
 		return NONE
 
 	if (ismob(source) && !silent)
@@ -124,13 +119,8 @@
 	set waitfor = FALSE
 	PRIVATE_PROC(TRUE)
 
-#ifdef DMRUN
-	if (dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(parent, owner) <= distance + 0.5) : (get_dist(parent, owner) <= distance))
-		return
-#else
 	if (get_dist(parent, owner) <= distance)
 		return
-#endif
 
 	var/atom/movable/atom_parent = parent
 	if (isnull(owner.loc))
@@ -176,11 +166,7 @@
 			performing_path_move = FALSE
 			return
 
-#ifdef DMRUN
-	if (dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(parent, owner) > distance + 0.5) : (get_dist(parent, owner) > distance))
-#else
 	if (get_dist(parent, owner) > distance)
-#endif
 		force_teleport_back("incomplete path")
 
 	performing_path_move = FALSE

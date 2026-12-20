@@ -111,12 +111,7 @@
 	var/atom/movable/anchor = (source == tether_target ? parent : tether_target)
 
 	// Ignore distance limitations if we're attempting to move the other part of the tether
-#ifdef DMRUN
-	var/too_far = dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(anchor, new_loc) > cur_dist + 0.5) : (get_dist(anchor, new_loc) > cur_dist)
-	if (too_far && !force_moving_target)
-#else
 	if (get_dist(anchor, new_loc) > cur_dist && !force_moving_target)
-#endif
 		if (!istype(anchor) || anchor.anchored || anchor.move_resist > movable_source.move_force)
 			to_chat(source, span_warning(LANG("datum.0e03c6ca0b32d5f7", list(tether_name))))
 			return COMPONENT_MOVABLE_BLOCK_PRE_MOVE

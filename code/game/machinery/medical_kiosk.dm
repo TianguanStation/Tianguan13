@@ -196,11 +196,7 @@
 			ui.close()
 		return
 	var/mob/living/carbon/human/patient = patient_ref?.resolve()
-#ifdef DMRUN
-	patient_distance = dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(src, patient) : get_dist(src.loc, patient)
-#else
 	patient_distance = get_dist(src.loc, patient)
-#endif
 	if(patient == null)
 		say(LANG("obj.5fc303a7eb09a99f", null))
 		patient_ref = WEAKREF(user)

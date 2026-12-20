@@ -651,11 +651,7 @@ DEFINE_BITFIELD(turret_flags, list(
 /obj/machinery/porta_turret/proc/target(atom/movable/target)
 	if(target)
 		popUp() //pop the turret up if it's not already up.
-#ifdef DMRUN
-		setDir(dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(base, target) || get_dir(base, target)) : get_dir(base, target))//even if you can't shoot, follow the target
-#else
 		setDir(get_dir(base, target))//even if you can't shoot, follow the target
-#endif
 		shootAt(target)
 		return 1
 	return
@@ -680,11 +676,7 @@ DEFINE_BITFIELD(turret_flags, list(
 			if(istype(closer) && !closer.is_blocked_turf() && T.Adjacent(closer))
 				T = closer
 		else
-#ifdef DMRUN
-			var/target_dir = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(T, target) || get_dir(T, target)) : get_dir(T,target)
-#else
 			var/target_dir = get_dir(T,target)
-#endif
 			for(var/d in list(0,-45,45))
 				var/turf/closer = get_step(T,turn(target_dir,d))
 				if(istype(closer) && !closer.is_blocked_turf() && T.Adjacent(closer))
@@ -919,11 +911,7 @@ DEFINE_BITFIELD(turret_flags, list(
 
 /obj/machinery/porta_turret/syndicate/shuttle/target(atom/movable/target)
 	if(target)
-#ifdef DMRUN
-		setDir(dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(base, target) || get_dir(base, target)) : get_dir(base, target))//even if you can't shoot, follow the target
-#else
 		setDir(get_dir(base, target))//even if you can't shoot, follow the target
-#endif
 		shootAt(target)
 		addtimer(CALLBACK(src, PROC_REF(shootAt), target), 0.5 SECONDS)
 		addtimer(CALLBACK(src, PROC_REF(shootAt), target), 1 SECONDS)

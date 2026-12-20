@@ -10,8 +10,4 @@
 	if(QDELETED(anchor))
 		return FALSE
 	var/min_dist = controller.blackboard[distance_key]
-#ifdef DMRUN
-	return (dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(controller.pawn, anchor) : get_dist(controller.pawn, anchor)) > min_dist
-#else
 	return get_dist(controller.pawn, anchor) > min_dist
-#endif

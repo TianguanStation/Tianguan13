@@ -86,11 +86,6 @@
 		return tkMaxRangeCheck(user, source_turf) ? UI_INTERACTIVE : UI_UPDATE // Range check here is just a formality with the viewers check above.
 
 	if(!source_turf.IsReachableBy(user, user.get_active_held_item()?.reach))
-#ifdef DMRUN
-		var/blind_too_far = dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(user, source_turf) >= 3) : (get_dist(user, source_turf) >= 3)
-		return (blind_too_far && user.is_blind()) ? UI_CLOSE : UI_UPDATE
-#else
 		return (get_dist(user, source_turf) >= 3 && user.is_blind()) ? UI_CLOSE : UI_UPDATE
-#endif
 
 	return UI_INTERACTIVE

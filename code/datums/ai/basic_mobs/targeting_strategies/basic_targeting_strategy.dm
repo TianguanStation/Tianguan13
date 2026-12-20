@@ -59,11 +59,7 @@
 			return FALSE
 
 	var/atom/dist_origin = burrowed ? mob_turf : living_mob
-#ifdef DMRUN
-	if (vision_range && (dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(dist_origin, the_target) : get_dist(dist_origin, the_target)) > vision_range)
-#else
 	if (vision_range && get_dist(dist_origin, the_target) > vision_range)
-#endif
 		return FALSE
 
 	if(isliving(the_target)) //Targeting vs living mobs

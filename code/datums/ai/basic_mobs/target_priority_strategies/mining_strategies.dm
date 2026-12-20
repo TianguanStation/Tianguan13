@@ -69,11 +69,7 @@
 			max_priority = target_prio
 			min_distance = INFINITY
 
-#ifdef DMRUN
-		var/target_dist = dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(controller.pawn, target) : get_dist(controller.pawn, target)
-#else
 		var/target_dist = get_dist(controller.pawn, target)
-#endif
 		if (target_dist < min_distance)
 			lucky_fella = target
 			min_distance = target_dist
@@ -85,10 +81,6 @@
 	var/candidate_priority = get_target_priority(controller, candidate)
 	if(candidate_priority != current_priority)
 		return candidate_priority > current_priority
-#ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		return dmrun_pixel_dist_tiles(controller.pawn, candidate) < dmrun_pixel_dist_tiles(controller.pawn, current_target)
-#endif
 	return get_dist(controller.pawn, candidate) < get_dist(controller.pawn, current_target)
 
 /datum/target_priority_strategy/mining/low_node_priority

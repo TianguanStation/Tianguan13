@@ -394,11 +394,8 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 #ifdef DMRUN
 		if(pixel_mode && dmrun_pixel_dist(src, pushover) > DMRUN_MELEE_REACH_PX)
 			continue
-		var/push_dir = pixel_mode ? (dmrun_pixel_dir(src, pushover) || get_dir(src, pushover)) : get_dir(src, pushover)
-		var/is_priority = pushover.loc == loc || (push_dir in priority_dirs)
-#else
-		var/is_priority = pushover.loc == loc || (get_dir(src, pushover) in priority_dirs)
 #endif
+		var/is_priority = pushover.loc == loc || (get_dir(src, pushover) in priority_dirs)
 		if(isturf(pushover))
 			var/turf/turf = pushover
 			if(isspaceturf(turf))
@@ -419,11 +416,7 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 			if(lover.buckled)
 				continue
 
-#ifdef DMRUN
-		var/pass_allowed = rebound.CanPass(src, pixel_mode ? (dmrun_pixel_dir(rebound, src) || get_dir(rebound, src)) : get_dir(rebound, src))
-#else
 		var/pass_allowed = rebound.CanPass(src, get_dir(rebound, src))
-#endif
 		if(!rebound.density && pass_allowed && !istype(rebound, /obj/structure/lattice))
 			continue
 		//Sometime this tick, this pushed off something. Doesn't count as a valid pushoff target
@@ -432,18 +425,10 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 		if(continuous_move && !pass_allowed)
 			var/datum/move_loop/smooth_move/rebound_engine = GLOB.move_manager.processing_on(rebound, SSnewtonian_movement)
 			// If you're moving toward it and you're both going the same direction, stop
-#ifdef DMRUN
-			if(moving_direction == push_dir && rebound_engine && moving_direction == angle2dir(rebound_engine.angle))
-#else
 			if(moving_direction == get_dir(src, pushover) && rebound_engine && moving_direction == angle2dir(rebound_engine.angle))
-#endif
 				continue
 		else if(!pass_allowed)
-#ifdef DMRUN
-			if(moving_direction == push_dir) // Can't push "off" of something that you're walking into
-#else
 			if(moving_direction == get_dir(src, pushover)) // Can't push "off" of something that you're walking into
-#endif
 				continue
 		if(rebound.anchored)
 			if (is_priority)

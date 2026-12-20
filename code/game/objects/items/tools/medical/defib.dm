@@ -397,12 +397,7 @@
 
 	if(!req_defib || !defib)
 		return
-#ifdef DMRUN
-	var/out_of_range = dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(src, defib) > (DMRUN_MELEE_REACH_PX / ICON_SIZE_ALL)) : !in_range(src, defib)
-	if(out_of_range)
-#else
 	if(!in_range(src,defib))
-#endif
 		if(isliving(loc))
 			var/mob/living/user = loc
 			to_chat(user, span_warning(LANG("obj.602c75ee4214bdb7", list(defib))))

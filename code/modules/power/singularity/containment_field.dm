@@ -166,12 +166,7 @@
 		return FALSE
 	has_shocked = TRUE
 	do_sparks(5, TRUE, considered_atom.loc)
-#ifdef DMRUN
-	var/throw_dir = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(src, considered_atom) || get_dir(src, get_step_away(considered_atom, src))) : get_dir(src, get_step_away(considered_atom, src))
-	var/atom/target = get_edge_target_turf(considered_atom, throw_dir)
-#else
-	var/atom/target = get_edge_target_turf(considered_atom, get_dir(src, get_step_away(considered_atom, src)))
-#endif
+	var/atom/target = get_edge_target_turf(considered_atom, get_dir(src, considered_atom) || get_dir(src, get_step_away(considered_atom, src)))
 	if(isliving(considered_atom))
 		to_chat(considered_atom, span_userdanger(LANG("obj.46ec87b613e1642a", null)))
 	playsound(src, 'sound/effects/gravhit.ogg', 50, TRUE)
