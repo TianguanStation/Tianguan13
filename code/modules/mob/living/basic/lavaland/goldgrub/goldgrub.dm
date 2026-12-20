@@ -126,9 +126,7 @@
 
 /mob/living/basic/mining/goldgrub/death(gibbed)
 	barf_contents(gibbed)
-	. = ..()
-	if (!QDELETED(src) && has_emissive)
-		update_appearance(UPDATE_OVERLAYS)
+	return ..()
 
 /mob/living/basic/mining/goldgrub/proc/make_tameable(list/food_types)
 	AddComponent(/datum/component/tameable, food_types = food_types, tame_chance = 25, bonus_tame_chance = 5)
@@ -154,6 +152,11 @@
 	. = ..()
 	if(has_emissive)
 		. += emissive_appearance(icon, "[icon_state]_e", src)
+
+/mob/living/basic/mining/goldgrub/death(gibbed)
+	. = ..()
+	if (!QDELETED(src) && has_emissive)
+		update_appearance(UPDATE_OVERLAYS)
 
 /mob/living/basic/mining/goldgrub/baby
 	icon = 'icons/mob/simple/lavaland/lavaland_monsters.dmi'

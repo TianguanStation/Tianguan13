@@ -25,6 +25,11 @@
 	if(isturf(the_target) || isnull(the_target)) // bail out on invalids
 		return FALSE
 
+/datum/targeting_strategy/basic/is_valid_target(mob/living/living_mob, atom/the_target, vision_range, datum/ai_controller/controller = null)
+	// checks are ordered cheapest first so invalid targets are rejected before the expensive sight check
+	if(isturf(the_target) || isnull(the_target)) // bail out on invalids
+		return FALSE
+
 	var/datum/ai_controller/basic_controller/our_controller = living_mob.ai_controller
 
 	if(isnull(our_controller))
