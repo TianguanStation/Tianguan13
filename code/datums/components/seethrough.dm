@@ -59,7 +59,7 @@
 	var/mob/mob = entered
 
 	if(!mob.client)
-		RegisterSignal(mob, COMSIG_MOB_LOGIN, PROC_REF(trick_mob))
+		RegisterSignal(mob, COMSIG_MOB_LOGIN, PROC_REF(trick_mob), override = TRUE)
 		return
 
 	if(mob in tricked_mobs)
@@ -156,7 +156,7 @@
 
 	LAZYREMOVE(tricked_mobs, fool)
 	UnregisterSignal(fool, COMSIG_MOB_LOGOUT)
-	RegisterSignal(fool, COMSIG_MOB_LOGIN, PROC_REF(trick_mob))
+	RegisterSignal(fool, COMSIG_MOB_LOGIN, PROC_REF(trick_mob), override = TRUE)
 	var/datum/hud/our_hud = fool.hud_used
 	for(var/atom/movable/screen/plane_master/seethrough in our_hud.get_true_plane_masters(SEETHROUGH_PLANE))
 		seethrough.hide_plane(fool)

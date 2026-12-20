@@ -250,18 +250,19 @@
 	perspective = new_perspective
 
 	if(!perspective)
-		qdel(GetComponent(/datum/component/connect_containers))
+		for(var/datum/component/connect_containers/connector as anything in GetComponents(/datum/component/connect_containers))
+			qdel(connector)
 		SEND_SIGNAL(src, COMSIG_PARALLAX_PERSPECTIVE_CHANGED, old_perspective, new_perspective)
 		return
 	var/static/list/container_connections = list(
 		COMSIG_MOVABLE_MOVED = PROC_REF(perspective_loc_moved),
 	)
+	for(var/datum/component/connect_containers/connector as anything in GetComponents(/datum/component/connect_containers))
+		qdel(connector)
 	if(ismovable(perspective))
 		AddComponent(/datum/component/connect_containers, perspective, container_connections)
 		RegisterSignal(perspective, COMSIG_MOVABLE_MOVED, PROC_REF(perspective_moved))
 		RegisterSignal(perspective, COMSIG_MOVABLE_Z_CHANGED, PROC_REF(perspective_z_changed))
-	else
-		qdel(GetComponent(/datum/component/connect_containers))
 	SEND_SIGNAL(src, COMSIG_PARALLAX_PERSPECTIVE_CHANGED, old_perspective, new_perspective)
 	check_parallax()
 	update_parallax()

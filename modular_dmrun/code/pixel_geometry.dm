@@ -413,13 +413,26 @@ var/global/list/dmrun_nondense_blocker_typecache
 		logical_size = 1
 	var/scale = (abs(xf_scale - 1) > 0.01) ? xf_scale : logical_size
 	if(!ishuman(L) && L.icon && L.icon_state)
-		var/list/abox = dmrun_icon_alpha_box(L.icon, L.icon_state, L.dir)
-		if(abox && (abox[5] > ICON_SIZE_X || abox[6] > ICON_SIZE_Y))
-			var/opaque_span = max(abox[3] - abox[1] + 1, abox[4] - abox[2] + 1)
-			var/nat_scale = max(1, opaque_span / ICON_SIZE_ALL)
-			if(initial(L.mob_size) >= MOB_SIZE_LARGE)
-				nat_scale = max(nat_scale, min(max(abox[5], abox[6]) / ICON_SIZE_ALL, 4))
-			scale *= nat_scale
+		if(!dmrun_icon_cache)
+			dmrun_icon_cache = list()
+		var/list/nat_cache = dmrun_icon_cache["__dmrun_nat_scale"]
+		if(!islist(nat_cache))
+			nat_cache = list()
+			dmrun_icon_cache["__dmrun_nat_scale"] = nat_cache
+		var/nkey = (L.icon == initial(L.icon) && L.icon_state == initial(L.icon_state)) ? L.type : "[L.icon]|[L.icon_state]"
+		var/nat_scale = nat_cache[nkey]
+		if(!isnum(nat_scale))
+			nat_scale = 1
+			var/list/abox = dmrun_icon_alpha_box(L.icon, L.icon_state, SOUTH)
+			if(abox && (abox[5] > ICON_SIZE_X || abox[6] > ICON_SIZE_Y))
+				var/opaque_span = max(abox[3] - abox[1] + 1, abox[4] - abox[2] + 1)
+				nat_scale = max(1, opaque_span / ICON_SIZE_ALL)
+				if(initial(L.mob_size) >= MOB_SIZE_LARGE)
+					nat_scale = max(nat_scale, min(max(abox[5], abox[6]) / ICON_SIZE_ALL, 4))
+			if(length(nat_cache) >= 1024)
+				nat_cache.Cut()
+			nat_cache[nkey] = nat_scale
+		scale *= nat_scale
 	return scale > 0.01 ? scale : 1
 
 /// Transforms a local box [lx1, ly1, lx2, ly2] centered around (cx, cy) through affine /matrix M into world-pixel AABB.
@@ -792,6 +805,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 			var/saved_ov_v3 = dmrun_icon_cache["__dmrun_ov_v3"]
 			var/saved_ops_v4 = dmrun_icon_cache["__dmrun_ops_v4"]
 			var/saved_half_cache = dmrun_icon_cache["__dmrun_half_cache"]
+			var/saved_nat_scale = dmrun_icon_cache["__dmrun_nat_scale"]
 			var/saved_hazard_tc = dmrun_icon_cache["__dmrun_hazard_ignore_tc"]
 			var/saved_hazard_guard = dmrun_icon_cache["__dmrun_hazard_guard"]
 			dmrun_icon_cache.Cut()
@@ -803,6 +817,8 @@ var/global/list/dmrun_nondense_blocker_typecache
 				dmrun_icon_cache["__dmrun_ops_v4"] = saved_ops_v4
 			if(saved_half_cache)
 				dmrun_icon_cache["__dmrun_half_cache"] = saved_half_cache
+			if(saved_nat_scale)
+				dmrun_icon_cache["__dmrun_nat_scale"] = saved_nat_scale
 			if(saved_hazard_tc)
 				dmrun_icon_cache["__dmrun_hazard_ignore_tc"] = saved_hazard_tc
 			if(saved_hazard_guard)
@@ -833,8 +849,6 @@ var/global/list/dmrun_nondense_blocker_typecache
 /proc/dmrun_icon_alpha_box(icon_file, state, dir = SOUTH)
 	if(!icon_file || isnull(state))
 		return null
-	if(dmrun_has_native_pixel_ops())
-		return dmrun_native_icon_alpha_box(icon_file, state, dir || SOUTH, 1)
 	if(!dmrun_alpha_bbox_cache)
 		dmrun_alpha_bbox_cache = list()
 	var/use_dir = dir || SOUTH
@@ -844,6 +858,10 @@ var/global/list/dmrun_nondense_blocker_typecache
 		return islist(cached) ? cached : null
 	if(length(dmrun_alpha_bbox_cache) >= 2048)
 		dmrun_alpha_bbox_cache.Cut()
+	if(dmrun_has_native_pixel_ops())
+		var/list/native_box = dmrun_native_icon_alpha_box(icon_file, state, use_dir, 1)
+		dmrun_alpha_bbox_cache[ckey] = native_box || FALSE
+		return native_box
 	if(!icon_exists(icon_file, state))
 		dmrun_alpha_bbox_cache[ckey] = FALSE
 		return null
@@ -891,13 +909,12 @@ var/global/list/dmrun_nondense_blocker_typecache
 	if(!islist(half_cache))
 		half_cache = list()
 		dmrun_icon_cache["__dmrun_half_cache"] = half_cache
-	var/use_dir = A.dir || SOUTH
-	var/hkey = "[A.type]|[A.icon]|[A.icon_state]|[use_dir]"
+	var/hkey = (A.icon == initial(A.icon) && A.icon_state == initial(A.icon_state)) ? A.type : "[A.type]|[A.icon]|[A.icon_state]"
 	var/cached = half_cache[hkey]
 	if(isnum(cached))
 		return cached
 	var/derived = fallback
-	var/list/abox = dmrun_icon_alpha_box(A.icon, A.icon_state, use_dir)
+	var/list/abox = dmrun_icon_alpha_box(A.icon, A.icon_state, SOUTH)
 	if(abox)
 		var/ow = abox[3] - abox[1] + 1
 		var/oh = abox[4] - abox[2] + 1
