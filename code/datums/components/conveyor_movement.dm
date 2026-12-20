@@ -41,45 +41,8 @@
 		if(belt.inverted ^ belt.flipped)
 			current_rotation = -current_rotation
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && moving_parent.dmrun_can_pixel_move() && length(moving_parent.loc.contents) <= 30)
-		var/move_dir = belt.movedir
-		if(move_dir)
-			var/belt_delay = max(belt.speed * 1 SECONDS, world.tick_lag)
-			speed = belt_delay
-			source.delay = belt_delay
-			if(istype(source, /datum/move_loop/move))
-				var/datum/move_loop/move/move_source = source
-				move_source.direction = move_dir
-			var/step_dt = world.tick_lag
-			var/exact_stride = ICON_SIZE_ALL * step_dt / max(belt_delay, 0.2)
-			var/stride
-			if(exact_stride >= 2)
-				var/next_accum = source.dmrun_pixel_accum + exact_stride
-				stride = clamp(round(next_accum, 1), 2, ICON_SIZE_ALL)
-				source.dmrun_pixel_accum = clamp(next_accum - stride, -1, 1)
-			else
-				stride = 2
-				step_dt = max(world.tick_lag, belt_delay * stride / ICON_SIZE_ALL)
-				source.dmrun_pixel_accum = 0
-			var/dx = stride * (!!(move_dir & EAST) - !!(move_dir & WEST))
-			var/dy = stride * (!!(move_dir & NORTH) - !!(move_dir & SOUTH))
-			var/center_speed = max(2, round(stride * 0.6, 1))
-			if(!dx && dy)
-				dx = clamp(-moving_parent.step_x, -center_speed, center_speed)
-			else if(!dy && dx)
-				dy = clamp(-moving_parent.step_y, -center_speed, center_speed)
-			if(dx || dy)
-				var/turf/old_turf = moving_parent.loc
-				var/old_rotation = current_rotation
-				moving_parent.set_glide_size(DELAY_TO_GLIDE_SIZE(belt_delay))
-				var/moved = moving_parent.dmrun_step_pixels(dx, dy, FALSE, FALSE, FALSE, TRUE)
-				if(QDELETED(src) || QDELETED(moving_parent))
-					return MOVELOOP_SKIP_STEP
-				if(moved)
-					source.dmrun_interval = step_dt
-					if(old_rotation && moving_parent.loc != old_turf)
-						moving_parent.setDir(turn(moving_parent.dir, old_rotation))
-			return MOVELOOP_SKIP_STEP
+	if(dmrun_try_pixel_convey(source, moving_parent, belt)) // DMRUN HOOK
+		return MOVELOOP_SKIP_STEP
 #endif
 
 /datum/component/convey/proc/special_rotate(datum/move_loop/source, result)

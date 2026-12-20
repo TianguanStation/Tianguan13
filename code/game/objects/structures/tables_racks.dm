@@ -232,13 +232,9 @@
 
 	if(direction == dir)
 #ifdef DMRUN
-		if(isliving(leaving) && dmrun_mob_scale(leaving) >= dmrun_effective_scale(src) * 2.5)
+		// DMRUN HOOK
+		if(dmrun_can_bypass_table_exit(leaving))
 			return
-		if(leaving.dmrun_pixel_step_verified && leaving.dmrun_step_destination)
-			var/dest_cx = (leaving.dmrun_step_destination.x - 1) * ICON_SIZE_X + leaving.dmrun_step_x
-			var/dest_cy = (leaving.dmrun_step_destination.y - 1) * ICON_SIZE_Y + leaving.dmrun_step_y
-			if(!dmrun_box_hits_atom(dmrun_pixel_box(leaving, dest_cx, dest_cy), src))
-				return
 #endif
 		leaving.Bump(src)
 		return COMPONENT_ATOM_BLOCK_EXIT
@@ -249,14 +245,9 @@
 		return
 
 #ifdef DMRUN
-	if(isliving(mover))
-		var/mob/living/living_mover = mover
-		var/mob_scale = dmrun_mob_scale(living_mover)
-		var/table_scale = dmrun_effective_scale(src)
-		if(mob_scale >= table_scale * 2.5)
-			return TRUE
-		if(!is_flipped && mob_scale <= table_scale * 0.5 && !(living_mover.movement_type & MOVETYPES_NOT_TOUCHING_GROUND))
-			return TRUE
+	// DMRUN HOOK
+	if(dmrun_table_scale_allows_through(mover))
+		return TRUE
 #endif
 	if(!is_flipped)
 		return FALSE
@@ -416,19 +407,10 @@
 	var/x_offset = 0
 	var/y_offset = 0
 #ifdef DMRUN
-	var/list/click_off = dmrun_cell_movement_enabled() ? dmrun_click_pixel_offset(src, modifiers) : null
-	if(click_off)
-		var/cx_off = click_off[1]
-		var/cy_off = click_off[2]
-		if(istype(src, /obj/structure/table/rolling))
-			cx_off -= step_x
-			cy_off -= step_y
-		x_offset = clamp(cx_off, -(ICON_SIZE_X * 0.5), ICON_SIZE_X * 0.5)
-		y_offset = clamp(cy_off, -(ICON_SIZE_Y * 0.5), ICON_SIZE_Y * 0.5)
-	else if(LAZYACCESS(modifiers, ICON_X) && LAZYACCESS(modifiers, ICON_Y))
-		// Clamp it so that the icon never moves more than 16 pixels in either direction (thus leaving the table turf)
-		x_offset = clamp(text2num(LAZYACCESS(modifiers, ICON_X)) - 16, -(ICON_SIZE_X*0.5), ICON_SIZE_X*0.5)
-		y_offset = clamp(text2num(LAZYACCESS(modifiers, ICON_Y)) - 16, -(ICON_SIZE_Y*0.5), ICON_SIZE_Y*0.5)
+	// DMRUN HOOK
+	var/list/place_off = dmrun_table_place_offset(modifiers)
+	x_offset = place_off[1]
+	y_offset = place_off[2]
 #else
 	// Items are centered by default, but we move them if click ICON_X and ICON_Y are available
 	if(LAZYACCESS(modifiers, ICON_X) && LAZYACCESS(modifiers, ICON_Y))
@@ -534,26 +516,15 @@
 	LAZYADD(attached_items, thing)
 	RegisterSignal(thing, COMSIG_MOVABLE_MOVED, PROC_REF(on_item_moved))
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && isturf(loc) && thing.loc == loc && (step_x || step_y))
-		dmrun_set_cell_step(thing, step_x, step_y)
+	// DMRUN HOOK
+	dmrun_sync_rolling_step(thing, FALSE)
 #endif
 
 #ifdef DMRUN
 /obj/structure/table/rolling/dmrun_sync_attachments()
 	. = ..()
-	if(!isturf(loc))
-		return
-	for(var/atom/movable/attached_movable as anything in attached_items)
-		if(!QDELETED(attached_movable) && attached_movable.loc == loc)
-			attached_movable.set_glide_size(glide_size)
-			dmrun_set_cell_step(attached_movable, step_x, step_y)
-	var/list/tbox = dmrun_pixel_box(src)
-	for(var/mob/living/living_mob in loc.contents)
-		if(living_mob == pulledby || living_mob.anchored || living_mob.buckled)
-			continue
-		if(living_mob.body_position == LYING_DOWN || (tbox && dmrun_boxes_overlap(tbox, dmrun_nav_box(living_mob))))
-			living_mob.set_glide_size(glide_size)
-			dmrun_set_cell_step(living_mob, step_x, step_y)
+	// DMRUN HOOK
+	dmrun_hook_sync_attachments()
 #endif
 
 /// Handles cases where any attached item moves, with or without the table. If we get picked up or anything, unregister the signal so we don't move with the table after removal from the surface.
@@ -580,18 +551,17 @@
 #endif
 		living_mob.forceMove(loc)
 #ifdef DMRUN
-		if(dmrun_cell_movement_enabled() && isturf(loc) && living_mob.loc == loc && (step_x || step_y))
-			living_mob.set_glide_size(glide_size)
-			dmrun_set_cell_step(living_mob, step_x, step_y)
+		// DMRUN HOOK
+		dmrun_sync_rolling_step(living_mob, TRUE)
 #endif
 
 	for(var/atom/movable/attached_movable as anything in attached_items)
 		if(!attached_movable.Move(loc)) // weird
 			clear_item_reference(attached_movable) // we check again in on_item_moved() just in case something's wacky tobaccy
 #ifdef DMRUN
-		else if(dmrun_cell_movement_enabled() && isturf(loc) && attached_movable.loc == loc && (step_x || step_y))
-			attached_movable.set_glide_size(glide_size)
-			dmrun_set_cell_step(attached_movable, step_x, step_y)
+		else
+			// DMRUN HOOK
+			dmrun_sync_rolling_step(attached_movable, TRUE)
 #endif
 
 /// Removes the signal and the entrance from the list.
@@ -647,13 +617,10 @@
 	if(is_flipped)
 		return FALSE
 #ifdef DMRUN
-	var/mob_scale = dmrun_mob_scale(M)
-	var/table_scale = dmrun_effective_scale(src)
-	if(mob_scale <= table_scale * 0.5)
-		return FALSE
-	if(M.has_gravity() && !(M.movement_type & MOVETYPES_NOT_TOUCHING_GROUND) && mob_scale >= table_scale * 2.5)
-		table_shatter(M)
-		return TRUE
+	// DMRUN HOOK
+	var/scale_break = dmrun_check_scale_break(M)
+	if(!isnull(scale_break))
+		return scale_break
 #endif
 	if(M.has_gravity() && M.mob_size > MOB_SIZE_SMALL && !(M.movement_type & MOVETYPES_NOT_TOUCHING_GROUND) && (!isteshari(M))) //SKYRAT EDIT ADDITION - Allows Teshari to climb on glassies safely. - This should be a component
 		table_shatter(M)
@@ -1171,13 +1138,9 @@
 		return
 
 #ifdef DMRUN
+	// DMRUN HOOK
 	var/list/table_box = dmrun_cell_movement_enabled() ? dmrun_pixel_box(src) : null
-	var/potential_on_table = potential_patient && (potential_patient.loc == loc)
-	if(potential_on_table && table_box)
-		var/list/pbox = dmrun_body_box(potential_patient)
-		if(pbox && !dmrun_boxes_overlap(table_box, pbox))
-			potential_on_table = FALSE
-	if(IS_LYING_OR_CANNOT_LIE(potential_patient) && potential_on_table)
+	if(potential_patient && IS_LYING_OR_CANNOT_LIE(potential_patient) && potential_patient.loc == loc && dmrun_mob_on_optable(potential_patient, table_box))
 		set_patient(potential_patient)
 		return
 #else
@@ -1192,10 +1155,9 @@
 		if(!IS_LYING_OR_CANNOT_LIE(replacement_patient))
 			continue
 #ifdef DMRUN
-		if(table_box)
-			var/list/rbox = dmrun_body_box(replacement_patient)
-			if(rbox && !dmrun_boxes_overlap(table_box, rbox))
-				continue
+		// DMRUN HOOK
+		if(!dmrun_mob_on_optable(replacement_patient, table_box))
+			continue
 #endif
 		if(iscarbon(found_replacement))
 			break

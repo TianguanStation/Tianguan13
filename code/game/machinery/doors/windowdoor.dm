@@ -234,11 +234,8 @@
 
 	if(direction == dir && density)
 #ifdef DMRUN
-		if(leaving.dmrun_pixel_step_verified && leaving.dmrun_step_destination)
-			var/dest_cx = (leaving.dmrun_step_destination.x - 1) * ICON_SIZE_X + leaving.dmrun_step_x
-			var/dest_cy = (leaving.dmrun_step_destination.y - 1) * ICON_SIZE_Y + leaving.dmrun_step_y
-			if(!dmrun_box_hits_atom(dmrun_pixel_box(leaving, dest_cx, dest_cy), src))
-				return
+		if(dmrun_allow_pixel_exit(leaving)) // DMRUN HOOK
+			return
 #endif
 		leaving.Bump(src)
 		return COMPONENT_ATOM_BLOCK_EXIT
@@ -300,12 +297,8 @@
 		return FALSE
 
 #ifdef DMRUN
-	if(safe && dmrun_cell_movement_enabled())
-		for(var/atom/movable/M as anything in dmrun_atoms_overlapping_door(src, -1, TRUE))
-			if((M.density || isliving(M)) && M != src && !(M.pass_flags & pass_flags_self) && (!M.anchored || isliving(M)))
-				if(autoclose)
-					autoclose_in(60)
-				return FALSE
+	if(dmrun_window_close_blocked()) // DMRUN HOOK
+		return FALSE
 #endif
 
 	operating = TRUE
@@ -320,16 +313,8 @@
 
 	operating = FALSE
 #ifdef DMRUN
-	if(safe && dmrun_cell_movement_enabled())
-		for(var/mob/living/L in dmrun_atoms_overlapping_door(src, -1, TRUE))
-			if(!(L.pass_flags & pass_flags_self))
-				sleep(0.1 SECONDS)
-				open()
-				return FALSE
-	if(!QDELETED(src) && density && dmrun_cell_movement_enabled())
-		for(var/mob/living/grazer in dmrun_atoms_overlapping_door(src, 0, FALSE))
-			if(!(grazer.pass_flags & pass_flags_self))
-				dmrun_resolve_growth_overlap(grazer, FALSE, FALSE)
+	if(!dmrun_window_post_close()) // DMRUN HOOK
+		return FALSE
 #endif
 	return TRUE
 
@@ -491,25 +476,9 @@
 
 /obj/machinery/door/window/unrestricted_side(mob/opener)
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && opener)
-		var/turf/T = get_turf(src)
-		var/turf/OT = get_turf(opener)
-		if(!T || !OT || T.z != OT.z)
-			return FALSE
-		var/cx = dmrun_pixel_x(src)
-		var/cy = dmrun_pixel_y(src)
-		var/ox = dmrun_pixel_x(opener)
-		var/oy = dmrun_pixel_y(opener)
-		if(!isnull(cx) && !isnull(cy) && !isnull(ox) && !isnull(oy))
-			switch(dir)
-				if(NORTH)
-					return (oy >= cy + 14 ? NORTH : SOUTH) & unres_sides
-				if(SOUTH)
-					return (oy <= cy - 14 ? SOUTH : NORTH) & unres_sides
-				if(EAST)
-					return (ox >= cx + 14 ? EAST : WEST) & unres_sides
-				if(WEST)
-					return (ox <= cx - 14 ? WEST : EAST) & unres_sides
+	var/dmrun_side = dmrun_window_unrestricted_side(opener) // DMRUN HOOK
+	if(!isnull(dmrun_side))
+		return dmrun_side
 #endif
 	if(get_turf(opener) == loc)
 		return REVERSE_DIR(dir) & unres_sides

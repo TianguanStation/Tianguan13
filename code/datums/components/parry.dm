@@ -93,34 +93,13 @@
 		return
 	var/obj/projectile/proj_parent = parent
 #ifdef DMRUN
-	var/click_angle = null
-	if(dmrun_cell_movement_enabled())
-		var/list/modifiers = islist(params) ? params : (params ? params2list(params) : null)
-		if(modifiers && LAZYACCESS(modifiers, ICON_X) && source)
-			var/list/calc = calculate_projectile_angle_and_pixel_offsets(user, source, modifiers)
-			click_angle = calc[1]
-		else if(source && (dmrun_pixel_dx(user, source) || dmrun_pixel_dy(user, source)))
-			click_angle = dmrun_pixel_angle(user, source)
-		else if(proj_parent.firer && proj_parent.firer != user)
-			click_angle = dmrun_pixel_angle(user, proj_parent.firer)
-#endif
-	if (proj_parent.firer == user && (fire_time + grace_period > world.time) && !parried)
-#ifdef DMRUN
-		if(dmrun_cell_movement_enabled() && dmrun_pixel_dist(proj_parent, user) > DMRUN_MELEE_REACH_PX + 16)
-			return
-		attempt_parry(proj_parent, user, click_angle)
+	dmrun_on_turf_click(source, params, user, proj_parent) // DMRUN HOOK
 #else
+	if (proj_parent.firer == user && (fire_time + grace_period > world.time) && !parried)
 		attempt_parry(proj_parent, user)
-#endif
 		return
-#ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && !parried && dmrun_pixel_dist(proj_parent, user) <= DMRUN_MELEE_REACH_PX + 16)
-		attempt_parry(proj_parent, user, click_angle)
-		return
-	if(isnum(click_angle))
-		LAZYSET(dmrun_parry_angles, user, click_angle)
-#endif
 	parriers[user] = world.time + grace_period
+#endif
 
 /datum/component/parriable_projectile/proc/before_hit(obj/projectile/source, mob/living/user)
 	SIGNAL_HANDLER
@@ -130,11 +109,7 @@
 
 	parriers -= user
 #ifdef DMRUN
-	var/stored_angle = LAZYACCESS(dmrun_parry_angles, user)
-	LAZYREMOVE(dmrun_parry_angles, user)
-	if(dmrun_cell_movement_enabled() && dmrun_pixel_dist(source, user) > DMRUN_MELEE_REACH_PX + 16)
-		return
-	return attempt_parry(source, user, stored_angle)
+	return dmrun_before_hit(source, user) // DMRUN HOOK
 #else
 	return attempt_parry(source, user)
 #endif
@@ -149,13 +124,7 @@
 	parried = TRUE
 	if (source.firer != user)
 #ifdef DMRUN
-		if(dmrun_cell_movement_enabled())
-			var/deflect_angle = isnum(aim_angle) ? aim_angle : (source.firer ? dmrun_pixel_angle(user, source.firer) : SIMPLIFY_DEGREES(source.angle + 180))
-			source.set_angle(SIMPLIFY_DEGREES(deflect_angle + rand(-3, 3)))
-		else if (abs(source.angle - dir2angle(user.dir)) < 15)
-			source.set_angle((source.angle + 180) % 360 + rand(-3, 3))
-		else
-			source.set_angle(dir2angle(user.dir) + rand(-3, 3))
+		dmrun_deflect_projectile(source, user, aim_angle) // DMRUN HOOK
 #else
 		if (abs(source.angle - dir2angle(user.dir)) < 15)
 			source.set_angle((source.angle + 180) % 360 + rand(-3, 3))

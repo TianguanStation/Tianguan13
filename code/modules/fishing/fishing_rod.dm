@@ -268,33 +268,7 @@
 	//Try to move it 'till it's under the user's feet, then try to pick it up
 	//Not an item, so just delete the line if it's adjacent to the user.
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		if(!isitem(currently_hooked) && dmrun_pixel_dist(currently_hooked, user) <= 20)
-			QDEL_NULL(fishing_line)
-			return
-		var/rdx = dmrun_pixel_dx(currently_hooked, user)
-		var/rdy = dmrun_pixel_dy(currently_hooked, user)
-		var/rdist = sqrt(rdx * rdx + rdy * rdy)
-		if(line?.fishing_line_traits & FISHING_LINE_PHASE)
-			currently_hooked.forceMove(get_step_towards(currently_hooked, get_turf(src)))
-		else if(rdist > 0 && currently_hooked.dmrun_can_pixel_move())
-			var/step_len = min(ICON_SIZE_ALL, rdist)
-			var/step_dx = round(rdx * step_len / rdist, 1)
-			var/step_dy = round(rdy * step_len / rdist, 1)
-			if(!step_dx && !step_dy)
-				step_dx = sign(rdx)
-				step_dy = sign(rdy)
-			currently_hooked.dmrun_step_pixels(step_dx, step_dy, FALSE)
-		else
-			step_towards(currently_hooked, get_turf(src))
-		if(!isitem(currently_hooked))
-			if(dmrun_pixel_dist(currently_hooked, user) <= DMRUN_MELEE_REACH_PX)
-				QDEL_NULL(fishing_line)
-			return
-		var/obj/item/item = currently_hooked
-		if(dmrun_pixel_dist(item, user) <= 20 && (item.interaction_flags_item & INTERACT_ITEM_ATTACK_HAND_PICKUP))
-			user.put_in_inactive_hand(item)
-			QDEL_NULL(fishing_line)
+	if(dmrun_reel(user)) // DMRUN HOOK
 		return
 #endif
 	if(!isitem(currently_hooked) && get_dist(currently_hooked, get_turf(src)) < 1)

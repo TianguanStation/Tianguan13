@@ -83,10 +83,8 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 	if(!mob?.loc)
 		return FALSE
 #ifdef DMRUN
-	var/pixel_motion = dmrun_cell_movement_enabled()
-	var/can_incorp_pixel = pixel_motion && isliving(mob) && isturf(mob.loc) && !mob.anchored && !mob.throwing && !mob.currently_z_moving && (mob.incorporeal_move == INCORPOREAL_MOVE_BASIC || mob.incorporeal_move == INCORPOREAL_MOVE_JAUNT)
-	if((mob.step_x || mob.step_y) && (!pixel_motion || (!mob.dmrun_can_pixel_move() && !mob.dmrun_has_riding_step() && !can_incorp_pixel)))
-		dmrun_set_cell_step(mob, 0, 0)
+	// DMRUN HOOK
+	var/pixel_motion = dmrun_prepare_client_move()
 #endif
 	if(HAS_TRAIT(mob, TRAIT_NO_TRANSFORM))
 		return FALSE //This is sorta the goto stop mobs from moving trait
@@ -94,28 +92,13 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 		if(SEND_SIGNAL(mob, COMSIG_MOB_CLIENT_PRE_NON_LIVING_MOVE, new_loc, direct) & COMSIG_MOB_CLIENT_BLOCK_PRE_NON_LIVING_MOVE)
 			return FALSE
 #ifdef DMRUN
+		// DMRUN HOOK
 		if(pixel_motion && isobserver(mob) && mob.dmrun_can_pixel_move())
-			var/mob/dead/observer/observer = mob
-			// Continuing keyboard input keeps a full stride across skipped subsystem ticks.
-			// Direct Move() calls still use their original tick-based behavior.
-			var/continued = isnull(dmrun_continued_hold) ? old_move_delay == world.time : dmrun_continued_hold && dmrun_previous_observer_step == observer
-			var/stride = continued ? ICON_SIZE_ALL : ICON_SIZE_ALL / 2
-			observer.set_glide_size(ICON_SIZE_ALL)
 #ifdef DMRUN_CAP_EARLY_OBSERVER_VIEW
-			var/publish_early = early_observer == observer && eye == observer && observer.focus == observer && !movement_locked && !observer.orbiting && !observer.following && !observer.observetarget
+			return dmrun_observer_pixel_move(direct, old_move_delay, dmrun_continued_hold, early_observer)
+#else
+			return dmrun_observer_pixel_move(direct, old_move_delay, dmrun_continued_hold)
 #endif
-			. = !!observer.dmrun_step_direction(direct, stride)
-			if(.)
-				dmrun_previous_observer_step = observer
-#ifdef DMRUN_CAP_INPUT_OBSERVER_VIEW
-				if(!isnull(dmrun_continued_hold))
-					dmrun_queue_input_observer_view(src, observer)
-#endif
-#ifdef DMRUN_CAP_EARLY_OBSERVER_VIEW
-				if(publish_early && mob == observer && eye == observer && observer.focus == observer && !observer.orbiting && !observer.following && !observer.observetarget)
-					dmrun_publish_observer_step(src, observer, direct)
-#endif
-			return
 #endif
 		return mob.Move(new_loc, direct)
 	if(mob.stat == DEAD)
@@ -177,35 +160,11 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 	var/old_loc = mob.loc
 
 #ifdef DMRUN
-	var/cardinal_delay = add_delay
-	var/stride = ICON_SIZE_ALL
-	var/exact_stride = ICON_SIZE_ALL
-	var/next_accum = 0
-	var/use_pixel_step = FALSE
+	// DMRUN HOOK
+	var/list/pixel_step
 	if(pixel_motion && L == mob && L.dmrun_can_pixel_move())
-		// Fractional Bresenham pixel accumulator keeps server steps landing on every
-		// world.tick_lag tick at the exact target average tile velocity (fast mobs substep in <=16px chunks).
-		use_pixel_step = TRUE
-		var/tile_delay = max(glide_delay, world.tick_lag)
-		if(world.time - L.dmrun_pixel_accum_time > 3 * world.tick_lag)
-			L.dmrun_pixel_accum = 0
-		L.dmrun_pixel_accum = clamp(L.dmrun_pixel_accum, 0, 1)
-		exact_stride = ICON_SIZE_ALL * world.tick_lag / tile_delay
-		L.dmrun_pixel_accum_time = world.time
-		if(exact_stride < 1)
-			stride = 1
-			next_accum = 1
-		else
-			next_accum = L.dmrun_pixel_accum + exact_stride
-			stride = clamp(floor(next_accum), 1, ICON_SIZE_ALL)
-	var/pixel_step_direction = NONE
-	if(use_pixel_step)
-		pixel_step_direction = L.dmrun_step_direction(direct, stride)
-		. = !!pixel_step_direction
-		if(.)
-			L.dmrun_pixel_accum = clamp(next_accum - stride, 0, 1)
-		else
-			L.dmrun_pixel_accum = 0
+		pixel_step = L.dmrun_client_pixel_step(direct, glide_delay, add_delay)
+		. = !!pixel_step
 	else
 		. = ..()
 #else
@@ -215,9 +174,9 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 	if((direct & (direct - 1)) && mob.loc == new_loc) //moved diagonally successfully
 		add_delay = FLOOR(add_delay * sqrt(2), world.tick_lag)
 #ifdef DMRUN
-	var/pixel_step_delay = ISDIAGONALDIR(pixel_step_direction) ? glide_delay : cardinal_delay
-	if(pixel_step_direction)
-		add_delay = (exact_stride < 1) ? max(world.tick_lag, max(pixel_step_delay, world.tick_lag) * stride / ICON_SIZE_ALL) : world.tick_lag
+	// DMRUN HOOK
+	if(pixel_step)
+		add_delay = pixel_step[2]
 #endif
 
 	var/after_glide = 0
@@ -225,7 +184,7 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 		after_glide = visual_delay
 	else
 #ifdef DMRUN
-		after_glide = DELAY_TO_GLIDE_SIZE(pixel_step_direction ? pixel_step_delay : add_delay)
+		after_glide = DELAY_TO_GLIDE_SIZE(pixel_step ? pixel_step[3] : add_delay)
 #else
 		after_glide = DELAY_TO_GLIDE_SIZE(add_delay)
 #endif
@@ -240,7 +199,7 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 		// At this point we've moved the client's attached mob. This is one of the only ways to guess that a move was done
 		// as a result of player input and not because they were pulled or any other magic.
 #ifdef DMRUN
-		if(!pixel_step_direction || mob.loc != old_loc)
+		if(!pixel_step || mob.loc != old_loc)
 			SEND_SIGNAL(mob, COMSIG_MOB_CLIENT_MOVED, direct, old_dir, old_loc)
 #else
 		SEND_SIGNAL(mob, COMSIG_MOB_CLIENT_MOVED, direct, old_dir, old_loc)
@@ -366,81 +325,6 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 				L.forceMove(stepTurf)
 			L.setDir(direct)
 	return TRUE
-
-#ifdef DMRUN
-/// Smooth pixel gliding for incorporeal / jaunting mobs while respecting salt, NOJAUNT, and blessed turf barriers.
-/client/proc/dmrun_incorporeal_pixel_step(mob/living/L, direct, check_jaunt_barriers = FALSE)
-	if(!dmrun_cell_movement_enabled() || !L || !isturf(L.loc) || L.anchored || L.throwing || L.currently_z_moving || (direct & (UP|DOWN)))
-		return FALSE
-	var/turf/origin = L.loc
-	var/continued = (world.time <= L.dmrun_pixel_accum_time + 2 * world.tick_lag)
-	L.dmrun_pixel_accum_time = world.time
-	var/stride = continued ? 24 : (ICON_SIZE_ALL / 2)
-	var/dx = stride * (!!(direct & EAST) - !!(direct & WEST))
-	var/dy = stride * (!!(direct & NORTH) - !!(direct & SOUTH))
-	if(!dx && !dy)
-		return FALSE
-	var/cur_x = dmrun_pixel_x(L)
-	var/cur_y = dmrun_pixel_y(L)
-	if(isnull(cur_x) || isnull(cur_y))
-		return FALSE
-	var/new_x = clamp(cur_x + dx, -16, (world.maxx - 1) * ICON_SIZE_X + 15)
-	var/new_y = clamp(cur_y + dy, -16, (world.maxy - 1) * ICON_SIZE_Y + 15)
-	if(new_x == cur_x && new_y == cur_y)
-		L.setDir(direct)
-		return TRUE
-	var/dest_x = clamp(floor((new_x + 16) / ICON_SIZE_X) + 1, 1, world.maxx)
-	var/dest_y = clamp(floor((new_y + 16) / ICON_SIZE_Y) + 1, 1, world.maxy)
-	var/turf/dest = locate(dest_x, dest_y, origin.z)
-	if(!dest)
-		return FALSE
-	if(check_jaunt_barriers)
-		var/list/check_turfs = list()
-		if(dest != origin)
-			check_turfs += dest
-		var/list/new_box = dmrun_nav_box(L, new_x, new_y)
-		if(new_box)
-			var/tx1 = clamp(floor((new_box[1] + 16) / ICON_SIZE_X) + 1, 1, world.maxx)
-			var/ty1 = clamp(floor((new_box[2] + 16) / ICON_SIZE_Y) + 1, 1, world.maxy)
-			var/tx2 = clamp(floor((new_box[3] + 15.99) / ICON_SIZE_X) + 1, 1, world.maxx)
-			var/ty2 = clamp(floor((new_box[4] + 15.99) / ICON_SIZE_Y) + 1, 1, world.maxy)
-			for(var/turf/T as anything in block(tx1, ty1, origin.z, tx2, ty2, origin.z))
-				if(T != origin && !(T in check_turfs))
-					check_turfs += T
-		for(var/turf/check_turf as anything in check_turfs)
-			var/obj/effect/decal/cleanable/food/salt/salt = locate() in check_turf
-			if(salt)
-				to_chat(L, span_warning(LANG("client.47d9676453cc2423", list(salt))))
-				if(isrevenant(L))
-					var/mob/living/basic/revenant/ghostie = L
-					ghostie.apply_status_effect(/datum/status_effect/revenant/revealed, 2 SECONDS)
-					ghostie.apply_status_effect(/datum/status_effect/incapacitating/paralyzed/revenant, 2 SECONDS)
-				return FALSE
-			if(check_turf.turf_flags & NOJAUNT)
-				to_chat(L, span_warning(LANG("client.570f77d7c2b7eea1", null)))
-				return FALSE
-			if(HAS_TRAIT(check_turf, TRAIT_TURF_BLESSED))
-				to_chat(L, span_warning(LANG("client.1fa443913aa8cb49", null)))
-				return FALSE
-	var/new_sx = new_x - (dest.x - 1) * ICON_SIZE_X
-	var/new_sy = new_y - (dest.y - 1) * ICON_SIZE_Y
-	L.set_glide_size(stride)
-	if(dest == origin)
-		var/old_sx = L.step_x
-		var/old_sy = L.step_y
-		if(dmrun_set_cell_step(L, new_sx, new_sy))
-			L.dmrun_sync_attachments()
-			if(LAZYACCESS(L._listen_lookup, COMSIG_DMRUN_PIXEL_STEP))
-				SEND_SIGNAL(L, COMSIG_DMRUN_PIXEL_STEP, old_sx, old_sy, L.step_x, L.step_y)
-	else
-		L.forceMove(dest)
-		if(!QDELETED(L) && L.loc == dest)
-			dmrun_set_cell_step(L, new_sx, new_sy)
-			L.dmrun_sync_attachments()
-	if(!QDELETED(L))
-		L.setDir(direct)
-	return TRUE
-#endif
 
 /**
  * Handles mob/living movement in space (or no gravity)

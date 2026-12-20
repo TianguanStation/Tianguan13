@@ -176,30 +176,8 @@
 	playsound(get_turf(target_pad), 'sound/items/weapons/emitter2.ogg', 25, TRUE)
 	var/turf/dest_turf = get_turf(target_pad)
 #ifdef DMRUN
-	var/use_pixel = dmrun_cell_movement_enabled()
-	var/turf/src_turf = get_turf(src)
-	var/src_px = use_pixel ? dmrun_pixel_x(src) : 0
-	var/src_py = use_pixel ? dmrun_pixel_y(src) : 0
-	var/list/pad_candidates
-	if(use_pixel && isturf(src_turf) && !isnull(src_px) && !isnull(src_py))
-		pad_candidates = list()
-		var/list/pad_box = list(src_px - 12, src_py - 12, src_px + 12, src_py + 12)
-		var/list/scan_turfs = block(
-			max(1, src_turf.x - 1), max(1, src_turf.y - 1), src_turf.z,
-			min(world.maxx, src_turf.x + 1), min(world.maxy, src_turf.y + 1), src_turf.z,
-		)
-		for(var/turf/T as anything in scan_turfs)
-			for(var/atom/movable/M as anything in T.contents)
-				if(M == src || QDELETED(M))
-					continue
-				if(T == src_turf)
-					if(dmrun_boxes_overlap(pad_box, dmrun_nav_box(M)))
-						pad_candidates += M
-				else if(dmrun_boxes_overlap(pad_box, dmrun_nav_box(M)) && dmrun_turf_adj_clear(src_turf, T, M, M))
-					pad_candidates += M
-	else
-		pad_candidates = get_turf(src).contents
-	for(var/atom/movable/ROI as anything in pad_candidates)
+	var/list/dmrun_pad_origin = dmrun_get_pad_origin() // DMRUN HOOK
+	for(var/atom/movable/ROI as anything in dmrun_pad_collect_candidates(src, get_turf(src), dmrun_pad_origin))
 #else
 	for(var/atom/movable/ROI in get_turf(src))
 #endif
@@ -217,30 +195,11 @@
 				continue
 
 #ifdef DMRUN
-		var/rel_x = 0
-		var/rel_y = 0
-		if(use_pixel)
-			var/rx = dmrun_pixel_x(ROI)
-			var/ry = dmrun_pixel_y(ROI)
-			if(!isnull(rx) && !isnull(ry))
-				rel_x = clamp(round(rx - src_px, 1), -12, 12)
-				rel_y = clamp(round(ry - src_py, 1), -12, 12)
+		var/list/dmrun_rel = dmrun_pad_capture_offset(ROI, dmrun_pad_origin) // DMRUN HOOK
 #endif
 		do_teleport(ROI, dest_turf, no_effects = TRUE, channel = TELEPORT_CHANNEL_QUANTUM)
 #ifdef DMRUN
-		if(use_pixel && !QDELETED(ROI) && ROI.loc == dest_turf && isturf(dest_turf) && (rel_x || rel_y) && !ROI.anchored)
-			var/half = dmrun_base_half(ROI)
-			var/max_off = max(0, 16 - half)
-			if(rel_x > 0 && get_step(dest_turf, EAST)?.density)
-				rel_x = min(rel_x, max_off)
-			else if(rel_x < 0 && get_step(dest_turf, WEST)?.density)
-				rel_x = max(rel_x, -max_off)
-			if(rel_y > 0 && get_step(dest_turf, NORTH)?.density)
-				rel_y = min(rel_y, max_off)
-			else if(rel_y < 0 && get_step(dest_turf, SOUTH)?.density)
-				rel_y = max(rel_y, -max_off)
-			if(rel_x || rel_y)
-				dmrun_set_cell_step(ROI, rel_x, rel_y)
+		dmrun_pad_apply_offset(ROI, dest_turf, dmrun_rel) // DMRUN HOOK
 #endif
 		CHECK_TICK
 

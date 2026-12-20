@@ -117,10 +117,9 @@
 
 	for(var/mob/living/living in target)
 #ifdef DMRUN
-		if(dmrun_cell_movement_enabled())
-			RegisterSignal(living, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(on_mob_pixel_step), override = TRUE)
-			if(!mob_overlaps_elevated(target, living))
-				continue
+		// DMRUN HOOK
+		if(dmrun_track_elevated_mob(target, living))
+			continue
 #endif
 		register_new_mob(living)
 
@@ -146,50 +145,6 @@
 	REMOVE_TRAIT(source, TRAIT_ELEVATED_TURF, ELEVATION_SOURCE(src))
 	return ..()
 
-#ifdef DMRUN
-/// Returns TRUE when target's pixel navigation box actually overlaps an elevating object on turf source
-/// (or bridges the narrow seam between two adjacent elevated turfs when already elevated).
-/datum/element/elevation_core/proc/mob_overlaps_elevated(turf/source, mob/living/target, atom/old_loc = null)
-	if(!isturf(source) || !target || QDELETED(target))
-		return FALSE
-	var/list/m_box = dmrun_nav_box(target)
-	if(!m_box)
-		return TRUE
-	var/pad = 0
-	if(HAS_TRAIT(target, TRAIT_MOB_ELEVATED))
-		if(isturf(old_loc) && HAS_TRAIT(old_loc, TRAIT_ELEVATED_TURF))
-			pad = 4
-		else
-			for(var/card in list(NORTH, SOUTH, EAST, WEST))
-				var/turf/T_adj = get_step(source, card)
-				if(T_adj && HAS_TRAIT(T_adj, TRAIT_ELEVATED_TURF))
-					pad = 4
-					break
-	var/list/check_box = pad ? list(m_box[1] - pad, m_box[2] - pad, m_box[3] + pad, m_box[4] + pad) : m_box
-	var/found_elevating = FALSE
-	for(var/atom/movable/AM as anything in source.contents)
-		if(AM == target || QDELETED(AM) || !HAS_TRAIT(AM, TRAIT_ELEVATING_OBJECT))
-			continue
-		found_elevating = TRUE
-		var/list/o_box = dmrun_nav_box(AM)
-		if(!o_box || dmrun_boxes_overlap(check_box, o_box))
-			return TRUE
-	return !found_elevating
-
-/datum/element/elevation_core/proc/on_mob_pixel_step(mob/living/source_mob, old_sx, old_sy, new_sx, new_sy)
-	SIGNAL_HANDLER
-	if(QDELETED(source_mob) || !isturf(source_mob.loc) || !HAS_TRAIT_FROM(source_mob.loc, TRAIT_ELEVATED_TURF, ELEVATION_SOURCE(src)))
-		UnregisterSignal(source_mob, COMSIG_DMRUN_PIXEL_STEP)
-		return
-	var/overlaps = mob_overlaps_elevated(source_mob.loc, source_mob)
-	var/currently_elevated = source_mob.has_offset(source = ELEVATION_SOURCE(src)) || HAS_TRAIT_FROM(source_mob, TRAIT_MOB_ELEVATED, ELEVATION_SOURCE(src))
-	if(overlaps && !currently_elevated)
-		register_new_mob(source_mob, elevate_time = ELEVATE_TIME)
-	else if(!overlaps && currently_elevated)
-		UnregisterSignal(source_mob, list(COMSIG_LIVING_SET_BUCKLED, SIGNAL_ADDTRAIT(TRAIT_IGNORE_ELEVATION), SIGNAL_REMOVETRAIT(TRAIT_IGNORE_ELEVATION)))
-		deelevate_mob(source_mob, ELEVATE_TIME)
-#endif
-
 /datum/element/elevation_core/proc/on_entered(turf/source, atom/movable/entered, atom/old_loc)
 	SIGNAL_HANDLER
 	// If the movement has been aborted by something else within the chain we need to abort
@@ -197,10 +152,9 @@
 		return
 
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		RegisterSignal(entered, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(on_mob_pixel_step), override = TRUE)
-		if(!mob_overlaps_elevated(source, entered, old_loc))
-			return
+	// DMRUN HOOK
+	if(dmrun_track_elevated_mob(source, entered, old_loc))
+		return
 #endif
 	if(isnull(old_loc) || !HAS_TRAIT_FROM(old_loc, TRAIT_ELEVATED_TURF, ELEVATION_SOURCE(src)))
 		register_new_mob(entered, elevate_time = isturf(old_loc) && source.Adjacent(old_loc) ? ELEVATE_TIME : 0)
@@ -209,10 +163,9 @@
 	SIGNAL_HANDLER
 	if(isliving(spawned))
 #ifdef DMRUN
-		if(dmrun_cell_movement_enabled())
-			RegisterSignal(spawned, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(on_mob_pixel_step), override = TRUE)
-			if(!mob_overlaps_elevated(source, spawned))
-				return
+		// DMRUN HOOK
+		if(dmrun_track_elevated_mob(source, spawned))
+			return
 #endif
 		register_new_mob(spawned, elevate_time = 0)
 

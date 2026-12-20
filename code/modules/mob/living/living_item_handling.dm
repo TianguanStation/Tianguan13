@@ -89,16 +89,8 @@
 		power_throw++
 	//SKYRAT EDIT ADDITION
 #ifdef DMRUN
-	var/thrower_scale = dmrun_mob_scale(src)
-	if(HAS_TRAIT(src, TRAIT_OVERSIZED))
-		thrower_scale = max(thrower_scale, 1.8)
-	var/thrown_scale = isliving(thrown_thing) ? dmrun_mob_scale(thrown_thing) : dmrun_effective_scale(thrown_thing)
-	if(HAS_TRAIT(thrown_thing, TRAIT_OVERSIZED))
-		thrown_scale = max(thrown_scale, 1.8)
-	if(thrower_scale >= 1.8)
-		power_throw++
-	if(thrown_scale >= 1.8)
-		power_throw--
+	// DMRUN HOOK
+	power_throw += dmrun_throw_scale_power_delta(thrown_thing)
 #else
 	if(HAS_TRAIT(src, TRAIT_OVERSIZED))
 		power_throw++
@@ -190,18 +182,10 @@
 			to_chat(src, span_warning(LANG("mob.4410cf3a8138d254", list(offered.p_They()))))
 			return
 #ifdef DMRUN
-	else
-		var/found_nearby = FALSE
-		if(dmrun_cell_movement_enabled())
-			for(var/mob/living/nearby in range(2, src))
-				if(nearby != src && dmrun_in_pixel_reach(src, nearby, DMRUN_MELEE_REACH_PX, nearby, src))
-					found_nearby = TRUE
-					break
-		else if(locate(/mob/living) in orange(1, src))
-			found_nearby = TRUE
-		if(!found_nearby)
-			to_chat(src, span_warning(LANG("mob.8dd4bef355b9dbda", null)))
-			return
+	// DMRUN HOOK
+	else if(!dmrun_has_nearby_give_target())
+		to_chat(src, span_warning(LANG("mob.8dd4bef355b9dbda", null)))
+		return
 #else
 	else if(!(locate(/mob/living) in orange(1, src)))
 		to_chat(src, span_warning(LANG("mob.8dd4bef355b9dbda", null)))
@@ -249,13 +233,9 @@
 		return
 
 #ifdef DMRUN
-	if(!bypass && !(offered_item.item_flags & (ABSTRACT|HAND_ITEM)) && !HAS_TRAIT(offered_item, TRAIT_TELEKINESIS_CONTROLLED))
-		var/datum/dna/taker_dna = has_dna()
-		if(!(taker_dna?.check_mutation(/datum/mutation/telekinesis)))
-			var/offered_scale = dmrun_effective_scale(offered_item)
-			if(offered_scale > 1.25 && offered_scale > dmrun_mob_scale(src) * 2.0)
-				to_chat(src, span_warning("[offered_item] is far too large for you to hold!"))
-				return
+	// DMRUN HOOK
+	if(dmrun_offered_item_too_large(offered_item, bypass))
+		return
 #endif
 
 	if(!offerer.temporarilyRemoveItemFromInventory(offered_item))

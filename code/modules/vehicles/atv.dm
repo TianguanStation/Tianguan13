@@ -56,8 +56,7 @@
 		return
 	turret.forceMove(our_turf)
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		dmrun_set_cell_step(turret, step_x, step_y)
+	dmrun_sync_turret_step() // DMRUN HOOK
 #endif
 	switch(dir)
 		if(NORTH)
@@ -80,29 +79,7 @@
 #ifdef DMRUN
 /obj/vehicle/ridden/atv/turret/dmrun_sync_attachments()
 	. = ..()
-	if(!dmrun_cell_movement_enabled() || !turret || QDELETED(turret) || !isturf(loc))
-		return
-	if(turret.loc != loc)
-		turret.forceMove(loc)
-	turret.set_glide_size(glide_size)
-	dmrun_set_cell_step(turret, step_x, step_y)
-	switch(dir)
-		if(NORTH)
-			turret.pixel_x = base_pixel_x
-			turret.pixel_y = base_pixel_y + 4
-			turret.layer = ABOVE_MOB_LAYER
-		if(EAST)
-			turret.pixel_x = base_pixel_x - 12
-			turret.pixel_y = base_pixel_y + 4
-			turret.layer = OBJ_LAYER
-		if(SOUTH)
-			turret.pixel_x = base_pixel_x
-			turret.pixel_y = base_pixel_y + 4
-			turret.layer = OBJ_LAYER
-		if(WEST)
-			turret.pixel_x = base_pixel_x + 12
-			turret.pixel_y = base_pixel_y + 4
-			turret.layer = OBJ_LAYER
+	dmrun_sync_turret() // DMRUN HOOK
 #endif
 
 /obj/vehicle/ridden/atv/welder_act(mob/living/user, obj/item/W)

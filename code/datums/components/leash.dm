@@ -120,24 +120,12 @@
 
 	return COMPONENT_MOVABLE_BLOCK_PRE_MOVE
 
-#ifdef DMRUN
-/datum/component/leash/proc/dmrun_on_parent_pixel_step(atom/movable/source, old_step_x, old_step_y, new_step_x, new_step_y)
-	SIGNAL_HANDLER
-	PRIVATE_PROC(TRUE)
-
-	if(performing_path_move || !dmrun_cell_movement_enabled() || QDELETED(owner))
-		return
-	if(dmrun_pixel_dist_tiles(source, owner) > distance + 0.5)
-		dmrun_set_cell_step(source, old_step_x, old_step_y)
-#endif
-
 /datum/component/leash/proc/check_distance()
 	set waitfor = FALSE
 	PRIVATE_PROC(TRUE)
 
 #ifdef DMRUN
-	var/pixel_mode = dmrun_cell_movement_enabled()
-	if (pixel_mode ? (dmrun_pixel_dist_tiles(parent, owner) <= distance + 0.5) : (get_dist(parent, owner) <= distance))
+	if (dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(parent, owner) <= distance + 0.5) : (get_dist(parent, owner) <= distance))
 		return
 #else
 	if (get_dist(parent, owner) <= distance)
@@ -152,17 +140,8 @@
 		force_teleport_back("in nullspace") // If we're in nullspace, get outta there
 		return
 #ifdef DMRUN
-	if(pixel_mode && !performing_path_move && atom_parent.dmrun_can_pixel_move() && dmrun_pixel_dist_tiles(atom_parent, owner) <= distance + 1.5)
-		var/ldx = dmrun_pixel_dx(atom_parent, owner)
-		var/ldy = dmrun_pixel_dy(atom_parent, owner)
-		var/ldlen = sqrt(ldx * ldx + ldy * ldy)
-		if(ldlen > 0)
-			var/pull_px = max(1, ceil(ldlen - (distance + 0.4) * ICON_SIZE_ALL))
-			performing_path_move = TRUE
-			atom_parent.dmrun_step_pixels(round(ldx * pull_px / ldlen, 1), round(ldy * pull_px / ldlen, 1), FALSE)
-			performing_path_move = FALSE
-			if(!QDELETED(src) && dmrun_pixel_dist_tiles(parent, owner) <= distance + 0.5)
-				return
+	if(dmrun_try_pixel_pull(atom_parent)) // DMRUN HOOK
+		return
 #endif
 
 	SEND_SIGNAL(parent, COMSIG_LEASH_PATH_STARTED)

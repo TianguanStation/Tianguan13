@@ -186,8 +186,7 @@ GLOBAL_VAR_INIT(disposals_animals_spawned, 0)
 /// Moves an item into the diposal bin
 /obj/machinery/disposal/proc/place_item_in_disposal(obj/item/disposing_item, mob/user)
 #ifdef DMRUN
-	if(dmrun_effective_scale(disposing_item) > dmrun_effective_scale(src) * 1.8)
-		to_chat(user, span_warning(LANG("obj.704f939835cbf775", list(disposing_item, src))))
+	if(dmrun_reject_item(disposing_item, user)) // DMRUN HOOK
 		return FALSE
 #endif
 	if(!user.transferItemToLoc(disposing_item, newloc = src))
@@ -221,16 +220,12 @@ GLOBAL_VAR_INIT(disposals_animals_spawned, 0)
 	if(target.buckled || target.has_buckled_mobs())
 		return FALSE
 #ifdef DMRUN
-	var/mob_scale = dmrun_mob_scale(target)
-	var/bin_scale = dmrun_effective_scale(src)
-	if(mob_scale > bin_scale * 1.5 || (target.mob_size > MOB_SIZE_HUMAN && !(bin_scale > 1.25 && mob_scale <= bin_scale * 1.5)))
-		to_chat(user, span_warning(LANG("obj.704f939835cbf775", list(target, src))))
-		return FALSE
+	if(dmrun_mob_too_big_for_stuff(target)) // DMRUN HOOK
 #else
 	if(target.mob_size > MOB_SIZE_HUMAN)
+#endif
 		to_chat(user, span_warning(LANG("obj.704f939835cbf775", list(target, src))))
 		return FALSE
-#endif
 	add_fingerprint(user)
 	if(user == target)
 		user.visible_message(span_warning(LANG("obj.b2bccafa6ee25d27", list(user, src))), span_notice(LANG("obj.3b91193d1147d5f2", list(src))))
@@ -412,7 +407,7 @@ GLOBAL_VAR_INIT(disposals_animals_spawned, 0)
 	if((shove_flags & SHOVE_KNOCKDOWN_BLOCKED) || !(shove_flags & SHOVE_BLOCKED))
 		return
 #ifdef DMRUN
-	if(dmrun_mob_scale(target) > dmrun_effective_scale(src) * 1.5)
+	if(dmrun_mob_too_big(target)) // DMRUN HOOK
 		return
 #endif
 	var/cur_density = density
@@ -584,7 +579,7 @@ GLOBAL_VAR_INIT(disposals_animals_spawned, 0)
 
 /obj/machinery/disposal/bin/hitby(atom/movable/AM, skipcatch, hitpush, blocked, datum/thrownthing/throwingdatum)
 #ifdef DMRUN
-	if(isitem(AM) && dmrun_effective_scale(AM) > dmrun_effective_scale(src) * 1.8)
+	if(isitem(AM) && dmrun_reject_item(AM)) // DMRUN HOOK
 		return ..()
 #endif
 	if(isitem(AM) && AM.CanEnterDisposals())
@@ -739,33 +734,8 @@ GLOBAL_VAR_INIT(disposals_animals_spawned, 0)
 	if(QDELETED(AM) || !AM.CanEnterDisposals())
 		return
 #ifdef DMRUN
-	if(isliving(AM) && dmrun_mob_scale(AM) > dmrun_effective_scale(src) * 1.5)
-		to_chat(AM, span_warning(LANG("obj.704f939835cbf775", list(AM, src))))
+	if(!dmrun_can_enter_chute(AM)) // DMRUN HOOK
 		return
-	if(!isliving(AM) && dmrun_effective_scale(AM) > dmrun_effective_scale(src) * 1.8)
-		return
-#endif
-#ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		if(dmrun_pixel_cardinal_dir(src, AM) != dir)
-			return
-		var/perp_off = (dir & (NORTH | SOUTH)) ? abs(dmrun_pixel_dx(src, AM)) : abs(dmrun_pixel_dy(src, AM))
-		if(perp_off > 16)
-			return
-	else
-		switch(dir)
-			if(NORTH)
-				if(AM.loc.y != loc.y+1)
-					return
-			if(EAST)
-				if(AM.loc.x != loc.x+1)
-					return
-			if(SOUTH)
-				if(AM.loc.y != loc.y-1)
-					return
-			if(WEST)
-				if(AM.loc.x != loc.x-1)
-					return
 #else
 	switch(dir)
 		if(NORTH)

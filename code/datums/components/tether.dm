@@ -58,9 +58,7 @@
 	RegisterSignal(tether_target, COMSIG_MOVABLE_PRE_MOVE, PROC_REF(check_tether))
 	RegisterSignal(tether_target, COMSIG_MOVABLE_MOVED, PROC_REF(check_snap))
 #ifdef DMRUN
-	RegisterSignal(parent, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_pixel_step))
-	if(ismovable(tether_target))
-		RegisterSignal(tether_target, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_pixel_step))
+	dmrun_register_signals() // DMRUN HOOK
 #endif
 	RegisterSignal(tether_target, COMSIG_QDELETING, PROC_REF(on_delete))
 	RegisterSignal(tether_beam.visuals, COMSIG_CLICK, PROC_REF(beam_click))
@@ -216,13 +214,8 @@
 	var/turf/start_loc = get_turf(start)
 	var/turf/end_loc = get_turf(end)
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && start_loc && end_loc && start_loc.z == end_loc.z)
-		var/sx = dmrun_pixel_x(start)
-		var/sy = dmrun_pixel_y(start)
-		var/ex = dmrun_pixel_x(end)
-		var/ey = dmrun_pixel_y(end)
-		if(isnum(sx) && isnum(sy) && isnum(ex) && isnum(ey) && dmrun_pixel_ray_clear(sx, sy, ex, ey, start_loc.z, end, ismovable(start) ? start : null, NONE))
-			return null
+	if(dmrun_check_line_clear(start, end, start_loc, end_loc)) // DMRUN HOOK
+		return null
 #endif
 	var/start_dir = get_dir(start_loc, end_loc)
 	var/end_dir = REVERSE_DIR(start_dir)
@@ -279,33 +272,6 @@
 		snap()
 	else if (!is_moving && check_line(atom_target, tether_target) && !(try_adjust_position(atom_target, tether_target) || try_adjust_position(tether_target, atom_target)))
 		snap()
-
-#ifdef DMRUN
-/datum/component/tether/proc/dmrun_on_pixel_step(atom/movable/mover, old_step_x, old_step_y, new_step_x, new_step_y)
-	SIGNAL_HANDLER
-	if(!dmrun_cell_movement_enabled() || force_moving_target || QDELETED(src))
-		return
-	var/atom/movable/anchor = (mover == tether_target ? parent : tether_target)
-	if(!isturf(mover.loc) || !isturf(anchor?.loc) || mover.z != anchor.z)
-		snap()
-		return
-	var/dist_tiles = dmrun_pixel_dist_tiles(anchor, mover)
-	if(dist_tiles > cur_dist + 1.25)
-		snap()
-		return
-	if(dist_tiles > cur_dist + 0.5)
-		if(istype(anchor) && !anchor.anchored && anchor.move_resist <= mover.move_force && anchor.dmrun_can_pixel_move())
-			var/dx = dmrun_pixel_dx(anchor, mover)
-			var/dy = dmrun_pixel_dy(anchor, mover)
-			var/dlen = sqrt(dx * dx + dy * dy)
-			if(dlen > 0)
-				var/pull_px = max(1, ceil(dlen - (cur_dist + 0.5) * ICON_SIZE_ALL))
-				force_moving_target = TRUE
-				anchor.dmrun_step_pixels(round(dx * pull_px / dlen, 1), round(dy * pull_px / dlen, 1), FALSE)
-				force_moving_target = FALSE
-		if(!QDELETED(src) && dmrun_pixel_dist_tiles(anchor, mover) > cur_dist + 0.5)
-			dmrun_set_cell_step(mover, old_step_x, old_step_y)
-#endif
 
 /datum/component/tether/proc/snap()
 	SIGNAL_HANDLER

@@ -27,7 +27,13 @@ Top-level modular layer isolating **DMRun pixel-resolution movement, collision g
    - Localized, adjacent cross-turf, and oversized floor-hazard probing (`dmrun_probe_hazards`) plus targeted, re-entry-guarded signal dispatch (`dmrun_trigger_cross_turf_hazard` / `dmrun_dispatch_generic_floor_trigger`) that invokes only the touched hazard's own `COMSIG_ATOM_ENTERED` handler(s) — never broadcasting to unrelated turf listeners and never calling deprecated `/atom/movable/Crossed()`.
 
 4. **Layer 4 — Thin Hooks in Upstream `code/` (`#ifdef DMRUN` / 上游薄钩子层)**
-   - Small, isolated `#ifdef DMRUN` shims at upstream integration points (movement, adjacency/reach, doors, pulling, vehicles, beams, projectiles) that delegate immediately into `modular_dmrun/code/` and compile out cleanly under stock BYOND.
+   - Small, isolated `#ifdef DMRUN` shims at upstream integration points that delegate immediately into `modular_dmrun/code/hooks_*.dm` and compile out cleanly under stock BYOND:
+     - `modular_dmrun/code/hooks_core.dm` — projectiles, throwing, movement loops, tesla/energy balls, `force_move`, openspace.
+     - `modular_dmrun/code/hooks_vehicles.dm` — vehicles, golfcart, mecha, riding.
+     - `modular_dmrun/code/hooks_structures_combat.dm` — living defense/shove, timed actions, infrared, beams, items, explosions, slippery, squashable.
+     - `modular_dmrun/code/hooks_movement_elevation.dm` — mob movement, living bump/pull/scale, `atoms_movable`, turf entry, click/reach/adjacent, tables/racks, climbable/elevation/climb_walkable, stairs, closets.
+     - `modular_dmrun/code/hooks_components_combat.dm` — jetpack, boomerang, jousting, tackle, tether, chasm, parry, conveyor, leash, creature riding, drift, wrestling, shove AI, baseball bat, hostile mobs.
+     - `modular_dmrun/code/hooks_machinery_world.dm` — gravity anomalies/bolts, scooter/speedwagon/clowncar/ATV, grapple gun, mulebot, cone/repulse spells, disposal bins, portable turrets, launch/quantum pads, doors/airlocks/windowdoors, scanner gate, immovable rod, fishing rod, medbeam, eggs.
 
 ---
 

@@ -43,24 +43,9 @@
 	//To jump over a railing you have to be standing next to it, not far behind it.
 	if(source.flags_1 & ON_BORDER_1 && user.loc != source.loc)
 #ifdef DMRUN
+		// DMRUN HOOK
 		if(dmrun_cell_movement_enabled())
-			var/ux = dmrun_pixel_x(user)
-			var/uy = dmrun_pixel_y(user)
-			var/sx = dmrun_pixel_x(source)
-			var/sy = dmrun_pixel_y(source)
-			if(isnum(ux) && isnum(uy) && isnum(sx) && isnum(sy))
-				var/behind_dir = NONE
-				if(ux < sx - ICON_SIZE_X * 0.5)
-					behind_dir |= EAST
-				else if(ux >= sx + ICON_SIZE_X * 0.5)
-					behind_dir |= WEST
-				if(uy < sy - ICON_SIZE_Y * 0.5)
-					behind_dir |= NORTH
-				else if(uy >= sy + ICON_SIZE_Y * 0.5)
-					behind_dir |= SOUTH
-				if((behind_dir & source.dir) == source.dir)
-					return FALSE
-				return TRUE
+			return dmrun_can_climb_border(source, user)
 #endif
 		var/dir_step = get_dir(user, source.loc)
 		if((dir_step & source.dir) == source.dir)
@@ -110,13 +95,10 @@
 		adjusted_climb_time *= 1.5
 		adjusted_climb_stun *= 1.5
 #ifdef DMRUN
-	var/climber_scale = dmrun_mob_scale(user)
-	var/thing_scale = dmrun_effective_scale(climbed_thing)
-	if(climber_scale >= thing_scale * 2.5)
-		adjusted_climb_time = 0
-		adjusted_climb_stun = 0
-	else if(climber_scale <= thing_scale * 0.55)
-		adjusted_climb_time *= 1.5
+	// DMRUN HOOK
+	var/list/climb_adj = dmrun_adjust_climb_timings(climbed_thing, user, adjusted_climb_time, adjusted_climb_stun)
+	adjusted_climb_time = climb_adj[1]
+	adjusted_climb_stun = climb_adj[2]
 #endif
 	LAZYADDASSOCLIST(current_climbers, climbed_thing, user)
 	if(do_after(user, adjusted_climb_time, climbed_thing))
@@ -146,37 +128,17 @@
 /datum/element/climbable/proc/do_climb(atom/climbed_thing, mob/living/user, params)
 	if(!can_climb(climbed_thing, user))
 		return
+#ifdef DMRUN
+	// DMRUN HOOK
+	if(dmrun_cell_movement_enabled())
+		return dmrun_do_pixel_climb(climbed_thing, user, params)
+#endif
 	climbed_thing.set_density(FALSE)
 	var/dir_step = get_dir(user, climbed_thing.loc)
-#ifdef DMRUN
-	var/pixel_mode = dmrun_cell_movement_enabled()
-	var/turf/target_turf = get_turf(climbed_thing)
-#endif
 	var/same_loc = climbed_thing.loc == user.loc
 	// on-border objects can be vaulted over and into the next turf.
 	// The reverse dir check is for when normal behavior should apply instead (e.g. John Doe hops east of a railing facing west, ending on the same turf as it).
-#ifdef DMRUN
-	var/on_border_front = FALSE
-	if(pixel_mode && (climbed_thing.flags_1 & ON_BORDER_1) && !same_loc)
-		var/ux = dmrun_pixel_x(user)
-		var/uy = dmrun_pixel_y(user)
-		var/sx = dmrun_pixel_x(climbed_thing)
-		var/sy = dmrun_pixel_y(climbed_thing)
-		if(isnum(ux) && isnum(uy) && isnum(sx) && isnum(sy))
-			if((climbed_thing.dir & EAST) && ux >= sx + 12)
-				on_border_front = TRUE
-			else if((climbed_thing.dir & WEST) && ux <= sx - 12)
-				on_border_front = TRUE
-			if((climbed_thing.dir & NORTH) && uy >= sy + 12)
-				on_border_front = TRUE
-			else if((climbed_thing.dir & SOUTH) && uy <= sy - 12)
-				on_border_front = TRUE
-		else if(dir_step & REVERSE_DIR(climbed_thing.dir))
-			on_border_front = TRUE
-	if((climbed_thing.flags_1 & ON_BORDER_1) && (same_loc || (pixel_mode ? !on_border_front : !(dir_step & REVERSE_DIR(climbed_thing.dir)))))
-#else
 	if(climbed_thing.flags_1 & ON_BORDER_1 && (same_loc || !(dir_step & REVERSE_DIR(climbed_thing.dir))))
-#endif
 		//it can be vaulted over in two different cardinal directions. we choose one.
 		if(ISDIAGONALDIR(climbed_thing.dir) && same_loc)
 			if(params) //we check the icon x and y parameters of the click-drag to determine step_dir.
@@ -184,54 +146,9 @@
 				var/x_dist = (text2num(LAZYACCESS(modifiers, ICON_X)) - ICON_SIZE_X/2) * (climbed_thing.dir & WEST ? -1 : 1)
 				var/y_dist = (text2num(LAZYACCESS(modifiers, ICON_Y)) - ICON_SIZE_Y/2) * (climbed_thing.dir & SOUTH ? -1 : 1)
 				dir_step = (x_dist >= y_dist ? (EAST|WEST) : (NORTH|SOUTH)) & climbed_thing.dir
-#ifdef DMRUN
-			target_turf = get_step(user, dir_step)
-#endif
 		else
-#ifdef DMRUN
-			target_turf = get_step(climbed_thing, climbed_thing.dir)
-			dir_step = get_dir(user, target_turf)
-#else
 			dir_step = get_dir(user, get_step(climbed_thing, climbed_thing.dir))
-#endif
-#ifdef DMRUN
-	if(pixel_mode && same_loc && !(climbed_thing.flags_1 & ON_BORDER_1))
-		// Under pixel movement, a small mob standing flush beside a crate/table can already share
-		// climbed_thing.loc without overlapping it. Climb onto climbed_thing's pixel center directly.
-		var/list/u_box = dmrun_nav_box(user)
-		var/list/c_box = dmrun_nav_box(climbed_thing)
-		if(u_box && c_box && !dmrun_boxes_overlap(u_box, c_box))
-			var/atom/movable/same_climbed_movable = ismovable(climbed_thing) ? climbed_thing : null
-			var/target_sx = same_climbed_movable ? same_climbed_movable.step_x : 0
-			var/target_sy = same_climbed_movable ? same_climbed_movable.step_y : 0
-			var/old_sx = user.step_x
-			var/old_sy = user.step_y
-			dmrun_set_cell_step(user, target_sx, target_sy)
-			user.dmrun_sync_attachments()
-			if(LAZYACCESS(user._listen_lookup, COMSIG_DMRUN_PIXEL_STEP))
-				SEND_SIGNAL(user, COMSIG_DMRUN_PIXEL_STEP, old_sx, old_sy, user.step_x, user.step_y)
-			. = TRUE
-		else
-			. = step(user, dir_step)
-	else if(pixel_mode && target_turf && get_dist(user, target_turf) > 1)
-		if(step(user, get_dir(user, target_turf)) && !QDELETED(user) && !QDELETED(climbed_thing) && user.loc != target_turf)
-			. = step(user, get_dir(user, target_turf))
-		else
-			. = (!QDELETED(user) && user.loc == target_turf)
-	else
-		. = step(user, dir_step)
-	if(. && pixel_mode && !QDELETED(user) && !QDELETED(climbed_thing) && !(climbed_thing.flags_1 & ON_BORDER_1) && user.loc == climbed_thing.loc && ismovable(climbed_thing))
-		var/atom/movable/climbed_movable = climbed_thing
-		if(user.step_x != climbed_movable.step_x || user.step_y != climbed_movable.step_y)
-			var/old_sx2 = user.step_x
-			var/old_sy2 = user.step_y
-			dmrun_set_cell_step(user, climbed_movable.step_x, climbed_movable.step_y)
-			user.dmrun_sync_attachments()
-			if(LAZYACCESS(user._listen_lookup, COMSIG_DMRUN_PIXEL_STEP))
-				SEND_SIGNAL(user, COMSIG_DMRUN_PIXEL_STEP, old_sx2, old_sy2, user.step_x, user.step_y)
-#else
 	. = step(user, dir_step)
-#endif
 	if(!QDELETED(climbed_thing))
 		climbed_thing.set_density(TRUE)
 

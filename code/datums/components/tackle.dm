@@ -121,39 +121,18 @@
 		user.visible_message(span_warning(LANG("datum.e6c02bcdfc5fde2d", list(user, leap_word))), span_danger(LANG("datum.52638468bb05caa5", list(leap_word))))
 
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		var/leap_dx = dmrun_pixel_dx(user, clicked_atom)
-		var/leap_dy = dmrun_pixel_dy(user, clicked_atom)
-		var/list/click_off = dmrun_click_pixel_offset(clicked_atom, modifiers)
-		if(click_off && isturf(clicked_atom))
-			leap_dx += click_off[1]
-			leap_dy += click_off[2]
-		if(!leap_dx && !leap_dy)
-			var/fall_ang = dir2angle(user.dir)
-			leap_dx = sin(fall_ang)
-			leap_dy = cos(fall_ang)
-		var/leap_dist_tiles = sqrt(leap_dx * leap_dx + leap_dy * leap_dy) / ICON_SIZE_ALL
-		if((min_distance && leap_dist_tiles < min_distance) || (isturf(clicked_atom) && click_off))
-			var/proj_range = (min_distance && leap_dist_tiles < min_distance) ? max(min_distance, 1) : min(range, max(leap_dist_tiles, 0.25))
-			user.Knockdown(base_knockdown, ignore_canstun = TRUE)
-			user.adjust_stamina_loss(stamina_cost)
-			dmrun_throw_along_vector(user, leap_dx, leap_dy, proj_range, speed, user, spin = FALSE)
-			addtimer(CALLBACK(src, PROC_REF(resetTackle)), base_knockdown, TIMER_STOPPABLE)
-			return(COMSIG_MOB_CANCEL_CLICKON)
-	else if(get_dist(user, clicked_atom) < min_distance)
-		var/tackle_angle = get_angle(user, clicked_atom)
-		clicked_atom = get_turf_in_angle(tackle_angle, get_turf(user), min_distance)
+	return dmrun_launch_tackle(user, clicked_atom, modifiers) // DMRUN HOOK
 #else
 	if(get_dist(user, clicked_atom) < min_distance)
 		var/tackle_angle = get_angle(user, clicked_atom)
 		clicked_atom = get_turf_in_angle(tackle_angle, get_turf(user), min_distance)
-#endif
 
 	user.Knockdown(base_knockdown, ignore_canstun = TRUE)
 	user.adjust_stamina_loss(stamina_cost)
 	user.throw_at(clicked_atom, range, speed, user, FALSE)
 	addtimer(CALLBACK(src, PROC_REF(resetTackle)), base_knockdown, TIMER_STOPPABLE)
 	return(COMSIG_MOB_CANCEL_CLICKON)
+#endif
 
 /**
  * sack() is called when you actually smack into something, assuming we're mid-tackle. First it deals with smacking into non-carbons, in two cases:
@@ -696,26 +675,9 @@
 		return
 	var/obj/structure/table/kevved
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		var/list/owner_box = dmrun_pixel_box(owner)
-		if(owner_box)
-			for(var/obj/structure/table/T in our_turf.contents)
-				if(dmrun_box_hits_atom(owner_box, T))
-					kevved = T
-					break
-			if(!kevved)
-				for(var/turf/adj_turf in RANGE_TURFS(1, our_turf))
-					if(adj_turf == our_turf)
-						continue
-					for(var/obj/structure/table/T in adj_turf.contents)
-						if(dmrun_box_hits_atom(owner_box, T))
-							kevved = T
-							our_turf = adj_turf
-							break
-					if(kevved)
-						break
-	else
-		kevved = locate(/obj/structure/table) in our_turf.contents
+	kevved = dmrun_find_tackle_table(owner, our_turf) // DMRUN HOOK
+	if(kevved)
+		our_turf = get_turf(kevved)
 #else
 	kevved = locate(/obj/structure/table) in our_turf.contents
 #endif

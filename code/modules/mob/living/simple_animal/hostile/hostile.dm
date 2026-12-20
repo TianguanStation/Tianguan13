@@ -151,12 +151,7 @@
 	if(chosen_dir)
 		chosen_dir = turn(target_dir,chosen_dir)
 #ifdef DMRUN
-		if(dmrun_cell_movement_enabled() && dmrun_can_pixel_move())
-			if(glide_size <= 0)
-				set_glide_size(DELAY_TO_GLIDE_SIZE(max(move_to_delay || cached_multiplicative_slowdown || 2, 2)))
-			dmrun_step_direction(chosen_dir, rand(12, 24))
-		else
-			Move(get_step(src,chosen_dir))
+		dmrun_sidestep_move(chosen_dir) // DMRUN HOOK
 #else
 		Move(get_step(src,chosen_dir))
 #endif
@@ -472,24 +467,15 @@
 /mob/living/simple_animal/hostile/proc/CheckFriendlyFire(atom/A)
 	if(check_friendly_fire)
 #ifdef DMRUN
-		var/pixel_ray = dmrun_cell_movement_enabled()
-		var/x1 = pixel_ray ? dmrun_pixel_x(src) : null
-		var/y1 = pixel_ray ? dmrun_pixel_y(src) : null
-		var/x2 = pixel_ray ? dmrun_pixel_x(A) : null
-		var/y2 = pixel_ray ? dmrun_pixel_y(A) : null
-		if(isnull(x1) || isnull(y1) || isnull(x2) || isnull(y2))
-			pixel_ray = FALSE
-#endif
+		return dmrun_check_friendly_fire(A) // DMRUN HOOK
+#else
 		for(var/turf/T in get_line(src,A)) // Not 100% reliable but this is faster than simulating actual trajectory
 			for(var/mob/living/L in T)
 				if(L == src || L == A)
 					continue
 				if(faction_check_atom(L) && !attack_same)
-#ifdef DMRUN
-					if(pixel_ray && !dmrun_ray_hits_atom(x1, y1, x2, y2, L))
-						continue
-#endif
 					return TRUE
+#endif
 
 /mob/living/simple_animal/hostile/proc/OpenFire(atom/A)
 	if(CheckFriendlyFire(A))
@@ -540,11 +526,10 @@
 
 /mob/living/simple_animal/hostile/Move(atom/newloc, dir , step_x , step_y)
 #ifdef DMRUN
-	if(dmrun_pixel_step_verified)
+	if(dmrun_pixel_step_verified) // DMRUN HOOK
 		. = ..()
-		if(. && dodging && approaching_target && prob(dodge_prob) && isturf(loc) && dmrun_can_pixel_move())
-			var/swerve_dir = turn(dir, pick(-45, 45))
-			addtimer(CALLBACK(src, PROC_REF(dmrun_step_direction), swerve_dir, rand(10, 18)), world.tick_lag)
+		if(.)
+			dmrun_post_pixel_move_dodge(dir)
 		return .
 #endif
 	if(dodging && approaching_target && prob(dodge_prob) && moving_diagonally == 0 && isturf(loc) && isturf(newloc))
@@ -558,15 +543,9 @@
 	var/ccdir = turn(move_direction,-45)
 	dodging = FALSE
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && dmrun_can_pixel_move() && !dmrun_pixel_step_verified)
-		var/dodge_dir = pick(cdir, ccdir)
-		if(glide_size <= 0)
-			set_glide_size(DELAY_TO_GLIDE_SIZE(max(move_to_delay || cached_multiplicative_slowdown || 2, 2)))
-		. = !!dmrun_step_direction(dodge_dir, rand(12, 24))
-		if(!.)
-			. = !!dmrun_step_direction(move_direction, rand(12, 24))
-		dodging = TRUE
-		return .
+	var/dmrun_dodged = dmrun_pixel_dodge(cdir, ccdir, move_direction) // DMRUN HOOK
+	if(!isnull(dmrun_dodged))
+		return dmrun_dodged
 #endif
 	. = Move(get_step(loc,pick(cdir,ccdir)))
 	if(!.)//Can't dodge there so we just carry on

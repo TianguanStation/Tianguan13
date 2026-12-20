@@ -127,31 +127,7 @@
 	if(NSCOMPONENT(direction) && EWCOMPONENT(direction))
 		modified_move_delay = FLOOR(modified_move_delay * sqrt(2), world.tick_lag)
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && living_parent.dmrun_can_pixel_move())
-		var/tile_delay = max(modified_move_delay, world.tick_lag)
-		if(world.time - dmrun_pixel_accum_time > 3 * world.tick_lag)
-			dmrun_pixel_accum = 0
-		dmrun_pixel_accum = clamp(dmrun_pixel_accum, 0, 1)
-		var/exact_stride = ICON_SIZE_ALL * world.tick_lag / tile_delay
-		dmrun_pixel_accum_time = world.time
-		var/next_accum
-		var/stride
-		var/step_cooldown = world.tick_lag
-		if(exact_stride < 1)
-			stride = 1
-			next_accum = 1
-			step_cooldown = max(world.tick_lag, tile_delay * stride / ICON_SIZE_ALL)
-		else
-			next_accum = dmrun_pixel_accum + exact_stride
-			stride = clamp(floor(next_accum), 1, ICON_SIZE_ALL)
-		living_parent.set_glide_size(DELAY_TO_GLIDE_SIZE(modified_move_delay))
-		if(living_parent.dmrun_step_direction(direction, stride))
-			dmrun_pixel_accum = clamp(next_accum - stride, 0, 1)
-		else
-			dmrun_pixel_accum = 0
-		COOLDOWN_START(src, vehicle_move_cooldown, step_cooldown)
-		if(!QDELETED(src))
-			update_parent_layer_and_offsets(living_parent.dir)
+	if(dmrun_driver_pixel_step(living_parent, direction, modified_move_delay)) // DMRUN HOOK
 		return ..()
 #endif
 	step(living_parent, direction)

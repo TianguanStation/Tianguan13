@@ -20,59 +20,9 @@
 	..()
 	boing = 1
 #ifdef DMRUN
-	var/use_pixel = dmrun_cell_movement_enabled()
-	var/scan_r = (use_pixel && dmrun_is_oversized_transform(src)) ? 2 : 1
-	var/sx = use_pixel ? dmrun_pixel_x(src) : null
-	var/sy = use_pixel ? dmrun_pixel_y(src) : null
-	for(var/obj/O in orange(4, src))
-		if(!O.anchored)
-			if(use_pixel && !isnull(sx) && !isnull(sy))
-				if(dmrun_pixel_dist_tiles(src, O) > 4.5)
-					continue
-				if(O.dmrun_can_pixel_move())
-					var/dx = sx - dmrun_pixel_x(O)
-					var/dy = sy - dmrun_pixel_y(O)
-					var/dist = sqrt(dx * dx + dy * dy)
-					if(dist > 0)
-						var/pull_px = min(ICON_SIZE_ALL, dist)
-						O.dmrun_step_pixels(round(dx / dist * pull_px, 1), round(dy / dist * pull_px, 1), FALSE)
-					continue
-			step_towards(O, src)
-	if(use_pixel)
-		for(var/mob/living/M in range(scan_r, src))
-			if(!M.mob_negates_gravity())
-				var/list/hbox = dmrun_mover_hazard_box(M)
-				if(hbox && dmrun_box_hits_hazard(hbox, src, 12))
-					gravShock(M)
-	else
-		for(var/mob/living/M in range(0, src))
-			if(!M.mob_negates_gravity())
-				gravShock(M)
-	for(var/mob/living/M in orange(4, src))
-		if(!M.mob_negates_gravity())
-			if(use_pixel && !isnull(sx) && !isnull(sy))
-				if(dmrun_pixel_dist_tiles(src, M) > 4.5)
-					continue
-				if(M.dmrun_can_pixel_move())
-					var/dx = sx - dmrun_pixel_x(M)
-					var/dy = sy - dmrun_pixel_y(M)
-					var/dist = sqrt(dx * dx + dy * dy)
-					if(dist > 0)
-						var/pull_px = min(ICON_SIZE_ALL, dist)
-						M.dmrun_step_pixels(round(dx / dist * pull_px, 1), round(dy / dist * pull_px, 1), FALSE)
-					continue
-			step_towards(M, src)
-	for(var/obj/O in range(use_pixel ? scan_r : 0, src))
-		if(O.anchored || HAS_TRAIT(O, TRAIT_UNDERFLOOR))
-			continue
-		if(use_pixel && O.loc != loc)
-			var/list/obox = dmrun_mover_hazard_box(O)
-			if(!obox || !dmrun_box_hits_hazard(obox, src, 12))
-				continue
-		var/mob/living/target = locate() in view(4, src)
-		if(target && !IS_UNCONSCIOUS_OR_CRIT(target) && prob(object_launch_prob))
-			O.throw_at(target, 5, 10)
-#else
+	if(dmrun_anomaly_effect()) // DMRUN HOOK
+		return
+#endif
 	for(var/obj/O in orange(4, src))
 		if(!O.anchored)
 			step_towards(O,src)
@@ -88,7 +38,6 @@
 		var/mob/living/target = locate() in view(4,src)
 		if(target && !IS_UNCONSCIOUS_OR_CRIT(target) && prob(object_launch_prob))
 			O.throw_at(target, 5, 10)
-#endif
 
 /obj/effect/anomaly/grav/proc/on_entered(datum/source, atom/movable/AM)
 	SIGNAL_HANDLER

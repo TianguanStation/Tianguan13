@@ -93,41 +93,8 @@
 				return ..()
 
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && isturf(loc))
-		var/list/rod_box = dmrun_visual_box(src)
-		if(rod_box)
-			var/min_tx = clamp(floor((rod_box[1] + ICON_SIZE_X * 0.5) / ICON_SIZE_X) + 1, 1, world.maxx)
-			var/min_ty = clamp(floor((rod_box[2] + ICON_SIZE_Y * 0.5) / ICON_SIZE_Y) + 1, 1, world.maxy)
-			var/max_tx = clamp(floor((rod_box[3] + ICON_SIZE_X * 0.5) / ICON_SIZE_X) + 1, 1, world.maxx)
-			var/max_ty = clamp(floor((rod_box[4] + ICON_SIZE_Y * 0.5) / ICON_SIZE_Y) + 1, 1, world.maxy)
-			if(min_tx < x || max_tx > x || min_ty < y || max_ty > y)
-				var/scan_min_tx = max(min_tx, x - 6)
-				var/scan_max_tx = min(max_tx, x + 6)
-				var/scan_min_ty = max(min_ty, y - 6)
-				var/scan_max_ty = min(max_ty, y + 6)
-				for(var/turf/T as anything in block(scan_min_tx, scan_min_ty, z, scan_max_tx, scan_max_ty, z))
-					if(T == loc)
-						continue
-					if(T.density && dmrun_boxes_overlap(rod_box, dmrun_pixel_box(T)))
-						Bump(T)
-						if(QDELETED(src))
-							return ..()
-					for(var/atom/movable/to_bump as anything in T)
-						if(to_bump == src || QDELETED(to_bump) || (!to_bump.density && !isliving(to_bump)))
-							continue
-						if(dmrun_boxes_overlap(rod_box, dmrun_visual_box(to_bump)))
-							Bump(to_bump)
-							if(QDELETED(src))
-								return ..()
-			var/list/atom/movable/oversized_atoms = dmrun_get_oversized_atoms(z, min_tx, min_ty, max_tx, max_ty, 0)
-			if(length(oversized_atoms))
-				for(var/atom/movable/to_bump as anything in oversized_atoms)
-					if(to_bump == src || QDELETED(to_bump) || !isturf(to_bump.loc) || to_bump.z != z || to_bump.loc == loc || (!to_bump.density && !isliving(to_bump)))
-						continue
-					if(dmrun_boxes_overlap(rod_box, dmrun_visual_box(to_bump)))
-						Bump(to_bump)
-						if(QDELETED(src))
-							return ..()
+	if(dmrun_bump_overlapping_atoms()) // DMRUN HOOK
+		return ..()
 #endif
 
 	// If we have a special target, we should definitely make an effort to go find them.

@@ -271,32 +271,9 @@
 		return FALSE
 
 #ifdef DMRUN
+	// DMRUN HOOK
 	if(dmrun_cell_movement_enabled())
-		if(dmrun_pixel_dist(here, there) > reach * ICON_SIZE_ALL + 16)
-			return FALSE
-		var/turf/start_turf = get_turf(here)
-		var/turf/target_turf = get_turf(there)
-		if(!start_turf || !target_turf || start_turf.z != target_turf.z)
-			return FALSE
-		var/atom/reach_target = there
-		if(!isturf(reach_target) && !isturf(reach_target.loc))
-			var/hops = 0
-			while(reach_target && !isturf(reach_target) && !isturf(reach_target.loc) && hops < 8)
-				if(!reach_target.loc || isarea(reach_target.loc))
-					return FALSE
-				if(!HAS_TRAIT(reach_target, TRAIT_SKIP_BASIC_REACH_CHECK) && !reach_target.loc.IsContainedAtomAccessible(reach_target, here))
-					return FALSE
-				reach_target = reach_target.loc
-				hops++
-			if(!reach_target || (!isturf(reach_target) && !isturf(reach_target.loc)))
-				return FALSE
-		var/hx = dmrun_pixel_x(here)
-		var/hy = dmrun_pixel_y(here)
-		var/tx = dmrun_pixel_x(reach_target)
-		var/ty = dmrun_pixel_y(reach_target)
-		if(isnull(hx) || isnull(hy) || isnull(tx) || isnull(ty))
-			return FALSE
-		return dmrun_pixel_ray_clear(hx, hy, tx, ty, start_turf.z, reach_target, here, PASSTABLE | LETPASSTHROW | LETPASSCLICKS)
+		return dmrun_ranged_pixel_reach(here, there, reach)
 #endif
 
 	var/obj/effect/abstract/reach_checker/dummy = new(get_turf(here))
@@ -349,31 +326,9 @@
 			return FALSE //here.Adjacent(there)
 		if(2 to INFINITY)
 #ifdef DMRUN
+			// DMRUN HOOK
 			if(dmrun_cell_movement_enabled())
-				if(dmrun_pixel_dist(here, there) > reach * ICON_SIZE_ALL + 16)
-					return FALSE
-				var/turf/target_turf = get_turf(there)
-				if(!turf || !target_turf || turf.z != target_turf.z)
-					return FALSE
-				var/atom/reach_target = there
-				if(!isturf(reach_target) && !isturf(reach_target.loc))
-					var/hops = 0
-					while(reach_target && !isturf(reach_target) && !isturf(reach_target.loc) && hops < 8)
-						if(!reach_target.loc || isarea(reach_target.loc))
-							return FALSE
-						if(!HAS_TRAIT(reach_target, TRAIT_SKIP_BASIC_REACH_CHECK) && !reach_target.loc.IsContainedAtomAccessible(reach_target, here))
-							return FALSE
-						reach_target = reach_target.loc
-						hops++
-					if(!reach_target || (!isturf(reach_target) && !isturf(reach_target.loc)))
-						return FALSE
-				var/hx = dmrun_pixel_x(here)
-				var/hy = dmrun_pixel_y(here)
-				var/tx = dmrun_pixel_x(reach_target)
-				var/ty = dmrun_pixel_y(reach_target)
-				if(isnull(hx) || isnull(hy) || isnull(tx) || isnull(ty))
-					return FALSE
-				return dmrun_pixel_ray_clear(hx, hy, tx, ty, turf.z, reach_target, here, PASSTABLE | LETPASSTHROW | LETPASSCLICKS)
+				return dmrun_ranged_pixel_reach(here, there, reach)
 #endif
 			var/obj/dummy = new(turf)
 			dummy.pass_flags |= PASSTABLE
@@ -489,10 +444,8 @@
 	if( buckled || IS_UNCONSCIOUS_OR_CRIT(src) || !atom_to_face || !x || !y || !atom_to_face.x || !atom_to_face.y )
 		return
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		var/face_dir = dmrun_pixel_cardinal_dir(src, atom_to_face)
-		if(face_dir)
-			setDir(face_dir)
+	// DMRUN HOOK
+	if(dmrun_face_atom(atom_to_face))
 		return
 #endif
 	var/dx = atom_to_face.x - x

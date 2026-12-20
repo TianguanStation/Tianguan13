@@ -633,13 +633,10 @@
 		return FALSE
 	if(safe)
 #ifdef DMRUN
-		var/close_pad = dmrun_is_directional_border(src) ? -1 : -2
-		var/list/check_atoms = dmrun_cell_movement_enabled() ? dmrun_atoms_overlapping_door(src, close_pad, TRUE) : get_turf(src)
-		for(var/atom/movable/M in check_atoms)
-			if((M.density || isliving(M)) && M != src && M != filler) //something is blocking the door
-				if(autoclose)
-					autoclose_in(DOOR_CLOSE_WAIT)
-				return FALSE
+		if(dmrun_safe_close_blocked()) // DMRUN HOOK
+			if(autoclose)
+				autoclose_in(DOOR_CLOSE_WAIT)
+			return FALSE
 #else
 		for(var/atom/movable/M in get_turf(src))
 			if(M.density && M != src) //something is blocking the door
@@ -670,11 +667,7 @@
 		else
 			crush()
 #ifdef DMRUN
-	if(!QDELETED(src) && density && dmrun_cell_movement_enabled())
-		var/is_border_door = dmrun_is_directional_border(src)
-		for(var/mob/living/grazer in dmrun_atoms_overlapping_door(src, 0, FALSE))
-			if(is_border_door || (grazer.loc != loc && (!filler || grazer.loc != filler.loc)))
-				dmrun_resolve_growth_overlap(grazer, FALSE, FALSE)
+	dmrun_push_closing_grazers() // DMRUN HOOK
 #endif
 	return TRUE
 
@@ -685,11 +678,7 @@
 
 /obj/machinery/door/proc/CheckForMobs()
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		var/check_pad = dmrun_is_directional_border(src) ? -1 : -2
-		if(locate(/mob/living) in dmrun_atoms_overlapping_door(src, check_pad, TRUE))
-			sleep(0.1 SECONDS)
-			open()
+	if(dmrun_check_for_mobs()) // DMRUN HOOK
 		return
 #endif
 	if(locate(/mob/living) in get_turf(src))
@@ -700,18 +689,7 @@
 	var/list/mob/living/crush_mobs = list()
 	var/list/obj/vehicle/sealed/mecha/crush_mechs = list()
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		var/list/overlapping = dmrun_atoms_overlapping_door(src, -4, TRUE)
-		for(var/mob/living/future_pancake in overlapping)
-			crush_mobs |= future_pancake
-		for(var/obj/vehicle/sealed/mecha/mech in overlapping)
-			crush_mechs |= mech
-	else
-		for(var/turf/checked_turf in locs)
-			for(var/mob/living/future_pancake in checked_turf)
-				crush_mobs |= future_pancake
-			for(var/obj/vehicle/sealed/mecha/mech in checked_turf)
-				crush_mechs |= mech
+	dmrun_collect_crush_targets(crush_mobs, crush_mechs) // DMRUN HOOK
 #else
 	for(var/turf/checked_turf in locs)
 		for(var/mob/living/future_pancake in checked_turf)

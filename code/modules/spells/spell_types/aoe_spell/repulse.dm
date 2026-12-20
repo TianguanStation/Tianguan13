@@ -49,17 +49,14 @@
 		if(victim_mob.can_block_magic(antimagic_flags))
 			return
 
-	var/turf/throwtarget = get_edge_target_turf(caster, get_dir(caster, get_step_away(victim, caster)))
 #ifdef DMRUN
-	var/pixel_mode = dmrun_cell_movement_enabled()
-	var/dist_from_caster = pixel_mode ? dmrun_pixel_dist_tiles(victim, caster) : get_dist(victim, caster)
-	var/at_epicenter = pixel_mode ? (dist_from_caster <= 0.35) : (dist_from_caster == 0)
-	if(at_epicenter)
-#else
+	if(dmrun_cast_on_thing_in_aoe(victim, caster)) // DMRUN HOOK
+		return
+#endif
+	var/turf/throwtarget = get_edge_target_turf(caster, get_dir(caster, get_step_away(victim, caster)))
 	var/dist_from_caster = get_dist(victim, caster)
 
 	if(dist_from_caster == 0)
-#endif
 		if(isliving(victim))
 			var/mob/living/victim_living = victim
 			victim_living.Paralyze(10 SECONDS)
@@ -68,12 +65,7 @@
 	else
 		if(sparkle_path)
 			// Created sparkles will disappear on their own
-#ifdef DMRUN
-			var/sparkle_dir = pixel_mode ? (dmrun_pixel_dir(caster, victim) || get_dir(caster, victim)) : get_dir(caster, victim)
-			new sparkle_path(get_turf(victim), sparkle_dir)
-#else
 			new sparkle_path(get_turf(victim), get_dir(caster, victim))
-#endif
 
 		if(isliving(victim))
 			var/mob/living/victim_living = victim
@@ -82,24 +74,6 @@
 
 		// So stuff gets tossed around at the same time.
 		var/throw_range = clamp((max_throw - (clamp(dist_from_caster - 2, 0, dist_from_caster))), 3, max_throw)
-#ifdef DMRUN
-		if(pixel_mode)
-			var/vx = dmrun_pixel_dx(caster, victim)
-			var/vy = dmrun_pixel_dy(caster, victim)
-			if(!vx && !vy)
-				var/rand_ang = rand(0, 359)
-				vx = sin(rand_ang)
-				vy = cos(rand_ang)
-			dmrun_throw_along_vector(victim, vx, vy, round(throw_range, 1), 1, ismob(caster) ? caster : null, force = repulse_force)
-		else
-			victim.safe_throw_at(
-				target = throwtarget,
-				range = throw_range,
-				speed = 1,
-				thrower = ismob(caster) ? caster : null,
-				force = repulse_force,
-			)
-#else
 		victim.safe_throw_at(
 			target = throwtarget,
 			range = throw_range,
@@ -107,7 +81,6 @@
 			thrower = ismob(caster) ? caster : null,
 			force = repulse_force,
 		)
-#endif
 
 /datum/action/cooldown/spell/aoe/repulse/wizard
 	name = "Repulse"

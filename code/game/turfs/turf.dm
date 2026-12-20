@@ -448,54 +448,16 @@ GLOBAL_LIST_EMPTY(station_turfs)
 		var/atom/mover_loc = mover.loc
 		var/mover_is_phasing = mover.movement_type & PHASING
 #ifdef DMRUN
-		var/list/mover_dest_box
-		var/list/mover_orig_box
-		var/orig_cx
-		var/orig_cy
-		var/dest_cx
-		var/dest_cy
-		var/is_pixel_thrown = !!(mover.throwing?.dmrun_pixel_active)
-		if(mover.dmrun_pixel_step_verified && mover.dmrun_step_destination == src)
-			dest_cx = (x - 1) * ICON_SIZE_X + mover.dmrun_step_x
-			dest_cy = (y - 1) * ICON_SIZE_Y + mover.dmrun_step_y
-			if(is_pixel_thrown)
-				var/thrown_half = 2
-				var/list/mv_vbox = dmrun_visual_box(mover)
-				if(mv_vbox)
-					var/mv_span = max((mv_vbox[3] - mv_vbox[1]) * 0.5, (mv_vbox[4] - mv_vbox[2]) * 0.5)
-					var/mv_scale = isliving(mover) ? dmrun_mob_scale(mover) : dmrun_effective_scale(mover)
-					if(mv_scale > 1.25 || mv_span > 18)
-						thrown_half = clamp(round(mv_span, 1), 2, 128)
-				mover_dest_box = list(dest_cx - thrown_half, dest_cy - thrown_half, dest_cx + thrown_half, dest_cy + thrown_half)
-			else
-				mover_dest_box = dmrun_composite_nav_box(mover, dest_cx, dest_cy)
-			orig_cx = dmrun_pixel_x(mover)
-			orig_cy = dmrun_pixel_y(mover)
-			mover_orig_box = is_pixel_thrown ? null : dmrun_composite_nav_box(mover)
+		// DMRUN HOOK
+		var/list/dmrun_ctx = dmrun_enter_pixel_context(mover)
 #endif
 		for(var/atom/movable/thing as anything in contents)
 			if(thing == mover || thing == mover_loc) // Multi tile objects and moving out of other objects
 				continue
 #ifdef DMRUN
-			// The leader already moved by the very displacement now being
-			// copied to its follower. Other occupants still block this edge.
-			if(leading_edge && thing == mover.moving_from_pull && thing.pulling == mover)
+			// DMRUN HOOK
+			if((leading_edge || dmrun_ctx) && dmrun_enter_should_skip_thing(mover, thing, leading_edge, dmrun_ctx))
 				continue
-			if(is_pixel_thrown && !dmrun_is_directional_border(thing) && !dmrun_is_nondense_blocker(thing))
-				continue
-			if(mover_dest_box)
-				if((thing.density || (thing.flags_1 & ON_BORDER_1) || dmrun_is_nondense_blocker(thing)) && !dmrun_box_hits_atom(mover_dest_box, thing))
-					continue
-				if(isliving(mover) && isliving(thing))
-					var/mob/living/L_mover = mover
-					var/mob/living/L_thing = thing
-					if(L_mover.move_intent != MOVE_INTENT_WALK && !L_thing.buckled && !L_thing.has_buckled_mobs() && L_mover.can_mobswap_with(L_thing))
-						continue
-				if(!dmrun_is_directional_border(thing) && mover_orig_box && dmrun_box_hits_atom(mover_orig_box, thing))
-					var/tcx = dmrun_pixel_x(thing)
-					var/tcy = dmrun_pixel_y(thing)
-					if(!isnull(tcx) && !isnull(tcy) && ((orig_cx - tcx) * (dest_cx - orig_cx) + (orig_cy - tcy) * (dest_cy - orig_cy) >= 0))
-						continue
 #endif
 			if(!thing.Cross(mover))
 				if(QDELETED(mover)) //deleted from Cross() (CanPass is pure so it can't delete, Cross shouldn't be doing this either though, but it can happen)

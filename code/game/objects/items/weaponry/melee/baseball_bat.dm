@@ -53,14 +53,8 @@
 /obj/item/melee/baseball_bat/attack(mob/living/target, mob/living/user)
 	// we obtain the relative direction from the bat itself to the target
 #ifdef DMRUN
-	var/pixel_mode = dmrun_cell_movement_enabled()
-	var/kb_dx = pixel_mode ? dmrun_pixel_dx(user || src, target) : 0
-	var/kb_dy = pixel_mode ? dmrun_pixel_dy(user || src, target) : 0
-	if(pixel_mode && !kb_dx && !kb_dy)
-		var/kb_ang = dir2angle(user ? user.dir : dir)
-		kb_dx = sin(kb_ang)
-		kb_dy = cos(kb_ang)
-	var/relative_direction = pixel_mode ? (dmrun_pixel_cardinal_dir(user || src, target) || get_cardinal_dir(src, target)) : get_cardinal_dir(src, target)
+	var/list/kb_vec = dmrun_get_knockback_vector(target, user) // DMRUN HOOK
+	var/relative_direction = kb_vec ? kb_vec[3] : get_cardinal_dir(src, target)
 #else
 	var/relative_direction = get_cardinal_dir(src, target)
 #endif
@@ -72,10 +66,7 @@
 		user.visible_message(span_userdanger(LANG("obj.44b428d0ff236379", null)))
 		if(!QDELETED(target))
 #ifdef DMRUN
-			if(pixel_mode)
-				dmrun_throw_along_vector(target, kb_dx, kb_dy, rand(8, 10), 14, user)
-			else
-				target.throw_at(throw_target, rand(8,10), 14, user)
+			dmrun_throw_knockback(target, user, throw_target, kb_vec, rand(8, 10), 14) // DMRUN HOOK
 #else
 			target.throw_at(throw_target, rand(8,10), 14, user)
 #endif
@@ -86,10 +77,7 @@
 	else if(!QDELETED(target) && !target.anchored)
 		var/whack_speed = (prob(60) ? 1 : 4)
 #ifdef DMRUN
-		if(pixel_mode)
-			dmrun_throw_along_vector(target, kb_dx, kb_dy, rand(1, 2), whack_speed, user, gentle = TRUE)
-		else
-			target.throw_at(throw_target, rand(1, 2), whack_speed, user, gentle = TRUE) // sorry friends, 7 speed batting caused wounds to absolutely delete whoever you knocked your target into (and said target)
+		dmrun_throw_knockback(target, user, throw_target, kb_vec, rand(1, 2), whack_speed, gentle = TRUE) // DMRUN HOOK
 #else
 		target.throw_at(throw_target, rand(1, 2), whack_speed, user, gentle = TRUE) // sorry friends, 7 speed batting caused wounds to absolutely delete whoever you knocked your target into (and said target)
 #endif
@@ -110,20 +98,8 @@
 			continue
 		return TRUE
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		var/atom/movable/best_thrown = null
-		var/best_dist = INFINITY
-		for(var/atom/movable/flying as anything in SSthrowing.processing)
-			if(QDELETED(flying) || flying == user || flying.z != user.z || !flying.throwing)
-				continue
-			if(ismob(flying) && !mob_thrower)
-				continue
-			var/d = dmrun_pixel_dist(user, flying)
-			if(d <= DMRUN_MELEE_REACH_PX && d < best_dist)
-				best_dist = d
-				best_thrown = flying
-		if(best_thrown && try_launch(best_thrown, user, target))
-			return TRUE
+	if(dmrun_pre_attack_launch(target, user)) // DMRUN HOOK
+		return TRUE
 #endif
 	return ..()
 
@@ -144,14 +120,7 @@
 		angle = 360
 	var/turf/return_to_sender = get_ranged_target_turf_direct(user, throw_datum.starting_turf, max(3, round(target.throw_range * 1.5, 1)), offset = angle + (rand(-1, 1) * 10))
 #ifdef DMRUN
-	var/bat_angle = null
-	if(dmrun_cell_movement_enabled())
-		if(aim_target && aim_target != target && aim_target != user && (dmrun_pixel_dx(user, aim_target) || dmrun_pixel_dy(user, aim_target)))
-			bat_angle = dmrun_pixel_angle(user, aim_target)
-		else if(throw_datum.dmrun_pixel_active && (throw_datum.dmrun_vx || throw_datum.dmrun_vy))
-			bat_angle = SIMPLIFY_DEGREES(delta_to_angle(-throw_datum.dmrun_vx, -throw_datum.dmrun_vy) + rand(-10, 10))
-		else if(throw_datum.starting_turf)
-			bat_angle = SIMPLIFY_DEGREES(dmrun_pixel_angle(user, throw_datum.starting_turf) + rand(-10, 10))
+	var/bat_angle = dmrun_compute_bat_angle(target, user, aim_target, throw_datum) // DMRUN HOOK
 #endif
 	throw_datum.finalize(hit = FALSE)
 	target.mouse_opacity = MOUSE_OPACITY_TRANSPARENT //dont mess with our ball
@@ -176,11 +145,7 @@
 	target.add_filter("baseball_launch", 3, motion_blur_filter(1, 3))
 	target.throwforce *= 2
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && isnum(launch_angle))
-		var/bat_range = max(3, round(target.throw_range * 1.5, 1))
-		dmrun_throw_along_vector(target, sin(launch_angle), cos(launch_angle), bat_range, datum_throw_speed + 1, user, callback = CALLBACK(src, PROC_REF(on_hit), target))
-	else
-		target.throw_at(target_turf, get_dist(target, target_turf), datum_throw_speed + 1, user, callback = CALLBACK(src, PROC_REF(on_hit), target))
+	dmrun_launch_back(target, user, target_turf, datum_throw_speed, launch_angle) // DMRUN HOOK
 #else
 	target.throw_at(target_turf, get_dist(target, target_turf), datum_throw_speed + 1, user, callback = CALLBACK(src, PROC_REF(on_hit), target))
 #endif

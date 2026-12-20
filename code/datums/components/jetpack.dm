@@ -111,11 +111,7 @@
 
 	active = TRUE
 #ifdef DMRUN
-	dmrun_pixel_travel = 0
-	dmrun_last_px = null
-	dmrun_last_py = null
-	dmrun_last_z = null
-	RegisterSignal(new_user, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_pixel_step_react))
+	dmrun_activate(new_user) // DMRUN HOOK
 #endif
 	RegisterSignal(new_user, COMSIG_MOVABLE_MOVED, PROC_REF(move_react))
 	RegisterSignal(new_user, COMSIG_MOVABLE_PRE_MOVE, PROC_REF(pre_move_react))
@@ -134,11 +130,7 @@
 
 	active = FALSE
 #ifdef DMRUN
-	dmrun_pixel_travel = 0
-	dmrun_last_px = null
-	dmrun_last_py = null
-	dmrun_last_z = null
-	UnregisterSignal(old_user, COMSIG_DMRUN_PIXEL_STEP)
+	dmrun_deactivate(old_user) // DMRUN HOOK
 #endif
 	UnregisterSignal(old_user, list(
 		COMSIG_MOVABLE_PRE_MOVE,
@@ -154,56 +146,16 @@
 	SIGNAL_HANDLER
 	if (!should_trigger(source))
 #ifdef DMRUN
-		dmrun_last_px = null
-		dmrun_last_py = null
-		dmrun_last_z = null
+		dmrun_reset_last_pos() // DMRUN HOOK
 #endif
 		return
 
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		dmrun_record_travel(source, TRUE)
+	if(dmrun_on_move_react(source)) // DMRUN HOOK
 		return
 #endif
 	if(source.client.intended_direction && check_on_move.Invoke(TRUE)) //You use jet when press keys. yes.
 		trail?.generate_effect()
-
-#ifdef DMRUN
-/datum/component/jetpack/proc/dmrun_pixel_step_react(mob/source, old_step_x, old_step_y, new_step_x, new_step_y)
-	SIGNAL_HANDLER
-	if(!dmrun_cell_movement_enabled())
-		return
-	if(!should_trigger(source))
-		dmrun_last_px = null
-		dmrun_last_py = null
-		dmrun_last_z = null
-		return
-	dmrun_record_travel(source, FALSE)
-
-/datum/component/jetpack/proc/dmrun_record_travel(mob/source, from_moved = FALSE)
-	var/cur_px = dmrun_pixel_x(source)
-	var/cur_py = dmrun_pixel_y(source)
-	var/cur_z = source.z
-	if(isnull(cur_px) || isnull(cur_py))
-		return
-	if(!isnull(dmrun_last_px) && dmrun_last_z == cur_z)
-		var/dx = cur_px - dmrun_last_px
-		var/dy = cur_py - dmrun_last_py
-		var/step_dist = sqrt(dx * dx + dy * dy)
-		if(step_dist <= ICON_SIZE_ALL * 2)
-			dmrun_pixel_travel += step_dist
-	else if(from_moved)
-		dmrun_pixel_travel += ICON_SIZE_ALL
-	dmrun_last_px = cur_px
-	dmrun_last_py = cur_py
-	dmrun_last_z = cur_z
-	while(dmrun_pixel_travel >= ICON_SIZE_ALL)
-		dmrun_pixel_travel -= ICON_SIZE_ALL
-		if(source.client.intended_direction && check_on_move.Invoke(TRUE))
-			if(trail && (!trail.oldposition || trail.oldposition == get_turf(source)))
-				trail.oldposition = get_step(source, REVERSE_DIR(source.client.intended_direction)) || get_turf(source)
-			trail?.generate_effect()
-#endif
 
 /// Handles all active 0g movement, including both manual (trying to move a direction in 0g) and automatic (drifting idly in 0g)
 /datum/component/jetpack/proc/stabilize(mob/source, movement_dir, continuous_move, backup)
@@ -256,19 +208,8 @@
 	SIGNAL_HANDLER
 
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && backup)
-		if(source == backup || dmrun_pixel_dist(source, backup) < 4)
-			return NONE
-		var/to_backup = dmrun_pixel_angle(source, backup)
-		if(movement_dir && abs(closer_angle_difference(dir2angle(movement_dir), to_backup)) <= 45)
-			return NONE
-		if(!source.client?.intended_direction || abs(closer_angle_difference(dir2angle(source.client.intended_direction), to_backup)) <= 45)
-			return NONE
-	else
-		if (get_dir(source, backup) == movement_dir || source.loc == backup.loc)
-			return NONE
-		if (!source.client?.intended_direction || source.client.intended_direction == get_dir(source, backup))
-			return NONE
+	if(dmrun_block_pushoff(source, movement_dir, backup)) // DMRUN HOOK
+		return NONE
 #else
 	if (get_dir(source, backup) == movement_dir || source.loc == backup.loc)
 		return NONE

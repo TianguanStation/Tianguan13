@@ -648,37 +648,6 @@ DEFINE_BITFIELD(turret_flags, list(
 /obj/machinery/porta_turret/proc/in_faction(mob/target)
 	return faction_check_atom(target)
 
-#ifdef DMRUN
-/obj/machinery/porta_turret/proc/dmrun_shot_clear(atom/movable/target, turf/fire_turf = null)
-	if(!target)
-		return FALSE
-	var/turf/T = fire_turf || get_turf(src)
-	if(!istype(T))
-		return FALSE
-	if(!fire_turf && T.density)
-		if(wall_turret_direction)
-			var/turf/closer = get_step(T, wall_turret_direction)
-			if(istype(closer) && !closer.is_blocked_turf() && T.Adjacent(closer))
-				T = closer
-		else
-			var/target_dir = dmrun_pixel_dir(T, target) || get_dir(T, target)
-			for(var/d in list(0, -45, 45))
-				var/turf/closer = get_step(T, turn(target_dir, d))
-				if(istype(closer) && !closer.is_blocked_turf() && T.Adjacent(closer))
-					T = closer
-					break
-	var/atom/origin = (T == loc) ? src : T
-	var/sx = dmrun_pixel_x(origin)
-	var/sy = dmrun_pixel_y(origin)
-	var/tx = dmrun_pixel_x(target)
-	var/ty = dmrun_pixel_y(target)
-	if(isnull(sx) || isnull(sy) || isnull(tx) || isnull(ty))
-		return FALSE
-	var/obj/projectile/proj_type = (mode == TURRET_STUN) ? stun_projectile : lethal_projectile
-	var/proj_pass = ispath(proj_type, /obj/projectile) ? (initial(proj_type.pass_flags) | initial(proj_type.projectile_phasing)) : PASSTABLE
-	return dmrun_pixel_ray_clear(sx, sy, tx, ty, T.z, target, src, proj_pass)
-#endif
-
 /obj/machinery/porta_turret/proc/target(atom/movable/target)
 	if(target)
 		popUp() //pop the turret up if it's not already up.

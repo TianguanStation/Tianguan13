@@ -513,15 +513,15 @@ GLOBAL_LIST_EMPTY(roundstart_station_closets)
 
 	var/atom/L = drop_location()
 #ifdef DMRUN
-	var/preserve_step = dmrun_cell_movement_enabled() && isturf(L) && L == loc && (step_x || step_y)
-	var/saved_sx = step_x
-	var/saved_sy = step_y
+	// DMRUN HOOK
+	var/list/saved_step = dmrun_capture_dump_step(L)
 #endif
 	for(var/atom/movable/AM in src)
 		AM.forceMove(L)
 #ifdef DMRUN
-		if(preserve_step && !QDELETED(AM) && AM.loc == L && !AM.anchored)
-			dmrun_set_cell_step(AM, saved_sx, saved_sy)
+		// DMRUN HOOK
+		if(saved_step)
+			dmrun_apply_dump_step(AM, L, saved_step)
 #endif
 		if(throwing) // you keep some momentum when getting out of a thrown closet
 			step(AM, dir)
@@ -533,33 +533,9 @@ GLOBAL_LIST_EMPTY(roundstart_station_closets)
 	if(!location)
 		return
 #ifdef DMRUN
-	if(!mapload && dmrun_cell_movement_enabled() && isturf(location) && (dmrun_effective_scale(src) > 1.25 || step_x || step_y))
-		var/list/cbox = dmrun_nav_box(src)
-		if(cbox)
-			var/turf/center_t = location
-			var/min_tx = clamp(floor((cbox[1] - 16 + ICON_SIZE_X * 0.5) / ICON_SIZE_X) + 1, 1, world.maxx)
-			var/min_ty = clamp(floor((cbox[2] - 16 + ICON_SIZE_Y * 0.5) / ICON_SIZE_Y) + 1, 1, world.maxy)
-			var/max_tx = clamp(floor((cbox[3] + 16 + ICON_SIZE_X * 0.5) / ICON_SIZE_X) + 1, 1, world.maxx)
-			var/max_ty = clamp(floor((cbox[4] + 16 + ICON_SIZE_Y * 0.5) / ICON_SIZE_Y) + 1, 1, world.maxy)
-			var/list/seen = list()
-			var/full = FALSE
-			for(var/turf/T as anything in block(min_tx, min_ty, center_t.z, max_tx, max_ty, center_t.z))
-				for(var/atom/movable/AM in T)
-					if(AM == src || seen[AM])
-						continue
-					seen[AM] = TRUE
-					var/list/am_box = isliving(AM) ? dmrun_foot_box(AM) : dmrun_nav_box(AM)
-					if(!am_box || !dmrun_boxes_overlap(cbox, am_box))
-						continue
-					if(insert(AM, mapload) == LOCKER_FULL)
-						full = TRUE
-						break
-				if(full)
-					break
-			for(var/i in reverse_range(location.get_all_contents()))
-				var/atom/movable/thing = i
-				thing.atom_storage?.close_all()
-			return
+	// DMRUN HOOK
+	if(dmrun_take_contents_pixel(location, mapload))
+		return
 #endif
 	for(var/atom/movable/AM in location)
 #ifdef DMRUN
@@ -629,20 +605,9 @@ GLOBAL_LIST_EMPTY(roundstart_station_closets)
 		if(L.anchored || L.buckled || L.incorporeal_move || L.has_buckled_mobs())
 			return FALSE
 #ifdef DMRUN
-		var/mob_scale = dmrun_mob_scale(L)
-		var/closet_scale = dmrun_effective_scale(src)
-		if(mob_scale > closet_scale * 1.5)
+		// DMRUN HOOK
+		if(!dmrun_mob_insertion_allowed(L))
 			return FALSE
-		if(L.mob_size > MOB_SIZE_TINY) // Tiny mobs are treated as items.
-			if(horizontal && L.density)
-				return FALSE
-			if(L.mob_size > max_mob_size && !(closet_scale > 1.25 && mob_scale <= closet_scale * 1.5))
-				return FALSE
-			var/mobs_stored = 0
-			for(var/mob/living/M in contents)
-				mobs_stored++
-				if(mobs_stored >= mob_storage_capacity)
-					return FALSE
 #else
 		if(L.mob_size > MOB_SIZE_TINY) // Tiny mobs are treated as items.
 			if(horizontal && L.density)
@@ -1067,16 +1032,11 @@ GLOBAL_LIST_EMPTY(roundstart_station_closets)
 	var/actuallyismob = 0
 	if(isliving(O))
 		actuallyismob = 1
-#ifdef DMRUN
-		if(dmrun_mob_scale(O) > dmrun_effective_scale(src) * 1.5)
-			to_chat(user, span_warning(LANG("obj.704f939835cbf775", list(O, src))))
-			return
-#endif
 	else if(!isitem(O))
 		return
 #ifdef DMRUN
-	else if(dmrun_effective_scale(O) > dmrun_effective_scale(src) * 1.8)
-		to_chat(user, span_warning(LANG("obj.704f939835cbf775", list(O, src))))
+	// DMRUN HOOK
+	if(dmrun_stuff_target_too_large(O, user))
 		return
 #endif
 	var/turf/T = get_turf(src)
@@ -1376,10 +1336,9 @@ GAME_VERB_SRC(/obj/structure/closet, verb_toggleopen, view(1), "打开/关闭", 
 		return
 	if(!opened) // Reversed because we should've toggled already
 #ifdef DMRUN
-		if(target.loc != src)
-			if(target.loc != loc && !(dmrun_cell_movement_enabled() && dmrun_box_hits_atom(dmrun_pixel_box(target), src)))
-				return
-			target.forceMove(src)
+		// DMRUN HOOK
+		if(!dmrun_locker_shove_insert(target))
+			return
 #else
 		if (target.loc != loc)
 			return

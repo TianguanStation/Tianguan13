@@ -635,32 +635,9 @@
 			stop_pulling()
 			return FALSE
 #ifdef DMRUN
+	// DMRUN HOOK
 	if(dmrun_cell_movement_enabled())
-		var/dx = dmrun_pixel_dx(pulling, moving_atom)
-		var/dy = dmrun_pixel_dy(pulling, moving_atom)
-		var/move_dir = dmrun_pixel_dir(pulling, moving_atom) || get_dir(pulling.loc, moving_atom)
-		if(!dx && !dy)
-			return FALSE
-		if(density && pulling.density)
-			var/list/puller_box = dmrun_pixel_box(src)
-			var/tx = dmrun_pixel_x(moving_atom)
-			var/ty = dmrun_pixel_y(moving_atom)
-			if(puller_box && dmrun_boxes_overlap(puller_box, dmrun_pixel_box(pulling, tx, ty)))
-				return FALSE
-		if(!Process_Spacemove(move_dir))
-			return FALSE
-		if(pulling.dmrun_can_pixel_move())
-			var/step_dx = clamp(dx, -ICON_SIZE_X, ICON_SIZE_X)
-			var/step_dy = clamp(dy, -ICON_SIZE_Y, ICON_SIZE_Y)
-			var/atom/movable/pulled = pulling
-			pulled.moving_from_pull = src
-			pulled.set_glide_size(glide_size)
-			pulled.dmrun_step_pull_pixels(src, step_dx, step_dy, density && pulled.density)
-			if(!QDELETED(pulled))
-				pulled.moving_from_pull = null
-			return TRUE
-		pulling.Move(get_step(pulling.loc, move_dir), move_dir, glide_size)
-		return TRUE
+		return dmrun_move_pulled_pixel(moving_atom)
 #endif
 	if(get_turf(moving_atom) == loc && pulling.density)
 		return FALSE
@@ -1387,11 +1364,8 @@
 		return TRUE
 
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		for(var/obj/structure/spacevine/handhold in range(1, get_turf(src)))
-			if(dmrun_in_pixel_reach(src, handhold, 36))
-				return TRUE
-	else if(locate(/obj/structure/spacevine) in range(1, get_turf(src))) //SKYRAT EDIT: allow walking when vines are around
+	// DMRUN HOOK
+	if(dmrun_has_spacemove_handhold(/obj/structure/spacevine)) //SKYRAT EDIT: allow walking when vines are around
 		return TRUE
 #else
 	if(locate(/obj/structure/spacevine) in range(1, get_turf(src))) //SKYRAT EDIT: allow walking when vines are around
@@ -1402,11 +1376,9 @@
 
 /atom/movable/proc/handle_spacemove_grabbing()
 #ifdef DMRUN
+	// DMRUN HOOK
 	if(dmrun_cell_movement_enabled())
-		for(var/obj/structure/lattice/handhold in range(1, get_turf(src)))
-			if(dmrun_in_pixel_reach(src, handhold, 36))
-				return TRUE
-		return FALSE
+		return dmrun_has_spacemove_handhold(/obj/structure/lattice)
 #endif
 	if(locate(/obj/structure/lattice) in range(1, get_turf(src))) //Not realistic but makes pushing things in space easier
 		return TRUE
@@ -1460,19 +1432,8 @@
 		hitpush = FALSE
 	if(!anchored && hitpush && (!throwingdatum || (throwingdatum.force >= (move_resist * MOVE_FORCE_PUSH_RATIO))))
 #ifdef DMRUN
-		if(dmrun_cell_movement_enabled() && dmrun_can_pixel_move())
-			var/push_dx = 0
-			var/push_dy = 0
-			if(throwingdatum?.dmrun_pixel_active && (throwingdatum.dmrun_vx || throwingdatum.dmrun_vy))
-				push_dx = round(throwingdatum.dmrun_vx * ICON_SIZE_ALL, 1)
-				push_dy = round(throwingdatum.dmrun_vy * ICON_SIZE_ALL, 1)
-			else
-				var/push_ang = (hitting_atom && hitting_atom != src && dmrun_pixel_dist(hitting_atom, src) > 0) ? dmrun_pixel_angle(hitting_atom, src) : dir2angle(hitting_atom ? hitting_atom.dir : dir)
-				push_dx = round(sin(push_ang) * ICON_SIZE_ALL, 1)
-				push_dy = round(cos(push_ang) * ICON_SIZE_ALL, 1)
-			if(push_dx || push_dy)
-				dmrun_step_pixels(push_dx, push_dy, FALSE)
-		else
+		// DMRUN HOOK
+		if(!dmrun_hitby_pixel_push(hitting_atom, throwingdatum))
 			step(src, hitting_atom.dir)
 #else
 		step(src, hitting_atom.dir)
@@ -1512,14 +1473,8 @@
 			user_momentum = 1 / user_momentum // convert from ds to the tiles per ds that throw_at uses.
 
 #ifdef DMRUN
-			var/toward_dir = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(thrower_mob, target) || get_dir(thrower_mob, target)) : get_dir(thrower_mob, target)
-			var/away_dir = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(target, thrower_mob) || get_dir(target, thrower_mob)) : get_dir(target, thrower_mob)
-			if (toward_dir & last_move)
-				user_momentum = user_momentum //basically a noop, but needed
-			else if (away_dir & last_move)
-				user_momentum = -user_momentum //we are moving away from the target, lets slowdown the throw accordingly
-			else
-				user_momentum = 0
+			// DMRUN HOOK
+			user_momentum = dmrun_throw_momentum_adjust(thrower_mob, target, user_momentum)
 #else
 			if (get_dir(thrower_mob, target) & last_move)
 				user_momentum = user_momentum //basically a noop, but needed
@@ -1557,22 +1512,7 @@
 	var/dist_y = abs(target.y - src.y)
 	var/dx = (target.x > src.x) ? EAST : WEST
 	var/dy = (target.y > src.y) ? NORTH : SOUTH
-#ifdef DMRUN
-	var/dmrun_fractional_throw = FALSE
-	if(dmrun_cell_movement_enabled())
-		var/px_dx = dmrun_pixel_dx(src, target)
-		var/px_dy = dmrun_pixel_dy(src, target)
-		if(isnum(px_dx) && isnum(px_dy) && (px_dx || px_dy))
-			dist_x = abs(px_dx) / ICON_SIZE_X
-			dist_y = abs(px_dy) / ICON_SIZE_Y
-			dx = (px_dx >= 0) ? EAST : WEST
-			dy = (px_dy >= 0) ? NORTH : SOUTH
-			dmrun_fractional_throw = TRUE
-
-	if (dmrun_fractional_throw ? (dist_x == dist_y || abs(dist_x - dist_y) < min(0.05, 0.05 * max(dist_x, dist_y))) : (dist_x == dist_y))
-#else
 	if (dist_x == dist_y)
-#endif
 		thrown_thing.pure_diagonal = 1
 
 	else if(dist_x <= dist_y)
@@ -1587,6 +1527,10 @@
 	thrown_thing.dx = dx
 	thrown_thing.dy = dy
 	thrown_thing.diagonal_error = dist_x/2 - dist_y
+#ifdef DMRUN
+	// DMRUN HOOK
+	dmrun_apply_pixel_throw_axes(thrown_thing, target)
+#endif
 	thrown_thing.start_time = world.time
 
 	if(pulledby)
@@ -1606,44 +1550,12 @@
 
 /atom/movable/proc/handle_buckled_mob_movement(newloc, direct, glide_size_override)
 #ifdef DMRUN
-	var/pixel_carrier = dmrun_pixel_step_verified && isturf(newloc)
+	// DMRUN HOOK
+	if(dmrun_pixel_step_verified && isturf(newloc))
+		return dmrun_handle_buckled_mob_movement(newloc, direct, glide_size_override)
 #endif
 	for(var/mob/living/buckled_mob as anything in buckled_mobs)
-#ifdef DMRUN
-		var/saved_verified
-		var/turf/saved_dest
-		var/turf/saved_orig
-		var/saved_sx
-		var/saved_sy
-		if(pixel_carrier)
-			saved_verified = buckled_mob.dmrun_pixel_step_verified
-			saved_dest = buckled_mob.dmrun_step_destination
-			saved_orig = buckled_mob.dmrun_step_origin
-			saved_sx = buckled_mob.dmrun_step_x
-			saved_sy = buckled_mob.dmrun_step_y
-			buckled_mob.dmrun_pixel_step_verified = TRUE
-			buckled_mob.dmrun_step_destination = newloc
-			buckled_mob.dmrun_step_origin = isturf(buckled_mob.loc) ? buckled_mob.loc : null
-			buckled_mob.dmrun_step_x = step_x
-			buckled_mob.dmrun_step_y = step_y
-#endif
-		var/rider_moved = buckled_mob.Move(newloc, direct, glide_size_override)
-#ifdef DMRUN
-		if(pixel_carrier && !QDELETED(buckled_mob))
-			buckled_mob.dmrun_pixel_step_verified = saved_verified
-			buckled_mob.dmrun_step_destination = saved_dest
-			buckled_mob.dmrun_step_origin = saved_orig
-			buckled_mob.dmrun_step_x = saved_sx
-			buckled_mob.dmrun_step_y = saved_sy
-#endif
-		if(!rider_moved) //If a mob buckled to us can't make the same move as us
-#ifdef DMRUN
-			if(pixel_carrier && isturf(buckled_mob.loc))
-				dmrun_step_destination = buckled_mob.loc
-				dmrun_step_origin = isturf(loc) ? loc : null
-				dmrun_step_x = dmrun_previous_step_x
-				dmrun_step_y = dmrun_previous_step_y
-#endif
+		if(!buckled_mob.Move(newloc, direct, glide_size_override)) //If a mob buckled to us can't make the same move as us
 			Move(buckled_mob.loc, direct) //Move back to its location
 			last_move = buckled_mob.last_move
 			return FALSE
@@ -1729,23 +1641,7 @@
 	var/pixel_y_diff = 0
 	var/turn_dir = 1
 
-	var/direction = NONE
-#ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		var/pdx = dmrun_pixel_dx(src, attacked_atom)
-		var/pdy = dmrun_pixel_dy(src, attacked_atom)
-		if(isnum(pdx) && isnum(pdy) && (pdx || pdy))
-			var/plen = sqrt(pdx * pdx + pdy * pdy)
-			pixel_x_diff = round(8 * pdx / plen, 1)
-			pixel_y_diff = round(8 * pdy / plen, 1)
-			turn_dir = (pdx < 0) ? -1 : ((pdx == 0 && prob(50)) ? -1 : 1)
-		else
-			direction = get_dir(src, attacked_atom)
-	else
-		direction = get_dir(src, attacked_atom)
-#else
-	direction = get_dir(src, attacked_atom)
-#endif
+	var/direction = get_dir(src, attacked_atom)
 	if(direction & NORTH)
 		pixel_y_diff = 8
 		turn_dir = prob(50) ? -1 : 1
@@ -1758,6 +1654,14 @@
 	else if(direction & WEST)
 		pixel_x_diff = -8
 		turn_dir = -1
+#ifdef DMRUN
+	// DMRUN HOOK
+	var/list/px_anim = dmrun_attack_anim_offset(attacked_atom)
+	if(px_anim)
+		pixel_x_diff = px_anim[1]
+		pixel_y_diff = px_anim[2]
+		turn_dir = px_anim[3]
+#endif
 
 	if(fov_effect)
 		play_fov_effect(attacked_atom, 5, "attack")

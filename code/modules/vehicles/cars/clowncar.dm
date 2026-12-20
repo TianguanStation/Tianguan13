@@ -180,13 +180,8 @@
 	if(HAS_TRAIT(target_pancake, TRAIT_INCAPACITATED))
 		return
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		var/key = REF(target_pancake)
-		if(LAZYACCESS(dmrun_roadkill_cd, key) > world.time)
-			return
-		if(!dmrun_boxes_overlap(dmrun_pixel_box(src), dmrun_body_box(target_pancake)))
-			return
-		LAZYSET(dmrun_roadkill_cd, key, world.time + 1.5 SECONDS)
+	if(!dmrun_allow_roadkill(target_pancake)) // DMRUN HOOK
+		return
 #endif
 	target_pancake.visible_message(span_warning(LANG("obj.835540925f037a61", list(src, target_pancake, target_pancake.p_them()))))
 	target_pancake.AddElement(/datum/element/squish, 5 SECONDS)
@@ -197,24 +192,8 @@
 #ifdef DMRUN
 /obj/vehicle/sealed/car/clowncar/Moved(atom/old_loc, movement_dir, forced, list/old_locs, momentum_change = TRUE)
 	. = ..()
-	if(dmrun_cell_movement_enabled())
+	if(dmrun_cell_movement_enabled()) // DMRUN HOOK
 		dmrun_check_roadkill()
-
-/obj/vehicle/sealed/car/clowncar/proc/dmrun_check_roadkill()
-	SIGNAL_HANDLER
-	if(!dmrun_cell_movement_enabled() || !has_gravity() || !isturf(loc))
-		return
-	var/list/car_box = dmrun_pixel_box(src)
-	if(!car_box)
-		return
-	for(var/mob/living/carbon/victim in range(1, loc))
-		if(QDELETED(victim) || victim.body_position != LYING_DOWN || HAS_TRAIT(victim, TRAIT_INCAPACITATED) || LAZYACCESS(occupants, victim))
-			continue
-		if(LAZYACCESS(dmrun_roadkill_cd, REF(victim)) > world.time)
-			continue
-		if(!dmrun_boxes_overlap(car_box, dmrun_body_box(victim)))
-			continue
-		check_crossed(src, victim)
 #endif
 
 /obj/vehicle/sealed/car/clowncar/emag_act(mob/user, obj/item/card/emag/emag_card)

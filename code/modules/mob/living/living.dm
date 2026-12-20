@@ -188,13 +188,8 @@
 		return TRUE
 
 #ifdef DMRUN
-	var/pixel_motion = dmrun_cell_movement_enabled()
-	var/emit_bump_signals = !pixel_motion || world.time >= dmrun_last_bump_time + 2
-	if(emit_bump_signals)
-		SEND_SIGNAL(src, COMSIG_LIVING_MOB_BUMP, M)
-		SEND_SIGNAL(M, COMSIG_LIVING_MOB_BUMPED, src)
-		//Even if we don't push/swap places, we "touched" them, so spread fire
-		spreadFire(M)
+	// DMRUN HOOK
+	var/emit_bump_signals = dmrun_emit_mob_bump_contact(M)
 #else
 	SEND_SIGNAL(src, COMSIG_LIVING_MOB_BUMP, M)
 	SEND_SIGNAL(M, COMSIG_LIVING_MOB_BUMPED, src)
@@ -248,9 +243,8 @@
 	if(!M.buckled && !M.has_buckled_mobs())
 		if(can_mobswap_with(M))
 #ifdef DMRUN
-			// During pixel movement, help-intent living pass-through is handled smoothly in dmrun_sweep_axis
-			// without snap-teleporting to opposite tile centers.
-			if(pixel_motion && (dmrun_active_step_dx || dmrun_active_step_dy))
+			// DMRUN HOOK
+			if(dmrun_cell_movement_enabled() && (dmrun_active_step_dx || dmrun_active_step_dy))
 				return TRUE
 #endif
 			//switch our position with M
@@ -331,17 +325,8 @@
 
 	var/too_strong = other.move_resist > move_force
 #ifdef DMRUN
-	if(isliving(other))
-		var/my_s = dmrun_mob_scale(src)
-		var/other_s = dmrun_mob_scale(other)
-		if(HAS_TRAIT(src, TRAIT_OVERSIZED))
-			my_s = max(my_s, 1.8)
-		if(HAS_TRAIT(other, TRAIT_OVERSIZED))
-			other_s = max(other_s, 1.8)
-		if(other_s > my_s * 1.6)
-			too_strong = TRUE
-		else if(my_s > other_s * 1.6)
-			too_strong = FALSE
+	// DMRUN HOOK
+	too_strong = dmrun_mobswap_scale_too_strong(other, too_strong)
 #endif
 
 	// They cannot move, see if we can push through them
@@ -389,24 +374,8 @@
 //Called when we bump onto an obj
 /mob/living/proc/ObjBump(obj/O)
 #ifdef DMRUN
-	if(!O || QDELETED(O) || incapacitated || (O.resistance_flags & INDESTRUCTIBLE))
-		return
-	if(!(combat_mode || move_intent == MOVE_INTENT_RUN) || HAS_TRAIT(src, TRAIT_PACIFISM))
-		return
-	var/my_scale = dmrun_mob_scale(src)
-	if(my_scale < 2.5)
-		return
-	var/obj_scale = dmrun_effective_scale(O)
-	if(my_scale < obj_scale * 2.0)
-		return
-	if(istype(O, /obj/structure/window) || istype(O, /obj/structure/grille) || istype(O, /obj/structure/table/wood) || istype(O, /obj/structure/table/glass) || istype(O, /obj/structure/barricade/wooden))
-		if(TIMER_COOLDOWN_RUNNING(src, "dmrun_giant_bump"))
-			return
-		TIMER_COOLDOWN_START(src, "dmrun_giant_bump", combat_mode ? 0.6 SECONDS : 1.0 SECONDS)
-		var/impact_dmg = clamp(round(12 * (my_scale / max(1, obj_scale)) * (combat_mode ? 1.5 : 1), 1), 15, 75)
-		do_attack_animation(O, ATTACK_EFFECT_SMASH)
-		visible_message(span_danger("[src] crashes into [O]!"), span_warning("You crash into [O]!"), vision_distance = COMBAT_MESSAGE_RANGE)
-		O.take_damage(impact_dmg, BRUTE, MELEE, TRUE, get_dir(src, O))
+	// DMRUN HOOK
+	if(dmrun_giant_obj_bump(O))
 		return TRUE
 #endif
 	return
@@ -420,18 +389,10 @@
 	if(!client && (mob_size < MOB_SIZE_SMALL))
 		return
 #ifdef DMRUN
-	var/pusher_scale = dmrun_mob_scale(src)
-	if(HAS_TRAIT(src, TRAIT_OVERSIZED))
-		pusher_scale = max(pusher_scale, 1.8)
-	var/target_scale = isliving(AM) ? dmrun_mob_scale(AM) : dmrun_effective_scale(AM)
-	if(HAS_TRAIT(AM, TRAIT_OVERSIZED))
-		target_scale = max(target_scale, 1.8)
-	if(isliving(AM) && target_scale > pusher_scale * 1.6)
+	// DMRUN HOOK
+	force = dmrun_scale_push_force(AM, force)
+	if(isnull(force))
 		return FALSE
-	if(pusher_scale >= 1.8 || target_scale >= 1.8 || pusher_scale <= 0.6 || target_scale <= 0.6)
-		var/max_ratio = (combat_mode && pusher_scale >= 2.5) ? 3.5 : 2.2
-		var/scale_ratio = clamp(pusher_scale / max(0.25, target_scale), 0.25, max_ratio)
-		force = round(force * scale_ratio, 1)
 #endif
 	if(SEND_SIGNAL(AM, COMSIG_MOVABLE_BUMP_PUSHED, src, force) & COMPONENT_NO_PUSH)
 		return
@@ -486,55 +447,16 @@
 				return
 	if(pulling == AM)
 #ifdef DMRUN
-		if(dmrun_cell_movement_enabled())
-			var/g_dx = dmrun_pixel_dx(src, AM)
-			var/g_dy = dmrun_pixel_dy(src, AM)
-			var/p_dx = dmrun_active_step_dx
-			var/p_dy = dmrun_active_step_dy
-			if((p_dx && p_dy) || (p_dx && !p_dy && (g_dx * p_dx <= 0 || abs(g_dy) > abs(g_dx))) || (p_dy && !p_dx && (g_dy * p_dy <= 0 || abs(g_dx) > abs(g_dy))))
-				now_pushing = FALSE
-				return FALSE
+		// DMRUN HOOK
+		if(dmrun_block_pulled_push(AM))
+			now_pushing = FALSE
+			return FALSE
 #endif
 		stop_pulling()
 #ifdef DMRUN
+	// DMRUN HOOK
 	if(dmrun_cell_movement_enabled() && !dmrun_pixel_push_guard && AM.dmrun_can_pixel_move())
-		var/push_dx = dmrun_active_step_dx
-		var/push_dy = dmrun_active_step_dy
-		if(!push_dx && !push_dy)
-			var/raw_dx = dmrun_pixel_dx(src, AM)
-			var/raw_dy = dmrun_pixel_dy(src, AM)
-			var/mag = sqrt(raw_dx * raw_dx + raw_dy * raw_dy)
-			if(mag > 0)
-				push_dx = round(raw_dx * 8 / mag, 1)
-				push_dy = round(raw_dy * 8 / mag, 1)
-			else
-				push_dx = 8 * (!!(dir_to_target & EAST) - !!(dir_to_target & WEST))
-				push_dy = 8 * (!!(dir_to_target & NORTH) - !!(dir_to_target & SOUTH))
-		var/old_px = dmrun_pixel_x(AM)
-		var/old_py = dmrun_pixel_y(AM)
-		var/old_z = AM.z
-		var/saved_dir
-		if(isliving(AM))
-			saved_dir = AM.dir
-		AM.set_glide_size(glide_size)
-		AM.dmrun_step_pixels(push_dx, push_dy, update_direction = FALSE, allow_corner_assist = TRUE)
-		if(saved_dir && !QDELETED(AM))
-			AM.setDir(saved_dir)
-		var/moved_x = 0
-		var/moved_y = 0
-		if(!QDELETED(AM) && isturf(AM.loc) && AM.z == old_z && !isnull(old_px) && !isnull(old_py))
-			moved_x = dmrun_pixel_x(AM) - old_px
-			moved_y = dmrun_pixel_y(AM) - old_py
-		if(moved_x || moved_y)
-			AM.add_fingerprint(src)
-			if(!QDELETED(src) && dmrun_can_pixel_move())
-				dmrun_pixel_push_guard = TRUE
-				dmrun_step_pixels(moved_x, moved_y, update_direction = FALSE)
-				dmrun_pixel_push_guard = FALSE
-			now_pushing = FALSE
-			return TRUE
-		now_pushing = FALSE
-		return FALSE
+		return dmrun_pixel_push_am(AM, dir_to_target)
 #endif
 	var/current_dir
 	if(isliving(AM))
@@ -661,26 +583,11 @@
 		if(GRAB_KILL)
 			offset = GRAB_PIXEL_SHIFT_NECK
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		var/dx = dmrun_pixel_dx(mob_to_set, src)
-		var/dy = dmrun_pixel_dy(mob_to_set, src)
-		var/pdir = dmrun_pixel_dir(mob_to_set, src) || get_dir(mob_to_set, src)
-		if(pdir)
-			mob_to_set.setDir(pdir)
-		if(dx > 0 && mob_to_set.lying_angle == LYING_ANGLE_WEST)
-			mob_to_set.set_lying_angle(LYING_ANGLE_EAST)
-		else if(dx < 0 && mob_to_set.lying_angle == LYING_ANGLE_EAST)
-			mob_to_set.set_lying_angle(LYING_ANGLE_WEST)
-		var/mag = sqrt(dx * dx + dy * dy)
-		if(mag > 0)
-			mob_to_set.add_offsets(GRABBING_TRAIT, x_add = round(dx / mag * offset, 1), y_add = round(dy / mag * offset, 1), animate = animate)
-		else
-			mob_to_set.add_offsets(GRABBING_TRAIT, x_add = 0, y_add = 0, animate = animate)
+	// DMRUN HOOK
+	if(dmrun_set_pull_offsets(mob_to_set, offset, animate))
 		return
-	mob_to_set.setDir(get_dir(mob_to_set, src))
-#else
-	mob_to_set.setDir(get_dir(mob_to_set, src))
 #endif
+	mob_to_set.setDir(get_dir(mob_to_set, src))
 	var/dir_filter = mob_to_set.dir
 	if(ISDIAGONALDIR(dir_filter))
 		dir_filter = EWCOMPONENT(dir_filter)
@@ -1441,16 +1348,8 @@ GAME_VERB_PROC(/mob/living, mob_sleep, "睡眠", "IC")
 			resist_chance += AKULA_GRAB_RESIST_BONUS
 		// Oversized grab resist
 #ifdef DMRUN
-		var/src_scale = dmrun_mob_scale(src)
-		var/puller_scale = isliving(pulledby) ? dmrun_mob_scale(pulledby) : dmrun_effective_scale(pulledby)
-		if(HAS_TRAIT(src, TRAIT_OVERSIZED))
-			src_scale = max(src_scale, 1.8)
-		if(HAS_TRAIT(pulledby, TRAIT_OVERSIZED))
-			puller_scale = max(puller_scale, 1.8)
-		if(src_scale > puller_scale * 1.6 || (src_scale >= 1.8 && puller_scale < 1.8))
-			resist_chance += OVERSIZED_GRAB_RESIST_BONUS
-		else if(puller_scale > src_scale * 1.6 || (puller_scale >= 1.8 && src_scale < 1.8))
-			resist_chance -= OVERSIZED_GRAB_RESIST_BONUS
+		// DMRUN HOOK
+		resist_chance += dmrun_grab_resist_scale_delta()
 #else
 		if(HAS_TRAIT(src, TRAIT_OVERSIZED))
 			resist_chance += OVERSIZED_GRAB_RESIST_BONUS
@@ -1557,14 +1456,8 @@ GAME_VERB_PROC(/mob/living, mob_sleep, "睡眠", "IC")
 		throw_at(singularity, 14, 3, src, TRUE)
 	else if(!src.mob_negates_gravity())
 #ifdef DMRUN
-		if(dmrun_cell_movement_enabled() && dmrun_can_pixel_move())
-			var/dx = dmrun_pixel_dx(src, singularity)
-			var/dy = dmrun_pixel_dy(src, singularity)
-			var/dist = sqrt(dx * dx + dy * dy)
-			if(dist > 0)
-				var/pull_px = min(ICON_SIZE_ALL, dist)
-				dmrun_step_pixels(round(dx / dist * pull_px, 1), round(dy / dist * pull_px, 1), FALSE)
-		else
+		// DMRUN HOOK
+		if(!dmrun_singularity_pixel_pull(singularity))
 			step_towards(src, singularity)
 #else
 		step_towards(src, singularity)

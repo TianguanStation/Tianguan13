@@ -57,48 +57,10 @@
 	SEND_SIGNAL(src, COMSIG_LIVING_POST_UPDATE_TRANSFORM, resize, lying_angle, is_opposite_angle)
 	unconscious_appearance?.transform = ntransform
 #ifdef DMRUN
-	dmrun_register_scaled_atom(src)
-	if(isturf(loc))
-		dmrun_resolve_growth_overlap(src, FALSE, FALSE)
-	dmrun_sync_scale_camera(animate_time)
+	// DMRUN HOOK
+	dmrun_post_update_transform(animate_time)
 #endif
 	return TRUE
-
-#ifdef DMRUN
-/// Smoothly centers the player's camera vertically via client.pixel_z when update_transform shifts
-/// a standing scaled mob upward (M.f > 8), without colliding with peering/scope/shake on client.pixel_y.
-/mob/living/proc/dmrun_sync_scale_camera(animate_time = UPDATE_TRANSFORM_ANIMATION_TIME)
-	if(!dmrun_cell_movement_enabled())
-		return
-	var/matrix/M = transform
-	var/has_vertical_shift = istype(M) && M.f > 8 && (!lying_angle || !rotate_on_lying)
-	if(has_vertical_shift)
-		RegisterSignal(src, COMSIG_MOB_LOGOUT, PROC_REF(dmrun_on_scale_camera_logout), override = TRUE)
-		RegisterSignal(src, COMSIG_MOB_RESET_PERSPECTIVE, PROC_REF(dmrun_on_scale_camera_perspective), override = TRUE)
-		RegisterSignal(src, COMSIG_MOB_LOGIN, PROC_REF(dmrun_on_scale_camera_login), override = TRUE)
-	if(!client)
-		return
-	var/target_pz = 0
-	if(has_vertical_shift && client.perspective == MOB_PERSPECTIVE && client.eye == src)
-		var/datum/action/oversized_self_view/self_view = locate(/datum/action/oversized_self_view) in actions
-		if(!self_view?.active)
-			target_pz = clamp(round(M.f, 1), 0, 96)
-	if(client.pixel_z != target_pz)
-		animate(client, pixel_z = target_pz, time = max(0, animate_time), easing = SINE_EASING, flags = ANIMATION_PARALLEL)
-
-/mob/living/proc/dmrun_on_scale_camera_logout(datum/source)
-	SIGNAL_HANDLER
-	if(client && client.pixel_z)
-		animate(client, pixel_z = 0, time = 0, flags = ANIMATION_PARALLEL)
-
-/mob/living/proc/dmrun_on_scale_camera_perspective(datum/source)
-	SIGNAL_HANDLER
-	dmrun_sync_scale_camera(0.2 SECONDS)
-
-/mob/living/proc/dmrun_on_scale_camera_login(datum/source)
-	SIGNAL_HANDLER
-	dmrun_sync_scale_camera(0)
-#endif
 
 /mob/living/proc/readjust_atom_huds(animate_time = null)
 	for (var/hud_key in hud_list)

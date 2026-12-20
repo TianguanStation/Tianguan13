@@ -59,33 +59,9 @@
 
 	var/atom/bullet
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		if(target.IsReachableBy(user))
-			return ITEM_INTERACT_BLOCKING
-		var/turf/startloc = get_turf(user)
-		var/obj/projectile/grapple_hook/hook_proj = new(startloc)
-		hook_proj.starting = startloc
-		hook_proj.firer = user
-		hook_proj.fired_from = src
-		hook_proj.original = target
-		hook_proj.aim_projectile(target, user, modifiers)
-		playsound(src, 'sound/items/weapons/zipline_fire.ogg', vol = 100, vary = TRUE)
-		hook_proj.fire()
-		bullet = hook_proj
-	else
-		var/list/turf_list = (get_line(user, attacked_atom) - get_turf(src))
-		for(var/turf/singular_turf as anything in turf_list)
-			if(ischasm(singular_turf))
-				continue
-			if(!singular_turf.is_blocked_turf())
-				continue
-			attacked_atom = singular_turf
-			break
-
-		if(attacked_atom.IsReachableBy(user))
-			return ITEM_INTERACT_BLOCKING
-
-		bullet = fire_projectile(/obj/projectile/grapple_hook, attacked_atom, 'sound/items/weapons/zipline_fire.ogg')
+	bullet = dmrun_fire_grapple_hook(target, attacked_atom, user, modifiers) // DMRUN HOOK
+	if(!bullet)
+		return ITEM_INTERACT_BLOCKING
 #else
 	var/list/turf_list = (get_line(user, attacked_atom) - get_turf(src))
 	for(var/turf/singular_turf as anything in turf_list)
@@ -189,14 +165,7 @@
 	victim.apply_damage(DAMAGE_ON_IMPACT)
 	playsound(victim, 'sound/effects/hit_kick.ogg', 50)
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		var/kb_dx = dmrun_pixel_dx(source, victim)
-		var/kb_dy = dmrun_pixel_dy(source, victim)
-		if(!kb_dx && !kb_dy)
-			var/kb_ang = dir2angle(source.dir)
-			kb_dx = sin(kb_ang)
-			kb_dy = cos(kb_ang)
-		dmrun_throw_along_vector(victim, kb_dx, kb_dy, 3, 1, source, spin = TRUE)
+	if(dmrun_strike_knockback(source, victim)) // DMRUN HOOK
 		return
 #endif
 	var/turf/target_turf = get_ranged_target_turf(victim, source.dir, 3)

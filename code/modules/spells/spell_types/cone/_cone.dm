@@ -23,11 +23,8 @@
 /datum/action/cooldown/spell/cone/proc/do_cone_effects(list/target_turf_list, atom/caster, level = 1)
 	SEND_SIGNAL(src, COMSIG_SPELL_CONE_ON_LAYER_EFFECT, target_turf_list, caster, level)
 #ifdef DMRUN
-	var/pixel_mode = dmrun_cell_movement_enabled() && caster && !QDELETED(caster)
-	var/caster_px = pixel_mode ? dmrun_pixel_x(caster) : null
-	var/caster_py = pixel_mode ? dmrun_pixel_y(caster) : null
-	var/max_cone_px = (cone_levels + 0.6) * ICON_SIZE_ALL
-	var/list/hit_movables = pixel_mode ? list() : null
+	if(dmrun_do_cone_effects(target_turf_list, caster, level)) // DMRUN HOOK
+		return
 #endif
 	for(var/turf/target_turf as anything in target_turf_list)
 		if(QDELETED(target_turf)) //if turf is no longer there
@@ -38,70 +35,10 @@
 			continue
 
 		for(var/atom/movable/movable_content as anything in target_turf)
-#ifdef DMRUN
-			if(pixel_mode)
-				if(hit_movables[movable_content])
-					continue
-				if(dmrun_pixel_dist(caster, movable_content) > max_cone_px)
-					continue
-				if(respect_density && isnum(caster_px) && isnum(caster_py))
-					var/mx = dmrun_pixel_x(movable_content)
-					var/my = dmrun_pixel_y(movable_content)
-					if(isnum(mx) && isnum(my) && !dmrun_pixel_ray_clear(caster_px, caster_py, mx, my, target_turf.z, movable_content, ismovable(caster) ? caster : null, PASSTABLE))
-						continue
-				hit_movables[movable_content] = TRUE
-#endif
 			if(isobj(movable_content))
 				do_obj_cone_effect(movable_content, caster, level)
 			else if(isliving(movable_content))
 				do_mob_cone_effect(movable_content, caster, level)
-
-#ifdef DMRUN
-	if(pixel_mode && length(target_turf_list))
-		var/turf/sample_t = null
-		var/min_tx = null
-		var/min_ty = null
-		var/max_tx = null
-		var/max_ty = null
-		for(var/turf/target_turf as anything in target_turf_list)
-			if(!istype(target_turf))
-				continue
-			if(isnull(min_tx))
-				sample_t = target_turf
-				min_tx = target_turf.x
-				min_ty = target_turf.y
-				max_tx = target_turf.x
-				max_ty = target_turf.y
-			else
-				if(target_turf.x < min_tx)
-					min_tx = target_turf.x
-				if(target_turf.y < min_ty)
-					min_ty = target_turf.y
-				if(target_turf.x > max_tx)
-					max_tx = target_turf.x
-				if(target_turf.y > max_ty)
-					max_ty = target_turf.y
-		var/list/atom/movable/oversized = (sample_t && isnum(min_tx)) ? dmrun_get_oversized_atoms(sample_t.z, min_tx, min_ty, max_tx, max_ty, 0) : null
-		if(length(oversized))
-			for(var/atom/movable/big_atom as anything in oversized)
-				if(big_atom == caster || QDELETED(big_atom) || !isturf(big_atom.loc) || big_atom.z != sample_t.z || hit_movables[big_atom])
-					continue
-				var/list/bbox = dmrun_visual_box(big_atom)
-				if(!bbox)
-					continue
-				var/overlaps = FALSE
-				for(var/turf/target_turf as anything in target_turf_list)
-					if(isopenturf(target_turf) && dmrun_boxes_overlap(bbox, dmrun_pixel_box(target_turf)))
-						overlaps = TRUE
-						break
-				if(!overlaps)
-					continue
-				hit_movables[big_atom] = TRUE
-				if(isobj(big_atom))
-					do_obj_cone_effect(big_atom, caster, level)
-				else if(isliving(big_atom))
-					do_mob_cone_effect(big_atom, caster, level)
-#endif
 
 ///This proc deterimines how the spell will affect turfs.
 /datum/action/cooldown/spell/cone/proc/do_turf_cone_effect(turf/target_turf, atom/caster, level)

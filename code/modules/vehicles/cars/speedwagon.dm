@@ -40,11 +40,7 @@
 		if(ismovable(bumped))
 			var/atom/movable/flying_debris = bumped
 #ifdef DMRUN
-			if(dmrun_cell_movement_enabled())
-				var/throw_ang = dmrun_speed_px > 0 ? dmrun_move_angle : ((dmrun_pixel_dist(src, bumped) > 0) ? dmrun_pixel_angle(src, bumped) : dir2angle(dir))
-				dmrun_throw_along_vector(flying_debris, sin(throw_ang), cos(throw_ang), 4, 3)
-			else
-				flying_debris.throw_at(get_edge_target_turf(bumped, dir), 4, 3)
+			dmrun_ram_throw(flying_debris) // DMRUN HOOK
 #else
 			flying_debris.throw_at(get_edge_target_turf(bumped, dir), 4, 3)
 #endif
@@ -58,11 +54,7 @@
 	rammed.apply_damage(rand(20,35), BRUTE)
 	if(!crash_all)
 #ifdef DMRUN
-		if(dmrun_cell_movement_enabled())
-			var/ram_ang = dmrun_speed_px > 0 ? dmrun_move_angle : ((dmrun_pixel_dist(src, rammed) > 0) ? dmrun_pixel_angle(src, rammed) : dir2angle(dir))
-			dmrun_throw_along_vector(rammed, sin(ram_ang), cos(ram_ang), 4, 3)
-		else
-			rammed.throw_at(get_edge_target_turf(bumped, dir), 4, 3)
+		dmrun_ram_throw(rammed) // DMRUN HOOK
 #else
 		rammed.throw_at(get_edge_target_turf(bumped, dir), 4, 3)
 #endif
@@ -83,25 +75,3 @@
 			continue
 		if(!LAZYACCESS(occupants, future_statistic))
 			Bump(future_statistic)
-
-#ifdef DMRUN
-/obj/vehicle/sealed/car/speedwagon/proc/dmrun_check_roadkill()
-	SIGNAL_HANDLER
-	if(!dmrun_cell_movement_enabled() || occupant_amount() == 0 || !isturf(loc))
-		return
-	var/list/car_box = dmrun_pixel_box(src)
-	if(!car_box)
-		return
-	for(var/atom/future_statistic in range(2, src))
-		if(future_statistic == src || QDELETED(future_statistic) || LAZYACCESS(occupants, future_statistic))
-			continue
-		if(!future_statistic.density && !ishuman(future_statistic))
-			continue
-		var/key = REF(future_statistic)
-		if(LAZYACCESS(dmrun_roadkill_cd, key) > world.time)
-			continue
-		if(!dmrun_boxes_overlap(car_box, dmrun_body_box(future_statistic)))
-			continue
-		LAZYSET(dmrun_roadkill_cd, key, world.time + 1 SECONDS)
-		Bump(future_statistic)
-#endif

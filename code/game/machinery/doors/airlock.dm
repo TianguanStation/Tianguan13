@@ -1427,26 +1427,11 @@
 	var/dangerous_close = !safe || force_crush
 	if(!dangerous_close)
 #ifdef DMRUN
-		var/list/blocking_candidates
-		if(dmrun_cell_movement_enabled())
-			blocking_candidates = dmrun_atoms_overlapping_door(src, -2, TRUE)
-		else
-			blocking_candidates = list()
-			for(var/turf/checked_turf in locs)
-				blocking_candidates += checked_turf.contents
-			if(multi_tile && filler && isturf(filler.loc) && !(filler.loc in locs))
-				blocking_candidates += filler.loc.contents
-		for(var/atom/movable/blocking as anything in blocking_candidates)
-			if(blocking == src || blocking == filler)
-				continue
-			var/sigreturn = SEND_SIGNAL(blocking, COMSIG_MOVABLE_BLOCKING_AIRLOCK, src, forced, force_crush)
-			if(sigreturn & AIRLOCK_BLOCK_FORCE_CRUSH)
-				dangerous_close = TRUE
-				continue
-
-			if(blocking.density || isliving(blocking) || (length(blocking.buckled_mobs) && (locate(/mob/living) in blocking.buckled_mobs)))
-				autoclose_in(DOOR_CLOSE_WAIT)
-				return FALSE
+		var/dmrun_block_res = dmrun_check_close_blockers(forced, force_crush) // DMRUN HOOK
+		if(isnull(dmrun_block_res))
+			autoclose_in(DOOR_CLOSE_WAIT)
+			return FALSE
+		dangerous_close = dmrun_block_res
 #else
 		for(var/turf/checked_turf in locs)
 			for(var/atom/movable/blocking in checked_turf)
@@ -1498,10 +1483,7 @@
 	if(!dangerous_close)
 		CheckForMobs()
 #ifdef DMRUN
-	if(!QDELETED(src) && density && dmrun_cell_movement_enabled())
-		for(var/mob/living/grazer in dmrun_atoms_overlapping_door(src, 0, FALSE))
-			if(grazer.loc != loc && (!filler || grazer.loc != filler.loc))
-				dmrun_resolve_growth_overlap(grazer, FALSE, FALSE)
+	dmrun_push_closing_grazers() // DMRUN HOOK
 #endif
 	return TRUE
 

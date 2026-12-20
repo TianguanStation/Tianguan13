@@ -153,8 +153,7 @@ If you make a derivative work from this code, you must include this notification
 		return
 	defender.forceMove(attacker.loc)
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && isturf(attacker.loc) && defender.loc == attacker.loc)
-		dmrun_set_cell_step(defender, attacker.step_x, attacker.step_y)
+	dmrun_sync_step(defender, attacker) // DMRUN HOOK
 #endif
 	defender.setDir(get_dir(defender, attacker))
 
@@ -199,8 +198,7 @@ If you make a derivative work from this code, you must include this notification
 			if ((S && isturf(S) && S.Exit(defender, direction)) && (T && isturf(T) && T.Enter(attacker)))
 				defender.forceMove(T)
 #ifdef DMRUN
-				if(dmrun_cell_movement_enabled() && defender.loc == T)
-					dmrun_set_cell_step(defender, attacker.step_x, attacker.step_y)
+				dmrun_sync_step(defender, attacker, T) // DMRUN HOOK
 #endif
 				defender.setDir(direction)
 		else
@@ -225,8 +223,7 @@ If you make a derivative work from this code, you must include this notification
 
 		defender.forceMove(attacker.loc) // Maybe this will help with the wallthrowing bug.
 #ifdef DMRUN
-		if(dmrun_cell_movement_enabled() && isturf(attacker.loc) && defender.loc == attacker.loc)
-			dmrun_set_cell_step(defender, attacker.step_x, attacker.step_y)
+		dmrun_sync_step(defender, attacker) // DMRUN HOOK
 #endif
 
 		defender.visible_message(span_danger(LANG("datum.dd353802e5a94b6f", list(attacker, defender))), \
@@ -257,8 +254,7 @@ If you make a derivative work from this code, you must include this notification
 		return
 	defender.forceMove(attacker.loc)
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && isturf(attacker.loc) && defender.loc == attacker.loc)
-		dmrun_set_cell_step(defender, attacker.step_x, attacker.step_y)
+	dmrun_sync_step(defender, attacker) // DMRUN HOOK
 #endif
 	attacker.setDir(get_dir(attacker, defender))
 	defender.setDir(get_dir(defender, attacker))
@@ -336,8 +332,7 @@ If you make a derivative work from this code, you must include this notification
 
 		defender.forceMove(attacker.loc)
 #ifdef DMRUN
-		if(dmrun_cell_movement_enabled() && isturf(attacker.loc) && defender.loc == attacker.loc)
-			dmrun_set_cell_step(defender, attacker.step_x, attacker.step_y)
+		dmrun_sync_step(defender, attacker) // DMRUN HOOK
 #endif
 
 		var/fluff = "body-slam"
@@ -379,10 +374,7 @@ If you make a derivative work from this code, you must include this notification
 
 /datum/martial_art/wrestling/proc/CheckStrikeTurf(mob/living/attacker, turf/T, orig_sx = 0, orig_sy = 0)
 #ifdef DMRUN
-	if (attacker && (T && isturf(T) && (dmrun_cell_movement_enabled() ? dmrun_in_pixel_reach(attacker, T, DMRUN_MELEE_REACH_PX, T, attacker) : (get_dist(attacker, T) <= 1))))
-		attacker.forceMove(T)
-		if(dmrun_cell_movement_enabled() && attacker.loc == T)
-			dmrun_set_cell_step(attacker, orig_sx, orig_sy)
+	dmrun_check_strike_turf(attacker, T, orig_sx, orig_sy) // DMRUN HOOK
 #else
 	if (attacker && (T && isturf(T) && get_dist(attacker, T) <= 1))
 		attacker.forceMove(T)
@@ -393,19 +385,13 @@ If you make a derivative work from this code, you must include this notification
 		return
 	var/turf/T = get_turf(attacker)
 	if (T && isturf(T) && defender && isturf(defender.loc))
-#ifdef DMRUN
-		var/orig_sx = attacker.step_x
-		var/orig_sy = attacker.step_y
-#endif
 		for (var/i in 1 to 4)
 			attacker.setDir(turn(attacker.dir, 90))
 
-		attacker.forceMove(defender.loc)
 #ifdef DMRUN
-		if(dmrun_cell_movement_enabled() && attacker.loc == defender.loc)
-			dmrun_set_cell_step(attacker, defender.step_x, defender.step_y)
-		addtimer(CALLBACK(src, PROC_REF(CheckStrikeTurf), attacker, T, orig_sx, orig_sy), 0.4 SECONDS)
+		dmrun_strike_lunge(attacker, defender, T) // DMRUN HOOK
 #else
+		attacker.forceMove(defender.loc)
 		addtimer(CALLBACK(src, PROC_REF(CheckStrikeTurf), attacker, T), 0.4 SECONDS)
 #endif
 
@@ -444,13 +430,11 @@ If you make a derivative work from this code, you must include this notification
 	var/falling = 0
 
 #ifdef DMRUN
-	var/list/drop_candidates = dmrun_cell_movement_enabled() ? oview(2, attacker) : oview(1, attacker)
-	for (var/obj/O in drop_candidates)
-		if (dmrun_cell_movement_enabled() && !dmrun_in_pixel_reach(attacker, O, DMRUN_MELEE_REACH_PX, O, attacker))
-			continue
+	surface = dmrun_find_drop_surface(attacker, defender) // DMRUN HOOK
+	if(surface)
+		ST = get_turf(surface)
 #else
 	for (var/obj/O in oview(1, attacker))
-#endif
 		if (O.density == 1)
 			if (O == attacker)
 				continue
@@ -462,12 +446,12 @@ If you make a derivative work from this code, you must include this notification
 				surface = O
 				ST = get_turf(O)
 				break
+#endif
 
 	if (surface && (ST && isturf(ST)))
 		attacker.forceMove(ST)
 #ifdef DMRUN
-		if(dmrun_cell_movement_enabled() && attacker.loc == ST)
-			dmrun_set_cell_step(attacker, surface.step_x, surface.step_y)
+		dmrun_sync_step(attacker, surface, ST) // DMRUN HOOK
 #endif
 		attacker.visible_message(span_danger(LANG("datum.21bbafe4cb41353c", list(attacker, surface))), \
 						span_danger(LANG("datum.4254813de2756b59", list(surface))))
@@ -479,10 +463,7 @@ If you make a derivative work from this code, you must include this notification
 		// These are necessary because of the sleep call.
 
 #ifdef DMRUN
-		var/too_far = dmrun_cell_movement_enabled() ? \
-			((falling == 0 && !dmrun_in_pixel_reach(attacker, defender, DMRUN_MELEE_REACH_PX, defender, attacker)) || (falling == 1 && dmrun_pixel_dist(attacker, defender) > DMRUN_MELEE_REACH_PX + ICON_SIZE_ALL)) : \
-			((falling == 0 && get_dist(attacker, defender) > 1) || (falling == 1 && get_dist(attacker, defender) > 2))
-		if (too_far) // We climbed onto stuff.
+		if (dmrun_drop_too_far(attacker, defender, falling)) // DMRUN HOOK
 #else
 		if ((falling == 0 && get_dist(attacker, defender) > 1) || (falling == 1 && get_dist(attacker, defender) > 2)) // We climbed onto stuff.
 #endif
@@ -508,8 +489,7 @@ If you make a derivative work from this code, you must include this notification
 
 		attacker.forceMove(defender.loc)
 #ifdef DMRUN
-		if(dmrun_cell_movement_enabled() && isturf(defender.loc) && attacker.loc == defender.loc)
-			dmrun_set_cell_step(attacker, defender.step_x, defender.step_y)
+		dmrun_sync_step(attacker, defender) // DMRUN HOOK
 #endif
 
 		defender.visible_message(span_danger(LANG("datum.6339ef831ccf71f6", list(attacker, defender))), \
