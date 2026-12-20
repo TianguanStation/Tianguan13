@@ -1,24 +1,12 @@
 // ZH EDIT - I18N CODEMOD - 玩家可见字符串已改写为 LANG()；请勿手改 key，见 modular_zh/modules/i18n/readme.md
 // For any /obj/vehicle's that can be ridden
 
-#ifdef DMRUN
-/datum/component/riding/vehicle
-	var/tmp/dmrun_drive_fraction = 1
-	var/tmp/dmrun_pixel_accum = 0
-	var/tmp/dmrun_pixel_accum_time = 0
-#endif
-
 /datum/component/riding/vehicle/Initialize(mob/living/riding_mob, force = FALSE, ride_check_flags = (RIDER_NEEDS_LEGS | RIDER_NEEDS_ARMS))
 	if(!isvehicle(parent))
 		return COMPONENT_INCOMPATIBLE
 #ifdef DMRUN
-	if(!force && isliving(riding_mob))
-		var/mob_scale = dmrun_mob_scale(riding_mob)
-		if(HAS_TRAIT(riding_mob, TRAIT_OVERSIZED))
-			mob_scale = max(mob_scale, 2.0)
-		if(mob_scale > dmrun_effective_scale(parent) * 1.6)
-			to_chat(riding_mob, span_warning(LANG("obj.313f0031a1f3e683", null)))
-			return COMPONENT_INCOMPATIBLE
+	if(dmrun_check_init_rider_size(riding_mob, force)) // DMRUN HOOK
+		return COMPONENT_INCOMPATIBLE
 #endif
 	return ..()
 
@@ -97,17 +85,8 @@
 
 	//BUBBER EDIT
 #ifdef DMRUN
-	if(isliving(user))
-		var/driver_scale = dmrun_mob_scale(user)
-		if(HAS_TRAIT(user, TRAIT_OVERSIZED))
-			driver_scale = max(driver_scale, 2.0)
-		if(driver_scale > dmrun_effective_scale(vehicle_parent) * 1.6)
-			if(ride_check_flags & UNBUCKLE_DISABLED_RIDER)
-				vehicle_parent.unbuckle_mob(user, TRUE)
-			if(COOLDOWN_FINISHED(src, message_cooldown))
-				to_chat(user, span_warning(LANG("obj.313f0031a1f3e683", null)))
-				COOLDOWN_START(src, message_cooldown, 5 SECONDS)
-			return COMPONENT_DRIVER_BLOCK_MOVE
+	if(dmrun_check_driver_size(vehicle_parent, user)) // DMRUN HOOK
+		return COMPONENT_DRIVER_BLOCK_MOVE
 #endif
 	if(HAS_TRAIT(user, TRAIT_NO_VEHICLE))
 		if(ride_check_flags & UNBUCKLE_DISABLED_RIDER)
@@ -138,115 +117,27 @@
 	var/turf/current = get_turf(movable_parent)
 	if(!istype(next) || !istype(current))
 		return //not happening.
-#ifndef DMRUN
+#ifdef DMRUN
+	if(!Process_Spacemove(direction) || !isturf(movable_parent.loc)) // DMRUN HOOK
+		return
+	return dmrun_handle_ride(user, direction, next, current)
+#else
 	if(!turf_check(next, current))
 		to_chat(user, span_warning(LANG("datum.68f10628787bbd95", list(movable_parent, next))))
 		return
-#endif
 	if(!Process_Spacemove(direction) || !isturf(movable_parent.loc))
 		return
-
-#ifdef DMRUN
-	dmrun_drive_fraction = 1
-	var/move_delay = vehicle_move_delay
-	if(NSCOMPONENT(direction) && EWCOMPONENT(direction))
-		move_delay = FLOOR(move_delay * sqrt(2), world.tick_lag)
-	if(dmrun_cell_movement_enabled() && movable_parent.dmrun_can_pixel_move())
-		var/tile_delay = max(move_delay, world.tick_lag)
-		if(world.time - dmrun_pixel_accum_time > 3 * world.tick_lag)
-			dmrun_pixel_accum = 0
-		dmrun_pixel_accum = clamp(dmrun_pixel_accum, 0, 1)
-		var/exact_stride = ICON_SIZE_ALL * world.tick_lag / tile_delay
-		dmrun_pixel_accum_time = world.time
-		var/next_accum
-		var/stride
-		var/step_cooldown = world.tick_lag
-		if(exact_stride < 1)
-			stride = 1
-			next_accum = 1
-			step_cooldown = max(world.tick_lag, tile_delay * stride / ICON_SIZE_ALL)
-		else
-			next_accum = dmrun_pixel_accum + exact_stride
-			stride = clamp(floor(next_accum), 1, ICON_SIZE_ALL)
-		var/dir_x = !!(direction & EAST) - !!(direction & WEST)
-		var/dir_y = !!(direction & NORTH) - !!(direction & SOUTH)
-		var/move_dx = stride * dir_x
-		var/move_dy = stride * dir_y
-		var/room_x = dir_x > 0 ? max(0, (ICON_SIZE_X / 2 - 1) - movable_parent.step_x) : (dir_x < 0 ? max(0, movable_parent.step_x - (-ICON_SIZE_X / 2)) : 0)
-		var/room_y = dir_y > 0 ? max(0, (ICON_SIZE_Y / 2 - 1) - movable_parent.step_y) : (dir_y < 0 ? max(0, movable_parent.step_y - (-ICON_SIZE_Y / 2)) : 0)
-		var/turf/blocked_turf
-		var/proj_sx = movable_parent.step_x + move_dx
-		var/proj_sy = movable_parent.step_y + move_dy
-		var/cross_x = proj_sx >= ICON_SIZE_X / 2 ? EAST : (proj_sx < -ICON_SIZE_X / 2 ? WEST : NONE)
-		var/cross_y = proj_sy >= ICON_SIZE_Y / 2 ? NORTH : (proj_sy < -ICON_SIZE_Y / 2 ? SOUTH : NONE)
-		if(cross_x)
-			var/turf/tx_turf = get_step(current, cross_x)
-			if(!istype(tx_turf) || !turf_check(tx_turf, current))
-				blocked_turf = tx_turf
-				move_dx = dir_x * min(abs(move_dx), room_x)
-		if(cross_y)
-			var/turf/ty_turf = get_step(current, cross_y)
-			if(!istype(ty_turf) || !turf_check(ty_turf, current))
-				if(!blocked_turf)
-					blocked_turf = ty_turf
-				move_dy = dir_y * min(abs(move_dy), room_y)
-		var/final_cx = (movable_parent.step_x + move_dx >= ICON_SIZE_X / 2 ? EAST : (movable_parent.step_x + move_dx < -ICON_SIZE_X / 2 ? WEST : NONE))
-		var/final_cy = (movable_parent.step_y + move_dy >= ICON_SIZE_Y / 2 ? NORTH : (movable_parent.step_y + move_dy < -ICON_SIZE_Y / 2 ? SOUTH : NONE))
-		if(final_cx && final_cy)
-			var/turf/tdiag = get_step(current, final_cx | final_cy)
-			if(!istype(tdiag) || !turf_check(tdiag, current))
-				blocked_turf = tdiag
-				if(abs(move_dx) - room_x >= abs(move_dy) - room_y)
-					move_dy = dir_y * min(abs(move_dy), room_y)
-				else
-					move_dx = dir_x * min(abs(move_dx), room_x)
-		if(!move_dx && !move_dy)
-			to_chat(user, span_warning(LANG("datum.68f10628787bbd95", list(movable_parent, blocked_turf || next))))
-			return
-		var/used_stride = max(abs(move_dx), abs(move_dy))
-		movable_parent.set_glide_size(DELAY_TO_GLIDE_SIZE(move_delay))
-		var/step_result = NONE
-		if(move_dx && move_dy && abs(move_dx) != abs(move_dy))
-			step_result = movable_parent.dmrun_step_pixels(move_dx, move_dy, TRUE)
-		else
-			var/step_dir = (move_dx > 0 ? EAST : move_dx < 0 ? WEST : NONE) | (move_dy > 0 ? NORTH : move_dy < 0 ? SOUTH : NONE)
-			step_result = movable_parent.dmrun_step_direction(step_dir, used_stride)
-		if(step_result)
-			dmrun_pixel_accum = clamp(next_accum - used_stride, 0, 1)
-			dmrun_drive_fraction = used_stride / ICON_SIZE_ALL
-			for(var/mob/living/rider as anything in movable_parent.buckled_mobs)
-				if(rider.loc == movable_parent.loc && rider.buckled == movable_parent)
-					dmrun_set_cell_step(rider, movable_parent.step_x, movable_parent.step_y)
-		else
-			dmrun_pixel_accum = 0
-		COOLDOWN_START(src, vehicle_move_cooldown, step_cooldown)
-		if(QDELETED(src))
-			return
-		update_parent_layer_and_offsets(movable_parent.dir)
-		return TRUE
-	else
-		if(!turf_check(next, current))
-			to_chat(user, span_warning(LANG("datum.68f10628787bbd95", list(movable_parent, next))))
-			return
-		if(movable_parent.step_x || movable_parent.step_y)
-			dmrun_set_cell_step(movable_parent, 0, 0)
-		step(movable_parent, direction)
-#else
 	step(movable_parent, direction)
 	var/move_delay = vehicle_move_delay
 	if(NSCOMPONENT(direction) && EWCOMPONENT(direction))
 		move_delay = FLOOR(move_delay * sqrt(2), world.tick_lag)
-#endif
-#ifdef DMRUN
 	COOLDOWN_START(src, vehicle_move_cooldown, move_delay)
-#else
-	COOLDOWN_START(src, vehicle_move_cooldown, move_delay)
-#endif
 
 	if(QDELETED(src))
 		return
 	update_parent_layer_and_offsets(movable_parent.dir)
 	return TRUE
+#endif
 
 /datum/component/riding/vehicle/atv
 	keytype = /obj/item/key/atv
@@ -615,7 +506,7 @@
 	var/obj/vehicle/ridden/wheelchair/motorized/our_chair = parent
 	if(istype(our_chair) && our_chair.power_cell)
 #ifdef DMRUN
-		our_chair.power_cell.use(our_chair.energy_usage / max(our_chair.power_efficiency, 1) * 0.05 * dmrun_drive_fraction)
+		our_chair.power_cell.use(our_chair.energy_usage / max(our_chair.power_efficiency, 1) * 0.05 * dmrun_drive_fraction) // DMRUN HOOK
 #else
 		our_chair.power_cell.use(our_chair.energy_usage / max(our_chair.power_efficiency, 1) * 0.05)
 #endif
@@ -640,14 +531,7 @@
 		if (cart.cell.charge <= 0)
 			return COMPONENT_DRIVER_BLOCK_MOVE
 #ifdef DMRUN
-	var/reversing = FALSE
-	if(dmrun_cell_movement_enabled() && cart.child && isturf(cart.child.loc) && isturf(cart.loc))
-		var/ddx = !!(direction & EAST) - !!(direction & WEST)
-		var/ddy = !!(direction & NORTH) - !!(direction & SOUTH)
-		reversing = (ddx * dmrun_pixel_dx(cart, cart.child) + ddy * dmrun_pixel_dy(cart, cart.child)) > 0
-	else
-		reversing = (get_turf(cart.child) == get_step(cart, direction))
-	if(reversing)
+	if(cart.dmrun_is_reversing(get_step(cart, direction), direction)) // DMRUN HOOK
 #else
 	if (get_turf(cart.child) == get_step(cart, direction))
 #endif
@@ -664,7 +548,7 @@
 	var/obj/vehicle/ridden/golfcart/cart = parent
 	if (cart.cell)
 #ifdef DMRUN
-		var/charge_to_use = min(cart.charge_per_move * dmrun_drive_fraction, cart.cell.charge)
+		var/charge_to_use = min(cart.charge_per_move * dmrun_drive_fraction, cart.cell.charge) // DMRUN HOOK
 #else
 		var/charge_to_use = min(cart.charge_per_move, cart.cell.charge)
 #endif

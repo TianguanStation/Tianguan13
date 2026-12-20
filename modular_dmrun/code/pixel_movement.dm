@@ -280,6 +280,65 @@
 	else if(istype(hazard, /obj/effect/decal/cleanable/fuel_pool))
 		var/obj/effect/decal/cleanable/fuel_pool/fuel_obj = hazard
 		fuel_obj.on_entered(hazard_turf, src)
+	else
+		dmrun_dispatch_generic_floor_trigger(hazard, hazard_turf, old_turf)
+
+/// Safely invokes registered COMSIG_ATOM_ENTERED handler(s) owned by a generic floor trigger on hazard_turf
+/// without broadcasting to unrelated turf listeners and with a per-pair re-entry guard.
+/atom/movable/proc/dmrun_dispatch_generic_floor_trigger(atom/movable/hazard, turf/hazard_turf, turf/old_turf)
+	if(QDELETED(src) || QDELETED(hazard) || !isturf(hazard_turf) || hazard.loc != hazard_turf)
+		return
+	if(!dmrun_is_generic_floor_trigger(hazard))
+		return
+	if(!dmrun_icon_cache)
+		dmrun_icon_cache = list()
+	var/list/guard = dmrun_icon_cache["__dmrun_hazard_guard"]
+	if(!islist(guard))
+		guard = list()
+		dmrun_icon_cache["__dmrun_hazard_guard"] = guard
+	var/gkey = "[REF(src)]|[REF(hazard)]"
+	if(guard[gkey] == world.time)
+		return
+	var/list/queued
+	var/list/am_sigs = LAZYACCESS(hazard._signal_procs, hazard_turf)
+	if(am_sigs && am_sigs[COMSIG_ATOM_ENTERED] && !am_sigs[COMSIG_ATOM_EXITED])
+		queued = list(hazard, am_sigs[COMSIG_ATOM_ENTERED])
+	if(length(hazard._datum_components))
+		var/listeners = LAZYACCESS(hazard_turf._listen_lookup, COMSIG_ATOM_ENTERED)
+		if(listeners)
+			if(!islist(listeners))
+				if(istype(listeners, /datum/component))
+					var/datum/component/C = listeners
+					if(dmrun_is_generic_trigger_component(C, hazard))
+						var/list/c_sigs = LAZYACCESS(C._signal_procs, hazard_turf)
+						if(c_sigs && c_sigs[COMSIG_ATOM_ENTERED] && !c_sigs[COMSIG_ATOM_EXITED])
+							if(!queued)
+								queued = list()
+							queued.Add(C, c_sigs[COMSIG_ATOM_ENTERED])
+			else
+				for(var/datum/L as anything in listeners)
+					if(!istype(L, /datum/component))
+						continue
+					var/datum/component/C = L
+					if(!dmrun_is_generic_trigger_component(C, hazard))
+						continue
+					var/list/c_sigs = LAZYACCESS(C._signal_procs, hazard_turf)
+					if(c_sigs && c_sigs[COMSIG_ATOM_ENTERED] && !c_sigs[COMSIG_ATOM_EXITED])
+						if(!queued)
+							queued = list()
+						queued.Add(C, c_sigs[COMSIG_ATOM_ENTERED])
+	if(!length(queued))
+		return
+	if(length(guard) >= 512)
+		guard.Cut()
+	guard[gkey] = world.time
+	for(var/i in 1 to length(queued) step 2)
+		var/datum/target_datum = queued[i]
+		var/target_proc = queued[i + 1]
+		if(QDELETED(src) || QDELETED(hazard) || QDELETED(target_datum))
+			break
+		call(target_datum, target_proc)(hazard_turf, src, old_turf, null)
+	guard -= gkey
 
 /// Probes same-turf intra-tile hazards, adjacent 3x3 seam-crossing hazards, and globally tracked oversized scaled hazards.
 /atom/movable/proc/dmrun_probe_hazards(old_cx, old_cy, turf/old_turf)

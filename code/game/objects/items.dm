@@ -576,13 +576,8 @@ GAME_VERB_SRC(/obj/item, move_to_top, oview(1), "移至顶部", null)
 		return
 
 #ifdef DMRUN
-	if(isliving(user) && !(item_flags & (ABSTRACT|HAND_ITEM)) && loc != user && (!loc || loc.loc != user) && !HAS_TRAIT(src, TRAIT_TELEKINESIS_CONTROLLED))
-		var/datum/dna/picker_dna = user.has_dna()
-		if(!(picker_dna?.check_mutation(/datum/mutation/telekinesis)))
-			var/item_scale = dmrun_effective_scale(src)
-			if(item_scale > 1.25 && item_scale > dmrun_mob_scale(user) * 2.0)
-				to_chat(user, span_warning("[src] is far too large for you to pick up!"))
-				return TRUE
+	if(dmrun_block_oversized_pickup(user)) // DMRUN HOOK
+		return TRUE
 #endif
 
 	if(!skip_grav)
@@ -1399,10 +1394,7 @@ GAME_VERB_SRC(/obj/item, verb_pickup, oview(1), "拾取", null)
 		to_chat(user, span_notice(LANG("obj.3b0b01988a755128", list(src))))
 		return
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && !QDELETED(src) && ismob(user) && loc == user.loc && isturf(loc))
-		pixel_x = base_pixel_x
-		pixel_y = base_pixel_y
-		dmrun_set_cell_step(src, user.step_x, user.step_y)
+	dmrun_sync_thrown_position(user) // DMRUN HOOK
 #endif
 	return src
 
@@ -1580,31 +1572,9 @@ GAME_VERB_SRC(/obj/item, verb_pickup, oview(1), "拾取", null)
 	var/to_y = target.base_pixel_y + target.base_pixel_z
 
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		if(src.loc == source && (step_x || step_y))
-			pickup_animation.pixel_x += step_x
-			pickup_animation.pixel_y += step_y
-		var/dx = dmrun_pixel_dx(source, target)
-		var/dy = dmrun_pixel_dy(source, target)
-		if(dx || dy)
-			to_x += dx
-			to_y += dy
-		else
-			to_y += 10
-			pickup_animation.pixel_x += 6 * (prob(50) ? 1 : -1)
-	else
-		var/direction = get_dir(source, target)
-		if(direction & NORTH)
-			to_y += 32
-		else if(direction & SOUTH)
-			to_y -= 32
-		if(direction & EAST)
-			to_x += 32
-		else if(direction & WEST)
-			to_x -= 32
-		if(!direction)
-			to_y += 10
-			pickup_animation.pixel_x += 6 * (prob(50) ? 1 : -1) //6 to the right or left, helps break up the straight upward move
+	var/list/anim_to = dmrun_pickup_anim_target(target, source, pickup_animation, to_x, to_y) // DMRUN HOOK
+	to_x = anim_to[1]
+	to_y = anim_to[2]
 #else
 	var/direction = get_dir(source, target)
 	if(direction & NORTH)
@@ -1641,30 +1611,9 @@ GAME_VERB_SRC(/obj/item, verb_pickup, oview(1), "拾取", null)
 	var/from_y = moving_from.base_pixel_y
 
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		var/dx = dmrun_pixel_dx(src, moving_from)
-		var/dy = dmrun_pixel_dy(src, moving_from)
-		if(dx || dy)
-			from_x += dx
-			from_y += dy
-			if(abs(from_x - pixel_x) < 4 && abs(from_y - pixel_y) < 4)
-				from_y += 10
-		else
-			from_y += 10
-			from_x += 6 * (prob(50) ? 1 : -1)
-	else
-		var/direction = get_dir(moving_from, current_turf)
-		if(direction & NORTH)
-			from_y -= 32
-		else if(direction & SOUTH)
-			from_y += 32
-		if(direction & EAST)
-			from_x -= 32
-		else if(direction & WEST)
-			from_x += 32
-		if(!direction)
-			from_y += 10
-			from_x += 6 * (prob(50) ? 1 : -1) //6 to the right or left, helps break up the straight upward move
+	var/list/anim_from = dmrun_drop_anim_origin(moving_from, current_turf, from_x, from_y) // DMRUN HOOK
+	from_x = anim_from[1]
+	from_y = anim_from[2]
 #else
 	var/direction = get_dir(moving_from, current_turf)
 	if(direction & NORTH)
@@ -1755,15 +1704,9 @@ GAME_VERB_SRC(/obj/item, verb_pickup, oview(1), "拾取", null)
 	var/x_sign = 0
 	var/y_sign = 0
 #ifdef DMRUN
-	var/direction = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(attacker, attacked_atom) || get_dir(attacker, attacked_atom)) : get_dir(attacker, attacked_atom)
-	var/has_pixel_angle = FALSE
-	var/base_pixel_angle = 0
-	if(dmrun_cell_movement_enabled())
-		var/pdx = dmrun_pixel_dx(attacker, attacked_atom)
-		var/pdy = dmrun_pixel_dy(attacker, attacked_atom)
-		if(isnum(pdx) && isnum(pdy) && (pdx || pdy))
-			base_pixel_angle = dmrun_pixel_angle(attacker, attacked_atom)
-			has_pixel_angle = TRUE
+	var/list/attack_vec = dmrun_attack_anim_vector(attacker, attacked_atom) // DMRUN HOOK
+	var/direction = attack_vec[1]
+	var/pixel_angle = attack_vec[2]
 #else
 	var/direction = get_dir(attacker, attacked_atom)
 #endif
@@ -1796,7 +1739,7 @@ GAME_VERB_SRC(/obj/item, verb_pickup, oview(1), "拾取", null)
 
 		if (ATTACK_ANIMATION_PIERCE)
 #ifdef DMRUN
-			var/attack_angle = (has_pixel_angle ? base_pixel_angle : dir2angle(direction)) + rand(-7, 7)
+			var/attack_angle = (isnull(pixel_angle) ? dir2angle(direction) : pixel_angle) + rand(-7, 7) // DMRUN HOOK
 #else
 			var/attack_angle = dir2angle(direction) + rand(-7, 7)
 #endif
@@ -1840,7 +1783,7 @@ GAME_VERB_SRC(/obj/item, verb_pickup, oview(1), "拾取", null)
 			var/y_rot_sign = 0
 			var/attack_dir = (prob(50) ? 1 : -1)
 #ifdef DMRUN
-			var/anim_angle = (has_pixel_angle ? base_pixel_angle : dir2angle(direction)) - 90 - used_icon_angle
+			var/anim_angle = (isnull(pixel_angle) ? dir2angle(direction) : pixel_angle) - 90 - used_icon_angle // DMRUN HOOK
 #else
 			var/anim_angle = dir2angle(direction) - 90 - used_icon_angle
 #endif

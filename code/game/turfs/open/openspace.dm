@@ -40,6 +40,7 @@
 /turf/open/openspace/ChangeTurf(path, list/new_baseturfs, flags)
 	UnregisterSignal(src, COMSIG_ATOM_AFTER_SUCCESSFUL_INITIALIZED_ON)
 #ifdef DMRUN
+	// DMRUN HOOK
 	for(var/atom/movable/AM in contents)
 		UnregisterSignal(AM, COMSIG_DMRUN_PIXEL_STEP)
 #endif
@@ -51,6 +52,7 @@
  * if the latter was called by Move() or forceMove() while the former is only called by Move().
  */
 #ifdef DMRUN
+// DMRUN HOOK
 /turf/open/openspace/Enter(atom/movable/movable, atom/oldloc, leading_edge = FALSE)
 	. = ..()
 	if(leading_edge)
@@ -86,144 +88,6 @@
 	if(QDELETED(movable) || movable.loc != src)
 		return
 	zFall(movable)
-
-#ifdef DMRUN
-/// Computes the fraction [0..1] of AM's foot footprint box that lies over unprotected chasm/openspace turfs (or unprotected lava turfs when hazard_turf is lava).
-/proc/dmrun_pit_overlap_fraction(atom/movable/AM, turf/hazard_turf = null)
-	if(!AM || QDELETED(AM))
-		return 1
-	var/turf/T0 = get_turf(AM)
-	if(!T0)
-		return 1
-	var/list/fbox = isliving(AM) ? dmrun_foot_box(AM) : dmrun_nav_box(AM)
-	if(!fbox)
-		return 1
-	var/x1 = fbox[1]
-	var/y1 = fbox[2]
-	var/x2 = fbox[3]
-	var/y2 = fbox[4]
-	var/total_area = (x2 - x1) * (y2 - y1)
-	if(total_area <= 0)
-		return 1
-	var/check_lava = islava(hazard_turf)
-	var/min_tx = clamp(floor((x1 + ICON_SIZE_X * 0.5) / ICON_SIZE_X) + 1, 1, world.maxx)
-	var/max_tx = clamp(floor((x2 - 0.0001 + ICON_SIZE_X * 0.5) / ICON_SIZE_X) + 1, 1, world.maxx)
-	var/min_ty = clamp(floor((y1 + ICON_SIZE_Y * 0.5) / ICON_SIZE_Y) + 1, 1, world.maxy)
-	var/max_ty = clamp(floor((y2 - 0.0001 + ICON_SIZE_Y * 0.5) / ICON_SIZE_Y) + 1, 1, world.maxy)
-	if(min_tx == max_tx && min_ty == max_ty)
-		var/turf/only_t = locate(min_tx, min_ty, T0.z)
-		if(!only_t)
-			return 0
-		if(check_lava)
-			if(islava(only_t))
-				var/turf/open/lava/only_lava = only_t
-				return !only_lava.is_safe()
-			return 0
-		if(ischasm(only_t))
-			if(HAS_TRAIT(only_t, TRAIT_CHASM_STOPPED))
-				return 0
-			for(var/atom/thing as anything in only_t)
-				if(HAS_TRAIT(thing, TRAIT_CHASM_STOPPER))
-					return 0
-			return 1
-		if(isopenspaceturf(only_t) && only_t.zPassOut(DOWN))
-			return 1
-		return 0
-	var/pit_area = 0
-	for(var/ty in min_ty to max_ty)
-		var/t_y1 = (ty - 1) * ICON_SIZE_Y - ICON_SIZE_Y * 0.5
-		var/oy = min(y2, t_y1 + ICON_SIZE_Y) - max(y1, t_y1)
-		if(oy <= 0)
-			continue
-		for(var/tx in min_tx to max_tx)
-			var/t_x1 = (tx - 1) * ICON_SIZE_X - ICON_SIZE_X * 0.5
-			var/ox = min(x2, t_x1 + ICON_SIZE_X) - max(x1, t_x1)
-			if(ox <= 0)
-				continue
-			var/turf/T = locate(tx, ty, T0.z)
-			if(!T)
-				continue
-			var/is_pit = FALSE
-			if(check_lava)
-				if(islava(T))
-					var/turf/open/lava/L_turf = T
-					if(!L_turf.is_safe())
-						is_pit = TRUE
-			else if(ischasm(T) && !HAS_TRAIT(T, TRAIT_CHASM_STOPPED))
-				is_pit = TRUE
-				for(var/atom/thing as anything in T)
-					if(HAS_TRAIT(thing, TRAIT_CHASM_STOPPER))
-						is_pit = FALSE
-						break
-			else if(isopenspaceturf(T) && T.zPassOut(DOWN))
-				is_pit = TRUE
-			if(is_pit)
-				pit_area += ox * oy
-	return pit_area / total_area
-
-/turf/open/openspace/Exited(atom/movable/gone, direction)
-	. = ..()
-	UnregisterSignal(gone, COMSIG_DMRUN_PIXEL_STEP)
-
-/turf/open/openspace/proc/dmrun_on_pixel_step(atom/movable/mover, old_sx, old_sy, new_sx, new_sy)
-	SIGNAL_HANDLER
-	if(QDELETED(mover) || mover.loc != src)
-		UnregisterSignal(mover, COMSIG_DMRUN_PIXEL_STEP)
-		return
-	if(dmrun_pit_overlap_fraction(mover) > 0.65)
-		UnregisterSignal(mover, COMSIG_DMRUN_PIXEL_STEP)
-		INVOKE_ASYNC(src, PROC_REF(zfall_if_on_turf), mover)
-
-/turf/open/openspace/zFall(atom/movable/falling, levels = 1, force = FALSE, falling_from_move = FALSE)
-	var/atom/movable/actual_falling = falling
-	if(isliving(falling))
-		var/mob/living/falling_living = falling
-		if(falling_living.buckled)
-			actual_falling = falling_living.buckled
-	if(!force && dmrun_cell_movement_enabled() && actual_falling && dmrun_pit_overlap_fraction(actual_falling) <= 0.65)
-		actual_falling.set_currently_z_moving(FALSE, TRUE)
-		RegisterSignal(actual_falling, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_pixel_step), override = TRUE)
-		return FALSE
-	var/saved_sx = actual_falling ? actual_falling.step_x : 0
-	var/saved_sy = actual_falling ? actual_falling.step_y : 0
-	. = ..()
-	if(. && dmrun_cell_movement_enabled() && (saved_sx || saved_sy) && !QDELETED(actual_falling) && isturf(actual_falling.loc) && actual_falling.loc != src && !actual_falling.anchored)
-		var/turf/below_turf = actual_falling.loc
-		var/obj/structure/stairs/landed_stairs = locate(/obj/structure/stairs) in below_turf
-		if(landed_stairs)
-			if(landed_stairs.dir & (NORTH | SOUTH))
-				saved_sy = 0
-			else if(landed_stairs.dir & (EAST | WEST))
-				saved_sx = 0
-		if(saved_sx || saved_sy)
-			var/bx = (below_turf.x - 1) * ICON_SIZE_X + saved_sx
-			var/by = (below_turf.y - 1) * ICON_SIZE_Y + saved_sy
-			var/list/dest_box = dmrun_nav_box(actual_falling, bx, by)
-			if(dest_box)
-				var/clear = TRUE
-				var/list/near_turfs = block(
-					max(1, below_turf.x - 1), max(1, below_turf.y - 1), below_turf.z,
-					min(world.maxx, below_turf.x + 1), min(world.maxy, below_turf.y + 1), below_turf.z,
-				)
-				for(var/turf/NT as anything in near_turfs)
-					if(NT != below_turf && NT.density)
-						var/ncx = (NT.x - 1) * ICON_SIZE_X
-						var/ncy = (NT.y - 1) * ICON_SIZE_Y
-						if(dmrun_boxes_overlap(dest_box, list(ncx - 16, ncy - 16, ncx + 16, ncy + 16)))
-							clear = FALSE
-							break
-					for(var/atom/movable/obs as anything in NT.contents)
-						if(obs == actual_falling || !obs.density || (actual_falling.buckled_mobs && (obs in actual_falling.buckled_mobs)))
-							continue
-						if(dmrun_box_hits_atom(dest_box, obs))
-							clear = FALSE
-							break
-					if(!clear)
-						break
-				if(clear)
-					dmrun_set_cell_step(actual_falling, saved_sx, saved_sy)
-					actual_falling.dmrun_sync_attachments()
-#endif
 
 /turf/open/openspace/can_have_cabling()
 	if(locate(/obj/structure/lattice/catwalk, src))

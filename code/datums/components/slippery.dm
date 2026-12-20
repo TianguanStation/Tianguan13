@@ -46,10 +46,6 @@
 	var/static/list/mob_connections = list(
 		COMSIG_ATOM_ENTERED = PROC_REF(slip_on_mob),
 	)
-#ifdef DMRUN
-	/// Weakrefs of living movers currently standing on the edge of a SLIPPERY_TURF awaiting >=40% coverage.
-	var/tmp/list/dmrun_edge_watchers
-#endif
 
 /**
  * Initialize the slippery component behaviour
@@ -101,12 +97,12 @@
 		RegisterSignal(parent, COMSIG_ITEM_AFTERATTACK, PROC_REF(slip_on_afterattack))
 		RegisterSignal(parent, COMSIG_MOVABLE_IMPACT, PROC_REF(slip_on_throw_impact))
 #ifdef DMRUN
-	dmrun_register_scaled_hazard(parent)
+	dmrun_register_scaled_hazard(parent) // DMRUN HOOK
 #endif
 
 /datum/component/slippery/Destroy(force)
 #ifdef DMRUN
-	dmrun_clear_edge_watchers()
+	dmrun_clear_edge_watchers() // DMRUN HOOK
 #endif
 	can_slip_callback = null
 	on_slip_callback = null
@@ -190,18 +186,10 @@
 		if(HAS_TRAIT(turf, TRAIT_TURF_IGNORE_SLIPPERY))
 			return
 #ifdef DMRUN
-		if(dmrun_cell_movement_enabled() && arrived.dmrun_can_pixel_move() && !dmrun_turf_coverage_ok(turf, arrived))
-			dmrun_watch_edge_mover(arrived)
+		if(dmrun_defer_turf_slip(turf, arrived)) // DMRUN HOOK
 			return
-#endif
-#ifdef DMRUN
-	else if(isturf(source) && dmrun_cell_movement_enabled() && ismovable(parent))
-		if(arrived.dmrun_can_pixel_move() && !dmrun_pixel_hazard_touching(arrived, parent, 10))
-			return
-		// Proportional item slip resistance: a giant >= 3x larger than a loose slippery floor item
-		// (e.g. 4x giant vs 1x banana peel) steps right over it, whereas a scaled peel still slips them.
-		if(isitem(parent) && !holder && dmrun_mob_scale(arrived) >= dmrun_effective_scale(parent) * 3)
-			return
+	else if(dmrun_block_item_slip(source, arrived))
+		return
 #endif
 	var/mob/living/victim = arrived
 	if((victim.movement_type & MOVETYPES_NOT_TOUCHING_GROUND) && !(lube_flags & SLIP_IN_NOGRAV))
@@ -262,7 +250,7 @@
 
 	holder = null
 #ifdef DMRUN
-	dmrun_register_scaled_hazard(parent)
+	dmrun_register_scaled_hazard(parent) // DMRUN HOOK
 #endif
 
 /**
@@ -283,87 +271,9 @@
 /datum/component/slippery/UnregisterFromParent()
 	. = ..()
 #ifdef DMRUN
-	dmrun_clear_edge_watchers()
+	dmrun_clear_edge_watchers() // DMRUN HOOK
 #endif
 	qdel(GetComponent(/datum/component/connect_loc_behalf))
-
-#ifdef DMRUN
-/// Returns TRUE if mover's foot footprint covers >= 40% of min(foot_area, turf_area) or its foot center lies strictly inside the wet turf.
-/datum/component/slippery/proc/dmrun_turf_coverage_ok(turf/T, atom/movable/arrived)
-	if(!T || !arrived)
-		return TRUE
-	var/ax = dmrun_pixel_x(arrived)
-	var/ay = dmrun_pixel_y(arrived)
-	if(isnull(ax) || isnull(ay))
-		return TRUE
-	var/tx1 = (T.x - 1) * ICON_SIZE_X - 16
-	var/ty1 = (T.y - 1) * ICON_SIZE_Y - 16
-	var/tx2 = tx1 + ICON_SIZE_X
-	var/ty2 = ty1 + ICON_SIZE_Y
-	var/list/fbox = dmrun_foot_box(arrived)
-	if(fbox)
-		var/fw = max(1, fbox[3] - fbox[1])
-		var/fh = max(1, fbox[4] - fbox[2])
-		var/ix1 = max(fbox[1], tx1)
-		var/iy1 = max(fbox[2], ty1)
-		var/ix2 = min(fbox[3], tx2)
-		var/iy2 = min(fbox[4], ty2)
-		var/inter_area = (ix2 > ix1 && iy2 > iy1) ? ((ix2 - ix1) * (iy2 - iy1)) : 0
-		var/ref_area = min(fw * fh, ICON_SIZE_X * ICON_SIZE_Y)
-		if(inter_area >= 0.4 * ref_area)
-			return TRUE
-		var/fcx = (fbox[1] + fbox[3]) * 0.5
-		var/fcy = (fbox[2] + fbox[4]) * 0.5
-		return (fcx > tx1 + 2 && fcx < tx2 - 2 && fcy > ty1 + 2 && fcy < ty2 - 2)
-	return (ax > tx1 + 2 && ax < tx2 - 2 && ay > ty1 + 2 && ay < ty2 - 2)
-
-/datum/component/slippery/proc/dmrun_watch_edge_mover(atom/movable/arrived)
-	if(!arrived || QDELETED(arrived))
-		return
-	var/key = REF(arrived)
-	if(LAZYACCESS(dmrun_edge_watchers, key))
-		return
-	LAZYSET(dmrun_edge_watchers, key, WEAKREF(arrived))
-	RegisterSignal(arrived, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_edge_pixel_step), override = TRUE)
-	RegisterSignal(arrived, COMSIG_MOVABLE_MOVED, PROC_REF(dmrun_on_edge_moved), override = TRUE)
-	RegisterSignal(arrived, COMSIG_QDELETING, PROC_REF(dmrun_on_edge_qdel), override = TRUE)
-
-/datum/component/slippery/proc/dmrun_unwatch_edge_mover(atom/movable/arrived)
-	if(!arrived)
-		return
-	LAZYREMOVE(dmrun_edge_watchers, REF(arrived))
-	UnregisterSignal(arrived, list(COMSIG_DMRUN_PIXEL_STEP, COMSIG_MOVABLE_MOVED, COMSIG_QDELETING))
-
-/datum/component/slippery/proc/dmrun_clear_edge_watchers()
-	if(!length(dmrun_edge_watchers))
-		return
-	for(var/key in dmrun_edge_watchers)
-		var/datum/weakref/wr = dmrun_edge_watchers[key]
-		var/atom/movable/AM = wr?.resolve()
-		if(AM)
-			UnregisterSignal(AM, list(COMSIG_DMRUN_PIXEL_STEP, COMSIG_MOVABLE_MOVED, COMSIG_QDELETING))
-	dmrun_edge_watchers = null
-
-/datum/component/slippery/proc/dmrun_on_edge_pixel_step(atom/movable/arrived, old_sx, old_sy, new_sx, new_sy)
-	SIGNAL_HANDLER
-	var/turf/T = get_turf(parent)
-	if(QDELETED(src) || !T || arrived.loc != T)
-		dmrun_unwatch_edge_mover(arrived)
-		return
-	if(dmrun_turf_coverage_ok(T, arrived))
-		dmrun_unwatch_edge_mover(arrived)
-		Slip(T, arrived, T, null)
-
-/datum/component/slippery/proc/dmrun_on_edge_moved(atom/movable/arrived, atom/old_loc)
-	SIGNAL_HANDLER
-	var/turf/T = get_turf(parent)
-	if(QDELETED(src) || !T || arrived.loc != T)
-		dmrun_unwatch_edge_mover(arrived)
-
-/datum/component/slippery/proc/dmrun_on_edge_qdel(atom/movable/arrived)
-	SIGNAL_HANDLER
-	dmrun_unwatch_edge_mover(arrived)
-#endif
 
 /datum/component/slippery/proc/slip_on_afterattack(datum/source, atom/target, mob/user, ...)
 	SIGNAL_HANDLER

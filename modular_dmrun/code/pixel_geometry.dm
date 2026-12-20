@@ -30,6 +30,16 @@ var/global/list/dmrun_nondense_blocker_typecache
 		dmrun_icon_cache["__dmrun_ov_v3"] = state
 	return state == 1
 
+/// Lazily probes whether the running DMRun server binary exposes v4 native pixel ops.
+/proc/dmrun_has_native_pixel_ops_v4()
+	if(!dmrun_icon_cache)
+		dmrun_icon_cache = list()
+	var/state = dmrun_icon_cache["__dmrun_ops_v4"]
+	if(!state)
+		state = (dmrun_pixel_movement_enabled("pixel_ops_version") >= 4) ? 1 : -1
+		dmrun_icon_cache["__dmrun_ops_v4"] = state
+	return state == 1
+
 /// Returns TRUE only when AM can physically extend beyond its own 1x1 turf.
 /// Filters out standard 1-tile 32x48 sprites (railings, closets, crates, fancy tables, etc.) with identity transform.
 /proc/dmrun_is_truly_oversized(atom/movable/AM)
@@ -44,6 +54,10 @@ var/global/list/dmrun_nondense_blocker_typecache
 	if(isliving(AM) && !ishuman(AM) && AM.icon && AM.icon_state)
 		var/list/abox = dmrun_icon_alpha_box(AM.icon, AM.icon_state, AM.dir)
 		if(abox && (abox[5] > ICON_SIZE_X || abox[6] > ICON_SIZE_Y))
+			return TRUE
+	if(AM.density && (istype(AM, /obj/vehicle) || istype(AM, /obj/machinery)) && AM.icon && AM.icon_state)
+		var/list/abox_obj = dmrun_icon_alpha_box(AM.icon, AM.icon_state, AM.dir)
+		if(abox_obj && (abox_obj[5] > ICON_SIZE_X || abox_obj[6] >= ICON_SIZE_Y * 2))
 			return TRUE
 	return FALSE
 
@@ -422,6 +436,93 @@ var/global/list/dmrun_nondense_blocker_typecache
 	var/thh = min(max_half, max(1, abs(M.d) * lhw + abs(M.e) * lhh))
 	return list(tcx - thw, tcy - thh, tcx + thw, tcy + thh)
 
+/// Lazily builds and caches the typecache of non-hazard scenery/conduits/decals/dedicated-handler atoms
+/// excluded from generic floor-trigger auto-discovery (stored in dmrun_icon_cache for hot-reload safety).
+/proc/dmrun_get_hazard_ignore_typecache()
+	if(!dmrun_icon_cache)
+		dmrun_icon_cache = list()
+	var/list/ignore_tc = dmrun_icon_cache["__dmrun_hazard_ignore_tc"]
+	if(!islist(ignore_tc))
+		ignore_tc = typecacheof(list(
+			/obj/effect/overlay,
+			/obj/effect/abstract,
+			/obj/effect/decal/cleanable,
+			/obj/effect/ebeam,
+			/obj/effect/hotspot,
+			/obj/projectile,
+			/obj/structure/cable,
+			/obj/machinery/atmospherics,
+			/obj/structure/disposalpipe,
+			/obj/structure/lattice,
+			/obj/structure/stairs,
+			/obj/structure/steps,
+			/obj/structure/hololadder,
+			/obj/machinery/conveyor,
+			/obj/machinery/scanner_gate,
+			/obj/machinery/shower,
+			/obj/machinery/power/manufacturing,
+		))
+		dmrun_icon_cache["__dmrun_hazard_ignore_tc"] = ignore_tc
+	return ignore_tc
+
+/// Returns TRUE if component C attached to AM is an eligible generic step-on trigger component
+/// (skips slippery/caltrop already handled by the fast path, and passive non-hazard components).
+/proc/dmrun_is_generic_trigger_component(datum/component/C, atom/movable/AM)
+	if(!istype(C) || C.parent != AM)
+		return FALSE
+	if(istype(C, /datum/component/slippery) \
+		|| istype(C, /datum/component/caltrop) \
+		|| istype(C, /datum/component/rot) \
+		|| istype(C, /datum/component/soapbox) \
+		|| istype(C, /datum/component/holographic_nature) \
+		|| istype(C, /datum/component/butchering))
+		return FALSE
+	if(istype(C, /datum/component/edible) && !LAZYACCESS(AM._listen_lookup, COMSIG_FOOD_CROSSED))
+		return FALSE
+	return TRUE
+
+/// Returns TRUE if AM is a non-dense visible floor movable that registered a one-shot COMSIG_ATOM_ENTERED
+/// step-on listener on its current turf (via connect_loc, RegisterSignal, or a connect_loc_behalf component).
+/// Skips scenery/conduits/decals, stateful enter+exit turf trackers, and dedicated-handler atoms.
+/proc/dmrun_is_generic_floor_trigger(atom/movable/AM)
+	if(!AM || QDELETED(AM) || AM.density || isliving(AM) || !isturf(AM.loc))
+		return FALSE
+	if((AM.flags_1 & ON_BORDER_1) || AM.invisibility > SEE_INVISIBLE_LIVING)
+		return FALSE
+	if(isitem(AM))
+		var/obj/item/I = AM
+		if(I.item_flags & ABSTRACT)
+			return FALSE
+	var/turf/T = AM.loc
+	var/listeners = LAZYACCESS(T._listen_lookup, COMSIG_ATOM_ENTERED)
+	if(!listeners)
+		return FALSE
+	var/list/ignore_tc = dmrun_get_hazard_ignore_typecache()
+	if(ignore_tc[AM.type])
+		return FALSE
+	var/list/am_sigs = LAZYACCESS(AM._signal_procs, T)
+	if(am_sigs && am_sigs[COMSIG_ATOM_ENTERED] && !am_sigs[COMSIG_ATOM_EXITED])
+		return TRUE
+	if(length(AM._datum_components))
+		if(!islist(listeners))
+			if(istype(listeners, /datum/component))
+				var/datum/component/C = listeners
+				if(dmrun_is_generic_trigger_component(C, AM))
+					var/list/c_sigs = LAZYACCESS(C._signal_procs, T)
+					if(c_sigs && c_sigs[COMSIG_ATOM_ENTERED] && !c_sigs[COMSIG_ATOM_EXITED])
+						return TRUE
+		else
+			for(var/datum/L as anything in listeners)
+				if(!istype(L, /datum/component))
+					continue
+				var/datum/component/C = L
+				if(!dmrun_is_generic_trigger_component(C, AM))
+					continue
+				var/list/c_sigs = LAZYACCESS(C._signal_procs, T)
+				if(c_sigs && c_sigs[COMSIG_ATOM_ENTERED] && !c_sigs[COMSIG_ATOM_EXITED])
+					return TRUE
+	return FALSE
+
 /// Returns the base localized hazard radius in pixels (> 0 if atom is a floor hazard, else 0).
 /proc/dmrun_hazard_radius(atom/movable/hazard)
 	if(!hazard)
@@ -454,6 +555,15 @@ var/global/list/dmrun_nondense_blocker_typecache
 			return 12
 		if(hazard.GetComponent(/datum/component/slippery))
 			return 10
+	if(dmrun_is_generic_floor_trigger(hazard))
+		var/rad = 10
+		if(hazard.icon && hazard.icon_state)
+			var/list/abox = dmrun_icon_alpha_box(hazard.icon, hazard.icon_state, hazard.dir)
+			if(abox)
+				var/ow = abox[3] - abox[1] + 1
+				var/oh = abox[4] - abox[2] + 1
+				rad = clamp(round(min(ow, oh) * 0.4, 1), 6, 13)
+		return rad
 	return 0
 
 /// Registers or removes ANY oversized transformed movable in the unified global weakref registry
@@ -680,11 +790,23 @@ var/global/list/dmrun_nondense_blocker_typecache
 		if(length(dmrun_icon_cache) >= 256)
 			var/saved_ov_cache = dmrun_icon_cache["__dmrun_ov_cache"]
 			var/saved_ov_v3 = dmrun_icon_cache["__dmrun_ov_v3"]
+			var/saved_ops_v4 = dmrun_icon_cache["__dmrun_ops_v4"]
+			var/saved_half_cache = dmrun_icon_cache["__dmrun_half_cache"]
+			var/saved_hazard_tc = dmrun_icon_cache["__dmrun_hazard_ignore_tc"]
+			var/saved_hazard_guard = dmrun_icon_cache["__dmrun_hazard_guard"]
 			dmrun_icon_cache.Cut()
 			if(saved_ov_cache)
 				dmrun_icon_cache["__dmrun_ov_cache"] = saved_ov_cache
 			if(saved_ov_v3)
 				dmrun_icon_cache["__dmrun_ov_v3"] = saved_ov_v3
+			if(saved_ops_v4)
+				dmrun_icon_cache["__dmrun_ops_v4"] = saved_ops_v4
+			if(saved_half_cache)
+				dmrun_icon_cache["__dmrun_half_cache"] = saved_half_cache
+			if(saved_hazard_tc)
+				dmrun_icon_cache["__dmrun_hazard_ignore_tc"] = saved_hazard_tc
+			if(saved_hazard_guard)
+				dmrun_icon_cache["__dmrun_hazard_guard"] = saved_hazard_guard
 		dmrun_icon_cache[icon_key] = I
 	return I
 
@@ -758,6 +880,40 @@ var/global/list/dmrun_nondense_blocker_typecache
 	dmrun_alpha_bbox_cache[ckey] = bbox
 	return bbox
 
+/// Derives and caches an unscaled collision half-extent (in pixels) from atom A's tight sprite alpha bounds.
+/// Cached in dmrun_icon_cache["__dmrun_half_cache"] (capped at 2048 entries, preserved on cache clear).
+/proc/dmrun_derive_alpha_half(atom/A, min_half, max_half, is_mob = FALSE, fallback = 10)
+	if(!A || !A.icon || !A.icon_state)
+		return fallback
+	if(!dmrun_icon_cache)
+		dmrun_icon_cache = list()
+	var/list/half_cache = dmrun_icon_cache["__dmrun_half_cache"]
+	if(!islist(half_cache))
+		half_cache = list()
+		dmrun_icon_cache["__dmrun_half_cache"] = half_cache
+	var/use_dir = A.dir || SOUTH
+	var/hkey = "[A.type]|[A.icon]|[A.icon_state]|[use_dir]"
+	var/cached = half_cache[hkey]
+	if(isnum(cached))
+		return cached
+	var/derived = fallback
+	var/list/abox = dmrun_icon_alpha_box(A.icon, A.icon_state, use_dir)
+	if(abox)
+		var/ow = abox[3] - abox[1] + 1
+		var/oh = abox[4] - abox[2] + 1
+		if(abox[5] > ICON_SIZE_X || abox[6] > ICON_SIZE_Y)
+			if(is_mob)
+				derived = clamp(round(min(ow, oh) * 0.32, 1), 8, 13)
+			else
+				var/max_cap = clamp(round(max(ow, oh) * 0.45, 1), 8, 44)
+				derived = clamp(round(min(ow, oh) * 0.36, 1), 8, max_cap)
+		else
+			derived = clamp(round(min(ow, oh) * 0.44, 1), min_half, max_half)
+	if(length(half_cache) >= 2048)
+		half_cache.Cut()
+	half_cache[hkey] = derived
+	return derived
+
 /// Returns the unscaled base collision half-extent (in pixels) for atom A.
 /proc/dmrun_base_half(atom/A)
 	if(!A)
@@ -768,18 +924,13 @@ var/global/list/dmrun_nondense_blocker_typecache
 		var/mob/living/L = A
 		if(L.bound_width > ICON_SIZE_X || L.bound_height > ICON_SIZE_Y)
 			return round(max(L.bound_width, L.bound_height) * 0.5, 1)
-		if(!ishuman(L) && L.icon && L.icon_state)
-			var/list/abox = dmrun_icon_alpha_box(L.icon, L.icon_state, L.dir)
-			if(abox && (abox[5] > ICON_SIZE_X || abox[6] > ICON_SIZE_Y))
-				var/ow = abox[3] - abox[1] + 1
-				var/oh = abox[4] - abox[2] + 1
-				return clamp(round(min(ow, oh) * 0.32, 1), 8, 13)
 		var/base_mob_size = initial(L.mob_size)
-		if(base_mob_size <= MOB_SIZE_SMALL)
-			return 5
-		if(base_mob_size >= MOB_SIZE_LARGE)
-			return 12
-		return 8
+		var/mob_fallback = (base_mob_size <= MOB_SIZE_SMALL) ? 5 : ((base_mob_size >= MOB_SIZE_LARGE) ? 12 : 8)
+		if(!ishuman(L) && L.icon && L.icon_state)
+			var/min_h = (base_mob_size <= MOB_SIZE_SMALL) ? 5 : 6
+			var/max_h = (base_mob_size <= MOB_SIZE_SMALL) ? 8 : 13
+			return dmrun_derive_alpha_half(L, min_h, max_h, TRUE, mob_fallback)
+		return mob_fallback
 	if(istype(A, /obj/vehicle/sealed/car/speedwagon))
 		return 44
 	if(istype(A, /obj/energy_ball))
@@ -790,7 +941,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 		|| istype(A, /obj/vehicle/ridden/secway))
 		return 10
 	if(istype(A, /obj/vehicle))
-		return 13
+		return dmrun_derive_alpha_half(A, 9, 13, FALSE, 13)
 	if(istype(A, /obj/machinery/door) \
 		|| istype(A, /obj/structure/mineral_door) \
 		|| istype(A, /obj/structure/window) \
@@ -816,7 +967,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 	if(istype(A, /obj/effect/portal))
 		return 10
 	if(istype(A, /obj/machinery) || istype(A, /obj/structure))
-		return 12
+		return dmrun_derive_alpha_half(A, 6, 13, FALSE, 12)
 	return 10
 
 /// Returns corridor/navigation collision AABB list(x1, y1, x2, y2) for atom A, or null.

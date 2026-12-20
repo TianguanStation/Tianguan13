@@ -315,6 +315,7 @@
 	if (last_point)
 		QDEL_NULL(last_point)
 #ifdef DMRUN
+	// DMRUN HOOK
 	dmrun_blocked_movables = null
 #endif
 	return ..()
@@ -385,24 +386,18 @@
 		return BULLET_ACT_BLOCK
 
 	var/turf/target_turf = get_turf(target)
+	var/set_impact_coords = FALSE
 #ifdef DMRUN
-	if(dmrun_has_ray_hit && target_turf)
-		impact_x = dmrun_ray_hit_x - (target_turf.x - 1) * ICON_SIZE_X
-		impact_y = dmrun_ray_hit_y - (target_turf.y - 1) * ICON_SIZE_Y
-	else if(target == original)
-		impact_x = target.pixel_x + p_x - ICON_SIZE_X / 2
-		impact_y = target.pixel_y + p_y - ICON_SIZE_Y / 2
-	else
-		impact_x = entry_x + movement_vector?.pixel_x * rand(0, ICON_SIZE_X / 2)
-		impact_y = entry_y + movement_vector?.pixel_y * rand(0, ICON_SIZE_Y / 2)
-#else
-	if(target == original)
-		impact_x = target.pixel_x + p_x - ICON_SIZE_X / 2
-		impact_y = target.pixel_y + p_y - ICON_SIZE_Y / 2
-	else
-		impact_x = entry_x + movement_vector?.pixel_x * rand(0, ICON_SIZE_X / 2)
-		impact_y = entry_y + movement_vector?.pixel_y * rand(0, ICON_SIZE_Y / 2)
+	// DMRUN HOOK
+	set_impact_coords = dmrun_apply_ray_impact_coords(target_turf)
 #endif
+	if(!set_impact_coords)
+		if(target == original)
+			impact_x = target.pixel_x + p_x - ICON_SIZE_X / 2
+			impact_y = target.pixel_y + p_y - ICON_SIZE_Y / 2
+		else
+			impact_x = entry_x + movement_vector?.pixel_x * rand(0, ICON_SIZE_X / 2)
+			impact_y = entry_y + movement_vector?.pixel_y * rand(0, ICON_SIZE_Y / 2)
 	// SKYRAT EDIT ADDITION BEGIN - IMPACT SOUNDS
 	var/impact_sound
 	if(hitsound)
@@ -496,10 +491,10 @@
 		if(potential_target.stat == DEAD || !is_in_sight(src, potential_target) || (!ricochet_shoots_firer && potential_target == firer))
 			continue
 #ifdef DMRUN
-		if(dmrun_cell_movement_enabled() && dmrun_pixel_dist_tiles(src, potential_target) > ricochet_auto_aim_range)
+		// DMRUN HOOK
+		var/our_angle = dmrun_ricochet_angle_diff(potential_target)
+		if(isnull(our_angle))
 			continue
-		var/target_angle = dmrun_cell_movement_enabled() ? dmrun_pixel_angle(src, potential_target) : get_angle(loc, potential_target.loc)
-		var/our_angle = abs(closer_angle_difference(angle, target_angle))
 #else
 		var/our_angle = abs(closer_angle_difference(angle, get_angle(loc, potential_target.loc)))
 #endif
@@ -509,6 +504,7 @@
 
 	if(unlucky_sob)
 #ifdef DMRUN
+		// DMRUN HOOK
 		set_angle(dmrun_cell_movement_enabled() ? dmrun_pixel_angle(src, unlucky_sob) : get_angle(src, unlucky_sob.loc))
 #else
 		set_angle(get_angle(src, unlucky_sob.loc))
@@ -558,30 +554,8 @@
 
 	// Lower accurancy/longer range tradeoff. 7 is a balanced number to use.
 #ifdef DMRUN
-	var/impact_dist = dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(target || last_impact_turf, starting) : get_dist(last_impact_turf, starting)
-	var/biased_zone = def_zone
-	if(dmrun_cell_movement_enabled() && dmrun_has_ray_hit && ishuman(target) && (!biased_zone || biased_zone == BODY_ZONE_CHEST))
-		var/tx = dmrun_pixel_x(target)
-		var/ty = dmrun_pixel_y(target)
-		if(isnum(tx) && isnum(ty))
-			var/ux = dmrun_ray_hit_x - (tx + target.pixel_x + target.pixel_w)
-			var/uy = dmrun_ray_hit_y - (ty + target.pixel_y + target.pixel_z)
-			var/lx = ux
-			var/ly = uy
-			var/matrix/HM = target.transform
-			if(dmrun_transform_is_non_identity(HM))
-				var/det = HM.a * HM.e - HM.b * HM.d
-				if(abs(det) >= 0.0001)
-					var/inv_det = 1 / det
-					var/rx = ux - HM.c
-					var/ry = uy - HM.f
-					lx = (HM.e * rx - HM.b * ry) * inv_det
-					ly = (HM.a * ry - HM.d * rx) * inv_det
-			if(ly > 7)
-				biased_zone = BODY_ZONE_HEAD
-			else if(ly < -5)
-				biased_zone = lx < 0 ? BODY_ZONE_R_LEG : BODY_ZONE_L_LEG
-	def_zone = ran_zone(biased_zone, clamp(accurate_range - (effective_accuracy * impact_dist), 5, 100))
+	// DMRUN HOOK
+	def_zone = dmrun_roll_impact_zone(target, effective_accuracy)
 #else
 	def_zone = ran_zone(def_zone, clamp(accurate_range - (effective_accuracy * get_dist(last_impact_turf, starting)), 5, 100))
 #endif
@@ -678,10 +652,9 @@
  */
 /obj/projectile/proc/select_target(turf/our_turf, atom/bumped)
 #ifdef DMRUN
+	// DMRUN HOOK
 	if(dmrun_ray_active)
-		if(bumped && !QDELETED(bumped) && can_hit_target(bumped, original == bumped, TRUE, TRUE))
-			return bumped
-		return null
+		return (bumped && !QDELETED(bumped) && can_hit_target(bumped, original == bumped, TRUE, TRUE)) ? bumped : null
 #endif
 	// 1. special bumped border object check
 	if((bumped?.flags_1 & ON_BORDER_1) && can_hit_target(bumped, original == bumped, TRUE, TRUE))
@@ -773,6 +746,7 @@
  */
 /obj/projectile/proc/scan_moved_turf()
 #ifdef DMRUN
+	// DMRUN HOOK
 	if(dmrun_pixel_step_bypass)
 		return
 #endif
@@ -798,11 +772,9 @@
 /obj/projectile/proc/on_entered(datum/source, atom/movable/entered_atom)
 	SIGNAL_HANDLER
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && isturf(loc) && ismovable(entered_atom))
-		var/proj_wx = (x - 1) * ICON_SIZE_X + pixel_x
-		var/proj_wy = (y - 1) * ICON_SIZE_Y + pixel_y
-		if(!dmrun_ray_hits_atom(proj_wx, proj_wy, proj_wx, proj_wy, entered_atom, 4))
-			return
+	// DMRUN HOOK
+	if(!dmrun_check_entered_hit(entered_atom))
+		return
 #endif
 	if(can_hit_target(entered_atom, direct_target = (entered_atom == original)))
 		impact(entered_atom)
@@ -813,9 +785,8 @@
  */
 /obj/projectile/CanPassThrough(atom/blocker, movement_dir, blocker_opinion)
 #ifdef DMRUN
-	if(dmrun_pixel_step_bypass && ismovable(blocker) && !dmrun_is_directional_border(blocker))
-		if(!blocker_opinion && !impacted[blocker.weak_reference])
-			LAZYSET(dmrun_blocked_movables, WEAKREF(blocker), TRUE)
+	// DMRUN HOOK
+	if(dmrun_bypass_pass_through(blocker, blocker_opinion))
 		return TRUE
 #endif
 	return impacted[blocker.weak_reference] || ..()
@@ -834,6 +805,7 @@
 	if(!fired)
 		return
 #ifdef DMRUN
+	// DMRUN HOOK
 	if(!dmrun_pixel_step_bypass)
 		dmrun_blocked_movables = null
 #endif
@@ -894,6 +866,7 @@
 		log_combat(firer, original, "fired at", src, "from [get_area_name(src, TRUE)]")
 			//note: mecha projectile logging is handled in /obj/item/mecha_parts/mecha_equipment/weapon/action(). try to keep these messages roughly the sameish just for consistency's sake.
 #ifdef DMRUN
+	// DMRUN HOOK
 	if (direct_target && (dmrun_cell_movement_enabled() ? dmrun_in_pixel_reach(firer || src, direct_target, dmrun_reach_px(firer), direct_target, firer || src) : (get_dist(direct_target, get_turf(src)) <= 1))) // point blank shots
 #else
 	if (direct_target && (get_dist(direct_target, get_turf(src)) <= 1)) // point blank shots
@@ -1046,208 +1019,17 @@
  * hitscan prevents animation logic from running
  * tile_limit prevents any movements past the first tile change
  */
-#ifdef DMRUN
-/// Tests the projectile's world-pixel ray segment (x0, y0) -> (x1, y1) against movables in scan_turf
-/// (and shifted/protruding movables in orthogonal neighbor turfs when the ray passes within 10px of a tile edge),
-/// hitting candidates strictly in front-to-back order by smallest ray parameter t.
-/obj/projectile/proc/dmrun_check_ray_hits(x0, y0, x1, y1, turf/scan_turf, check_neighbors = TRUE)
-	if(!istype(scan_turf) || QDELETED(src) || deletion_queued)
-		return FALSE
-	var/proj_pad = 2
-	var/matrix/proj_mat = transform
-	if(istype(proj_mat))
-		var/psx = sqrt(proj_mat.a * proj_mat.a + proj_mat.d * proj_mat.d)
-		var/psy = sqrt(proj_mat.b * proj_mat.b + proj_mat.e * proj_mat.e)
-		var/pscale = max(psx, psy)
-		if(pscale > 1.05)
-			proj_pad = clamp(round(2 * pscale, 1), 2, 24)
-	var/min_rx = min(x0, x1) - proj_pad
-	var/max_rx = max(x0, x1) + proj_pad
-	var/min_ry = min(y0, y1) - proj_pad
-	var/max_ry = max(y0, y1) + proj_pad
-	var/list/turf/scan_turfs = list(scan_turf)
-	if(check_neighbors)
-		var/scan_cx = (scan_turf.x - 1) * ICON_SIZE_X
-		var/scan_cy = (scan_turf.y - 1) * ICON_SIZE_Y
-		var/edge_x = ICON_SIZE_X / 2 - 10
-		var/edge_y = ICON_SIZE_Y / 2 - 10
-		var/near_e = (max_rx >= scan_cx + edge_x)
-		var/near_w = (min_rx <= scan_cx - edge_x)
-		var/near_n = (max_ry >= scan_cy + edge_y)
-		var/near_s = (min_ry <= scan_cy - edge_y)
-		if(near_e)
-			var/turf/east_t = get_step(scan_turf, EAST)
-			if(east_t && !east_t.density)
-				scan_turfs += east_t
-		if(near_w)
-			var/turf/west_t = get_step(scan_turf, WEST)
-			if(west_t && !west_t.density)
-				scan_turfs += west_t
-		if(near_n)
-			var/turf/north_t = get_step(scan_turf, NORTH)
-			if(north_t && !north_t.density)
-				scan_turfs += north_t
-		if(near_s)
-			var/turf/south_t = get_step(scan_turf, SOUTH)
-			if(south_t && !south_t.density)
-				scan_turfs += south_t
-		if(near_n && near_e)
-			var/turf/ne_t = get_step(scan_turf, NORTHEAST)
-			if(ne_t && !ne_t.density)
-				scan_turfs += ne_t
-		if(near_n && near_w)
-			var/turf/nw_t = get_step(scan_turf, NORTHWEST)
-			if(nw_t && !nw_t.density)
-				scan_turfs += nw_t
-		if(near_s && near_e)
-			var/turf/se_t = get_step(scan_turf, SOUTHEAST)
-			if(se_t && !se_t.density)
-				scan_turfs += se_t
-		if(near_s && near_w)
-			var/turf/sw_t = get_step(scan_turf, SOUTHWEST)
-			if(sw_t && !sw_t.density)
-				scan_turfs += sw_t
-
-	var/ov_min_tx = min(scan_turf.x, clamp(floor((min_rx + 16) / ICON_SIZE_X) + 1, 1, world.maxx))
-	var/ov_min_ty = min(scan_turf.y, clamp(floor((min_ry + 16) / ICON_SIZE_Y) + 1, 1, world.maxy))
-	var/ov_max_tx = max(scan_turf.x, clamp(floor((max_rx + 16) / ICON_SIZE_X) + 1, 1, world.maxx))
-	var/ov_max_ty = max(scan_turf.y, clamp(floor((max_ry + 16) / ICON_SIZE_Y) + 1, 1, world.maxy))
-	var/list/atom/movable/oversized_atoms = dmrun_get_oversized_atoms(scan_turf.z, ov_min_tx, ov_min_ty, ov_max_tx, ov_max_ty, 0)
-	var/seg_dx = x1 - x0
-	var/seg_dy = y1 - y0
-	var/hit_anything = FALSE
-	var/safety = 0
-	while(!QDELETED(src) && !deletion_queued && safety++ < 16)
-		var/atom/best_target = null
-		var/best_t = INFINITY
-		var/best_hx = x1
-		var/best_hy = y1
-		var/best_nx = 0
-		var/best_ny = 0
-		for(var/turf/T as anything in scan_turfs)
-			var/is_neighbor = (T != scan_turf)
-			for(var/atom/movable/M as anything in T)
-				if(M == src || QDELETED(M) || impacted[M.weak_reference])
-					continue
-				var/is_direct = (M == original)
-				var/is_border = dmrun_is_directional_border(M)
-				var/list/hit
-				if(is_border)
-					if(!M.density && !is_direct)
-						continue
-					var/border_blocked = !M.CanAllowThrough(src, M.dir)
-					if(!border_blocked && !is_direct)
-						continue
-					if(!can_hit_target(M, is_direct, TRUE, border_blocked))
-						continue
-					hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, M, 0, FALSE)
-					if(!hit)
-						continue
-					if(is_neighbor && (hit[1] <= 0 || (seg_dx * hit[4] + seg_dy * hit[5] >= 0)))
-						continue
-					if(!is_neighbor && hit[1] == 0 && (seg_dx * hit[4] + seg_dy * hit[5] > 0))
-						continue
-				else
-					var/is_oversized = dmrun_is_oversized_transform(M)
-					if(is_neighbor && !is_oversized && !M.step_x && !M.step_y && !M.pixel_x && !M.pixel_y && !M.pixel_w && !M.pixel_z && M.bound_width <= ICON_SIZE_X && M.bound_height <= ICON_SIZE_Y)
-						continue
-					var/was_blocked = !!LAZYACCESS(dmrun_blocked_movables, M.weak_reference)
-					if(!ismob(M) && !is_direct && !was_blocked)
-						if((!is_neighbor && !is_oversized) || !M.density)
-							continue
-						if(M.CanAllowThrough(src, get_dir(M, scan_turf)))
-							continue
-					if(!can_hit_target(M, is_direct, TRUE, was_blocked))
-						continue
-					hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, M, proj_pad, TRUE)
-					if(!hit)
-						continue
-				if(hit[1] < best_t || (hit[1] == best_t && is_direct))
-					best_t = hit[1]
-					best_target = M
-					best_hx = hit[2]
-					best_hy = hit[3]
-					best_nx = hit[4]
-					best_ny = hit[5]
-
-		if(length(oversized_atoms))
-			for(var/atom/movable/M as anything in oversized_atoms)
-				if(M == src || QDELETED(M) || !isturf(M.loc) || M.z != scan_turf.z || impacted[M.weak_reference] || (M.loc in scan_turfs))
-					continue
-				if(dmrun_is_directional_border(M))
-					continue
-				var/is_direct = (M == original)
-				var/was_blocked = !!LAZYACCESS(dmrun_blocked_movables, M.weak_reference)
-				if(!ismob(M) && !is_direct && !was_blocked)
-					if(!M.density || M.CanAllowThrough(src, get_dir(M, scan_turf)))
-						continue
-				if(!can_hit_target(M, is_direct, TRUE, was_blocked))
-					continue
-				var/list/hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, M, proj_pad, TRUE)
-				if(!hit)
-					continue
-				if(hit[1] < best_t || (hit[1] == best_t && is_direct))
-					best_t = hit[1]
-					best_target = M
-					best_hx = hit[2]
-					best_hy = hit[3]
-					best_nx = hit[4]
-					best_ny = hit[5]
-
-		if(!best_target)
-			if(can_hit_turfs && scan_turf == original && can_hit_target(scan_turf, TRUE, FALSE))
-				best_target = scan_turf
-				best_t = 0.5
-				best_hx = (x0 + x1) * 0.5
-				best_hy = (y0 + y1) * 0.5
-				best_nx = 0
-				best_ny = 0
-			else
-				break
-
-		hit_anything = TRUE
-		var/pre_angle = angle
-		var/atom/pre_loc = loc
-		if(hitscan)
-			pixel_x = clamp(best_hx - (scan_turf.x - 1) * ICON_SIZE_X, -ICON_SIZE_X / 2 + 0.5, ICON_SIZE_X / 2 - 0.5)
-			pixel_y = clamp(best_hy - (scan_turf.y - 1) * ICON_SIZE_Y, -ICON_SIZE_Y / 2 + 0.5, ICON_SIZE_Y / 2 - 0.5)
-		dmrun_ray_active = TRUE
-		dmrun_ray_x0 = x0
-		dmrun_ray_y0 = y0
-		dmrun_ray_x1 = x1
-		dmrun_ray_y1 = y1
-		dmrun_ray_hit_x = best_hx
-		dmrun_ray_hit_y = best_hy
-		dmrun_ray_hit_nx = best_nx
-		dmrun_ray_hit_ny = best_ny
-		dmrun_has_ray_hit = TRUE
-		impact(best_target)
-		dmrun_ray_active = FALSE
-		if(QDELETED(src))
-			return TRUE
-		if(temporary_unstoppable_movement)
-			temporary_unstoppable_movement = FALSE
-			movement_type &= ~PHASING
-		if(deletion_queued)
-			return TRUE
-		if(angle != pre_angle || loc != pre_loc)
-			return TRUE
-
-	dmrun_has_ray_hit = FALSE
-	dmrun_ray_hit_nx = 0
-	dmrun_ray_hit_ny = 0
-	return hit_anything
-#endif
-
 /obj/projectile/proc/process_movement(pixels_to_move, hitscan = FALSE, tile_limit = FALSE)
 	if (!isturf(loc) || !movement_vector)
 		return 0
+#ifdef DMRUN
+	// DMRUN HOOK
+	if(dmrun_cell_movement_enabled())
+		return dmrun_process_movement(pixels_to_move, hitscan, tile_limit)
+#endif
 	var/total_move_distance = pixels_to_move
 	var/movements_done = 0
 	last_projectile_move = world.time
-#ifdef DMRUN
-	var/pixel_ray_mode = dmrun_cell_movement_enabled()
-#endif
 	while (pixels_to_move > 0 && isturf(loc) && !QDELETED(src) && !deletion_queued)
 		// Because pixel_x/y represents offset and not actual visual position of the projectile, we add 16 pixels to each and cut the excess because projectiles are not meant to be highly offset by default
 		var/pixel_x_actual = pixel_x + ICON_SIZE_X / 2
@@ -1298,48 +1080,6 @@
 		entry_y = pixel_y + movement_vector.pixel_y * distance_to_move - y_shift * ICON_SIZE_Y
 		var/delete_distance = 0
 
-#ifdef DMRUN
-		var/prev_wx = 0
-		var/prev_wy = 0
-		var/next_wx = 0
-		var/next_wy = 0
-		if(pixel_ray_mode)
-			var/turf/cur_turf = loc
-			var/pre_angle = angle
-			prev_wx = (cur_turf.x - 1) * ICON_SIZE_X + pixel_x
-			prev_wy = (cur_turf.y - 1) * ICON_SIZE_Y + pixel_y
-			next_wx = prev_wx + movement_vector.pixel_x * distance_to_move
-			next_wy = prev_wy + movement_vector.pixel_y * distance_to_move
-			dmrun_check_ray_hits(prev_wx, prev_wy, next_wx, next_wy, cur_turf, TRUE)
-			if(QDELETED(src))
-				return movements_done
-			if(deletion_queued)
-				moving_turfs = FALSE
-				if(!hitscan)
-					delete_distance = sqrt((dmrun_ray_hit_x - prev_wx) ** 2 + (dmrun_ray_hit_y - prev_wy) ** 2)
-			else if(loc != cur_turf)
-				movements_done += 1
-				continue
-			else if(angle != pre_angle)
-				// Ricocheted inside cur_turf; advance visual position to the ricochet point (nudged 0.5px outward along normal) and continue along the new angle.
-				var/traveled = sqrt((dmrun_ray_hit_x - prev_wx) ** 2 + (dmrun_ray_hit_y - prev_wy) ** 2)
-				var/rico_x = clamp(dmrun_ray_hit_x + dmrun_ray_hit_nx * 0.5 - (cur_turf.x - 1) * ICON_SIZE_X, -ICON_SIZE_X / 2 + 0.5, ICON_SIZE_X / 2 - 0.5)
-				var/rico_y = clamp(dmrun_ray_hit_y + dmrun_ray_hit_ny * 0.5 - (cur_turf.y - 1) * ICON_SIZE_Y, -ICON_SIZE_Y / 2 + 0.5, ICON_SIZE_Y / 2 - 0.5)
-				if(hitscan)
-					pixel_x = rico_x
-					pixel_y = rico_y
-				else if(!move_animate(rico_x, rico_y))
-					animate(src, pixel_x = rico_x, pixel_y = rico_y, time = world.tick_lag * traveled / total_move_distance, flags = ANIMATION_PARALLEL | ANIMATION_CONTINUE)
-				pixels_to_move -= max(1, traveled)
-				pixels_moved_last_tile += traveled
-				if(pixels_moved_last_tile >= ICON_SIZE_ALL)
-					reduce_range()
-					if(QDELETED(src))
-						return movements_done
-				movements_done += 1
-				continue
-#endif
-
 		if (!deletion_queued && moving_turfs)
 			var/turf/new_turf = locate(x + x_shift, y + y_shift, z)
 			// We've hit an invalid turf, end of a z level or smth went wrong
@@ -1348,58 +1088,13 @@
 				return movements_done
 
 			// Move to the next tile
-#ifdef DMRUN
-			var/pre_step_x = x
-			var/pre_step_y = y
-			var/turf/open_flank = null
-			if(pixel_ray_mode)
-				dmrun_blocked_movables = null
-				dmrun_pixel_step_bypass = TRUE
-				if(x_shift && y_shift)
-					var/turf/flank_x = locate(x + x_shift, y, z)
-					var/turf/flank_y = locate(x, y + y_shift, z)
-					var/fx_blocked = !istype(flank_x) || flank_x.density
-					var/fy_blocked = !istype(flank_y) || flank_y.density
-					if(fx_blocked != fy_blocked)
-						open_flank = fx_blocked ? flank_y : flank_x
-						step_towards(src, open_flank)
-						if(!QDELETED(src) && !deletion_queued && loc == open_flank)
-							step_towards(src, new_turf)
-					else
-						step_towards(src, new_turf)
-				else
-					step_towards(src, new_turf)
-				if(!QDELETED(src))
-					dmrun_pixel_step_bypass = FALSE
-			else
-				step_towards(src, new_turf)
-#else
 			step_towards(src, new_turf)
-#endif
 			SEND_SIGNAL(src, COMSIG_PROJECTILE_MOVE_PROCESS_STEP)
 			// We hit something and got deleted, stop the loop
 			if (QDELETED(src))
 				return movements_done
 			if (loc != new_turf)
-#ifdef DMRUN
-				if(open_flank && loc == open_flank)
-					x_shift = loc.x - pre_step_x
-					y_shift = loc.y - pre_step_y
-					if(!deletion_queued && (entry_x || entry_y))
-						entry_x = clamp(pixel_x + movement_vector.pixel_x * distance_to_move - x_shift * ICON_SIZE_X, -ICON_SIZE_X / 2 + 0.5, ICON_SIZE_X / 2 - 0.5)
-						entry_y = clamp(pixel_y + movement_vector.pixel_y * distance_to_move - y_shift * ICON_SIZE_Y, -ICON_SIZE_Y / 2 + 0.5, ICON_SIZE_Y / 2 - 0.5)
-				else
-					moving_turfs = FALSE
-#else
 				moving_turfs = FALSE
-#endif
-#ifdef DMRUN
-			else if(pixel_ray_mode && !deletion_queued && (pixels_to_move <= distance_to_move || tile_limit))
-				// Entering new_turf at the end of this tick's budget: probe entry border for immediate full-tile blockers.
-				dmrun_check_ray_hits(next_wx, next_wy, next_wx + movement_vector.pixel_x * 0.5, next_wy + movement_vector.pixel_y * 0.5, new_turf, FALSE)
-				if(QDELETED(src))
-					return movements_done
-#endif
 			// If we've impacted something, we need to animate our movement until the actual hit
 			// Otherwise the projectile visually disappears slightly before the actual impact
 			// Not if we're hitscan, however, microop time!
@@ -1651,70 +1346,14 @@
 	starting = source_loc
 	pixel_x = source.pixel_x - source.base_pixel_x
 	pixel_y = source.pixel_y - source.base_pixel_y
-#ifdef DMRUN
-	var/turf/orig_source_loc = source_loc
-	var/atom/source_carrier = dmrun_pixel_carrier(source)
-	if(ismovable(source_carrier))
-		var/atom/movable/movable_source = source_carrier
-		pixel_x += movable_source.step_x
-		pixel_y += movable_source.step_y
-	var/base_pixel_y_before_lift = pixel_y
-	var/lift_y = 0
-	var/mob/living/shooter_living = isliving(firer) ? firer : (isliving(source) ? source : null)
-	if(shooter_living && shooter_living.body_position != LYING_DOWN)
-		var/shooter_scale = dmrun_mob_scale(shooter_living)
-		if(shooter_scale > 1.15)
-			lift_y = round(clamp((shooter_scale - 1) * 16, 0, 96), 1)
-			pixel_y += lift_y
-#endif
 	original = target
 
 	// Trim off excess pixel_x/y by converting them into turf offset
 #ifdef DMRUN
-	var/tile_dx = floor((pixel_x + ICON_SIZE_X * 0.5) / ICON_SIZE_X)
-	if(tile_dx)
-		var/step_dir_x = tile_dx > 0 ? EAST : WEST
-		var/stepped_x = 0
-		for(var/i in 1 to abs(tile_dx))
-			var/turf/new_loc = get_step(source_loc, step_dir_x)
-			if(!istype(new_loc))
-				break
-			var/blocked_x = new_loc.density
-			if(!blocked_x)
-				for(var/obj/blocker_obj in new_loc)
-					if(blocker_obj != source && blocker_obj != firer && blocker_obj.density && !(blocker_obj.pass_flags_self & pass_flags))
-						blocked_x = TRUE
-						break
-			if(blocked_x)
-				break
-			source_loc = new_loc
-			stepped_x += tile_dx > 0 ? 1 : -1
-		pixel_x -= stepped_x * ICON_SIZE_X
-		if(stepped_x != tile_dx)
-			pixel_x = clamp(pixel_x, -(ICON_SIZE_X * 0.5 - 1), ICON_SIZE_X * 0.5 - 1)
-
-	var/tile_dy = floor((pixel_y + ICON_SIZE_Y * 0.5) / ICON_SIZE_Y)
-	if(tile_dy)
-		var/step_dir_y = tile_dy > 0 ? NORTH : SOUTH
-		var/stepped_y = 0
-		for(var/i in 1 to abs(tile_dy))
-			var/turf/new_loc = get_step(source_loc, step_dir_y)
-			if(!istype(new_loc))
-				break
-			var/blocked_y = new_loc.density
-			if(!blocked_y)
-				for(var/obj/blocker_obj in new_loc)
-					if(blocker_obj != source && blocker_obj != firer && blocker_obj.density && !(blocker_obj.pass_flags_self & pass_flags))
-						blocked_y = TRUE
-						break
-			if(blocked_y)
-				break
-			source_loc = new_loc
-			stepped_y += tile_dy > 0 ? 1 : -1
-		pixel_y -= stepped_y * ICON_SIZE_Y
-		if(stepped_y != tile_dy)
-			pixel_y = clamp(pixel_y, -(ICON_SIZE_Y * 0.5 - 1), ICON_SIZE_Y * 0.5 - 1)
-	var/applied_lift_y = ((source_loc.y - orig_source_loc.y) * ICON_SIZE_Y + pixel_y) - base_pixel_y_before_lift
+	// DMRUN HOOK
+	var/list/dmrun_aim = dmrun_prepare_aim_origin(source, source_loc)
+	source_loc = dmrun_aim[1]
+	var/applied_lift_y = dmrun_aim[2]
 #else
 	if (abs(pixel_x) > ICON_SIZE_X / 2)
 		for (var/i in 1 to floor(abs(pixel_x) + ICON_SIZE_X / 2) / ICON_SIZE_X)
@@ -1740,6 +1379,7 @@
 
 	if(length(modifiers))
 #ifdef DMRUN
+		// DMRUN HOOK
 		var/list/calculated = calculate_projectile_angle_and_pixel_offsets(source, target_loc && target, modifiers, applied_lift_y)
 #else
 		var/list/calculated = calculate_projectile_angle_and_pixel_offsets(source, target_loc && target, modifiers)
@@ -1753,17 +1393,8 @@
 		yo = target_loc.y - source_loc.y
 		xo = target_loc.x - source_loc.x
 #ifdef DMRUN
-		if(dmrun_cell_movement_enabled())
-			var/src_wx = (source_loc.x - 1) * ICON_SIZE_X + pixel_x
-			var/src_wy = (source_loc.y - 1) * ICON_SIZE_Y + pixel_y
-			var/list/tbox = dmrun_visual_box(target)
-			if(tbox)
-				var/tcx = (tbox[1] + tbox[3]) * 0.5
-				var/tcy = (tbox[2] + tbox[4]) * 0.5
-				if(tcx != src_wx || tcy != src_wy)
-					set_angle(delta_to_angle(tcx - src_wx, tcy - src_wy) + deviation)
-					return TRUE
-			set_angle(dmrun_pixel_angle(src, target) + deviation)
+		// DMRUN HOOK
+		if(dmrun_aim_at_target(target, source_loc, deviation))
 			return TRUE
 #endif
 		set_angle(get_angle(src, target_loc) + deviation)
@@ -1783,6 +1414,7 @@
  * - [modifiers][/list]: A list of click parameters used to modify the shot angle.
  */
 #ifdef DMRUN
+// DMRUN HOOK
 /proc/calculate_projectile_angle_and_pixel_offsets(atom/source, atom/target, modifiers, source_lift_y = 0)
 #else
 /proc/calculate_projectile_angle_and_pixel_offsets(atom/source, atom/target, modifiers)
@@ -1798,41 +1430,10 @@
 		var/dy = ((target_loc.y - source_loc.y) * ICON_SIZE_Y) + (target.pixel_y - source.pixel_y) + (p_y - (ICON_SIZE_Y / 2))
 
 #ifdef DMRUN
-		if(dmrun_cell_movement_enabled())
-			var/hw = ICON_SIZE_X * 0.5
-			var/hh = ICON_SIZE_Y * 0.5
-			if(target.icon && !isturf(target))
-				var/icon/target_icon = dmrun_get_cached_icon(target.icon)
-				if(target_icon)
-					var/tiw = target_icon.Width()
-					var/tih = target_icon.Height()
-					if(tiw > 0 && tih > 0)
-						hw = tiw * 0.5
-						hh = tih * 0.5
-			var/local_x = !isnull(LAZYACCESS(modifiers, ICON_X)) ? (p_x - hw) : 0
-			var/local_y = !isnull(LAZYACCESS(modifiers, ICON_Y)) ? (p_y - hh) : 0
-			var/matrix/target_mat = target.transform
-			if(dmrun_transform_is_non_identity(target_mat))
-				var/tx = target_mat.a * local_x + target_mat.b * local_y + target_mat.c
-				var/ty = target_mat.d * local_x + target_mat.e * local_y + target_mat.f
-				local_x = tx
-				local_y = ty
-			var/click_dx = (hw - ICON_SIZE_X * 0.5) + local_x
-			var/click_dy = (hh - ICON_SIZE_Y * 0.5) + local_y
-			dx = ((target_loc.x - source_loc.x) * ICON_SIZE_X) + (target.pixel_x + target.pixel_w - (source.pixel_x - source.base_pixel_x)) + click_dx
-			dy = ((target_loc.y - source_loc.y) * ICON_SIZE_Y) + (target.pixel_y + target.pixel_z - (source.pixel_y - source.base_pixel_y)) + click_dy - source_lift_y
-		else if(source_lift_y)
-			dy -= source_lift_y
-		var/atom/source_carrier = dmrun_pixel_carrier(source)
-		if(ismovable(source_carrier))
-			var/atom/movable/movable_source = source_carrier
-			dx -= movable_source.step_x
-			dy -= movable_source.step_y
-		var/atom/target_carrier = dmrun_pixel_carrier(target)
-		if(ismovable(target_carrier))
-			var/atom/movable/movable_target = target_carrier
-			dx += movable_target.step_x
-			dy += movable_target.step_y
+		// DMRUN HOOK
+		var/list/dmrun_delta = dmrun_adjust_projectile_target_delta(source, target, source_loc, target_loc, modifiers, p_x, p_y, source_lift_y, dx, dy)
+		dx = dmrun_delta[1]
+		dy = dmrun_delta[2]
 #endif
 		angle = ATAN2(dy, dx)
 		return list(angle, p_x, p_y)
@@ -1860,17 +1461,10 @@
 	var/ox = round(screenview[1] * 0.5) - user.client.pixel_x //"origin" x
 	var/oy = round(screenview[2] * 0.5) - user.client.pixel_y //"origin" y
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		var/atom/eye_atom = user.client.eye
-		var/turf/eye_turf = get_turf(eye_atom)
-		var/turf/user_turf = get_turf(user)
-		if(eye_turf && user_turf && eye_turf.z == user_turf.z)
-			ox += dmrun_pixel_dx(eye_atom, user)
-			oy += dmrun_pixel_dy(eye_atom, user)
-		else if(ismovable(user))
-			ox += user.step_x
-			oy += user.step_y
-	oy += source_lift_y
+	// DMRUN HOOK
+	var/list/dmrun_origin = dmrun_adjust_projectile_screen_origin(user, ox, oy, source_lift_y)
+	ox = dmrun_origin[1]
+	oy = dmrun_origin[2]
 #endif
 	angle = ATAN2(ty - oy, tx - ox)
 	return list(angle, p_x, p_y)
@@ -1914,22 +1508,8 @@
 	yo = new_y - current_tile.y
 	xo = new_x - current_tile.x
 #ifdef DMRUN
-	var/new_angle_s
-	var/has_shield_normal = FALSE
-	if(dmrun_cell_movement_enabled() && iscarbon(hit_atom))
-		var/mob/living/carbon/hit_carbon = hit_atom
-		for(var/obj/item/shield/held_shield in hit_carbon.held_items)
-			if(istype(held_shield, /obj/item/shield/energy))
-				if(HAS_TRAIT(held_shield, TRAIT_TRANSFORM_ACTIVE))
-					has_shield_normal = TRUE
-					break
-			else if(held_shield.IsReflect(def_zone))
-				has_shield_normal = TRUE
-				break
-	if(has_shield_normal)
-		new_angle_s = SIMPLIFY_DEGREES(dir2angle(hit_atom.dir) + rand(-15, 15))
-	else
-		new_angle_s = angle + rand(120, 240)
+	// DMRUN HOOK
+	var/new_angle_s = dmrun_reflect_angle(hit_atom)
 #else
 	var/new_angle_s = angle + rand(120, 240)
 #endif

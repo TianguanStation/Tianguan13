@@ -14,12 +14,6 @@
 		COMSIG_ATOM_ENTERED = PROC_REF(on_entered),
 	)
 	COOLDOWN_DECLARE(squish_cooldown) // BUBBER EDIT
-#ifdef DMRUN
-	/// Weakrefs of movables on parent's turf being watched for intra-tile foot contact.
-	var/tmp/list/dmrun_watched_movers
-	/// Weakrefs of movables currently overlapping parent's body box (prevents step spam).
-	var/tmp/list/dmrun_squashed_movers
-#endif
 
 
 /datum/component/squashable/Initialize(squash_chance, squash_damage, squash_flags, squash_callback)
@@ -37,7 +31,7 @@
 
 	AddComponent(/datum/component/connect_loc_behalf, parent, loc_connections)
 #ifdef DMRUN
-	RegisterSignal(parent, COMSIG_MOVABLE_MOVED, PROC_REF(dmrun_on_parent_moved))
+	RegisterSignal(parent, COMSIG_MOVABLE_MOVED, PROC_REF(dmrun_on_parent_moved)) // DMRUN HOOK
 #endif
 	if(squash_callback) // BUBBER EDIT BEGIN- NO ROACHES SQUISHING EACH OTHER FOR THE OTHER EDIT
 		return
@@ -45,7 +39,7 @@
 
 /datum/component/squashable/Destroy(force)
 #ifdef DMRUN
-	dmrun_clear_watched_movers()
+	dmrun_clear_watched_movers() // DMRUN HOOK
 #endif
 	on_squash_callback = null
 	return ..()
@@ -60,16 +54,8 @@
 		return
 
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && source_turf != parent)
-		var/list/crusher_box = isliving(crossing_movable) ? dmrun_foot_box(crossing_movable) : dmrun_pixel_box(crossing_movable)
-		var/list/victim_box = dmrun_body_box(parent)
-		dmrun_watch_mover(crossing_movable)
-		if(!dmrun_boxes_overlap(crusher_box, victim_box))
-			return
-		var/mover_key = REF(crossing_movable)
-		if(LAZYACCESS(dmrun_squashed_movers, mover_key))
-			return
-		LAZYSET(dmrun_squashed_movers, mover_key, WEAKREF(crossing_movable))
+	if(dmrun_block_squash_entered(source_turf, crossing_movable)) // DMRUN HOOK
+		return
 #endif
 
 	var/mob/living/parent_as_living = parent
@@ -129,67 +115,7 @@
 /datum/component/squashable/UnregisterFromParent()
 	. = ..()
 #ifdef DMRUN
-	dmrun_clear_watched_movers()
+	dmrun_clear_watched_movers() // DMRUN HOOK
 	UnregisterSignal(parent, COMSIG_MOVABLE_MOVED)
 #endif
 	qdel(GetComponent(/datum/component/connect_loc_behalf))
-
-#ifdef DMRUN
-/datum/component/squashable/proc/dmrun_watch_mover(atom/movable/mover)
-	if(!mover || QDELETED(mover) || mover == parent)
-		return
-	var/key = REF(mover)
-	if(LAZYACCESS(dmrun_watched_movers, key))
-		return
-	LAZYSET(dmrun_watched_movers, key, WEAKREF(mover))
-	RegisterSignal(mover, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_mover_pixel_step))
-	RegisterSignal(mover, COMSIG_MOVABLE_MOVED, PROC_REF(dmrun_on_mover_moved))
-	RegisterSignal(mover, COMSIG_QDELETING, PROC_REF(dmrun_on_mover_qdeleting))
-
-/datum/component/squashable/proc/dmrun_unwatch_mover(atom/movable/mover)
-	if(!mover)
-		return
-	var/key = REF(mover)
-	LAZYREMOVE(dmrun_watched_movers, key)
-	LAZYREMOVE(dmrun_squashed_movers, key)
-	UnregisterSignal(mover, list(COMSIG_DMRUN_PIXEL_STEP, COMSIG_MOVABLE_MOVED, COMSIG_QDELETING))
-
-/datum/component/squashable/proc/dmrun_clear_watched_movers()
-	if(length(dmrun_watched_movers))
-		for(var/key in dmrun_watched_movers)
-			var/datum/weakref/wr = dmrun_watched_movers[key]
-			var/atom/movable/mover = wr?.resolve()
-			if(mover)
-				UnregisterSignal(mover, list(COMSIG_DMRUN_PIXEL_STEP, COMSIG_MOVABLE_MOVED, COMSIG_QDELETING))
-	dmrun_watched_movers = null
-	dmrun_squashed_movers = null
-
-/datum/component/squashable/proc/dmrun_on_parent_moved(datum/source, atom/old_loc, movement_dir, forced)
-	SIGNAL_HANDLER
-	dmrun_clear_watched_movers()
-
-/datum/component/squashable/proc/dmrun_on_mover_moved(atom/movable/mover, atom/old_loc, movement_dir, forced)
-	SIGNAL_HANDLER
-	var/atom/movable/parent_movable = parent
-	if(QDELETED(parent_movable) || !isturf(parent_movable.loc) || mover.loc != parent_movable.loc)
-		dmrun_unwatch_mover(mover)
-
-/datum/component/squashable/proc/dmrun_on_mover_qdeleting(atom/movable/mover)
-	SIGNAL_HANDLER
-	dmrun_unwatch_mover(mover)
-
-/datum/component/squashable/proc/dmrun_on_mover_pixel_step(atom/movable/mover, old_step_x, old_step_y, new_step_x, new_step_y)
-	SIGNAL_HANDLER
-	var/atom/movable/parent_movable = parent
-	if(!dmrun_cell_movement_enabled() || QDELETED(parent_movable) || !isturf(parent_movable.loc) || mover.loc != parent_movable.loc)
-		dmrun_unwatch_mover(mover)
-		return
-	var/list/crusher_box = isliving(mover) ? dmrun_foot_box(mover) : dmrun_pixel_box(mover)
-	var/list/victim_box = dmrun_body_box(parent_movable)
-	var/key = REF(mover)
-	if(!dmrun_boxes_overlap(crusher_box, victim_box))
-		LAZYREMOVE(dmrun_squashed_movers, key)
-		return
-	if(!LAZYACCESS(dmrun_squashed_movers, key))
-		on_entered(parent_movable.loc, mover)
-#endif

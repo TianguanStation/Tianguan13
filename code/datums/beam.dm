@@ -76,15 +76,6 @@
 	var/anim_start_time = 0
 	///Duration of the last animation, in deciseconds (matches the time= passed to animate()).
 	var/anim_duration = 0
-#ifdef DMRUN
-	/// World time of last pixel-step redraw to coalesce to at most once per tick.
-	var/tmp/dmrun_last_draw_time = 0
-	/// Last drawn world-pixel endpoints for reacting segment-vs-AABB checks.
-	var/tmp/dmrun_x0 = 0
-	var/tmp/dmrun_y0 = 0
-	var/tmp/dmrun_x1 = 0
-	var/tmp/dmrun_y1 = 0
-#endif
 
 /datum/beam/New(
 	origin,
@@ -134,26 +125,7 @@
 	RegisterSignals(origin, list(COMSIG_MOVABLE_MOVED, COMSIG_QDELETING), PROC_REF(redrawing))
 	RegisterSignals(target, list(COMSIG_MOVABLE_MOVED, COMSIG_QDELETING), PROC_REF(redrawing))
 #ifdef DMRUN
-	if(ismovable(origin))
-		RegisterSignal(origin, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_pixel_step))
-	if(ismovable(target))
-		RegisterSignal(target, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_pixel_step))
-#endif
-
-#ifdef DMRUN
-/datum/beam/proc/dmrun_on_pixel_step(atom/movable/mover, old_step_x, old_step_y, new_step_x, new_step_y)
-	SIGNAL_HANDLER
-	if(QDELING(src) || !dmrun_cell_movement_enabled())
-		return
-	if(QDELETED(origin) || QDELETED(target) || origin.z != target.z || dmrun_pixel_dist_tiles(origin, target) >= max_distance)
-		qdel(src)
-		return
-	if(dmrun_last_draw_time == world.time)
-		return
-	dmrun_last_draw_time = world.time
-	if(animate && world.tick_lag > pending_animate_time)
-		pending_animate_time = world.tick_lag
-	Draw()
+	dmrun_register_pixel_steps() // DMRUN HOOK
 #endif
 
 /**
@@ -169,8 +141,7 @@
 	if(QDELING(src))
 		return
 #ifdef DMRUN
-	var/too_far = dmrun_cell_movement_enabled() ? (dmrun_pixel_dist_tiles(origin, target) >= max_distance) : (get_dist(origin, target) >= max_distance)
-	if(QDELETED(origin) || QDELETED(target) || too_far || origin.z != target.z)
+	if(dmrun_should_cancel_redraw()) // DMRUN HOOK
 #else
 	if(QDELETED(origin) || QDELETED(target) || get_dist(origin, target) >= max_distance || origin.z != target.z)
 #endif
@@ -233,10 +204,7 @@
 	UnregisterSignal(origin, list(COMSIG_MOVABLE_MOVED, COMSIG_QDELETING))
 	UnregisterSignal(target, list(COMSIG_MOVABLE_MOVED, COMSIG_QDELETING))
 #ifdef DMRUN
-	if(ismovable(origin))
-		UnregisterSignal(origin, COMSIG_DMRUN_PIXEL_STEP)
-	if(ismovable(target))
-		UnregisterSignal(target, COMSIG_DMRUN_PIXEL_STEP)
+	dmrun_unregister_pixel_steps() // DMRUN HOOK
 #endif
 	target = null
 	origin = null
@@ -257,24 +225,12 @@
 	var/target_px = (isnull(override_target_pixel_x) ? target.pixel_x : override_target_pixel_x) + target.pixel_w
 	var/target_py = (isnull(override_target_pixel_y) ? target.pixel_y : override_target_pixel_y) + target.pixel_z
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		var/atom/origin_carrier = dmrun_pixel_carrier(origin)
-		if(ismovable(origin_carrier))
-			var/atom/movable/movable_origin = origin_carrier
-			origin_px += movable_origin.step_x
-			origin_py += movable_origin.step_y
-		var/atom/target_carrier = dmrun_pixel_carrier(target)
-		if(ismovable(target_carrier))
-			var/atom/movable/movable_target = target_carrier
-			target_px += movable_target.step_x
-			target_py += movable_target.step_y
-		var/turf/dmrun_ot = get_turf(origin)
-		var/turf/dmrun_tt = get_turf(target)
-		dmrun_x0 = ((dmrun_ot ? dmrun_ot.x : origin.x) - 1) * ICON_SIZE_X + origin_px
-		dmrun_y0 = ((dmrun_ot ? dmrun_ot.y : origin.y) - 1) * ICON_SIZE_Y + origin_py
-		dmrun_x1 = ((dmrun_tt ? dmrun_tt.x : target.x) - 1) * ICON_SIZE_X + target_px
-		dmrun_y1 = ((dmrun_tt ? dmrun_tt.y : target.y) - 1) * ICON_SIZE_Y + target_py
-		dmrun_last_draw_time = world.time
+	var/list/dmrun_ep = dmrun_sync_draw_endpoints(origin_px, origin_py, target_px, target_py) // DMRUN HOOK
+	if(dmrun_ep)
+		origin_px = dmrun_ep[1]
+		origin_py = dmrun_ep[2]
+		target_px = dmrun_ep[3]
+		target_py = dmrun_ep[4]
 #endif
 
 	// Seed from where segments visually are *now*, not where the last Draw asked them to end up.
@@ -530,12 +486,6 @@
 /obj/effect/ebeam/reacting
 	/// If TRUE, atoms that exist in the beam's loc when inited count as "entering" the beam
 	var/react_on_init = FALSE
-#ifdef DMRUN
-	/// Movables on our turf currently tracked for intra-tile pixel-step intersection.
-	var/tmp/list/dmrun_tracked_atoms
-	/// Movables currently intersecting our beam segment (so beam_entered/beam_exited fire cleanly once).
-	var/tmp/list/dmrun_inside_atoms
-#endif
 
 /obj/effect/ebeam/reacting/Initialize(mapload, beam_owner)
 	. = ..()
@@ -551,53 +501,10 @@
 
 	for(var/atom/movable/existing as anything in loc)
 #ifdef DMRUN
-		if(dmrun_cell_movement_enabled())
-			if(existing == src || istype(existing, /obj/effect/ebeam))
-				continue
-			dmrun_track_atom(existing)
-			if(dmrun_ray_hits_atom(owner.dmrun_x0, owner.dmrun_y0, owner.dmrun_x1, owner.dmrun_y1, existing, 4))
-				LAZYSET(dmrun_inside_atoms, existing, TRUE)
-				beam_entered(existing)
+		if(dmrun_handle_entered(existing)) // DMRUN HOOK
 			continue
 #endif
 		beam_entered(existing)
-
-#ifdef DMRUN
-/obj/effect/ebeam/reacting/Destroy()
-	if(length(dmrun_tracked_atoms))
-		for(var/atom/movable/tracked as anything in dmrun_tracked_atoms)
-			if(!QDELETED(tracked))
-				UnregisterSignal(tracked, COMSIG_DMRUN_PIXEL_STEP)
-		dmrun_tracked_atoms = null
-	dmrun_inside_atoms = null
-	return ..()
-
-/obj/effect/ebeam/reacting/proc/dmrun_track_atom(atom/movable/mover)
-	if(!ismovable(mover) || mover == src || istype(mover, /obj/effect/ebeam) || LAZYACCESS(dmrun_tracked_atoms, mover))
-		return
-	LAZYSET(dmrun_tracked_atoms, mover, TRUE)
-	RegisterSignal(mover, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_atom_pixel_step))
-
-/obj/effect/ebeam/reacting/proc/dmrun_untrack_atom(atom/movable/mover)
-	if(!LAZYACCESS(dmrun_tracked_atoms, mover))
-		return
-	LAZYREMOVE(dmrun_tracked_atoms, mover)
-	if(!QDELETED(mover))
-		UnregisterSignal(mover, COMSIG_DMRUN_PIXEL_STEP)
-
-/obj/effect/ebeam/reacting/proc/dmrun_on_atom_pixel_step(atom/movable/mover, old_step_x, old_step_y, new_step_x, new_step_y)
-	SIGNAL_HANDLER
-	if(isnull(owner) || QDELETED(owner) || !dmrun_cell_movement_enabled())
-		return
-	var/hits = !!dmrun_ray_hits_atom(owner.dmrun_x0, owner.dmrun_y0, owner.dmrun_x1, owner.dmrun_y1, mover, 4)
-	var/was_inside = !!LAZYACCESS(dmrun_inside_atoms, mover)
-	if(hits && !was_inside)
-		LAZYSET(dmrun_inside_atoms, mover, TRUE)
-		beam_entered(mover)
-	else if(!hits && was_inside)
-		LAZYREMOVE(dmrun_inside_atoms, mover)
-		beam_exited(mover)
-#endif
 
 /obj/effect/ebeam/reacting/proc/on_entered(datum/source, atom/movable/entered)
 	SIGNAL_HANDLER
@@ -605,13 +512,7 @@
 	if(isnull(owner))
 		return
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		if(entered == src || istype(entered, /obj/effect/ebeam))
-			return
-		dmrun_track_atom(entered)
-		if(dmrun_ray_hits_atom(owner.dmrun_x0, owner.dmrun_y0, owner.dmrun_x1, owner.dmrun_y1, entered, 4))
-			LAZYSET(dmrun_inside_atoms, entered, TRUE)
-			beam_entered(entered)
+	if(dmrun_handle_entered(entered)) // DMRUN HOOK
 		return
 #endif
 
@@ -623,11 +524,7 @@
 	if(isnull(owner))
 		return
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		dmrun_untrack_atom(exited)
-		if(LAZYACCESS(dmrun_inside_atoms, exited))
-			LAZYREMOVE(dmrun_inside_atoms, exited)
-			beam_exited(exited)
+	if(dmrun_handle_exited(exited)) // DMRUN HOOK
 		return
 #endif
 

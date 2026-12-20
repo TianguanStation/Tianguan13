@@ -43,11 +43,6 @@ SUBSYSTEM_DEF(explosions)
 	var/explosion_index = 0
 
 	var/currentpart = SSEXPLOSIONS_TURFS
-#ifdef DMRUN
-	/// Temporary exact pixel origin passed synchronously from explode() into propagate_blastwave().
-	var/tmp/dmrun_pending_origin_px
-	var/tmp/dmrun_pending_origin_py
-#endif
 
 
 /datum/controller/subsystem/explosions/stat_entry(msg)
@@ -278,12 +273,7 @@ ADMIN_VERB(check_bomb_impacts, R_DEBUG, "检查炸弹威力", "See what the effe
 	arguments -= EXARG_KEY_ORIGIN
 
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		dmrun_pending_origin_px = dmrun_pixel_x(origin)
-		dmrun_pending_origin_py = dmrun_pixel_y(origin)
-	else
-		dmrun_pending_origin_px = null
-		dmrun_pending_origin_py = null
+	dmrun_capture_origin(origin) // DMRUN HOOK
 #endif
 	propagate_blastwave(arglist(list(location) + arguments))
 
@@ -313,13 +303,7 @@ ADMIN_VERB(check_bomb_impacts, R_DEBUG, "检查炸弹威力", "See what the effe
  */
 /datum/controller/subsystem/explosions/proc/propagate_blastwave(atom/epicenter, devastation_range, heavy_impact_range, light_impact_range, flame_range, flash_range, adminlog, ignorecap, silent, smoke, protect_epicenter, atom/explosion_cause, explosion_direction, explosion_arc)
 #ifdef DMRUN
-	var/origin_px = dmrun_pending_origin_px
-	var/origin_py = dmrun_pending_origin_py
-	dmrun_pending_origin_px = null
-	dmrun_pending_origin_py = null
-	if(dmrun_cell_movement_enabled() && (!isnum(origin_px) || !isnum(origin_py)))
-		origin_px = dmrun_pixel_x(epicenter)
-		origin_py = dmrun_pixel_y(epicenter)
+	var/list/dmrun_origin = dmrun_consume_origin(epicenter) // DMRUN HOOK
 #endif
 	epicenter = get_turf(epicenter)
 	if(!epicenter)
@@ -421,19 +405,8 @@ ADMIN_VERB(check_bomb_impacts, R_DEBUG, "检查炸弹威力", "See what the effe
 	if(flash_range)
 		for(var/mob/living/L in viewers(flash_range, epicenter))
 #ifdef DMRUN
-			if(dmrun_cell_movement_enabled() && isnum(origin_px) && isnum(origin_py))
-				if(dmrun_is_oversized_transform(L))
-					var/list/lbox = dmrun_visual_box(L)
-					if(lbox)
-						var/fdx = (origin_px < lbox[1]) ? (lbox[1] - origin_px) : ((origin_px > lbox[3]) ? (origin_px - lbox[3]) : 0)
-						var/fdy = (origin_py < lbox[2]) ? (lbox[2] - origin_py) : ((origin_py > lbox[4]) ? (origin_py - lbox[4]) : 0)
-						if(sqrt(fdx * fdx + fdy * fdy) > (flash_range + 0.5) * ICON_SIZE_ALL)
-							continue
-				else
-					var/lx = dmrun_pixel_x(L)
-					var/ly = dmrun_pixel_y(L)
-					if(isnum(lx) && isnum(ly) && sqrt((lx - origin_px) ** 2 + (ly - origin_py) ** 2) > (flash_range + 0.5) * ICON_SIZE_ALL)
-						continue
+			if(dmrun_flash_out_of_range(L, flash_range, dmrun_origin)) // DMRUN HOOK
+				continue
 #endif
 			L.flash_act()
 
@@ -446,7 +419,7 @@ ADMIN_VERB(check_bomb_impacts, R_DEBUG, "检查炸弹威力", "See what the effe
 	var/list/cached_exp_block = list()
 	var/list/held_throwturf = src.held_throwturf
 #ifdef DMRUN
-	var/list/dmrun_turf_severity = list()
+	var/list/dmrun_turf_severity = list() // DMRUN HOOK
 #endif
 
 	//lists are guaranteed to contain at least 1 turf at this point
@@ -498,7 +471,7 @@ ADMIN_VERB(check_bomb_impacts, R_DEBUG, "检查炸弹威力", "See what the effe
 			if(EXPLODE_LIGHT)
 				SSexplosions.lowturf += explode
 #ifdef DMRUN
-		if(severity != EXPLODE_NONE)
+		if(severity != EXPLODE_NONE) // DMRUN HOOK
 			dmrun_turf_severity[explode] = severity
 #endif
 
@@ -514,57 +487,17 @@ ADMIN_VERB(check_bomb_impacts, R_DEBUG, "检查炸弹威力", "See what the effe
 				throwingturf[3] = max_range
 				throwingturf[4] = severity
 #ifdef DMRUN
-				if(isnum(origin_px) && isnum(origin_py))
-					if(length(throwingturf) >= 6)
-						throwingturf[5] = origin_px
-						throwingturf[6] = origin_py
-					else
-						throwingturf += origin_px
-						throwingturf += origin_py
+				dmrun_set_throw_origin(throwingturf, dmrun_origin) // DMRUN HOOK
 #endif
 		else
-#ifdef DMRUN
-			explode.explosion_throw_details = (isnum(origin_px) && isnum(origin_py)) ? list(max_range - dist, epicenter, max_range, severity, origin_px, origin_py) : list(max_range - dist, epicenter, max_range, severity)
-#else
 			explode.explosion_throw_details = list(max_range - dist, epicenter, max_range, severity)
+#ifdef DMRUN
+			dmrun_set_throw_origin(explode.explosion_throw_details, dmrun_origin) // DMRUN HOOK
 #endif
 			held_throwturf += explode
 
 #ifdef DMRUN
-	var/blast_rad = max(devastation_range, heavy_impact_range, light_impact_range)
-	var/ov_rad = ceil(blast_rad) + 1
-	var/list/atom/movable/oversized_targets = (blast_rad > 0) ? dmrun_get_oversized_atoms(z0, x0 - ov_rad, y0 - ov_rad, x0 + ov_rad, y0 + ov_rad, 0) : null
-	if(length(oversized_targets))
-		var/blast_px = isnum(origin_px) ? origin_px : (x0 - 1) * ICON_SIZE_X
-		var/blast_py = isnum(origin_py) ? origin_py : (y0 - 1) * ICON_SIZE_Y
-		for(var/atom/movable/oversized_atom as anything in oversized_targets)
-			if(QDELETED(oversized_atom) || !isturf(oversized_atom.loc) || oversized_atom.z != z0 || dmrun_turf_severity[oversized_atom.loc])
-				continue
-			var/list/vbox = dmrun_visual_box(oversized_atom)
-			if(!vbox)
-				continue
-			var/near_x = clamp(blast_px, vbox[1], vbox[3])
-			var/near_y = clamp(blast_py, vbox[2], vbox[4])
-			var/edge_dx = near_x - blast_px
-			var/edge_dy = near_y - blast_py
-			var/edge_dist = sqrt(edge_dx * edge_dx + edge_dy * edge_dy) / ICON_SIZE_ALL
-			if(explosion_arc < 360 && (edge_dx || edge_dy))
-				if(abs(closer_angle_difference(explosion_direction, delta_to_angle(edge_dx, edge_dy))) > explosion_arc * 0.5)
-					continue
-			var/edge_severity = EXPLODE_NONE
-			if(edge_dist < devastation_range)
-				edge_severity = EXPLODE_DEVASTATE
-			else if(edge_dist < heavy_impact_range)
-				edge_severity = EXPLODE_HEAVY
-			else if(edge_dist < light_impact_range)
-				edge_severity = EXPLODE_LIGHT
-			switch(edge_severity)
-				if(EXPLODE_DEVASTATE)
-					SSexplosions.high_mov_atom += oversized_atom
-				if(EXPLODE_HEAVY)
-					SSexplosions.med_mov_atom += oversized_atom
-				if(EXPLODE_LIGHT)
-					SSexplosions.low_mov_atom += oversized_atom
+	dmrun_blast_oversized_atoms(x0, y0, z0, devastation_range, heavy_impact_range, light_impact_range, explosion_direction, explosion_arc, dmrun_origin, dmrun_turf_severity) // DMRUN HOOK
 #endif
 
 
@@ -861,10 +794,6 @@ ADMIN_VERB(check_bomb_impacts, R_DEBUG, "检查炸弹威力", "See what the effe
 			var/turf/center = details[2]
 			var/max_range = details[3]
 			var/severity = details[4]
-#ifdef DMRUN
-			var/origin_px = length(details) >= 6 ? details[5] : null
-			var/origin_py = length(details) >= 6 ? details[6] : null
-#endif
 			var/required_resist = 0
 			switch(severity)
 				if(EXPLODE_DEVASTATE) // The jump from "very strong" to "overpowering" is intentional, more stuff should be thrown by point-blank explosions
@@ -880,26 +809,11 @@ ADMIN_VERB(check_bomb_impacts, R_DEBUG, "检查炸弹威力", "See what the effe
 					// We want to have our distance matter, but we do want to bias to a lot of throw, for the vibe
 					var/atom_throw_range = rand(throw_range, max_range) + max_range * 0.3
 #ifdef DMRUN
-					var/movable_scale = isliving(movable) ? dmrun_mob_scale(movable) : dmrun_effective_scale(movable)
-					if(movable_scale > 1)
-						atom_throw_range = round(atom_throw_range / max(1, movable_scale), 1)
-						if(atom_throw_range < 1)
-							continue
-					if(dmrun_cell_movement_enabled() && isnum(origin_px) && isnum(origin_py))
-						var/mx = dmrun_pixel_x(movable)
-						var/my = dmrun_pixel_y(movable)
-						var/vx = isnum(mx) ? (mx - origin_px) : 0
-						var/vy = isnum(my) ? (my - origin_py) : 0
-						if(!vx && !vy)
-							var/rand_ang = rand(0, 359)
-							vx = sin(rand_ang)
-							vy = cos(rand_ang)
-						var/throw_spd = movable_scale > 1 ? max(1, round(EXPLOSION_THROW_SPEED / max(1, sqrt(movable_scale)), 1)) : EXPLOSION_THROW_SPEED
-						dmrun_throw_along_vector(movable, vx, vy, atom_throw_range, throw_spd)
-						continue
-#endif
+					dmrun_throw_explosion_atom(movable, center, details, atom_throw_range, EXPLOSION_THROW_SPEED) // DMRUN HOOK
+#else
 					var/turf/throw_at = get_ranged_target_turf_direct(movable, center, atom_throw_range, 180) // Throw 180 degrees away from the explosion source
 					movable.throw_at(throw_at, atom_throw_range, EXPLOSION_THROW_SPEED, quickstart = FALSE)
+#endif
 		cost_throwturf = MC_AVERAGE(cost_throwturf, TICK_DELTA_TO_MS(TICK_USAGE_REAL - timer))
 
 	currentpart = SSEXPLOSIONS_TURFS
