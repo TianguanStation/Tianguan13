@@ -289,6 +289,13 @@
 		if(rear_passenger.loc == loc)
 			rear_passenger.set_glide_size(glide_size)
 			dmrun_set_cell_step(rear_passenger, step_x, step_y)
+	if(!moving_from_parent && pulledby && parent && !QDELETED(parent) && isturf(loc) && isturf(parent.loc) && parent.z == z && get_dist(src, parent) <= 1)
+		parent.set_glide_size(glide_size)
+		dmrun_set_cell_step(parent, step_x, step_y)
+		for(var/mob/driver as anything in parent.buckled_mobs)
+			if(driver.loc == parent.loc)
+				driver.set_glide_size(glide_size)
+				dmrun_set_cell_step(driver, parent.step_x, parent.step_y)
 #endif
 
 ///Called for COMSIG_ATOM_TRIED_PASS on passengers buckled to the cart. Allows them to not block each other's movement / get blocked by the cart.

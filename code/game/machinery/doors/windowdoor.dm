@@ -301,8 +301,8 @@
 
 #ifdef DMRUN
 	if(safe && dmrun_cell_movement_enabled())
-		for(var/atom/movable/M as anything in dmrun_atoms_overlapping_door(src, -1))
-			if(M.density && M != src && !(M.pass_flags & pass_flags_self) && (!M.anchored || isliving(M)))
+		for(var/atom/movable/M as anything in dmrun_atoms_overlapping_door(src, -1, TRUE))
+			if((M.density || isliving(M)) && M != src && !(M.pass_flags & pass_flags_self) && (!M.anchored || isliving(M)))
 				if(autoclose)
 					autoclose_in(60)
 				return FALSE
@@ -321,11 +321,15 @@
 	operating = FALSE
 #ifdef DMRUN
 	if(safe && dmrun_cell_movement_enabled())
-		for(var/mob/living/L in dmrun_atoms_overlapping_door(src, -1))
+		for(var/mob/living/L in dmrun_atoms_overlapping_door(src, -1, TRUE))
 			if(!(L.pass_flags & pass_flags_self))
 				sleep(0.1 SECONDS)
 				open()
 				return FALSE
+	if(!QDELETED(src) && density && dmrun_cell_movement_enabled())
+		for(var/mob/living/grazer in dmrun_atoms_overlapping_door(src, 0, FALSE))
+			if(!(grazer.pass_flags & pass_flags_self))
+				dmrun_resolve_growth_overlap(grazer, FALSE, FALSE)
 #endif
 	return TRUE
 

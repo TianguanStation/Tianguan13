@@ -133,15 +133,23 @@
 			dmrun_pixel_accum = 0
 		dmrun_pixel_accum = clamp(dmrun_pixel_accum, 0, 1)
 		var/exact_stride = ICON_SIZE_ALL * world.tick_lag / tile_delay
-		var/next_accum = dmrun_pixel_accum + exact_stride
 		dmrun_pixel_accum_time = world.time
-		var/stride = next_accum >= 1 ? clamp(floor(next_accum), 1, ICON_SIZE_ALL) : 1
+		var/next_accum
+		var/stride
+		var/step_cooldown = world.tick_lag
+		if(exact_stride < 1)
+			stride = 1
+			next_accum = 1
+			step_cooldown = max(world.tick_lag, tile_delay * stride / ICON_SIZE_ALL)
+		else
+			next_accum = dmrun_pixel_accum + exact_stride
+			stride = clamp(floor(next_accum), 1, ICON_SIZE_ALL)
 		living_parent.set_glide_size(DELAY_TO_GLIDE_SIZE(modified_move_delay))
 		if(living_parent.dmrun_step_direction(direction, stride))
 			dmrun_pixel_accum = clamp(next_accum - stride, 0, 1)
 		else
 			dmrun_pixel_accum = 0
-		COOLDOWN_START(src, vehicle_move_cooldown, world.tick_lag)
+		COOLDOWN_START(src, vehicle_move_cooldown, step_cooldown)
 		if(!QDELETED(src))
 			update_parent_layer_and_offsets(living_parent.dir)
 		return ..()

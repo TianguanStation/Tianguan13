@@ -548,50 +548,112 @@
 	var/prev_dist = (dmrun_enabled && moving && next_step) ? dmrun_pixel_dist(moving, next_step) : INFINITY
 	// 1-step pixel string-pulling: when line-of-sight is clear to path[2], steer smoothly toward path[2]
 	// instead of zig-zagging rigidly through path[1]'s tile center.
-	if(dmrun_enabled && length(movement_path) >= 2 && moving && !(flags & MOVEMENT_LOOP_OUTSIDE_CONTROL) && priority <= MOVEMENT_DEFAULT_PRIORITY && !istype(moving, /obj/effect) && !istype(moving, /obj/projectile) && moving.dmrun_can_pixel_move())
+	if(dmrun_enabled && diagonal_handling != DIAGONAL_REMOVE_ALL && length(movement_path) >= 2 && moving && !(flags & MOVEMENT_LOOP_OUTSIDE_CONTROL) && priority <= MOVEMENT_DEFAULT_PRIORITY && !istype(moving, /obj/effect) && !istype(moving, /obj/projectile) && moving.dmrun_can_pixel_move())
+		var/turf/cur_start_turf = get_turf(moving)
 		var/turf/second_step = movement_path[2]
-		if(second_step && !second_step.density && second_step != moving.loc && second_step.z == moving.z && get_dist(moving, second_step) <= 2)
-			var/mx = dmrun_pixel_x(moving)
-			var/my = dmrun_pixel_y(moving)
-			var/sx = dmrun_pixel_x(second_step)
-			var/sy = dmrun_pixel_y(second_step)
-			if(!isnull(mx) && !isnull(my) && !isnull(sx) && !isnull(sy) && dmrun_pixel_ray_clear(mx, my, sx, sy, moving.z, second_step, moving))
-				var/vx = sx - mx
-				var/vy = sy - my
-				var/vlen = sqrt(vx * vx + vy * vy)
-				if(vlen > 1)
-					var/exact_stride = ICON_SIZE_ALL * world.tick_lag / max(delay, 0.2)
-					var/next_accum = exact_stride >= 2 ? (dmrun_pixel_accum + exact_stride) : 0
-					var/stride = exact_stride >= 2 ? clamp(round(next_accum, 1), 2, ICON_SIZE_ALL) : 2
-					var/step_dt = exact_stride >= 2 ? world.tick_lag : max(world.tick_lag, delay * stride / ICON_SIZE_ALL)
-					var/step_dx = round(vx / vlen * stride, 1)
-					var/step_dy = round(vy / vlen * stride, 1)
-					if(!step_dx && !step_dy)
-						if(abs(vx) >= abs(vy))
-							step_dx = sign(vx)
-						else
-							step_dy = sign(vy)
-					if(!(flags & MOVEMENT_LOOP_IGNORE_GLIDE) || moving.glide_size <= 0)
-						moving.set_glide_size(DELAY_TO_GLIDE_SIZE(delay))
-					var/prev_second_dist = vlen
-					if(moving.dmrun_step_pixels(step_dx, step_dy, !(flags & MOVEMENT_LOOP_NO_DIR_UPDATE)))
-						if(QDELETED(src) || QDELETED(moving))
-							return MOVELOOP_FAILURE
-						dmrun_pixel_accum = exact_stride >= 2 ? clamp(next_accum - stride, -1, 1) : 0
-						dmrun_interval = step_dt
-						var/turf/cur_turf = get_turf(moving)
-						if(cur_turf == second_step)
-							if(length(movement_path) >= 2)
-								movement_path.Cut(1, 3)
-							return MOVELOOP_SUCCESS
-						if(cur_turf == next_step)
-							if(length(movement_path))
-								movement_path.Cut(1, 2)
-							return MOVELOOP_SUCCESS
-						var/new_second_dist = dmrun_pixel_dist(moving, second_step)
-						if(new_second_dist < prev_second_dist)
-							dmrun_partial = (moving.loc == old_loc)
-							return MOVELOOP_SUCCESS
+		if(cur_start_turf && second_step && !second_step.density && second_step != cur_start_turf && second_step.z == cur_start_turf.z && get_dist(cur_start_turf, second_step) <= 2)
+			var/list/check_turfs = list(second_step)
+			if(next_step && next_step != cur_start_turf && !(next_step in check_turfs))
+				check_turfs += next_step
+			var/turf/corner_a = locate(cur_start_turf.x, second_step.y, cur_start_turf.z)
+			if(corner_a && corner_a != cur_start_turf && !(corner_a in check_turfs))
+				check_turfs += corner_a
+			var/turf/corner_b = locate(second_step.x, cur_start_turf.y, cur_start_turf.z)
+			if(corner_b && corner_b != cur_start_turf && !(corner_b in check_turfs))
+				check_turfs += corner_b
+			if(cur_start_turf.x != second_step.x && cur_start_turf.y != second_step.y && get_dist(cur_start_turf, second_step) == 2)
+				var/turf/mid_diag = locate(cur_start_turf.x + sign(second_step.x - cur_start_turf.x), cur_start_turf.y + sign(second_step.y - cur_start_turf.y), cur_start_turf.z)
+				if(mid_diag && mid_diag != cur_start_turf && !(mid_diag in check_turfs))
+					check_turfs += mid_diag
+			var/corners_clear = TRUE
+			for(var/turf/check_t as anything in check_turfs)
+				if(check_t.density || check_t == avoid || (simulated_only && SSpathfinder.space_type_cache[check_t.type]) || !check_t.can_cross_safely(moving) || !check_t.CanPass(moving, get_dir(check_t, cur_start_turf)))
+					corners_clear = FALSE
+					break
+				for(var/atom/movable/obs as anything in check_t.contents)
+					if(obs == moving || QDELETED(obs))
+						continue
+					if(!obs.density && !(obs.flags_1 & ON_BORDER_1) && !dmrun_is_nondense_blocker(obs))
+						continue
+					if(moving.buckled_mobs && (obs in moving.buckled_mobs))
+						continue
+					var/obs_border = dmrun_is_directional_border(obs)
+					var/obs_dir = obs_border ? obs.dir : get_dir(obs, moving)
+					if(!obs.CanPass(moving, obs_dir))
+						corners_clear = FALSE
+						break
+				if(!corners_clear)
+					break
+			if(corners_clear)
+				var/mx = dmrun_pixel_x(moving)
+				var/my = dmrun_pixel_y(moving)
+				var/sx = dmrun_pixel_x(second_step)
+				var/sy = dmrun_pixel_y(second_step)
+				if(!isnull(mx) && !isnull(my) && !isnull(sx) && !isnull(sy))
+					var/vx = sx - mx
+					var/vy = sy - my
+					var/vlen = sqrt(vx * vx + vy * vy)
+					if(vlen > 1)
+						var/pflags = moving.pass_flags
+						var/list/mbox = dmrun_composite_nav_box(moving)
+						var/hx = mbox ? max(1, (mbox[3] - mbox[1]) * 0.5 - 0.5) : max(1, dmrun_base_half(moving) - 0.5)
+						var/hy = mbox ? max(1, (mbox[4] - mbox[2]) * 0.5 - 0.5) : max(1, dmrun_base_half(moving) - 0.5)
+						var/bcx = mbox ? (mbox[1] + mbox[3]) * 0.5 : mx
+						var/bcy = mbox ? (mbox[2] + mbox[4]) * 0.5 : my
+						var/off_x = (-vy / vlen) * hx
+						var/off_y = (vx / vlen) * hy
+						var/shift_bx = bcx - mx
+						var/shift_by = bcy - my
+						var/rays_clear = dmrun_pixel_ray_clear(mx, my, sx, sy, moving.z, second_step, moving, pflags) \
+							&& dmrun_pixel_ray_clear(bcx + off_x, bcy + off_y, sx + shift_bx + off_x, sy + shift_by + off_y, moving.z, second_step, moving, pflags) \
+							&& dmrun_pixel_ray_clear(bcx - off_x, bcy - off_y, sx + shift_bx - off_x, sy + shift_by - off_y, moving.z, second_step, moving, pflags)
+						if(rays_clear)
+							var/exact_stride = ICON_SIZE_ALL * world.tick_lag / max(delay, 0.2)
+							var/next_accum = exact_stride >= 2 ? (dmrun_pixel_accum + exact_stride) : 0
+							var/stride = exact_stride >= 2 ? clamp(round(next_accum, 1), 2, ICON_SIZE_ALL) : 2
+							var/step_dt = exact_stride >= 2 ? world.tick_lag : max(world.tick_lag, delay * stride / ICON_SIZE_ALL)
+							var/step_dx = round(vx / vlen * stride, 1)
+							var/step_dy = round(vy / vlen * stride, 1)
+							if(!step_dx && !step_dy)
+								if(abs(vx) >= abs(vy))
+									step_dx = sign(vx)
+								else
+									step_dy = sign(vy)
+							if(!(flags & MOVEMENT_LOOP_IGNORE_GLIDE) || moving.glide_size <= 0)
+								moving.set_glide_size(DELAY_TO_GLIDE_SIZE(delay))
+							var/prev_second_dist = vlen
+							if(moving.dmrun_step_pixels(step_dx, step_dy, !(flags & MOVEMENT_LOOP_NO_DIR_UPDATE)))
+								if(QDELETED(src) || QDELETED(moving))
+									return MOVELOOP_FAILURE
+								dmrun_pixel_accum = exact_stride >= 2 ? clamp(next_accum - stride, -1, 1) : 0
+								dmrun_interval = step_dt
+								var/turf/cur_turf = get_turf(moving)
+								if(cur_turf == second_step)
+									if(length(movement_path) >= 2)
+										movement_path.Cut(1, 3)
+									return MOVELOOP_SUCCESS
+								if(cur_turf == next_step)
+									var/cleared_corner = FALSE
+									if(second_step.x != next_step.x && second_step.y == next_step.y)
+										cleared_corner = (abs(moving.step_y) <= 8)
+									else if(second_step.y != next_step.y && second_step.x == next_step.x)
+										cleared_corner = (abs(moving.step_x) <= 8)
+									else
+										cleared_corner = (dmrun_pixel_dist(moving, next_step) <= 10)
+									if(cleared_corner)
+										if(length(movement_path))
+											movement_path.Cut(1, 2)
+										return MOVELOOP_SUCCESS
+									dmrun_partial = TRUE
+									return MOVELOOP_SUCCESS
+								var/new_second_dist = dmrun_pixel_dist(moving, second_step)
+								if(new_second_dist < prev_second_dist)
+									dmrun_partial = (moving.loc == old_loc)
+									return MOVELOOP_SUCCESS
+	if(dmrun_enabled && moving && moving.loc == next_step && length(movement_path) >= 2)
+		movement_path.Cut(1, 2)
+		next_step = movement_path[1]
+		prev_dist = dmrun_pixel_dist(moving, next_step)
 	var/pixel_result = get_dist(moving, next_step) == 1 ? dmrun_directional_move(next_step, get_dir(moving, next_step)) : null
 	if(!isnull(pixel_result))
 		if(dmrun_partial)
@@ -617,6 +679,19 @@
 		return MOVELOOP_SUCCESS
 #endif
 	else
+#ifdef DMRUN
+		if(dmrun_enabled && moving && moving.dmrun_last_pixel_blocker)
+			var/obj/machinery/door/blocking_door
+			if(istype(moving.dmrun_last_pixel_blocker, /obj/machinery/door))
+				blocking_door = moving.dmrun_last_pixel_blocker
+			else if(istype(moving.dmrun_last_pixel_blocker, /obj/structure/fluff/airlock_filler))
+				var/obj/structure/fluff/airlock_filler/blocker_filler = moving.dmrun_last_pixel_blocker
+				blocking_door = blocker_filler.filled_airlock
+			if(blocking_door && blocking_door.operating && blocking_door.density)
+				dmrun_interval = 2
+				dmrun_partial = TRUE
+				return MOVELOOP_NOT_READY
+#endif
 		return handle_move_attempt_failure()
 
 

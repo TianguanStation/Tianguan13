@@ -63,11 +63,16 @@
 				source.dmrun_pixel_accum = 0
 			var/dx = stride * (!!(move_dir & EAST) - !!(move_dir & WEST))
 			var/dy = stride * (!!(move_dir & NORTH) - !!(move_dir & SOUTH))
+			var/center_speed = max(2, round(stride * 0.6, 1))
+			if(!dx && dy)
+				dx = clamp(-moving_parent.step_x, -center_speed, center_speed)
+			else if(!dy && dx)
+				dy = clamp(-moving_parent.step_y, -center_speed, center_speed)
 			if(dx || dy)
 				var/turf/old_turf = moving_parent.loc
 				var/old_rotation = current_rotation
 				moving_parent.set_glide_size(DELAY_TO_GLIDE_SIZE(belt_delay))
-				var/moved = moving_parent.dmrun_step_pixels(dx, dy, FALSE)
+				var/moved = moving_parent.dmrun_step_pixels(dx, dy, FALSE, FALSE, FALSE, TRUE)
 				if(QDELETED(src) || QDELETED(moving_parent))
 					return MOVELOOP_SKIP_STEP
 				if(moved)

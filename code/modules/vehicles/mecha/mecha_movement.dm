@@ -152,9 +152,12 @@
 
 #ifdef DMRUN
 	var/stride = dmrun_mech_stride(direction, forcerotate)
+	var/drained_energy = 0
 	var/previous_fraction = dmrun_drive_fraction
 	dmrun_drive_fraction = stride ? stride / ICON_SIZE_ALL : 1
 	var/can_drive = can_move(direction)
+	if(can_drive && stride && step_energy_drain != 0)
+		drained_energy = step_energy_drain * dmrun_drive_fraction
 	dmrun_drive_fraction = previous_fraction
 	if(!can_drive)
 		return FALSE
@@ -205,9 +208,23 @@
 			dmrun_sound_last_px = dmrun_pixel_x(src)
 			dmrun_sound_last_py = dmrun_pixel_y(src)
 			dmrun_sound_last_z = z
-		. = !!dmrun_step_direction(direction, stride)
+		var/start_px = isturf(loc) ? dmrun_pixel_x(src) : null
+		var/start_py = isturf(loc) ? dmrun_pixel_y(src) : null
+		var/start_z = z
+		. = !!dmrun_step_direction(direction, stride, !strafe)
 		if(.)
+			var/moved_px = stride
+			if(!QDELETED(src) && isturf(loc) && z == start_z && !isnull(start_px) && !isnull(start_py))
+				moved_px = clamp(max(abs(dmrun_pixel_x(src) - start_px), abs(dmrun_pixel_y(src) - start_py)), 1, stride)
+			dmrun_continue_drive(drive_delay, moved_px, previous_deadline)
+			if(drained_energy > 0 && moved_px < stride && !QDELETED(src) && cell)
+				give_power(drained_energy * (stride - moved_px) / stride)
+				diag_hud_set_mechcell()
+		else
 			dmrun_continue_drive(drive_delay, stride, previous_deadline)
+			if(drained_energy > 0 && !QDELETED(src) && cell)
+				give_power(drained_energy)
+				diag_hud_set_mechcell()
 	else
 		dmrun_clear_drive_offset()
 		. = try_step_multiz(direction)
@@ -215,7 +232,7 @@
 	. = try_step_multiz(direction)
 #endif
 
-	if(strafe)
+	if(strafe && dir != olddir)
 		setDir(olddir)
 
 /// Check if anything is blocking our movement

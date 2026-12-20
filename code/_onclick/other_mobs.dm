@@ -121,6 +121,19 @@
 /atom/ui_status(mob/user, datum/ui_state/state)
 	. = ..()
 	//Check if both user and atom are at the same location
+#ifdef DMRUN
+	if(. > UI_UPDATE && dmrun_cell_movement_enabled() && isliving(user) && !isAI(user) && isturf(user.loc) \
+		&& !user.can_interact_with(src, interaction_flags_atom & INTERACT_ATOM_ALLOW_USER_LOCATION) \
+		&& dmrun_in_pixel_reach(user, src, dmrun_reach_px(user) + 12, src, user))
+		var/saved_range = user.interaction_range
+		user.interaction_range = INFINITY
+		var/can_still_interact = can_interact(user)
+		if(!QDELETED(user))
+			user.interaction_range = saved_range
+		if(!can_still_interact)
+			. = min(., UI_UPDATE)
+		return
+#endif
 	if(!can_interact(user))
 		. = min(., UI_UPDATE)
 
@@ -148,7 +161,7 @@
 		return
 
 #ifdef DMRUN
-	if(isturf(A) && (dmrun_cell_movement_enabled() ? dmrun_in_pixel_reach(src, A, DMRUN_PULL_MAX_PX, A, src) : (get_dist(src, A) <= 1)))
+	if(isturf(A) && (dmrun_cell_movement_enabled() ? dmrun_in_pixel_reach(src, A, max(DMRUN_PULL_MAX_PX, dmrun_reach_px(src)), A, src) : (get_dist(src, A) <= 1)))
 #else
 	if(isturf(A) && get_dist(src,A) <= 1)
 #endif

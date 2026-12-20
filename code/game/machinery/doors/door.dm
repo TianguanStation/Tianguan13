@@ -633,9 +633,10 @@
 		return FALSE
 	if(safe)
 #ifdef DMRUN
-		var/list/check_atoms = dmrun_cell_movement_enabled() ? dmrun_atoms_overlapping_door(src, -1) : get_turf(src)
+		var/close_pad = dmrun_is_directional_border(src) ? -1 : -2
+		var/list/check_atoms = dmrun_cell_movement_enabled() ? dmrun_atoms_overlapping_door(src, close_pad, TRUE) : get_turf(src)
 		for(var/atom/movable/M in check_atoms)
-			if(M.density && M != src && M != filler) //something is blocking the door
+			if((M.density || isliving(M)) && M != src && M != filler) //something is blocking the door
 				if(autoclose)
 					autoclose_in(DOOR_CLOSE_WAIT)
 				return FALSE
@@ -663,13 +664,18 @@
 	operating = FALSE
 	air_update_turf(TRUE, TRUE)
 
-	if(!can_crush)
-		return TRUE
-
-	if(safe)
-		CheckForMobs()
-	else
-		crush()
+	if(can_crush)
+		if(safe)
+			CheckForMobs()
+		else
+			crush()
+#ifdef DMRUN
+	if(!QDELETED(src) && density && dmrun_cell_movement_enabled())
+		var/is_border_door = dmrun_is_directional_border(src)
+		for(var/mob/living/grazer in dmrun_atoms_overlapping_door(src, 0, FALSE))
+			if(is_border_door || (grazer.loc != loc && (!filler || grazer.loc != filler.loc)))
+				dmrun_resolve_growth_overlap(grazer, FALSE, FALSE)
+#endif
 	return TRUE
 
 /// Private proc that runs a series of checks to see if we should forcibly shut the door. Returns TRUE if we should shut the door, FALSE otherwise. Implemented in child types.
@@ -680,7 +686,8 @@
 /obj/machinery/door/proc/CheckForMobs()
 #ifdef DMRUN
 	if(dmrun_cell_movement_enabled())
-		if(locate(/mob/living) in dmrun_atoms_overlapping_door(src, -1))
+		var/check_pad = dmrun_is_directional_border(src) ? -1 : -2
+		if(locate(/mob/living) in dmrun_atoms_overlapping_door(src, check_pad, TRUE))
 			sleep(0.1 SECONDS)
 			open()
 		return
@@ -694,7 +701,7 @@
 	var/list/obj/vehicle/sealed/mecha/crush_mechs = list()
 #ifdef DMRUN
 	if(dmrun_cell_movement_enabled())
-		var/list/overlapping = dmrun_atoms_overlapping_door(src, -1)
+		var/list/overlapping = dmrun_atoms_overlapping_door(src, -4, TRUE)
 		for(var/mob/living/future_pancake in overlapping)
 			crush_mobs |= future_pancake
 		for(var/obj/vehicle/sealed/mecha/mech in overlapping)

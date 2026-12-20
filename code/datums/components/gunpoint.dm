@@ -195,7 +195,7 @@
 		return
 	var/dx = cur_px - dmrun_lock_px
 	var/dy = cur_py - dmrun_lock_py
-	if(dx * dx + dy * dy > 16)
+	if(dx * dx + dy * dy > 121)
 		trigger_reaction()
 #endif
 

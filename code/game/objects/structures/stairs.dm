@@ -277,9 +277,12 @@
 #undef POINT_X_COMPONENT
 #undef POINT_Y_COMPONENT
 
-/obj/structure/stairs/Cross(atom/movable/AM)
-	if(isTerminator() && (get_dir(src, AM) == dir))
+/obj/structure/stairs/CanAllowThrough(atom/movable/mover, border_dir)
+	. = ..()
+	if(isTerminator() && border_dir == dir)
 		return FALSE
+
+/obj/structure/stairs/Cross(atom/movable/AM)
 	return ..()
 
 /obj/structure/stairs/proc/stair_ascend(atom/movable/climber, perp_step = null)
@@ -296,21 +299,89 @@
 #endif
 		climber.zMove(target = target, z_move_flags = ZMOVE_STAIRS_FLAGS)
 #ifdef DMRUN
-		if(dmrun_cell_movement_enabled() && !QDELETED(climber) && climber.loc == target && saved_perp && !climber.anchored)
-			var/half = dmrun_base_half(climber)
-			var/max_off = max(0, 16 - half)
-			var/new_sx = (dir & (NORTH | SOUTH)) ? clamp(saved_perp, -(ICON_SIZE_X * 0.5), ICON_SIZE_X * 0.5 - 1) : 0
-			var/new_sy = (dir & (EAST | WEST)) ? clamp(saved_perp, -(ICON_SIZE_Y * 0.5), ICON_SIZE_Y * 0.5 - 1) : 0
-			if(new_sx > 0 && get_step(target, EAST)?.density)
-				new_sx = min(new_sx, max_off)
-			else if(new_sx < 0 && get_step(target, WEST)?.density)
-				new_sx = max(new_sx, -max_off)
-			if(new_sy > 0 && get_step(target, NORTH)?.density)
-				new_sy = min(new_sy, max_off)
-			else if(new_sy < 0 && get_step(target, SOUTH)?.density)
-				new_sy = max(new_sy, -max_off)
-			if(new_sx || new_sy)
-				dmrun_set_cell_step(climber, new_sx, new_sy)
+		if(dmrun_cell_movement_enabled() && !QDELETED(climber) && climber.loc == target && !climber.anchored)
+			if(saved_perp)
+				var/cx0 = (target.x - 1) * ICON_SIZE_X
+				var/cy0 = (target.y - 1) * ICON_SIZE_Y
+				var/list/cbox = dmrun_composite_nav_box(climber, cx0, cy0)
+				var/x_left = cbox ? max(0, cx0 - cbox[1]) : dmrun_base_half(climber)
+				var/x_right = cbox ? max(0, cbox[3] - cx0) : dmrun_base_half(climber)
+				var/y_bot = cbox ? max(0, cy0 - cbox[2]) : dmrun_base_half(climber)
+				var/y_top = cbox ? max(0, cbox[4] - cy0) : dmrun_base_half(climber)
+				var/new_sx = (dir & (NORTH | SOUTH)) ? clamp(saved_perp, -(ICON_SIZE_X * 0.5), ICON_SIZE_X * 0.5 - 1) : 0
+				var/new_sy = (dir & (EAST | WEST)) ? clamp(saved_perp, -(ICON_SIZE_Y * 0.5), ICON_SIZE_Y * 0.5 - 1) : 0
+				var/min_sx = -(ICON_SIZE_X * 0.5)
+				var/max_sx = ICON_SIZE_X * 0.5 - 1
+				var/min_sy = -(ICON_SIZE_Y * 0.5)
+				var/max_sy = ICON_SIZE_Y * 0.5 - 1
+				if(new_sx)
+					var/turf/t_east = get_step(target, EAST)
+					if(!t_east || t_east.density || !t_east.CanPass(climber, WEST))
+						max_sx = min(max_sx, max(0, floor(16 - x_right)))
+					var/turf/t_west = get_step(target, WEST)
+					if(!t_west || t_west.density || !t_west.CanPass(climber, EAST))
+						min_sx = max(min_sx, -max(0, floor(16 - x_left)))
+					for(var/turf/check_t as anything in list(target, t_east, t_west))
+						if(!check_t)
+							continue
+						for(var/atom/movable/obs as anything in check_t.contents)
+							if(obs == climber || QDELETED(obs))
+								continue
+							if(!obs.density && !(obs.flags_1 & ON_BORDER_1) && !dmrun_is_nondense_blocker(obs))
+								continue
+							if(climber.buckled_mobs && (obs in climber.buckled_mobs))
+								continue
+							var/obs_border = dmrun_is_directional_border(obs)
+							var/obs_dir = obs_border ? obs.dir : get_dir(obs, climber)
+							if(obs.CanPass(climber, obs_dir))
+								continue
+							var/list/oboxes = dmrun_pixel_boxes(obs)
+							if(!oboxes)
+								continue
+							for(var/list/obox as anything in oboxes)
+								if(cy0 - y_bot >= obox[4] || cy0 + y_top <= obox[2])
+									continue
+								if(obox[1] >= cx0)
+									max_sx = min(max_sx, max(0, floor(obox[1] - cx0 - x_right)))
+								else if(obox[3] <= cx0)
+									min_sx = max(min_sx, -max(0, floor(cx0 - obox[3] - x_left)))
+					new_sx = clamp(new_sx, min_sx, max_sx)
+				if(new_sy)
+					var/turf/t_north = get_step(target, NORTH)
+					if(!t_north || t_north.density || !t_north.CanPass(climber, SOUTH))
+						max_sy = min(max_sy, max(0, floor(16 - y_top)))
+					var/turf/t_south = get_step(target, SOUTH)
+					if(!t_south || t_south.density || !t_south.CanPass(climber, NORTH))
+						min_sy = max(min_sy, -max(0, floor(16 - y_bot)))
+					for(var/turf/check_t as anything in list(target, t_north, t_south))
+						if(!check_t)
+							continue
+						for(var/atom/movable/obs as anything in check_t.contents)
+							if(obs == climber || QDELETED(obs))
+								continue
+							if(!obs.density && !(obs.flags_1 & ON_BORDER_1) && !dmrun_is_nondense_blocker(obs))
+								continue
+							if(climber.buckled_mobs && (obs in climber.buckled_mobs))
+								continue
+							var/obs_border = dmrun_is_directional_border(obs)
+							var/obs_dir = obs_border ? obs.dir : get_dir(obs, climber)
+							if(obs.CanPass(climber, obs_dir))
+								continue
+							var/list/oboxes = dmrun_pixel_boxes(obs)
+							if(!oboxes)
+								continue
+							for(var/list/obox as anything in oboxes)
+								if(cx0 - x_left >= obox[3] || cx0 + x_right <= obox[1])
+									continue
+								if(obox[2] >= cy0)
+									max_sy = min(max_sy, max(0, floor(obox[2] - cy0 - y_top)))
+								else if(obox[4] <= cy0)
+									min_sy = max(min_sy, -max(0, floor(cy0 - obox[4] - y_bot)))
+					new_sy = clamp(new_sy, min_sy, max_sy)
+				if(new_sx || new_sy)
+					dmrun_set_cell_step(climber, new_sx, new_sy)
+					climber.dmrun_sync_attachments()
+			dmrun_resolve_growth_overlap(climber, FALSE, FALSE)
 #endif
 		/// Moves anything that's being dragged by src or anything buckled to it to the stairs turf.
 		climber.pulling?.move_from_pull(climber, loc, climber.glide_size)

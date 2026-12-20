@@ -36,7 +36,7 @@
 	SIGNAL_HANDLER
 	if(arrived == src) //You can't climb onto yourself
 		return
-	if(arrived.density)
+	if(arrived.density || isliving(arrived))
 		ADD_TRAIT(arrived, TRAIT_ON_CLIMBABLE, ELEMENT_TRAIT(/datum/element/climb_walkable))
 
 /obj/structure/proc/on_climb_exit(datum/source, atom/movable/gone, direction)

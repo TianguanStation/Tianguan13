@@ -127,7 +127,7 @@
 		return
 #ifdef DMRUN
 	if(dmrun_cell_movement_enabled())
-		for(var/mob/living/L in dmrun_atoms_overlapping_door(src, -1))
+		for(var/mob/living/L in dmrun_atoms_overlapping_door(src, -2, TRUE))
 			return
 	else
 		var/turf/T = get_turf(src)
@@ -149,6 +149,12 @@
 	air_update_turf(TRUE, TRUE)
 	update_appearance()
 	isSwitchingStates = FALSE
+#ifdef DMRUN
+	if(!QDELETED(src) && density && dmrun_cell_movement_enabled())
+		for(var/mob/living/grazer in dmrun_atoms_overlapping_door(src, 0, FALSE))
+			if(grazer.loc != loc)
+				dmrun_resolve_growth_overlap(grazer, FALSE, FALSE)
+#endif
 
 /obj/structure/mineral_door/update_icon_state()
 	icon_state = "[initial(icon_state)][door_opened ? "open":""]"

@@ -53,6 +53,7 @@
 	. = ..()
 	if(anchored && (step_x || step_y))
 		dmrun_set_cell_step(src, 0, 0)
+		dmrun_sync_attachments()
 
 /atom/movable/check_pulling(only_pulling = FALSE, z_allowed = FALSE)
 	if(dmrun_pixel_tether_handled)
@@ -70,7 +71,7 @@
 	. = ..()
 	if(ismovable(buckled))
 		dmrun_set_cell_step(src, buckled.step_x, buckled.step_y)
-	else if(step_x || step_y)
+	else if(!isturf(loc) && (step_x || step_y))
 		dmrun_set_cell_step(src, 0, 0)
 
 /mob/living/carbon/human/on_lying_down(new_lying_angle)
@@ -204,13 +205,19 @@
 			return NONE
 	if(update_direction)
 		dmrun_face_step(direction)
-	// Intra-tile storage reachability check (close storage UI if stepped past reach).
+	// Intra-tile storage reachability check with +12px hysteresis (prevents closing on small reach-edge wiggles).
 	if(ismob(src))
 		var/mob/M = src
 		if(M.active_storage && !M.active_storage.can_be_reached_by(M))
-			M.active_storage.hide_contents(M)
+			var/atom/storage_parent = M.active_storage.parent
+			var/keep_open = istype(storage_parent) && (isturf(storage_parent) || isturf(storage_parent.loc)) \
+				&& dmrun_in_pixel_reach(M, storage_parent, dmrun_reach_px(M) + 12, storage_parent, M)
+			if(!keep_open)
+				M.active_storage.hide_contents(M)
 	if(length(atom_storage?.is_using))
-		atom_storage.close_distance()
+		for(var/mob/viewer as anything in atom_storage.can_see_contents())
+			if(!atom_storage.can_be_reached_by(viewer) && !dmrun_in_pixel_reach(viewer, src, dmrun_reach_px(viewer) + 12, src, viewer))
+				atom_storage.hide_contents(viewer)
 	// Localized & cross-turf scaled floor hazard probe (exact transformed sprite pixels).
 	if(!isobserver(src) && isturf(T) && loc == T)
 		var/old_cx = (T.x - 1) * ICON_SIZE_X + old_step_x
@@ -433,7 +440,7 @@
 					delta_y = pbox[4] - (cy - yb)
 	if(!delta_x && !delta_y)
 		return NONE
-	return dmrun_step_pixels(delta_x, delta_y, FALSE)
+	return dmrun_step_pixels(delta_x, delta_y, FALSE, allow_corner_assist = TRUE)
 
 /atom/movable/proc/dmrun_pull_slide_delta(atom/movable/puller, turf/origin, horizontal, rem_mag, rem_axis, cur_pos)
 	var/my_coord = horizontal ? x : y
@@ -452,6 +459,10 @@
 	if(rem_axis)
 		dir_sign = rem_axis > 0 ? 1 : -1
 		return clamp(dir_sign * min(rem_mag, abs(rem_axis)), -tile_size, tile_size)
+	var/center_delta = (origin_coord - 1) * tile_size - cur_pos
+	if(center_delta)
+		dir_sign = center_delta > 0 ? 1 : -1
+		return clamp(dir_sign * min(rem_mag, abs(center_delta)), -tile_size, tile_size)
 	return 0
 
 /atom/movable/proc/dmrun_step_direction(direction, stride, update_direction = TRUE)
@@ -491,7 +502,7 @@
 					if(pulledby.currently_z_moving)
 						check_pulling(z_allowed = TRUE)
 				else
-					check_pulling()
+					check_pulling(z_allowed = (z != origin.z && pulling && pulling.z == origin.z))
 		else if(pulling)
 			check_pulling()
 		return
@@ -667,6 +678,19 @@
 
 	// Observers and PHASING movables do not stop on physical obstacles.
 	if(!isobserver(src) && !(movement_type & PHASING))
+		// Multi-Z terminator stair ascent: exempt the downstairs wall/objects directly ahead of a valid
+		// terminator stair so movers can reach ±16px and trigger origin.Exit() -> on_exit_stairs -> stair_ascend().
+		var/sweep_dir = horizontal ? (positive ? EAST : WEST) : (positive ? NORTH : SOUTH)
+		var/obj/structure/stairs/orig_term_stair = null
+		var/turf/stair_exempt_turf = null
+		var/obj/structure/stairs/cand_stair = locate(/obj/structure/stairs) in origin.contents
+		if(cand_stair && cand_stair.isTerminator())
+			var/turf/up_check = get_step_multiz(origin, UP)
+			var/turf/up_target = get_step_multiz(origin, cand_stair.dir | UP)
+			if(istype(up_check) && istype(up_target) && !up_target.density && up_target.CanPass(src, REVERSE_DIR(cand_stair.dir)) && can_z_move(UP, origin, up_check, z_move_flags = ZMOVE_ALLOW_BUCKLED) && !can_z_move(DOWN, up_target, z_move_flags = ZMOVE_FALL_FLAGS))
+				orig_term_stair = cand_stair
+				if(cand_stair.dir == sweep_dir)
+					stair_exempt_turf = get_step(origin, sweep_dir)
 		var/swept_x1 = min(cx, raw_tx) - x_left
 		var/swept_y1 = min(cy, raw_ty) - y_bot
 		var/swept_x2 = max(cx, raw_tx) + x_right
@@ -688,6 +712,16 @@
 		var/bcx = (cur_box[1] + cur_box[3]) * 0.5
 		var/bcy = (cur_box[2] + cur_box[4]) * 0.5
 		for(var/turf/T as anything in nearby_turfs)
+			if(orig_term_stair && T != origin)
+				if(T == stair_exempt_turf)
+					continue
+				var/turf/stair_behind = get_step(T, REVERSE_DIR(orig_term_stair.dir))
+				if(stair_behind && stair_behind != origin)
+					var/obj/structure/stairs/par_stair = locate(/obj/structure/stairs) in stair_behind.contents
+					if(par_stair && par_stair.dir == orig_term_stair.dir && par_stair.isTerminator())
+						var/turf/par_up = get_step_multiz(stair_behind, orig_term_stair.dir | UP)
+						if(istype(par_up) && !par_up.density)
+							continue
 			// 1. Check blocking turf itself (walls, cliffs, etc.) for non-origin turfs.
 			if(T != origin)
 				var/tcx = (T.x - 1) * ICON_SIZE_X
@@ -766,7 +800,19 @@
 					continue
 				var/is_border = dmrun_is_directional_border(M)
 				var/check_dir = is_border ? M.dir : get_dir(M, src)
-				if(M.CanPass(src, check_dir))
+				var/can_pass_m = M.CanPass(src, check_dir)
+				if(can_pass_m && !density && length(buckled_mobs))
+					for(var/mob/living/rider as anything in buckled_mobs)
+						if(!rider || QDELETED(rider) || !rider.density)
+							continue
+						if(!M.CanPass(rider, check_dir))
+							if(!ignore_mobswap && isliving(M))
+								var/mob/living/L_other_r = M
+								if(rider.move_intent != MOVE_INTENT_WALK && !L_other_r.buckled && !L_other_r.has_buckled_mobs() && rider.can_mobswap_with(L_other_r))
+									continue
+							can_pass_m = FALSE
+							break
+				if(can_pass_m)
 					continue
 				// Help-intent smooth pass-through between living mobs (disabled during disarm knockback).
 				if(!ignore_mobswap && is_living_src && isliving(M))
@@ -804,7 +850,7 @@
 								var/cur_pen_y = min(cur_box[4], oy2) - max(cur_box[2], oy1)
 								if(probe_pen_x < cur_pen_x)
 									allow_escape = TRUE
-								else if(probe_pen_x <= cur_pen_x && (cur_pen_y < cur_pen_x || (!is_border && (bcx - ocx) * axis_dx > 0)))
+								else if(probe_pen_x <= cur_pen_x && (cur_pen_y < cur_pen_x || (!is_border && (M.loc == origin || (bcx - ocx) * axis_dx >= 0))))
 									allow_escape = TRUE
 								if(!allow_escape)
 									limit_t = cx
@@ -825,7 +871,7 @@
 								var/cur_pen_x = min(cur_box[3], ox2) - max(cur_box[1], ox1)
 								if(probe_pen_y < cur_pen_y)
 									allow_escape = TRUE
-								else if(probe_pen_y <= cur_pen_y && (cur_pen_x < cur_pen_y || (!is_border && (bcy - ocy) * axis_dy > 0)))
+								else if(probe_pen_y <= cur_pen_y && (cur_pen_x < cur_pen_y || (!is_border && (M.loc == origin || (bcy - ocy) * axis_dy >= 0))))
 									allow_escape = TRUE
 								if(!allow_escape)
 									limit_t = cy
@@ -852,6 +898,8 @@
 			for(var/atom/movable/OM as anything in oversized_blockers)
 				if(OM == src || QDELETED(OM) || !isturf(OM.loc) || OM.z != origin.z)
 					continue
+				if(orig_term_stair && OM.loc == stair_exempt_turf)
+					continue
 				if(OM.x >= min_tx && OM.x <= max_tx && OM.y >= min_ty && OM.y <= max_ty)
 					continue
 				if(!OM.density && !(OM.flags_1 & ON_BORDER_1) && !dmrun_is_nondense_blocker(OM))
@@ -874,7 +922,19 @@
 					continue
 				var/om_is_border = dmrun_is_directional_border(OM)
 				var/om_check_dir = om_is_border ? OM.dir : get_dir(OM, src)
-				if(OM.CanPass(src, om_check_dir))
+				var/can_pass_om = OM.CanPass(src, om_check_dir)
+				if(can_pass_om && !density && length(buckled_mobs))
+					for(var/mob/living/rider_om as anything in buckled_mobs)
+						if(!rider_om || QDELETED(rider_om) || !rider_om.density)
+							continue
+						if(!OM.CanPass(rider_om, om_check_dir))
+							if(!ignore_mobswap && isliving(OM))
+								var/mob/living/L_other_omr = OM
+								if(rider_om.move_intent != MOVE_INTENT_WALK && !L_other_omr.buckled && !L_other_omr.has_buckled_mobs() && rider_om.can_mobswap_with(L_other_omr))
+									continue
+							can_pass_om = FALSE
+							break
+				if(can_pass_om)
 					continue
 				if(!ignore_mobswap && is_living_src && isliving(OM))
 					var/mob/living/L_other_om = OM
@@ -907,7 +967,7 @@
 								var/cur_pen_y = min(cur_box[4], oy2) - max(cur_box[2], oy1)
 								if(probe_pen_x < cur_pen_x)
 									allow_escape = TRUE
-								else if(probe_pen_x <= cur_pen_x && (cur_pen_y < cur_pen_x || (!om_is_border && (bcx - ocx) * axis_dx > 0)))
+								else if(probe_pen_x <= cur_pen_x && (cur_pen_y < cur_pen_x || (!om_is_border && (OM.loc == origin || (bcx - ocx) * axis_dx >= 0))))
 									allow_escape = TRUE
 								if(!allow_escape)
 									limit_t = cx
@@ -928,7 +988,7 @@
 								var/cur_pen_x = min(cur_box[3], ox2) - max(cur_box[1], ox1)
 								if(probe_pen_y < cur_pen_y)
 									allow_escape = TRUE
-								else if(probe_pen_y <= cur_pen_y && (cur_pen_x < cur_pen_y || (!om_is_border && (bcy - ocy) * axis_dy > 0)))
+								else if(probe_pen_y <= cur_pen_y && (cur_pen_x < cur_pen_y || (!om_is_border && (OM.loc == origin || (bcy - ocy) * axis_dy >= 0))))
 									allow_escape = TRUE
 								if(!allow_escape)
 									limit_t = cy
@@ -1014,6 +1074,9 @@
 	var/atom/movable/M_blocker = ismovable(blocker) ? blocker : null
 	if(M_blocker && M_blocker == moving_from_pull && M_blocker.pulling == src)
 		return
+	// Never drop a pull via Bump() -> PushAM() when diagonally grazing our own pulled object.
+	if(M_blocker && M_blocker == pulling && dmrun_active_step_dx && dmrun_active_step_dy)
+		return
 	var/can_continuous_push = M_blocker && !M_blocker.anchored && !dmrun_pixel_push_guard && (!isliving(M_blocker) || (isliving(src) && resolve_intent_name(src) != "help"))
 	if(can_continuous_push || blocker != prev_blocker || world.time >= dmrun_last_bump_time + 2)
 		var/saved_dx = dmrun_active_step_dx
@@ -1029,14 +1092,14 @@
 /// Computes the minimum perpendicular pixel nudge needed to smoothly clear a grazed wall/fixture corner
 /// into an adjacent open doorway, corridor, or closed door ahead along a single cardinal travel axis.
 /// Returns 0 when no valid doorway/corner opening exists (or when the mover is too wide / pushing a movable).
-/atom/movable/proc/dmrun_corner_nudge_delta(axis_dx, axis_dy, atom/blocker, ignore_mobswap = FALSE)
+/atom/movable/proc/dmrun_corner_nudge_delta(axis_dx, axis_dy, atom/blocker, ignore_mobswap = FALSE, allow_movable = FALSE)
 	if(!blocker || QDELETED(src) || QDELETED(blocker) || !isturf(loc))
 		return 0
 	if((!axis_dx && !axis_dy) || (axis_dx && axis_dy))
 		return 0
-	if(moving_from_pull || anchored || isobserver(src) || (movement_type & PHASING))
+	if(anchored || isobserver(src) || (movement_type & PHASING))
 		return 0
-	if(!isliving(src) && !istype(src, /obj/vehicle))
+	if(!allow_movable && (moving_from_pull || (!isliving(src) && !istype(src, /obj/vehicle))))
 		return 0
 	if(!isturf(blocker))
 		if(!ismovable(blocker))
@@ -1131,20 +1194,42 @@
 	var/best_nudge = 0
 	var/best_lane_zero = FALSE
 
+	// Never sidestep off a terminator stair when attempting to ascend it; only align onto the stair lane.
+	var/stair_ascending = FALSE
+	var/obj/structure/stairs/ascend_stair = locate(/obj/structure/stairs) in origin.contents
+	if(ascend_stair && ascend_stair.dir == travel_dir && ascend_stair.isTerminator())
+		var/turf/up_check = get_step_multiz(origin, UP)
+		var/turf/up_target = get_step_multiz(origin, travel_dir | UP)
+		if(istype(up_check) && istype(up_target) && !up_target.density && up_target.CanPass(src, reverse_dir) && can_z_move(UP, origin, up_check, z_move_flags = ZMOVE_ALLOW_BUCKLED) && !can_z_move(DOWN, up_target, z_move_flags = ZMOVE_FALL_FLAGS))
+			stair_ascending = TRUE
+		else
+			return 0
+
 	for(var/lane_off in list(0, -1, 1))
 		var/goal_x = horizontal ? ahead_coord : (origin.x + lane_off)
 		var/goal_y = horizontal ? (origin.y + lane_off) : ahead_coord
 		if(goal_x < 1 || goal_x > world.maxx || goal_y < 1 || goal_y > world.maxy)
 			continue
 		var/turf/T_goal = locate(goal_x, goal_y, origin.z)
-		if(!T_goal || T_goal == blocker || T_goal.density)
+		if(!T_goal || T_goal == blocker)
 			continue
 		var/turf/T_from = horizontal ? locate(ahead_coord - dir_sign, goal_y, origin.z) : locate(goal_x, ahead_coord - dir_sign, origin.z)
 		if(!T_from)
 			continue
+		var/lane_is_stair = FALSE
+		if(stair_ascending)
+			if(lane_off == 0)
+				lane_is_stair = TRUE
+			else
+				var/obj/structure/stairs/par_stair = locate(/obj/structure/stairs) in T_from.contents
+				if(!par_stair || par_stair.dir != travel_dir || !par_stair.isTerminator())
+					continue
+				lane_is_stair = TRUE
+		if(!lane_is_stair && T_goal.density)
+			continue
 		// Avoid sliding sideways off a ledge into lava, chasms, or uncatwalked openspace.
 		if(lane_off && !(movement_type & FLYING))
-			if((ischasm(T_goal) || islava(T_goal) || isopenspaceturf(T_goal)) && !(locate(/obj/structure/lattice/catwalk) in T_goal))
+			if(!lane_is_stair && (ischasm(T_goal) || islava(T_goal) || isopenspaceturf(T_goal)) && !(locate(/obj/structure/lattice/catwalk) in T_goal))
 				continue
 			if((ischasm(T_from) || islava(T_from) || isopenspaceturf(T_from)) && !(locate(/obj/structure/lattice/catwalk) in T_from))
 				continue
@@ -1161,19 +1246,69 @@
 
 		if(T_from != origin && (T_from.density || !T_from.CanPass(src, get_dir(T_from, origin))))
 			continue
-		if(!T_goal.CanPass(src, reverse_dir))
+		if(!lane_is_stair && !T_goal.CanPass(src, reverse_dir))
 			continue
 
-		// Reject if a non-door directional border on T_from blocks exiting into T_goal.
+		// Reject if a non-door directional border on T_from blocks exiting into T_goal,
+		// or (when sliding sideways into T_from != origin) if a border or dense obstacle on origin/T_from blocks the slide.
 		var/exit_blocked = FALSE
+		var/side_exit_dir = lane_off ? (lane_off > 0 ? perp_pos_dir : perp_neg_dir) : NONE
+		var/side_enter_dir = side_exit_dir ? turn(side_exit_dir, 180) : NONE
+		var/list/slide_box = null
+		if(lane_off && T_from != origin)
+			if(horizontal)
+				slide_box = list(cur_box[1], min(cur_box[2], t_center - neg_extent), cur_box[3], max(cur_box[4], t_center + pos_extent))
+			else
+				slide_box = list(min(cur_box[1], t_center - neg_extent), cur_box[2], max(cur_box[3], t_center + pos_extent), cur_box[4])
+			for(var/atom/movable/OM as anything in origin.contents)
+				if(OM == src || !dmrun_is_directional_border(OM))
+					continue
+				if((OM.dir & side_exit_dir) && !OM.CanPass(src, side_exit_dir))
+					exit_blocked = TRUE
+					break
+		if(exit_blocked)
+			continue
 		for(var/atom/movable/FM as anything in T_from.contents)
-			if(FM == src || !dmrun_is_directional_border(FM))
+			if(FM == src)
 				continue
-			if(!(FM.dir & travel_dir))
+			if(buckled_mobs && (FM in buckled_mobs))
 				continue
-			if(istype(FM, /obj/machinery/door) || istype(FM, /obj/structure/mineral_door))
+			if(M_src && FM == M_src.buckled)
 				continue
-			if(!FM.CanPass(src, travel_dir))
+			if(moving_from_pull && FM == moving_from_pull && FM.pulling == src)
+				continue
+			var/fm_is_border = dmrun_is_directional_border(FM)
+			if(fm_is_border)
+				if((FM.dir & travel_dir) && !istype(FM, /obj/machinery/door) && !istype(FM, /obj/structure/mineral_door) && !FM.CanPass(src, travel_dir))
+					exit_blocked = TRUE
+					break
+				if(side_enter_dir && T_from != origin && (FM.dir & side_enter_dir) && !FM.CanPass(src, side_enter_dir))
+					exit_blocked = TRUE
+					break
+				continue
+			if(!slide_box)
+				continue
+			if(!FM.density && !(FM.flags_1 & ON_BORDER_1) && !dmrun_is_nondense_blocker(FM))
+				continue
+			var/fm_can_pass = FM.CanPass(src, side_enter_dir || get_dir(FM, src))
+			if(fm_can_pass && !density && length(buckled_mobs))
+				for(var/mob/living/rider_fm as anything in buckled_mobs)
+					if(!rider_fm || QDELETED(rider_fm) || !rider_fm.density)
+						continue
+					if(!FM.CanPass(rider_fm, side_enter_dir || get_dir(FM, rider_fm)))
+						if(!ignore_mobswap && isliving(FM))
+							var/mob/living/L_other_fmr = FM
+							if(rider_fm.move_intent != MOVE_INTENT_WALK && !L_other_fmr.buckled && !L_other_fmr.has_buckled_mobs() && rider_fm.can_mobswap_with(L_other_fmr))
+								continue
+						fm_can_pass = FALSE
+						break
+			if(fm_can_pass)
+				continue
+			if(!ignore_mobswap && is_living_src && isliving(FM))
+				var/mob/living/L_other_fm = FM
+				if(L_src.move_intent != MOVE_INTENT_WALK && !L_other_fm.buckled && !L_other_fm.has_buckled_mobs() && L_src.can_mobswap_with(L_other_fm))
+					continue
+			if(dmrun_box_hits_atom(slide_box, FM))
 				exit_blocked = TRUE
 				break
 		if(exit_blocked)
@@ -1183,38 +1318,53 @@
 		var/open_min = tile_min
 		var/open_max = tile_max
 		var/goal_blocked = FALSE
-		for(var/atom/movable/GM as anything in T_goal.contents)
-			if(GM == src)
-				continue
-			if(!GM.density && !(GM.flags_1 & ON_BORDER_1) && !dmrun_is_nondense_blocker(GM))
-				continue
-			if(buckled_mobs && (GM in buckled_mobs))
-				continue
-			if(M_src && GM == M_src.buckled)
-				continue
-			var/gm_is_border = dmrun_is_directional_border(GM)
-			var/gm_check_dir = gm_is_border ? GM.dir : reverse_dir
-			if(GM.CanPass(src, gm_check_dir))
-				continue
-			if(gm_is_border)
-				// Side-mounted directional borders narrow the opening; entry-side non-door borders block T_goal.
-				if(GM.dir & reverse_dir)
-					if(!istype(GM, /obj/machinery/door) && !istype(GM, /obj/structure/mineral_door))
-						goal_blocked = TRUE
-						break
-				if(GM.dir & perp_pos_dir)
-					open_max = min(open_max, t_center + 12)
-				if(GM.dir & perp_neg_dir)
-					open_min = max(open_min, t_center - 12)
-				continue
-			if(istype(GM, /obj/machinery/door) || istype(GM, /obj/structure/mineral_door))
-				continue
-			if(!ignore_mobswap && is_living_src && isliving(GM))
-				var/mob/living/L_other = GM
-				if(L_src.move_intent != MOVE_INTENT_WALK && !L_other.buckled && !L_other.has_buckled_mobs() && L_src.can_mobswap_with(L_other))
+		if(!lane_is_stair)
+			for(var/atom/movable/GM as anything in T_goal.contents)
+				if(GM == src)
 					continue
-			goal_blocked = TRUE
-			break
+				if(!GM.density && !(GM.flags_1 & ON_BORDER_1) && !dmrun_is_nondense_blocker(GM))
+					continue
+				if(buckled_mobs && (GM in buckled_mobs))
+					continue
+				if(M_src && GM == M_src.buckled)
+					continue
+				if(moving_from_pull && GM == moving_from_pull && GM.pulling == src)
+					continue
+				var/gm_is_border = dmrun_is_directional_border(GM)
+				var/gm_check_dir = gm_is_border ? GM.dir : reverse_dir
+				var/gm_can_pass = GM.CanPass(src, gm_check_dir)
+				if(gm_can_pass && !density && length(buckled_mobs))
+					for(var/mob/living/rider_gm as anything in buckled_mobs)
+						if(!rider_gm || QDELETED(rider_gm) || !rider_gm.density)
+							continue
+						if(!GM.CanPass(rider_gm, gm_check_dir))
+							if(!ignore_mobswap && isliving(GM))
+								var/mob/living/L_other_gmr = GM
+								if(rider_gm.move_intent != MOVE_INTENT_WALK && !L_other_gmr.buckled && !L_other_gmr.has_buckled_mobs() && rider_gm.can_mobswap_with(L_other_gmr))
+									continue
+							gm_can_pass = FALSE
+							break
+				if(gm_can_pass)
+					continue
+				if(gm_is_border)
+					// Side-mounted directional borders narrow the opening; entry-side non-door borders block T_goal.
+					if(GM.dir & reverse_dir)
+						if(!istype(GM, /obj/machinery/door) && !istype(GM, /obj/structure/mineral_door))
+							goal_blocked = TRUE
+							break
+					if(GM.dir & perp_pos_dir)
+						open_max = min(open_max, t_center + 12)
+					if(GM.dir & perp_neg_dir)
+						open_min = max(open_min, t_center - 12)
+					continue
+				if(istype(GM, /obj/machinery/door) || istype(GM, /obj/structure/mineral_door))
+					continue
+				if(!ignore_mobswap && is_living_src && isliving(GM))
+					var/mob/living/L_other = GM
+					if(L_src.move_intent != MOVE_INTENT_WALK && !L_other.buckled && !L_other.has_buckled_mobs() && L_src.can_mobswap_with(L_other))
+						continue
+				goal_blocked = TRUE
+				break
 		if(goal_blocked || (open_max - open_min) < cross_span)
 			continue
 
@@ -1246,7 +1396,7 @@
 
 	return best_nudge
 
-/atom/movable/proc/dmrun_step_pixels(delta_x, delta_y, update_direction = TRUE, ignore_mobswap = FALSE, suppress_bump = FALSE)
+/atom/movable/proc/dmrun_step_pixels(delta_x, delta_y, update_direction = TRUE, ignore_mobswap = FALSE, suppress_bump = FALSE, allow_corner_assist = null)
 	if(!dmrun_can_pixel_move() || (!delta_x && !delta_y))
 		return NONE
 	var/turf/start_loc = loc
@@ -1265,7 +1415,12 @@
 	dmrun_active_step_dx = delta_x
 	dmrun_active_step_dy = delta_y
 
-	var/allow_corner_nudge = update_direction && !suppress_bump && !ignore_mobswap && !moving_from_pull && (isliving(src) || istype(src, /obj/vehicle))
+	var/allow_corner_nudge
+	if(isnull(allow_corner_assist))
+		allow_corner_nudge = update_direction && !suppress_bump && !ignore_mobswap && !moving_from_pull && (isliving(src) || istype(src, /obj/vehicle))
+	else
+		allow_corner_nudge = allow_corner_assist && !suppress_bump && !anchored && !isobserver(src) && !(movement_type & PHASING)
+	var/allow_movable_corner = (allow_corner_assist == TRUE)
 	var/cardinal = (delta_x != 0) != (delta_y != 0)
 	var/corner_nudged = FALSE
 
@@ -1295,7 +1450,7 @@
 			if(hit_blocker)
 				var/rem_dx = sub_dx ? (sub_dx - (dmrun_pixel_x(src) - pre_x)) : 0
 				var/rem_dy = sub_dy ? (sub_dy - (dmrun_pixel_y(src) - pre_y)) : 0
-				var/nudge = (rem_dx || rem_dy) ? dmrun_corner_nudge_delta(rem_dx, rem_dy, hit_blocker, ignore_mobswap) : 0
+				var/nudge = (rem_dx || rem_dy) ? dmrun_corner_nudge_delta(rem_dx, rem_dy, hit_blocker, ignore_mobswap, allow_movable_corner) : 0
 				if(nudge)
 					var/nudge_budget = clamp(ceil(max(abs(sub_dx), abs(sub_dy)) * 1.25), 4, ICON_SIZE_ALL / 2)
 					var/nudge_step = clamp(nudge, -nudge_budget, nudge_budget)
@@ -1362,7 +1517,7 @@
 					var/atom/x_blocker2 = dmrun_last_pixel_blocker
 					var/rem_dx2 = rem_dx - (dmrun_pixel_x(src) - retry_x_before)
 					if(x_blocker2 && rem_dx2)
-						var/overshoot_y = dmrun_corner_nudge_delta(rem_dx2, 0, x_blocker2, ignore_mobswap)
+						var/overshoot_y = dmrun_corner_nudge_delta(rem_dx2, 0, x_blocker2, ignore_mobswap, allow_movable_corner)
 						if(overshoot_y && overshoot_y * (post_y - pre_y) < 0 && abs(overshoot_y) < abs(post_y - pre_y))
 							dmrun_last_pixel_blocker = null
 							dmrun_sweep_axis(0, overshoot_y, FALSE, ignore_mobswap, TRUE, prev_blocker)
@@ -1391,7 +1546,7 @@
 					if(QDELETED(src) || !isturf(loc) || z != start_z)
 						break
 				else
-					var/overshoot_x = dmrun_corner_nudge_delta(0, rem_dy, y_blocker, ignore_mobswap)
+					var/overshoot_x = dmrun_corner_nudge_delta(0, rem_dy, y_blocker, ignore_mobswap, allow_movable_corner)
 					if(overshoot_x && overshoot_x * (post_x - pre_x) < 0 && abs(overshoot_x) < abs(post_x - pre_x))
 						dmrun_last_pixel_blocker = null
 						dmrun_sweep_axis(overshoot_x, 0, FALSE, ignore_mobswap, TRUE, prev_blocker)
@@ -1475,7 +1630,7 @@
 /obj/vehicle/sealed/proc/dmrun_vehicle_stride(direction, delay)
 	if(!direction || (direction & (UP|DOWN)) || trailer || !dmrun_cell_movement_enabled() || !dmrun_can_pixel_move())
 		return 0
-	return clamp(ceil(ICON_SIZE_ALL * world.tick_lag / max(delay, 0.2)), ICON_SIZE_ALL / 4, ICON_SIZE_ALL)
+	return clamp(ceil(ICON_SIZE_ALL * world.tick_lag / max(delay, 0.2)), 4, ICON_SIZE_ALL)
 
 /obj/vehicle/sealed/mecha/phazon/dmrun_vehicle_stride(direction, delay)
 	if(phasing)
@@ -1601,7 +1756,19 @@
 				continue
 			var/is_border = dmrun_is_directional_border(M)
 			var/check_dir = is_border ? M.dir : get_dir(M, AM)
-			if(M.CanPass(AM, check_dir))
+			var/am_can_pass_m = M.CanPass(AM, check_dir)
+			if(am_can_pass_m && !AM.density && length(AM.buckled_mobs))
+				for(var/mob/living/rider_am as anything in AM.buckled_mobs)
+					if(!rider_am || QDELETED(rider_am) || !rider_am.density)
+						continue
+					if(!M.CanPass(rider_am, check_dir))
+						if(isliving(M))
+							var/mob/living/L_other_amr = M
+							if(rider_am.move_intent != MOVE_INTENT_WALK && !L_other_amr.buckled && !L_other_amr.has_buckled_mobs() && rider_am.can_mobswap_with(L_other_amr))
+								continue
+						am_can_pass_m = FALSE
+						break
+			if(am_can_pass_m)
 				continue
 			for(var/list/obox as anything in m_boxes)
 				if(!(box[1] < obox[3] && box[3] > obox[1] && box[2] < obox[4] && box[4] > obox[2]))
@@ -1652,7 +1819,19 @@
 				continue
 			var/om_is_border = dmrun_is_directional_border(OM)
 			var/om_check_dir = om_is_border ? OM.dir : get_dir(OM, AM)
-			if(OM.CanPass(AM, om_check_dir))
+			var/am_can_pass_om = OM.CanPass(AM, om_check_dir)
+			if(am_can_pass_om && !AM.density && length(AM.buckled_mobs))
+				for(var/mob/living/rider_amo as anything in AM.buckled_mobs)
+					if(!rider_amo || QDELETED(rider_amo) || !rider_amo.density)
+						continue
+					if(!OM.CanPass(rider_amo, om_check_dir))
+						if(isliving(OM))
+							var/mob/living/L_other_amor = OM
+							if(rider_amo.move_intent != MOVE_INTENT_WALK && !L_other_amor.buckled && !L_other_amor.has_buckled_mobs() && rider_amo.can_mobswap_with(L_other_amor))
+								continue
+						am_can_pass_om = FALSE
+						break
+			if(am_can_pass_om)
 				continue
 			for(var/list/obox as anything in om_boxes)
 				if(!(box[1] < obox[3] && box[3] > obox[1] && box[2] < obox[4] && box[4] > obox[2]))
@@ -1775,10 +1954,18 @@
 			var/nsx = clamp(round(cand_cx - (ntx - 1) * ICON_SIZE_X, 1), -16, 15)
 			var/nsy = clamp(round(cand_cy - (nty - 1) * ICON_SIZE_Y, 1), -16, 15)
 			if(dest_turf != AM.loc)
+				var/atom/movable/saved_puller = AM.pulledby
+				var/saved_tether = AM.dmrun_pixel_tether_handled
+				if(saved_puller && isturf(saved_puller.loc) && saved_puller.z == start_z)
+					AM.dmrun_pixel_tether_handled = TRUE
 				AM.forceMove(dest_turf)
+				if(!QDELETED(AM))
+					AM.dmrun_pixel_tether_handled = saved_tether
 			if(!QDELETED(AM) && AM.loc == dest_turf)
 				dmrun_set_cell_step(AM, nsx, nsy)
 				AM.dmrun_sync_attachments()
+			if(!QDELETED(AM) && (AM.pulledby || AM.pulling))
+				AM.check_pulling()
 
 	return TRUE
 #endif

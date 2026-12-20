@@ -157,35 +157,69 @@
 			dmrun_pixel_accum = 0
 		dmrun_pixel_accum = clamp(dmrun_pixel_accum, 0, 1)
 		var/exact_stride = ICON_SIZE_ALL * world.tick_lag / tile_delay
-		var/next_accum = dmrun_pixel_accum + exact_stride
 		dmrun_pixel_accum_time = world.time
-		var/stride = next_accum >= 1 ? clamp(floor(next_accum), 1, ICON_SIZE_ALL) : 1
+		var/next_accum
+		var/stride
+		var/step_cooldown = world.tick_lag
+		if(exact_stride < 1)
+			stride = 1
+			next_accum = 1
+			step_cooldown = max(world.tick_lag, tile_delay * stride / ICON_SIZE_ALL)
+		else
+			next_accum = dmrun_pixel_accum + exact_stride
+			stride = clamp(floor(next_accum), 1, ICON_SIZE_ALL)
 		var/dir_x = !!(direction & EAST) - !!(direction & WEST)
 		var/dir_y = !!(direction & NORTH) - !!(direction & SOUTH)
-		var/proj_sx = movable_parent.step_x + stride * dir_x
-		var/proj_sy = movable_parent.step_y + stride * dir_y
-		var/cross_dir = (proj_sx >= ICON_SIZE_X / 2 ? EAST : proj_sx < -ICON_SIZE_X / 2 ? WEST : NONE) | (proj_sy >= ICON_SIZE_Y / 2 ? NORTH : proj_sy < -ICON_SIZE_Y / 2 ? SOUTH : NONE)
-		if(cross_dir)
-			var/turf/cross_turf = get_step(current, cross_dir)
-			if(!istype(cross_turf) || !turf_check(cross_turf, current))
-				// Clamp stride to stop cleanly at the current turf's shoreline if room remains, else fail with warning.
-				var/edge_dx = dir_x > 0 ? max(0, (ICON_SIZE_X / 2 - 1) - movable_parent.step_x) : (dir_x < 0 ? max(0, movable_parent.step_x - (-ICON_SIZE_X / 2)) : stride)
-				var/edge_dy = dir_y > 0 ? max(0, (ICON_SIZE_Y / 2 - 1) - movable_parent.step_y) : (dir_y < 0 ? max(0, movable_parent.step_y - (-ICON_SIZE_Y / 2)) : stride)
-				var/edge_stride = min(stride, dir_x ? edge_dx : stride, dir_y ? edge_dy : stride)
-				if(edge_stride <= 0)
-					to_chat(user, span_warning(LANG("datum.68f10628787bbd95", list(movable_parent, cross_turf || next))))
-					return
-				stride = edge_stride
+		var/move_dx = stride * dir_x
+		var/move_dy = stride * dir_y
+		var/room_x = dir_x > 0 ? max(0, (ICON_SIZE_X / 2 - 1) - movable_parent.step_x) : (dir_x < 0 ? max(0, movable_parent.step_x - (-ICON_SIZE_X / 2)) : 0)
+		var/room_y = dir_y > 0 ? max(0, (ICON_SIZE_Y / 2 - 1) - movable_parent.step_y) : (dir_y < 0 ? max(0, movable_parent.step_y - (-ICON_SIZE_Y / 2)) : 0)
+		var/turf/blocked_turf
+		var/proj_sx = movable_parent.step_x + move_dx
+		var/proj_sy = movable_parent.step_y + move_dy
+		var/cross_x = proj_sx >= ICON_SIZE_X / 2 ? EAST : (proj_sx < -ICON_SIZE_X / 2 ? WEST : NONE)
+		var/cross_y = proj_sy >= ICON_SIZE_Y / 2 ? NORTH : (proj_sy < -ICON_SIZE_Y / 2 ? SOUTH : NONE)
+		if(cross_x)
+			var/turf/tx_turf = get_step(current, cross_x)
+			if(!istype(tx_turf) || !turf_check(tx_turf, current))
+				blocked_turf = tx_turf
+				move_dx = dir_x * min(abs(move_dx), room_x)
+		if(cross_y)
+			var/turf/ty_turf = get_step(current, cross_y)
+			if(!istype(ty_turf) || !turf_check(ty_turf, current))
+				if(!blocked_turf)
+					blocked_turf = ty_turf
+				move_dy = dir_y * min(abs(move_dy), room_y)
+		var/final_cx = (movable_parent.step_x + move_dx >= ICON_SIZE_X / 2 ? EAST : (movable_parent.step_x + move_dx < -ICON_SIZE_X / 2 ? WEST : NONE))
+		var/final_cy = (movable_parent.step_y + move_dy >= ICON_SIZE_Y / 2 ? NORTH : (movable_parent.step_y + move_dy < -ICON_SIZE_Y / 2 ? SOUTH : NONE))
+		if(final_cx && final_cy)
+			var/turf/tdiag = get_step(current, final_cx | final_cy)
+			if(!istype(tdiag) || !turf_check(tdiag, current))
+				blocked_turf = tdiag
+				if(abs(move_dx) - room_x >= abs(move_dy) - room_y)
+					move_dy = dir_y * min(abs(move_dy), room_y)
+				else
+					move_dx = dir_x * min(abs(move_dx), room_x)
+		if(!move_dx && !move_dy)
+			to_chat(user, span_warning(LANG("datum.68f10628787bbd95", list(movable_parent, blocked_turf || next))))
+			return
+		var/used_stride = max(abs(move_dx), abs(move_dy))
 		movable_parent.set_glide_size(DELAY_TO_GLIDE_SIZE(move_delay))
-		if(movable_parent.dmrun_step_direction(direction, stride))
-			dmrun_pixel_accum = clamp(next_accum - stride, 0, 1)
-			dmrun_drive_fraction = stride / ICON_SIZE_ALL
+		var/step_result = NONE
+		if(move_dx && move_dy && abs(move_dx) != abs(move_dy))
+			step_result = movable_parent.dmrun_step_pixels(move_dx, move_dy, TRUE)
+		else
+			var/step_dir = (move_dx > 0 ? EAST : move_dx < 0 ? WEST : NONE) | (move_dy > 0 ? NORTH : move_dy < 0 ? SOUTH : NONE)
+			step_result = movable_parent.dmrun_step_direction(step_dir, used_stride)
+		if(step_result)
+			dmrun_pixel_accum = clamp(next_accum - used_stride, 0, 1)
+			dmrun_drive_fraction = used_stride / ICON_SIZE_ALL
 			for(var/mob/living/rider as anything in movable_parent.buckled_mobs)
 				if(rider.loc == movable_parent.loc && rider.buckled == movable_parent)
 					dmrun_set_cell_step(rider, movable_parent.step_x, movable_parent.step_y)
 		else
 			dmrun_pixel_accum = 0
-		COOLDOWN_START(src, vehicle_move_cooldown, world.tick_lag)
+		COOLDOWN_START(src, vehicle_move_cooldown, step_cooldown)
 		if(QDELETED(src))
 			return
 		update_parent_layer_and_offsets(movable_parent.dir)

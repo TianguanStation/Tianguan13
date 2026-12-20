@@ -1429,7 +1429,7 @@
 #ifdef DMRUN
 		var/list/blocking_candidates
 		if(dmrun_cell_movement_enabled())
-			blocking_candidates = dmrun_atoms_overlapping_door(src, -1)
+			blocking_candidates = dmrun_atoms_overlapping_door(src, -2, TRUE)
 		else
 			blocking_candidates = list()
 			for(var/turf/checked_turf in locs)
@@ -1444,7 +1444,7 @@
 				dangerous_close = TRUE
 				continue
 
-			if(blocking.density || (length(blocking.buckled_mobs) && (locate(/mob/living) in blocking.buckled_mobs)))
+			if(blocking.density || isliving(blocking) || (length(blocking.buckled_mobs) && (locate(/mob/living) in blocking.buckled_mobs)))
 				autoclose_in(DOOR_CLOSE_WAIT)
 				return FALSE
 #else
@@ -1497,6 +1497,12 @@
 	delayed_close_requested = FALSE
 	if(!dangerous_close)
 		CheckForMobs()
+#ifdef DMRUN
+	if(!QDELETED(src) && density && dmrun_cell_movement_enabled())
+		for(var/mob/living/grazer in dmrun_atoms_overlapping_door(src, 0, FALSE))
+			if(grazer.loc != loc && (!filler || grazer.loc != filler.loc))
+				dmrun_resolve_growth_overlap(grazer, FALSE, FALSE)
+#endif
 	return TRUE
 
 /obj/machinery/door/airlock/try_to_force_door_shut(force_type = DEFAULT_DOOR_CHECKS)

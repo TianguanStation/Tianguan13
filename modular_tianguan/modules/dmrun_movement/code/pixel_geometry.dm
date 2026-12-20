@@ -132,12 +132,12 @@ var/global/list/dmrun_nondense_blocker_typecache
 		return INFINITY
 	var/atom/CA = dmrun_pixel_carrier(A)
 	var/atom/CB = dmrun_pixel_carrier(B)
-	var/a_wall = (abs(A.pixel_x) >= 16 || abs(A.pixel_y) >= 16)
-	var/b_wall = (abs(B.pixel_x) >= 16 || abs(B.pixel_y) >= 16)
-	var/use_visual = a_wall || b_wall \
-		|| (!isturf(CA) && dmrun_is_oversized_transform(CA)) \
-		|| (!isturf(CB) && dmrun_is_oversized_transform(CB))
-	if(use_visual)
+	var/a_wall = !isturf(A) && (abs(A.pixel_x) >= 20 || abs(A.pixel_y) >= 20)
+	var/b_wall = !isturf(B) && (abs(B.pixel_x) >= 20 || abs(B.pixel_y) >= 20)
+	var/a_over = (!isturf(CA) && dmrun_is_oversized_transform(CA))
+	var/b_over = (!isturf(CB) && dmrun_is_oversized_transform(CB))
+	var/visual_dist = null
+	if(a_wall || b_wall || a_over || b_over)
 		var/atom/VA = a_wall ? A : (CA || A)
 		var/atom/VB = b_wall ? B : (CB || B)
 		var/list/box_a = dmrun_visual_box(VA)
@@ -145,7 +145,9 @@ var/global/list/dmrun_nondense_blocker_typecache
 		if(box_a && box_b)
 			var/vdx = (box_b[1] > box_a[3]) ? (box_b[1] - box_a[3]) : (box_a[1] > box_b[3] ? (box_a[1] - box_b[3]) : 0)
 			var/vdy = (box_b[2] > box_a[4]) ? (box_b[2] - box_a[4]) : (box_a[2] > box_b[4] ? (box_a[2] - box_b[4]) : 0)
-			return sqrt(vdx * vdx + vdy * vdy)
+			visual_dist = sqrt(vdx * vdx + vdy * vdy)
+			if(!a_wall && !b_wall)
+				return visual_dist
 	var/ax_min = (TA.x - 1) * ICON_SIZE_X
 	var/ay_min = (TA.y - 1) * ICON_SIZE_Y
 	var/ax_max = ax_min
@@ -168,7 +170,10 @@ var/global/list/dmrun_nondense_blocker_typecache
 		by_max = by_min + (MB.bound_height > ICON_SIZE_Y ? (MB.bound_height - ICON_SIZE_Y) : 0)
 	var/dx = (bx_min > ax_max) ? (bx_min - ax_max) : (ax_min > bx_max ? (bx_max - ax_min) : 0)
 	var/dy = (by_min > ay_max) ? (by_min - ay_max) : (ay_min > by_max ? (by_max - ay_min) : 0)
-	return sqrt(dx * dx + dy * dy)
+	var/center_dist = sqrt(dx * dx + dy * dy)
+	if(!isnull(visual_dist))
+		return min(visual_dist, center_dist)
+	return center_dist
 
 /// Euclidean pixel distance between atoms A and B expressed in tiles.
 /proc/dmrun_pixel_dist_tiles(atom/A, atom/B)
@@ -195,9 +200,9 @@ var/global/list/dmrun_nondense_blocker_typecache
 		return NONE
 	var/dx = dmrun_pixel_dx(A, B)
 	var/dy = dmrun_pixel_dy(A, B)
-	if(abs(B.pixel_x) > 16)
+	if(!isturf(B) && abs(B.pixel_x) >= 20)
 		dx += B.pixel_x
-	if(abs(B.pixel_y) > 16)
+	if(!isturf(B) && abs(B.pixel_y) >= 20)
 		dy += B.pixel_y
 	if(!dx && !dy)
 		return NONE
@@ -293,7 +298,19 @@ var/global/list/dmrun_nondense_blocker_typecache
 	var/turf/TB = get_turf(B)
 	if(!TA || !TB || TA.z != TB.z)
 		return FALSE
-	if(dmrun_pixel_dist(A, B) > reach_px)
+	var/within_dist = (dmrun_pixel_dist(A, B) <= reach_px)
+	if(!within_dist)
+		var/edge_limit = (reach_px >= 38) ? max(18, reach_px - 24) : max(0, reach_px - 24)
+		var/atom/CA = dmrun_pixel_carrier(A)
+		var/atom/CB = dmrun_pixel_carrier(B)
+		var/list/box_a = dmrun_nav_box(CA || A)
+		var/list/box_b = dmrun_nav_box(CB || B)
+		if(box_a && box_b)
+			var/edx = (box_b[1] > box_a[3]) ? (box_b[1] - box_a[3]) : (box_a[1] > box_b[3] ? (box_a[1] - box_b[3]) : 0)
+			var/edy = (box_b[2] > box_a[4]) ? (box_b[2] - box_a[4]) : (box_a[2] > box_b[4] ? (box_a[2] - box_b[4]) : 0)
+			if(sqrt(edx * edx + edy * edy) <= edge_limit)
+				within_dist = TRUE
+	if(!within_dist)
 		return FALSE
 	if(TA == TB)
 		return TRUE
@@ -749,15 +766,14 @@ var/global/list/dmrun_nondense_blocker_typecache
 		return 16
 	if(isliving(A))
 		var/mob/living/L = A
+		if(L.bound_width > ICON_SIZE_X || L.bound_height > ICON_SIZE_Y)
+			return round(max(L.bound_width, L.bound_height) * 0.5, 1)
 		if(!ishuman(L) && L.icon && L.icon_state)
 			var/list/abox = dmrun_icon_alpha_box(L.icon, L.icon_state, L.dir)
 			if(abox && (abox[5] > ICON_SIZE_X || abox[6] > ICON_SIZE_Y))
 				var/ow = abox[3] - abox[1] + 1
 				var/oh = abox[4] - abox[2] + 1
-				var/icon_max = max(abox[5], abox[6])
-				if(icon_max >= 96)
-					return clamp(round(max(ow, oh) * 0.38, 1), 24, 38)
-				return clamp(round(max(ow, oh) * 0.38, 1), 12, 24)
+				return clamp(round(min(ow, oh) * 0.32, 1), 8, 13)
 		var/base_mob_size = initial(L.mob_size)
 		if(base_mob_size <= MOB_SIZE_SMALL)
 			return 5
@@ -768,6 +784,11 @@ var/global/list/dmrun_nondense_blocker_typecache
 		return 44
 	if(istype(A, /obj/energy_ball))
 		return 36
+	if(istype(A, /obj/vehicle/ridden/scooter) \
+		|| istype(A, /obj/vehicle/ridden/wheelchair) \
+		|| istype(A, /obj/vehicle/ridden/bicycle) \
+		|| istype(A, /obj/vehicle/ridden/secway))
+		return 10
 	if(istype(A, /obj/vehicle))
 		return 13
 	if(istype(A, /obj/machinery/door) \
@@ -890,6 +911,15 @@ var/global/list/dmrun_nondense_blocker_typecache
 		var/by1 = floor(hbox[2])
 		var/bx2 = ceil(hbox[3])
 		var/by2 = ceil(hbox[4])
+		// Keep standing normal-creation taller characters (1.0 < s <= 2.05) able to walk through 32px doorways
+		// while preserving foot bottom accuracy and full visual box for combat/clicking (macro > 2.05 still needs prone squeeze).
+		if(H.body_position == STANDING_UP && !H.lying_angle && abs(HM.b) < 0.01 && abs(HM.d) < 0.01 && s > 1 && s <= 2.05 && HM.f > 0)
+			if(by2 - by1 > 28)
+				by2 = by1 + 28
+			if(bx2 - bx1 > 26)
+				var/hmx = floor((bx1 + bx2) * 0.5)
+				bx1 = hmx - 13
+				bx2 = hmx + 13
 		// Enforce minimum 6px span for extreme micro shrinks so tiny mobs remain solid and catchable.
 		if(bx2 - bx1 < 6)
 			var/mx = round((bx1 + bx2) * 0.5, 1)
@@ -900,18 +930,26 @@ var/global/list/dmrun_nondense_blocker_typecache
 			by1 = my - 3
 			by2 = my + 3
 		return list(bx1, by1, bx2, by2)
-	var/half = dmrun_base_half(L)
-	var/l_ly1 = (half > 14) ? -14 : -half
+	var/hx = dmrun_base_half(L)
+	var/hy = hx
+	if(L.bound_width <= ICON_SIZE_X && L.bound_height <= ICON_SIZE_Y && L.icon && L.icon_state)
+		var/list/abox = dmrun_icon_alpha_box(L.icon, L.icon_state, L.dir)
+		if(abox && (abox[5] > ICON_SIZE_X || abox[6] > ICON_SIZE_Y))
+			var/ow = abox[3] - abox[1] + 1
+			var/oh = abox[4] - abox[2] + 1
+			hx = clamp(round(ow * 0.32, 1), 8, 13)
+			hy = clamp(round(min(ow, oh) * 0.32, 1), 8, 13)
+	var/l_ly1 = (hy > 14) ? -14 : -hy
 	var/matrix/LM = L.transform
 	if(!dmrun_transform_is_non_identity(LM))
-		return list(cx - half, cy + l_ly1, cx + half, cy + half)
+		return list(cx - hx, cy + l_ly1, cx + hx, cy + hy)
 	var/list/lbox
 	if(use_native)
-		lbox = dmrun_native_atom_transform_box(L, -half, l_ly1, half, half, 0, 256, cx, cy)
+		lbox = dmrun_native_atom_transform_box(L, -hx, l_ly1, hx, hy, 0, 256, cx, cy)
 	else
-		lbox = dmrun_transform_aabb(cx, cy, -half, l_ly1, half, half, LM, 256)
+		lbox = dmrun_transform_aabb(cx, cy, -hx, l_ly1, hx, hy, LM, 256)
 	if(!lbox)
-		return list(cx - half, cy + l_ly1, cx + half, cy + half)
+		return list(cx - hx, cy + l_ly1, cx + hx, cy + hy)
 	var/lbx1 = floor(lbox[1])
 	var/lby1 = floor(lbox[2])
 	var/lbx2 = ceil(lbox[3])
@@ -1130,14 +1168,16 @@ var/global/list/dmrun_nondense_blocker_typecache
 		return dmrun_transform_aabb(cx, cy, -half, ly1, half, half, LM, 256)
 	return dmrun_nav_box(A, cx, cy)
 
-/// Returns user's melee/interaction reach in pixels, scaled by living mob size (clamped to [28, 112]).
+/// Returns user's melee/interaction reach in pixels, scaled by living mob size (clamped to [38, 112]).
 /proc/dmrun_reach_px(atom/user)
 	if(!isliving(user))
 		return DMRUN_MELEE_REACH_PX
 	var/size = dmrun_mob_scale(user)
 	if(!isnum(size) || size <= 0)
 		return DMRUN_MELEE_REACH_PX
-	return clamp(round(DMRUN_MELEE_REACH_PX * clamp(size, 0.5, 2.5), 1), 28, 112)
+	if(size < 1)
+		return clamp(round(DMRUN_MELEE_REACH_PX * (0.5 + 0.5 * clamp(size, 0.25, 1)), 1), 38, DMRUN_MELEE_REACH_PX)
+	return clamp(round(DMRUN_MELEE_REACH_PX * min(size, 2.5), 1), DMRUN_MELEE_REACH_PX, 112)
 
 /// Returns a list of 1 AABB (or 2 cardinal edge slabs for diagonal ON_BORDER_1 objects) for true L-shape checks.
 /proc/dmrun_pixel_boxes(atom/A, cx_override = null, cy_override = null)
@@ -1364,7 +1404,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 		return FALSE
 	var/turf/target_turf = target ? get_turf(target) : null
 	var/turf/mover_turf = mover ? get_turf(mover) : null
-	var/target_wall_mounted = target && (abs(target.pixel_x) > 16 || abs(target.pixel_y) > 16)
+	var/target_wall_mounted = target && !isturf(target) && (abs(target.pixel_x) >= 20 || abs(target.pixel_y) >= 20)
 	var/mover_phasing = mover && (mover.movement_type & PHASING)
 	var/dx = x1 - x0
 	var/dy = y1 - y0
@@ -1612,22 +1652,22 @@ var/global/list/dmrun_nondense_blocker_typecache
 	var/list/dest_box = dmrun_nav_box(leaving, dest_cx, dest_cy)
 	return !!(dest_box && !dmrun_box_hits_atom(dest_box, border_obj))
 
-/// Scans dynamically around door_obj's nav box (including multi-tile filler & scaled doors) plus oversized atoms on z,
-/// returning movables whose dmrun_composite_nav_box overlaps the door box(es) adjusted by pad.
-/proc/dmrun_atoms_overlapping_door(obj/door_obj, pad = -1)
+/// Scans dynamically around door_atom's nav box (including multi-tile filler & scaled doors) plus oversized atoms on z,
+/// returning movables whose nav box (or dmrun_foot_box for living mobs when foot_only is TRUE) overlaps the door box(es) adjusted by pad.
+/proc/dmrun_atoms_overlapping_door(atom/door_atom, pad = -1, foot_only = FALSE)
 	var/list/results = list()
-	if(!door_obj || QDELETED(door_obj))
+	if(!door_atom || QDELETED(door_atom))
 		return results
-	var/turf/door_turf = get_turf(door_obj)
+	var/turf/door_turf = get_turf(door_atom)
 	if(!door_turf)
 		return results
-	var/list/door_boxes = dmrun_pixel_boxes(door_obj)
+	var/list/door_boxes = dmrun_pixel_boxes(door_atom)
 	if(!door_boxes)
 		return results
 	door_boxes = door_boxes.Copy()
 	var/atom/filler_obj = null
-	if(istype(door_obj, /obj/machinery/door))
-		var/obj/machinery/door/D = door_obj
+	if(istype(door_atom, /obj/machinery/door))
+		var/obj/machinery/door/D = door_atom
 		if(D.filler && !QDELETED(D.filler) && isturf(D.filler.loc))
 			filler_obj = D.filler
 			var/list/fboxes = dmrun_pixel_boxes(filler_obj)
@@ -1655,10 +1695,10 @@ var/global/list/dmrun_nondense_blocker_typecache
 	var/list/scan_turfs = block(min_tx, min_ty, door_turf.z, max_tx, max_ty, door_turf.z)
 	for(var/turf/T as anything in scan_turfs)
 		for(var/atom/movable/M as anything in T.contents)
-			if(M == door_obj || M == filler_obj || QDELETED(M) || seen_movables[M])
+			if(M == door_atom || M == filler_obj || QDELETED(M) || seen_movables[M])
 				continue
 			seen_movables[M] = TRUE
-			var/list/mbox = dmrun_composite_nav_box(M)
+			var/list/mbox = (foot_only && isliving(M)) ? dmrun_foot_box(M) : dmrun_composite_nav_box(M)
 			if(!mbox)
 				continue
 			for(var/list/dbox as anything in door_boxes)
@@ -1672,10 +1712,10 @@ var/global/list/dmrun_nondense_blocker_typecache
 	var/list/oversized = dmrun_get_oversized_atoms(door_turf.z, min_tx, min_ty, max_tx, max_ty, 0)
 	if(length(oversized))
 		for(var/atom/movable/OM as anything in oversized)
-			if(OM == door_obj || OM == filler_obj || QDELETED(OM) || seen_movables[OM] || !isturf(OM.loc) || OM.z != door_turf.z)
+			if(OM == door_atom || OM == filler_obj || QDELETED(OM) || seen_movables[OM] || !isturf(OM.loc) || OM.z != door_turf.z)
 				continue
 			seen_movables[OM] = TRUE
-			var/list/ombox = dmrun_composite_nav_box(OM)
+			var/list/ombox = (foot_only && isliving(OM)) ? dmrun_foot_box(OM) : dmrun_composite_nav_box(OM)
 			if(!ombox)
 				continue
 			for(var/list/dbox as anything in door_boxes)
@@ -1697,7 +1737,12 @@ var/global/list/dmrun_nondense_blocker_typecache
 	if(!T1 || !T2 || T1.z != T2.z)
 		return FALSE
 	if(dmrun_cell_movement_enabled())
-		return dmrun_pixel_dist(source, user) <= DMRUN_MELEE_REACH_PX
+		var/reach_px = DMRUN_MELEE_REACH_PX
+		if(isliving(user))
+			reach_px = max(reach_px, dmrun_reach_px(user))
+		if(isliving(source))
+			reach_px = max(reach_px, dmrun_reach_px(source))
+		return dmrun_pixel_dist(source, user) <= reach_px
 	return get_dist(T1, T2) <= 1
 
 /// Pixel-aware replacement for IN_GIVEN_RANGE(source, other, given_range).
@@ -1709,6 +1754,13 @@ var/global/list/dmrun_nondense_blocker_typecache
 	if(!T1 || !T2 || T1.z != T2.z)
 		return FALSE
 	if(dmrun_cell_movement_enabled())
+		if(given_range == 1)
+			var/reach_px = DMRUN_MELEE_REACH_PX
+			if(isliving(source))
+				reach_px = max(reach_px, dmrun_reach_px(source))
+			if(isliving(other))
+				reach_px = max(reach_px, dmrun_reach_px(other))
+			return dmrun_pixel_dist(source, other) <= reach_px
 		return dmrun_pixel_dist_tiles(source, other) <= given_range + 0.5
 	return get_dist(T1, T2) <= given_range
 

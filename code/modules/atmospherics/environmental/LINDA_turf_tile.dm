@@ -412,8 +412,9 @@
 			var/wind_px = clamp(round(sqrt(max(pressure_difference, 1)) * 2.5, 1), 6, ICON_SIZE_ALL)
 			var/wind_dx = wind_px * (!!(direction & EAST) - !!(direction & WEST))
 			var/wind_dy = wind_px * (!!(direction & NORTH) - !!(direction & SOUTH))
-			set_glide_size(clamp(wind_px, MIN_GLIDE_SIZE, MAX_GLIDE_SIZE))
-			dmrun_step_pixels(wind_dx, wind_dy, FALSE)
+			var/wind_delay = max(SSair.wait, world.tick_lag) * ICON_SIZE_ALL / wind_px
+			set_glide_size(DELAY_TO_GLIDE_SIZE(wind_delay))
+			dmrun_step_pixels(wind_dx, wind_dy, FALSE, FALSE, FALSE, TRUE)
 		else
 			step(src, direction)
 #else

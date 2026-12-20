@@ -120,7 +120,14 @@ GLOBAL_LIST_INIT(command_strings, list(
 	RegisterSignal(src, COMSIG_MOVABLE_MOVED, PROC_REF(handle_loop_movement))
 	RegisterSignal(src, COMSIG_ATOM_WAS_ATTACKED, PROC_REF(after_attacked))
 	RegisterSignal(src, COMSIG_MOB_RETRIEVE_ACCESS, PROC_REF(retrieve_access))
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		ADD_TRAIT(src, TRAIT_SILICON_EMOTES_ALLOWED, INNATE_TRAIT)
+	else
+		add_traits(list(TRAIT_NO_GLIDE, TRAIT_SILICON_EMOTES_ALLOWED), INNATE_TRAIT)
+#else
 	add_traits(list(TRAIT_NO_GLIDE, TRAIT_SILICON_EMOTES_ALLOWED), INNATE_TRAIT)
+#endif
 	LoadComponent(/datum/component/bloodysoles/bot)
 	GLOB.bots_list += src
 
@@ -782,7 +789,12 @@ GLOBAL_LIST_INIT(command_strings, list(
 	. = ..()
 	bot_reset()
 	speed = initial(speed)
+#ifdef DMRUN
+	if(!dmrun_cell_movement_enabled())
+		ADD_TRAIT(src, TRAIT_NO_GLIDE, INNATE_TRAIT)
+#else
 	ADD_TRAIT(src, TRAIT_NO_GLIDE, INNATE_TRAIT)
+#endif
 
 /mob/living/basic/bot/revive(full_heal_flags = NONE, excess_healing = 0, force_grab_ghost = FALSE)
 	. = ..()

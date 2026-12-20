@@ -107,7 +107,7 @@
 	var/direct_target
 #ifdef DMRUN
 	var/atom/shooter = tk_firing(user, fired_from) ? fired_from : user
-	if(target && (dmrun_cell_movement_enabled() ? dmrun_in_pixel_reach(shooter, target, DMRUN_MELEE_REACH_PX, target, user) : curloc.Adjacent(targloc, target=targloc, mover=src))) //if the target is right on our location or adjacent (including diagonally if reachable) we'll skip the travelling code in the proj's fire()
+	if(target && (dmrun_cell_movement_enabled() ? dmrun_in_pixel_reach(shooter, target, dmrun_reach_px(shooter), target, user) : curloc.Adjacent(targloc, target=targloc, mover=src))) //if the target is right on our location or adjacent (including diagonally if reachable) we'll skip the travelling code in the proj's fire()
 		direct_target = target
 	loaded_projectile.aim_projectile(target, shooter, params2list(params), spread)
 #else

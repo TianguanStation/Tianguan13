@@ -171,13 +171,13 @@
 	if(!force && !buckled_mob.can_buckle_to)
 		return
 	. = buckled_mob
-	buckled_mob.set_buckled(null)
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && !anchored && (src.step_x || src.step_y) && isturf(buckled_mob.loc) && buckled_mob.loc == loc)
+	if(dmrun_cell_movement_enabled() && !anchored && isturf(buckled_mob.loc) && buckled_mob.loc == loc)
 		dmrun_set_cell_step(buckled_mob, src.step_x, src.step_y)
 	else if(buckled_mob.step_x || buckled_mob.step_y)
 		dmrun_set_cell_step(buckled_mob, 0, 0)
 #endif
+	buckled_mob.set_buckled(null)
 	buckled_mob.set_anchored(initial(buckled_mob.anchored))
 	buckled_mob.clear_alert(ALERT_BUCKLED)
 	buckled_mob.set_glide_size(DELAY_TO_GLIDE_SIZE(buckled_mob.cached_multiplicative_slowdown))
@@ -195,6 +195,11 @@
 			location.zFall(buckled_mob)
 
 	post_unbuckle_mob(.)
+
+#ifdef DMRUN
+	if(!QDELETED(buckled_mob) && !buckled_mob.currently_z_moving && isturf(buckled_mob.loc))
+		dmrun_resolve_growth_overlap(buckled_mob, FALSE, FALSE)
+#endif
 
 	if(!QDELETED(buckled_mob) && !buckled_mob.currently_z_moving && isturf(buckled_mob.loc)) // In the case they unbuckled to a flying movable midflight.
 		var/turf/pitfall = buckled_mob.loc

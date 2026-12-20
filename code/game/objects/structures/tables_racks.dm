@@ -1117,6 +1117,7 @@
 	breath_mask = null
 
 /obj/structure/table/optable/make_climbable()
+	AddElement(/datum/element/climb_walkable)
 	AddElement(/datum/element/elevation, pixel_shift = 12)
 
 // surgical tools cannot be placed on the op table while a patient is also on it

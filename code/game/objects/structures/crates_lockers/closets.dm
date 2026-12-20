@@ -533,14 +533,14 @@ GLOBAL_LIST_EMPTY(roundstart_station_closets)
 	if(!location)
 		return
 #ifdef DMRUN
-	if(!mapload && dmrun_cell_movement_enabled() && isturf(location) && dmrun_effective_scale(src) > 1.25)
+	if(!mapload && dmrun_cell_movement_enabled() && isturf(location) && (dmrun_effective_scale(src) > 1.25 || step_x || step_y))
 		var/list/cbox = dmrun_nav_box(src)
 		if(cbox)
 			var/turf/center_t = location
-			var/min_tx = clamp(floor((cbox[1] + ICON_SIZE_X * 0.5) / ICON_SIZE_X) + 1, 1, world.maxx)
-			var/min_ty = clamp(floor((cbox[2] + ICON_SIZE_Y * 0.5) / ICON_SIZE_Y) + 1, 1, world.maxy)
-			var/max_tx = clamp(floor((cbox[3] + ICON_SIZE_X * 0.5) / ICON_SIZE_X) + 1, 1, world.maxx)
-			var/max_ty = clamp(floor((cbox[4] + ICON_SIZE_Y * 0.5) / ICON_SIZE_Y) + 1, 1, world.maxy)
+			var/min_tx = clamp(floor((cbox[1] - 16 + ICON_SIZE_X * 0.5) / ICON_SIZE_X) + 1, 1, world.maxx)
+			var/min_ty = clamp(floor((cbox[2] - 16 + ICON_SIZE_Y * 0.5) / ICON_SIZE_Y) + 1, 1, world.maxy)
+			var/max_tx = clamp(floor((cbox[3] + 16 + ICON_SIZE_X * 0.5) / ICON_SIZE_X) + 1, 1, world.maxx)
+			var/max_ty = clamp(floor((cbox[4] + 16 + ICON_SIZE_Y * 0.5) / ICON_SIZE_Y) + 1, 1, world.maxy)
 			var/list/seen = list()
 			var/full = FALSE
 			for(var/turf/T as anything in block(min_tx, min_ty, center_t.z, max_tx, max_ty, center_t.z))
@@ -1375,9 +1375,16 @@ GAME_VERB_SRC(/obj/structure/closet, verb_toggleopen, view(1), "打开/关闭", 
 	if (!toggle())
 		return
 	if(!opened) // Reversed because we should've toggled already
+#ifdef DMRUN
+		if(target.loc != src)
+			if(target.loc != loc && !(dmrun_cell_movement_enabled() && dmrun_box_hits_atom(dmrun_pixel_box(target), src)))
+				return
+			target.forceMove(src)
+#else
 		if (target.loc != loc)
 			return
 		target.forceMove(src)
+#endif
 	else
 		target.Knockdown(SHOVE_KNOCKDOWN_SOLID)
 	update_icon()

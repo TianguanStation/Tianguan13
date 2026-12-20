@@ -66,6 +66,10 @@
 	for(var/mob/living/leaving_mob in contents)
 		leaving_mob.RemoveElement(/datum/element/perma_fire_overlay)
 		REMOVE_TRAIT(leaving_mob, TRAIT_NO_EXTINGUISH, TURF_TRAIT)
+#ifdef DMRUN
+	for(var/atom/movable/AM in contents)
+		UnregisterSignal(AM, COMSIG_DMRUN_PIXEL_STEP)
+#endif
 	return ..()
 
 ///We lazily add the immerse element when something is spawned or crosses this turf and not before.
@@ -80,7 +84,23 @@
 
 /turf/open/lava/Entered(atom/movable/arrived)
 	. = ..()
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && !is_safe() && dmrun_pit_overlap_fraction(arrived, src) <= 0.65)
+		RegisterSignal(arrived, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_pixel_step), override = TRUE)
+		return
+#endif
 	apply_lava_effects(arrived)
+
+#ifdef DMRUN
+/turf/open/lava/proc/dmrun_on_pixel_step(atom/movable/mover, old_sx, old_sy, new_sx, new_sy)
+	SIGNAL_HANDLER
+	if(QDELETED(mover) || mover.loc != src)
+		UnregisterSignal(mover, COMSIG_DMRUN_PIXEL_STEP)
+		return
+	if(!is_safe() && dmrun_pit_overlap_fraction(mover, src) > 0.65)
+		UnregisterSignal(mover, COMSIG_DMRUN_PIXEL_STEP)
+		apply_lava_effects(mover)
+#endif
 
 /turf/open/lava/initialize_occupant(atom/movable/occupant)
 	. = ..()
@@ -134,6 +154,10 @@
 	set_light(l_on = TRUE)
 
 /turf/open/lava/ChangeTurf(path, list/new_baseturfs, flags)
+#ifdef DMRUN
+	for(var/atom/movable/AM in contents)
+		UnregisterSignal(AM, COMSIG_DMRUN_PIXEL_STEP)
+#endif
 	var/turf/result = ..()
 
 	if(result && !islava(result))
@@ -171,6 +195,9 @@
 
 /turf/open/lava/Exited(atom/movable/gone, direction)
 	. = ..()
+#ifdef DMRUN
+	UnregisterSignal(gone, COMSIG_DMRUN_PIXEL_STEP)
+#endif
 	if(isliving(gone) && !islava(gone.loc))
 		gone.RemoveElement(/datum/element/perma_fire_overlay)
 		REMOVE_TRAIT(gone, TRAIT_NO_EXTINGUISH, TURF_TRAIT)
@@ -286,6 +313,11 @@
 		return LAVA_BE_IGNORING
 	if((burn_target.movement_type & MOVETYPES_NOT_TOUCHING_GROUND) || burn_target.throwing || !burn_target.has_gravity()) //you're flying over it.
 		return LAVA_BE_IGNORING
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && burn_target.loc == src && dmrun_pit_overlap_fraction(burn_target, src) <= 0.65)
+		RegisterSignal(burn_target, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_pixel_step), override = TRUE)
+		return LAVA_BE_IGNORING
+#endif
 	if(isobj(burn_target))
 		var/obj/burn_obj = burn_target
 		if(HAS_TRAIT(src, TRAIT_ELEVATED_TURF) && !HAS_TRAIT(burn_obj, TRAIT_ELEVATING_OBJECT))

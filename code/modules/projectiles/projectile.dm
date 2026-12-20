@@ -894,7 +894,7 @@
 		log_combat(firer, original, "fired at", src, "from [get_area_name(src, TRUE)]")
 			//note: mecha projectile logging is handled in /obj/item/mecha_parts/mecha_equipment/weapon/action(). try to keep these messages roughly the sameish just for consistency's sake.
 #ifdef DMRUN
-	if (direct_target && (dmrun_cell_movement_enabled() ? dmrun_in_pixel_reach(firer || src, direct_target, DMRUN_MELEE_REACH_PX, direct_target, firer || src) : (get_dist(direct_target, get_turf(src)) <= 1))) // point blank shots
+	if (direct_target && (dmrun_cell_movement_enabled() ? dmrun_in_pixel_reach(firer || src, direct_target, dmrun_reach_px(firer), direct_target, firer || src) : (get_dist(direct_target, get_turf(src)) <= 1))) // point blank shots
 #else
 	if (direct_target && (get_dist(direct_target, get_turf(src)) <= 1)) // point blank shots
 #endif
@@ -1349,11 +1349,28 @@
 
 			// Move to the next tile
 #ifdef DMRUN
+			var/pre_step_x = x
+			var/pre_step_y = y
+			var/turf/open_flank = null
 			if(pixel_ray_mode)
 				dmrun_blocked_movables = null
 				dmrun_pixel_step_bypass = TRUE
-				step_towards(src, new_turf)
-				dmrun_pixel_step_bypass = FALSE
+				if(x_shift && y_shift)
+					var/turf/flank_x = locate(x + x_shift, y, z)
+					var/turf/flank_y = locate(x, y + y_shift, z)
+					var/fx_blocked = !istype(flank_x) || flank_x.density
+					var/fy_blocked = !istype(flank_y) || flank_y.density
+					if(fx_blocked != fy_blocked)
+						open_flank = fx_blocked ? flank_y : flank_x
+						step_towards(src, open_flank)
+						if(!QDELETED(src) && !deletion_queued && loc == open_flank)
+							step_towards(src, new_turf)
+					else
+						step_towards(src, new_turf)
+				else
+					step_towards(src, new_turf)
+				if(!QDELETED(src))
+					dmrun_pixel_step_bypass = FALSE
 			else
 				step_towards(src, new_turf)
 #else
@@ -1364,7 +1381,18 @@
 			if (QDELETED(src))
 				return movements_done
 			if (loc != new_turf)
+#ifdef DMRUN
+				if(open_flank && loc == open_flank)
+					x_shift = loc.x - pre_step_x
+					y_shift = loc.y - pre_step_y
+					if(!deletion_queued && (entry_x || entry_y))
+						entry_x = clamp(pixel_x + movement_vector.pixel_x * distance_to_move - x_shift * ICON_SIZE_X, -ICON_SIZE_X / 2 + 0.5, ICON_SIZE_X / 2 - 0.5)
+						entry_y = clamp(pixel_y + movement_vector.pixel_y * distance_to_move - y_shift * ICON_SIZE_Y, -ICON_SIZE_Y / 2 + 0.5, ICON_SIZE_Y / 2 - 0.5)
+				else
+					moving_turfs = FALSE
+#else
 				moving_turfs = FALSE
+#endif
 #ifdef DMRUN
 			else if(pixel_ray_mode && !deletion_queued && (pixels_to_move <= distance_to_move || tile_limit))
 				// Entering new_turf at the end of this tick's budget: probe entry border for immediate full-tile blockers.
@@ -1651,9 +1679,19 @@
 			var/turf/new_loc = get_step(source_loc, step_dir_x)
 			if(!istype(new_loc))
 				break
+			var/blocked_x = new_loc.density
+			if(!blocked_x)
+				for(var/obj/blocker_obj in new_loc)
+					if(blocker_obj != source && blocker_obj != firer && blocker_obj.density && !(blocker_obj.pass_flags_self & pass_flags))
+						blocked_x = TRUE
+						break
+			if(blocked_x)
+				break
 			source_loc = new_loc
 			stepped_x += tile_dx > 0 ? 1 : -1
 		pixel_x -= stepped_x * ICON_SIZE_X
+		if(stepped_x != tile_dx)
+			pixel_x = clamp(pixel_x, -(ICON_SIZE_X * 0.5 - 1), ICON_SIZE_X * 0.5 - 1)
 
 	var/tile_dy = floor((pixel_y + ICON_SIZE_Y * 0.5) / ICON_SIZE_Y)
 	if(tile_dy)
@@ -1663,20 +1701,19 @@
 			var/turf/new_loc = get_step(source_loc, step_dir_y)
 			if(!istype(new_loc))
 				break
-			if(lift_y > 0 && tile_dy > 0)
-				var/blocked_lift = new_loc.density
-				if(!blocked_lift)
-					for(var/obj/blocker_obj in new_loc)
-						if(blocker_obj.density && !(blocker_obj.pass_flags_self & pass_flags))
-							blocked_lift = TRUE
-							break
-				if(blocked_lift)
-					break
+			var/blocked_y = new_loc.density
+			if(!blocked_y)
+				for(var/obj/blocker_obj in new_loc)
+					if(blocker_obj != source && blocker_obj != firer && blocker_obj.density && !(blocker_obj.pass_flags_self & pass_flags))
+						blocked_y = TRUE
+						break
+			if(blocked_y)
+				break
 			source_loc = new_loc
 			stepped_y += tile_dy > 0 ? 1 : -1
 		pixel_y -= stepped_y * ICON_SIZE_Y
-		if(lift_y > 0 && stepped_y < tile_dy)
-			pixel_y = min(pixel_y, ICON_SIZE_Y * 0.5 - 1)
+		if(stepped_y != tile_dy)
+			pixel_y = clamp(pixel_y, -(ICON_SIZE_Y * 0.5 - 1), ICON_SIZE_Y * 0.5 - 1)
 	var/applied_lift_y = ((source_loc.y - orig_source_loc.y) * ICON_SIZE_Y + pixel_y) - base_pixel_y_before_lift
 #else
 	if (abs(pixel_x) > ICON_SIZE_X / 2)

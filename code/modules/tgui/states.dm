@@ -110,17 +110,20 @@
 #ifdef DMRUN
 	if(dmrun_cell_movement_enabled())
 		var/px_dist = dmrun_pixel_dist(src_object, src)
+		var/ui_reach = dmrun_reach_px(src) + 12
+		var/disable_px = max(2 * ICON_SIZE_ALL + 16, ui_reach + 16)
+		var/close_px = max(5 * ICON_SIZE_ALL + 16, disable_px + ICON_SIZE_ALL)
 		// If the object is obscured or too far away, close it.
-		if(px_dist > 5 * ICON_SIZE_ALL + 16 || (viewcheck && !(src_object in view(5, src))))
+		if(px_dist > close_px || (viewcheck && !(src_object in view(5, src))))
 			return UI_CLOSE
+		// Open and interact if within melee reach (+ hysteresis).
+		if(px_dist <= ui_reach || dmrun_in_pixel_reach(src, src_object, ui_reach, src_object, src))
+			return UI_INTERACTIVE
 		// Disable if further than 2 tiles
-		if(px_dist > 2 * ICON_SIZE_ALL + 16)
+		if(px_dist > disable_px)
 			return UI_DISABLED
-		// Update but block interactions if further than melee reach away
-		if(px_dist > DMRUN_MELEE_REACH_PX)
-			return UI_UPDATE
-		// Open and interact if within melee reach.
-		return UI_INTERACTIVE
+		// Update but block interactions if further than melee reach (+ hysteresis) away
+		return UI_UPDATE
 #endif
 
 	var/dist = get_dist(src_object, src)

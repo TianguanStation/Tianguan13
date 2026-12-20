@@ -40,14 +40,31 @@
 /datum/element/climbable/proc/can_climb(atom/source, mob/user)
 	if (!source.IsReachableBy(user))
 		return FALSE
-#ifdef DMRUN
-	var/dir_step = dmrun_cell_movement_enabled() ? (dmrun_pixel_dir(user, source.loc) || get_dir(user, source.loc)) : get_dir(user, source.loc)
-#else
-	var/dir_step = get_dir(user, source.loc)
-#endif
 	//To jump over a railing you have to be standing next to it, not far behind it.
-	if(source.flags_1 & ON_BORDER_1 && user.loc != source.loc && (dir_step & source.dir) == source.dir)
-		return FALSE
+	if(source.flags_1 & ON_BORDER_1 && user.loc != source.loc)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled())
+			var/ux = dmrun_pixel_x(user)
+			var/uy = dmrun_pixel_y(user)
+			var/sx = dmrun_pixel_x(source)
+			var/sy = dmrun_pixel_y(source)
+			if(isnum(ux) && isnum(uy) && isnum(sx) && isnum(sy))
+				var/behind_dir = NONE
+				if(ux < sx - ICON_SIZE_X * 0.5)
+					behind_dir |= EAST
+				else if(ux >= sx + ICON_SIZE_X * 0.5)
+					behind_dir |= WEST
+				if(uy < sy - ICON_SIZE_Y * 0.5)
+					behind_dir |= NORTH
+				else if(uy >= sy + ICON_SIZE_Y * 0.5)
+					behind_dir |= SOUTH
+				if((behind_dir & source.dir) == source.dir)
+					return FALSE
+				return TRUE
+#endif
+		var/dir_step = get_dir(user, source.loc)
+		if((dir_step & source.dir) == source.dir)
+			return FALSE
 	return TRUE
 
 /datum/element/climbable/proc/attack_hand(atom/climbed_thing, mob/user)
@@ -133,14 +150,30 @@
 	var/dir_step = get_dir(user, climbed_thing.loc)
 #ifdef DMRUN
 	var/pixel_mode = dmrun_cell_movement_enabled()
-	var/side_dir = pixel_mode ? (dmrun_pixel_dir(user, climbed_thing.loc) || dir_step) : dir_step
 	var/turf/target_turf = get_turf(climbed_thing)
 #endif
 	var/same_loc = climbed_thing.loc == user.loc
 	// on-border objects can be vaulted over and into the next turf.
 	// The reverse dir check is for when normal behavior should apply instead (e.g. John Doe hops east of a railing facing west, ending on the same turf as it).
 #ifdef DMRUN
-	if(climbed_thing.flags_1 & ON_BORDER_1 && (same_loc || !(side_dir & REVERSE_DIR(climbed_thing.dir))))
+	var/on_border_front = FALSE
+	if(pixel_mode && (climbed_thing.flags_1 & ON_BORDER_1) && !same_loc)
+		var/ux = dmrun_pixel_x(user)
+		var/uy = dmrun_pixel_y(user)
+		var/sx = dmrun_pixel_x(climbed_thing)
+		var/sy = dmrun_pixel_y(climbed_thing)
+		if(isnum(ux) && isnum(uy) && isnum(sx) && isnum(sy))
+			if((climbed_thing.dir & EAST) && ux >= sx + 12)
+				on_border_front = TRUE
+			else if((climbed_thing.dir & WEST) && ux <= sx - 12)
+				on_border_front = TRUE
+			if((climbed_thing.dir & NORTH) && uy >= sy + 12)
+				on_border_front = TRUE
+			else if((climbed_thing.dir & SOUTH) && uy <= sy - 12)
+				on_border_front = TRUE
+		else if(dir_step & REVERSE_DIR(climbed_thing.dir))
+			on_border_front = TRUE
+	if((climbed_thing.flags_1 & ON_BORDER_1) && (same_loc || (pixel_mode ? !on_border_front : !(dir_step & REVERSE_DIR(climbed_thing.dir)))))
 #else
 	if(climbed_thing.flags_1 & ON_BORDER_1 && (same_loc || !(dir_step & REVERSE_DIR(climbed_thing.dir))))
 #endif

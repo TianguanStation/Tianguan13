@@ -485,6 +485,16 @@
 				now_pushing = FALSE
 				return
 	if(pulling == AM)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled())
+			var/g_dx = dmrun_pixel_dx(src, AM)
+			var/g_dy = dmrun_pixel_dy(src, AM)
+			var/p_dx = dmrun_active_step_dx
+			var/p_dy = dmrun_active_step_dy
+			if((p_dx && p_dy) || (p_dx && !p_dy && (g_dx * p_dx <= 0 || abs(g_dy) > abs(g_dx))) || (p_dy && !p_dx && (g_dy * p_dy <= 0 || abs(g_dx) > abs(g_dy))))
+				now_pushing = FALSE
+				return FALSE
+#endif
 		stop_pulling()
 #ifdef DMRUN
 	if(dmrun_cell_movement_enabled() && !dmrun_pixel_push_guard && AM.dmrun_can_pixel_move())
@@ -507,7 +517,7 @@
 		if(isliving(AM))
 			saved_dir = AM.dir
 		AM.set_glide_size(glide_size)
-		AM.dmrun_step_pixels(push_dx, push_dy, update_direction = FALSE)
+		AM.dmrun_step_pixels(push_dx, push_dy, update_direction = FALSE, allow_corner_assist = TRUE)
 		if(saved_dir && !QDELETED(AM))
 			AM.setDir(saved_dir)
 		var/moved_x = 0

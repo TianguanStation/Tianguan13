@@ -622,7 +622,8 @@
 	if(!pulling)
 		return FALSE
 #ifdef DMRUN
-	if(pulling.anchored || pulling.move_resist > move_force || (dmrun_cell_movement_enabled() ? !dmrun_in_pixel_reach(src, pulling, DMRUN_PULL_MAX_PX, src, pulling) : !pulling.Adjacent(src, src, pulling)))
+	var/pull_max_px = isliving(src) ? max(DMRUN_PULL_MAX_PX, dmrun_reach_px(src)) : DMRUN_PULL_MAX_PX
+	if(pulling.anchored || pulling.move_resist > move_force || (dmrun_cell_movement_enabled() ? !dmrun_in_pixel_reach(src, pulling, pull_max_px, src, pulling) : !pulling.Adjacent(src, src, pulling)))
 #else
 	if(pulling.anchored || pulling.move_resist > move_force || !pulling.Adjacent(src, src, pulling))
 #endif
@@ -683,7 +684,8 @@
 /atom/movable/proc/check_pulling(only_pulling = FALSE, z_allowed = FALSE)
 	if(pulling)
 #ifdef DMRUN
-		var/too_far = (z != pulling.z) ? (!z_allowed || get_dist(src, pulling) > 1) : (dmrun_cell_movement_enabled() ? (dmrun_pixel_dist(src, pulling) > DMRUN_PULL_MAX_PX) : (get_dist(src, pulling) > 1))
+		var/pull_max_px = isliving(src) ? max(DMRUN_PULL_MAX_PX, dmrun_reach_px(src)) : DMRUN_PULL_MAX_PX
+		var/too_far = (z != pulling.z) ? (!z_allowed || get_dist(src, pulling) > 1) : (dmrun_cell_movement_enabled() ? (dmrun_pixel_dist(src, pulling) > pull_max_px) : (get_dist(src, pulling) > 1))
 		if(too_far)
 #else
 		if(get_dist(src, pulling) > 1 || (z != pulling.z && !z_allowed))
@@ -697,7 +699,7 @@
 		else if(pulling.anchored || pulling.move_resist > move_force)
 			stop_pulling()
 #ifdef DMRUN
-	if(!only_pulling && pulledby && moving_diagonally != FIRST_DIAG_STEP && ((z != pulledby.z) ? (!z_allowed || get_dist(src, pulledby) > 1) : (dmrun_cell_movement_enabled() ? (dmrun_pixel_dist(src, pulledby) > DMRUN_PULL_MAX_PX) : (get_dist(src, pulledby) > 1)))) //separated from our puller and not in the middle of a diagonal move.
+	if(!only_pulling && pulledby && moving_diagonally != FIRST_DIAG_STEP && ((z != pulledby.z) ? (!z_allowed || get_dist(src, pulledby) > 1) : (dmrun_cell_movement_enabled() ? (dmrun_pixel_dist(src, pulledby) > (isliving(pulledby) ? max(DMRUN_PULL_MAX_PX, dmrun_reach_px(pulledby)) : DMRUN_PULL_MAX_PX)) : (get_dist(src, pulledby) > 1)))) //separated from our puller and not in the middle of a diagonal move.
 #else
 	if(!only_pulling && pulledby && moving_diagonally != FIRST_DIAG_STEP && (get_dist(src, pulledby) > 1 || (z != pulledby.z && !z_allowed))) //separated from our puller and not in the middle of a diagonal move.
 #endif
@@ -1241,7 +1243,11 @@
 
 	if(destination)
 		///zMove already handles whether a pull from another movable should be broken.
+#ifdef DMRUN
+		if(pulledby && !currently_z_moving && !(dmrun_pixel_tether_handled && isturf(destination) && isturf(oldloc) && destination.z == oldloc.z && get_dist(oldloc, destination) <= 3))
+#else
 		if(pulledby && !currently_z_moving)
+#endif
 			pulledby.stop_pulling()
 
 		var/same_loc = oldloc == destination
@@ -1599,8 +1605,45 @@
 		thrown_thing.tick()
 
 /atom/movable/proc/handle_buckled_mob_movement(newloc, direct, glide_size_override)
+#ifdef DMRUN
+	var/pixel_carrier = dmrun_pixel_step_verified && isturf(newloc)
+#endif
 	for(var/mob/living/buckled_mob as anything in buckled_mobs)
-		if(!buckled_mob.Move(newloc, direct, glide_size_override)) //If a mob buckled to us can't make the same move as us
+#ifdef DMRUN
+		var/saved_verified
+		var/turf/saved_dest
+		var/turf/saved_orig
+		var/saved_sx
+		var/saved_sy
+		if(pixel_carrier)
+			saved_verified = buckled_mob.dmrun_pixel_step_verified
+			saved_dest = buckled_mob.dmrun_step_destination
+			saved_orig = buckled_mob.dmrun_step_origin
+			saved_sx = buckled_mob.dmrun_step_x
+			saved_sy = buckled_mob.dmrun_step_y
+			buckled_mob.dmrun_pixel_step_verified = TRUE
+			buckled_mob.dmrun_step_destination = newloc
+			buckled_mob.dmrun_step_origin = isturf(buckled_mob.loc) ? buckled_mob.loc : null
+			buckled_mob.dmrun_step_x = step_x
+			buckled_mob.dmrun_step_y = step_y
+#endif
+		var/rider_moved = buckled_mob.Move(newloc, direct, glide_size_override)
+#ifdef DMRUN
+		if(pixel_carrier && !QDELETED(buckled_mob))
+			buckled_mob.dmrun_pixel_step_verified = saved_verified
+			buckled_mob.dmrun_step_destination = saved_dest
+			buckled_mob.dmrun_step_origin = saved_orig
+			buckled_mob.dmrun_step_x = saved_sx
+			buckled_mob.dmrun_step_y = saved_sy
+#endif
+		if(!rider_moved) //If a mob buckled to us can't make the same move as us
+#ifdef DMRUN
+			if(pixel_carrier && isturf(buckled_mob.loc))
+				dmrun_step_destination = buckled_mob.loc
+				dmrun_step_origin = isturf(loc) ? loc : null
+				dmrun_step_x = dmrun_previous_step_x
+				dmrun_step_y = dmrun_previous_step_y
+#endif
 			Move(buckled_mob.loc, direct) //Move back to its location
 			last_move = buckled_mob.last_move
 			return FALSE

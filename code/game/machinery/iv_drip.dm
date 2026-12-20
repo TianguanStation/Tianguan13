@@ -225,7 +225,7 @@
 	var/atom/attached_to = attachment.attached_to
 
 #ifdef DMRUN
-	var/attached_in_reach = dmrun_cell_movement_enabled() ? dmrun_in_pixel_reach(src, attached_to, DMRUN_MELEE_REACH_PX, attached_to, src) : (get_dist(src, attached_to) <= 1)
+	var/attached_in_reach = dmrun_cell_movement_enabled() ? dmrun_in_pixel_reach(src, attached_to, max(DMRUN_MELEE_REACH_PX, dmrun_reach_px(attached_to)) + 12, attached_to, src) : (get_dist(src, attached_to) <= 1)
 	if(!(attached_in_reach && isturf(attached_to.loc)))
 #else
 	if(!(get_dist(src, attached_to) <= 1 && isturf(attached_to.loc)))

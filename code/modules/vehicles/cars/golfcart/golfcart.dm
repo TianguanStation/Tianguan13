@@ -241,6 +241,116 @@
 		LAZYSET(dmrun_roadkill_cd, key, world.time + 1 SECONDS)
 		run_over(victim)
 
+/// Side-effect-free pixel-box clearance check for the golfcart rear bed at (target_turf, cand_sx, cand_sy).
+/obj/vehicle/ridden/golfcart/proc/dmrun_child_pos_clear(turf/target_turf, cand_sx = 0, cand_sy = 0)
+	if(!isturf(target_turf) || !child || QDELETED(child) || target_turf.density)
+		return FALSE
+	if(!target_turf.CanPass(child, get_dir(target_turf, child.loc || loc)))
+		return FALSE
+	var/cx = (target_turf.x - 1) * ICON_SIZE_X + cand_sx
+	var/cy = (target_turf.y - 1) * ICON_SIZE_Y + cand_sy
+	var/list/cbox = isturf(child.loc) ? dmrun_composite_nav_box(child, cx, cy) : dmrun_nav_box(child, cx, cy)
+	if(!cbox)
+		return TRUE
+	var/list/near_turfs = block(
+		max(1, target_turf.x - 1), max(1, target_turf.y - 1), target_turf.z,
+		min(world.maxx, target_turf.x + 1), min(world.maxy, target_turf.y + 1), target_turf.z,
+	)
+	for(var/turf/NT as anything in near_turfs)
+		if(NT != target_turf && NT.density)
+			var/ncx = (NT.x - 1) * ICON_SIZE_X
+			var/ncy = (NT.y - 1) * ICON_SIZE_Y
+			if(dmrun_boxes_overlap(cbox, list(ncx - 16, ncy - 16, ncx + 16, ncy + 16)) && !NT.CanPass(child, get_dir(NT, target_turf)))
+				return FALSE
+		for(var/atom/movable/obs as anything in NT.contents)
+			if(obs == child || obs == src || QDELETED(obs))
+				continue
+			if((buckled_mobs && (obs in buckled_mobs)) || (child.buckled_mobs && (obs in child.buckled_mobs)))
+				continue
+			if(!obs.density && !(obs.flags_1 & ON_BORDER_1) && !dmrun_is_nondense_blocker(obs))
+				continue
+			var/obs_border = dmrun_is_directional_border(obs)
+			var/obs_dir = obs_border ? obs.dir : get_dir(obs, child)
+			if(obs.CanPass(child, obs_dir))
+				continue
+			if(dmrun_box_hits_atom(cbox, obs))
+				return FALSE
+	return TRUE
+
+/// Returns a clamped list(safe_sx, safe_sy) for child on behind without clipping adjacent walls/blockers, or null if behind is blocked.
+/obj/vehicle/ridden/golfcart/proc/dmrun_clamp_child_step(turf/behind, want_sx, want_sy)
+	if(!isturf(behind) || !child || QDELETED(child) || behind.density)
+		return null
+	if(dmrun_child_pos_clear(behind, want_sx, want_sy))
+		return list(want_sx, want_sy)
+	if(!dmrun_child_pos_clear(behind, 0, 0))
+		return null
+	var/cx0 = (behind.x - 1) * ICON_SIZE_X
+	var/cy0 = (behind.y - 1) * ICON_SIZE_Y
+	var/list/cbox0 = isturf(child.loc) ? dmrun_composite_nav_box(child, cx0, cy0) : dmrun_nav_box(child, cx0, cy0)
+	var/x_left = cbox0 ? max(0, cx0 - cbox0[1]) : dmrun_base_half(child)
+	var/x_right = cbox0 ? max(0, cbox0[3] - cx0) : dmrun_base_half(child)
+	var/y_bot = cbox0 ? max(0, cy0 - cbox0[2]) : dmrun_base_half(child)
+	var/y_top = cbox0 ? max(0, cbox0[4] - cy0) : dmrun_base_half(child)
+	var/min_sx = -(ICON_SIZE_X * 0.5)
+	var/max_sx = ICON_SIZE_X * 0.5 - 1
+	var/min_sy = -(ICON_SIZE_Y * 0.5)
+	var/max_sy = ICON_SIZE_Y * 0.5 - 1
+	var/list/near_turfs = block(
+		max(1, behind.x - 1), max(1, behind.y - 1), behind.z,
+		min(world.maxx, behind.x + 1), min(world.maxy, behind.y + 1), behind.z,
+	)
+	for(var/turf/NT as anything in near_turfs)
+		if(NT != behind && NT.density && !NT.CanPass(child, get_dir(NT, behind)))
+			var/tx1 = (NT.x - 1) * ICON_SIZE_X - 16
+			var/ty1 = (NT.y - 1) * ICON_SIZE_Y - 16
+			var/tx2 = tx1 + ICON_SIZE_X
+			var/ty2 = ty1 + ICON_SIZE_Y
+			if(cy0 - y_bot < ty2 && cy0 + y_top > ty1)
+				if(tx1 >= cx0)
+					max_sx = min(max_sx, max(0, floor(tx1 - cx0 - x_right)))
+				else if(tx2 <= cx0)
+					min_sx = max(min_sx, -max(0, floor(cx0 - tx2 - x_left)))
+			if(cx0 - x_left < tx2 && cx0 + x_right > tx1)
+				if(ty1 >= cy0)
+					max_sy = min(max_sy, max(0, floor(ty1 - cy0 - y_top)))
+				else if(ty2 <= cy0)
+					min_sy = max(min_sy, -max(0, floor(cy0 - ty2 - y_bot)))
+		for(var/atom/movable/obs as anything in NT.contents)
+			if(obs == child || obs == src || QDELETED(obs))
+				continue
+			if((buckled_mobs && (obs in buckled_mobs)) || (child.buckled_mobs && (obs in child.buckled_mobs)))
+				continue
+			if(!obs.density && !(obs.flags_1 & ON_BORDER_1) && !dmrun_is_nondense_blocker(obs))
+				continue
+			var/obs_border = dmrun_is_directional_border(obs)
+			var/obs_dir = obs_border ? obs.dir : get_dir(obs, child)
+			if(obs.CanPass(child, obs_dir))
+				continue
+			var/list/oboxes = dmrun_pixel_boxes(obs)
+			if(!oboxes)
+				continue
+			for(var/list/obox as anything in oboxes)
+				if(cy0 - y_bot < obox[4] && cy0 + y_top > obox[2])
+					if(obox[1] >= cx0)
+						max_sx = min(max_sx, max(0, floor(obox[1] - cx0 - x_right)))
+					else if(obox[3] <= cx0)
+						min_sx = max(min_sx, -max(0, floor(cx0 - obox[3] - x_left)))
+				if(cx0 - x_left < obox[3] && cx0 + x_right > obox[1])
+					if(obox[2] >= cy0)
+						max_sy = min(max_sy, max(0, floor(obox[2] - cy0 - y_top)))
+					else if(obox[4] <= cy0)
+						min_sy = max(min_sy, -max(0, floor(cy0 - obox[4] - y_bot)))
+	var/safe_sx = clamp(want_sx, min_sx, max_sx)
+	var/safe_sy = clamp(want_sy, min_sy, max_sy)
+	if(dmrun_child_pos_clear(behind, safe_sx, safe_sy))
+		return list(safe_sx, safe_sy)
+	if(safe_sx && dmrun_child_pos_clear(behind, safe_sx, 0))
+		return list(safe_sx, 0)
+	if(safe_sy && dmrun_child_pos_clear(behind, 0, safe_sy))
+		return list(0, safe_sy)
+	return list(0, 0)
+
 /obj/vehicle/ridden/golfcart/dmrun_face_step(direction)
 	if(child && isturf(loc) && isturf(child.loc))
 		var/ddx = !!(direction & EAST) - !!(direction & WEST)
@@ -251,9 +361,15 @@
 	. = ..(direction)
 	if(dir != old_dir)
 		var/turf/behind = get_step(loc, turn(dir, 180))
-		if(!behind || (!behind.Enter(child, child.loc) && behind != get_turf(src)))
+		var/list/safe_step = (behind && behind != get_turf(src)) ? dmrun_clamp_child_step(behind, step_x, step_y) : null
+		if(!behind || (!safe_step && behind != get_turf(src)))
 			setDir(old_dir)
 		else
+			if(safe_step && (safe_step[1] != step_x || safe_step[2] != step_y))
+				dmrun_set_cell_step(src, safe_step[1], safe_step[2])
+				for(var/mob/driver as anything in buckled_mobs)
+					if(driver.loc == loc)
+						dmrun_set_cell_step(driver, safe_step[1], safe_step[2])
 			update_appearance(UPDATE_ICON)
 
 /obj/vehicle/ridden/golfcart/dmrun_sync_attachments()
@@ -269,7 +385,15 @@
 	if(child.loc != behind)
 		child.move_from_parent(behind)
 	if(!QDELETED(child) && child.loc == behind)
-		dmrun_set_cell_step(child, step_x, step_y)
+		var/list/safe_step = dmrun_clamp_child_step(behind, step_x, step_y)
+		var/sync_sx = safe_step ? safe_step[1] : 0
+		var/sync_sy = safe_step ? safe_step[2] : 0
+		if(sync_sx != step_x || sync_sy != step_y)
+			dmrun_set_cell_step(src, sync_sx, sync_sy)
+			for(var/mob/driver as anything in buckled_mobs)
+				if(driver.loc == loc)
+					dmrun_set_cell_step(driver, sync_sx, sync_sy)
+		dmrun_set_cell_step(child, sync_sx, sync_sy)
 		for(var/mob/rear_passenger as anything in child.buckled_mobs)
 			if(rear_passenger.loc == child.loc)
 				rear_passenger.set_glide_size(glide_size)
@@ -531,7 +655,12 @@
 		. = ..()
 	var/atom/behind = get_step(src, turn(dir, 180))
 	if (old_dir != dir && get_turf(src) == old_loc)
+#ifdef DMRUN
+		var/turn_blocked = dmrun_cell_movement_enabled() ? isnull(dmrun_clamp_child_step(behind, step_x, step_y)) : !behind.Enter(child, child.loc)
+		if (turn_blocked)
+#else
 		if (!behind.Enter(child, child.loc))
+#endif
 			setDir(old_dir)
 			behind = get_step(src, turn(dir, 180))
 	update_appearance(UPDATE_ICON)

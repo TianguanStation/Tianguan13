@@ -296,7 +296,7 @@
 		var/ty = dmrun_pixel_y(reach_target)
 		if(isnull(hx) || isnull(hy) || isnull(tx) || isnull(ty))
 			return FALSE
-		return dmrun_pixel_ray_clear(hx, hy, tx, ty, start_turf.z, reach_target, here, PASSTABLE)
+		return dmrun_pixel_ray_clear(hx, hy, tx, ty, start_turf.z, reach_target, here, PASSTABLE | LETPASSTHROW | LETPASSCLICKS)
 #endif
 
 	var/obj/effect/abstract/reach_checker/dummy = new(get_turf(here))
@@ -373,7 +373,7 @@
 				var/ty = dmrun_pixel_y(reach_target)
 				if(isnull(hx) || isnull(hy) || isnull(tx) || isnull(ty))
 					return FALSE
-				return dmrun_pixel_ray_clear(hx, hy, tx, ty, turf.z, reach_target, here, PASSTABLE)
+				return dmrun_pixel_ray_clear(hx, hy, tx, ty, turf.z, reach_target, here, PASSTABLE | LETPASSTHROW | LETPASSCLICKS)
 #endif
 			var/obj/dummy = new(turf)
 			dummy.pass_flags |= PASSTABLE

@@ -97,8 +97,10 @@
 	if(!isAI(M))//This is the ONE mob we don't want to be moved to the vehicle that should be handled when used
 		M.forceMove(exit_location(M))
 #ifdef DMRUN
-		if(dmrun_cell_movement_enabled() && isturf(M.loc) && M.loc == loc && (step_x || step_y))
-			dmrun_set_cell_step(M, step_x, step_y)
+		if(dmrun_cell_movement_enabled() && isturf(M.loc))
+			if(M.loc == loc && (step_x || step_y))
+				dmrun_set_cell_step(M, step_x, step_y)
+			dmrun_resolve_growth_overlap(M, FALSE, FALSE)
 #endif
 	else
 		return TRUE

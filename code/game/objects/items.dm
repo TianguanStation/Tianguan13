@@ -1398,6 +1398,12 @@ GAME_VERB_SRC(/obj/item, verb_pickup, oview(1), "拾取", null)
 	if(throwforce && (HAS_TRAIT(user, TRAIT_PACIFISM)) || HAS_TRAIT(user, TRAIT_NO_THROWING))
 		to_chat(user, span_notice(LANG("obj.3b0b01988a755128", list(src))))
 		return
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && !QDELETED(src) && ismob(user) && loc == user.loc && isturf(loc))
+		pixel_x = base_pixel_x
+		pixel_y = base_pixel_y
+		dmrun_set_cell_step(src, user.step_x, user.step_y)
+#endif
 	return src
 
 /// How many different types of mats will be counted in a bite?

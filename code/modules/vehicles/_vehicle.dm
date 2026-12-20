@@ -262,8 +262,11 @@
 	. = ..()
 	if(!dmrun_cell_movement_enabled())
 		return
+	var/prev_px = (!isnull(dmrun_last_px) && dmrun_last_z == z) ? dmrun_last_px : null
+	var/prev_py = (!isnull(dmrun_last_py) && dmrun_last_z == z) ? dmrun_last_py : null
+	var/turf/origin_turf = dmrun_step_origin
 	dmrun_update_motion()
-	if(!trailer || QDELETED(trailer) || !isturf(loc) || !isturf(trailer.loc) || trailer.z != z)
+	if(!trailer || QDELETED(trailer) || trailer == src || !isturf(loc) || !isturf(trailer.loc) || trailer.z != z)
 		return
 	var/my_px = dmrun_pixel_x(src)
 	var/my_py = dmrun_pixel_y(src)
@@ -274,26 +277,65 @@
 	var/rx = my_px - tr_px
 	var/ry = my_py - tr_py
 	var/dist = sqrt(rx * rx + ry * ry)
-	if(dist <= ICON_SIZE_ALL || dist > ICON_SIZE_ALL * 3)
+	if(dist <= ICON_SIZE_ALL)
 		return
-	var/target_x = my_px - rx * (ICON_SIZE_ALL / dist)
-	var/target_y = my_py - ry * (ICON_SIZE_ALL / dist)
-	var/step_dx = clamp(round(target_x - tr_px, 1), -ICON_SIZE_X, ICON_SIZE_X)
-	var/step_dy = clamp(round(target_y - tr_py, 1), -ICON_SIZE_Y, ICON_SIZE_Y)
+	var/turf/crumb_turf = origin_turf
+	if(!crumb_turf && !isnull(prev_px) && !isnull(prev_py))
+		crumb_turf = locate(clamp(floor((prev_px + 16) / ICON_SIZE_X) + 1, 1, world.maxx), clamp(floor((prev_py + 16) / ICON_SIZE_Y) + 1, 1, world.maxy), z)
+	if(dist > ICON_SIZE_ALL * 3)
+		var/turf/recovery_target = (crumb_turf && crumb_turf != trailer.loc && get_dist(src, crumb_turf) <= 2) ? crumb_turf : loc
+		var/rec_dir = get_dir(trailer.loc, recovery_target)
+		if(rec_dir)
+			trailer.set_glide_size(glide_size)
+			step(trailer, rec_dir)
+		if(QDELETED(src) || !trailer)
+			return
+		if(QDELETED(trailer) || trailer.z != z || dmrun_pixel_dist(src, trailer) > ICON_SIZE_ALL * 3)
+			remove_trailer()
+		return
+	var/aim_x = my_px
+	var/aim_y = my_py
+	var/want_move = min(dist - ICON_SIZE_ALL, ICON_SIZE_ALL)
+	var/direct_clear = dmrun_pixel_ray_clear(tr_px, tr_py, my_px, my_py, z, src, trailer, trailer.pass_flags)
+	if(!direct_clear || (abs(rx) > 4 && abs(ry) > 4 && crumb_turf && crumb_turf != loc && crumb_turf != trailer.loc))
+		if(!isnull(prev_px) && !isnull(prev_py) && (prev_px != tr_px || prev_py != tr_py) && dmrun_pixel_ray_clear(tr_px, tr_py, prev_px, prev_py, z, null, trailer, trailer.pass_flags))
+			aim_x = prev_px
+			aim_y = prev_py
+		else if(crumb_turf && crumb_turf != trailer.loc && !crumb_turf.density)
+			aim_x = (crumb_turf.x - 1) * ICON_SIZE_X
+			aim_y = (crumb_turf.y - 1) * ICON_SIZE_Y
+		else if(loc.x != trailer.x && loc.y != trailer.y)
+			var/turf/c1 = locate(loc.x, trailer.y, z)
+			var/turf/c2 = locate(trailer.x, loc.y, z)
+			if(c1 && !c1.density && c1 != trailer.loc)
+				aim_x = (c1.x - 1) * ICON_SIZE_X
+				aim_y = (c1.y - 1) * ICON_SIZE_Y
+			else if(c2 && !c2.density && c2 != trailer.loc)
+				aim_x = (c2.x - 1) * ICON_SIZE_X
+				aim_y = (c2.y - 1) * ICON_SIZE_Y
+	var/ax = aim_x - tr_px
+	var/ay = aim_y - tr_py
+	var/adist = sqrt(ax * ax + ay * ay)
+	var/step_dx = 0
+	var/step_dy = 0
+	if(adist > 0.01)
+		var/move_len = min(want_move, adist)
+		step_dx = clamp(round(ax * (move_len / adist), 1), -ICON_SIZE_X, ICON_SIZE_X)
+		step_dy = clamp(round(ay * (move_len / adist), 1), -ICON_SIZE_Y, ICON_SIZE_Y)
 	if((step_dx || step_dy) && trailer.dmrun_can_pixel_move())
 		trailer.set_glide_size(glide_size)
 		var/old_tr_px = tr_px
 		var/old_tr_py = tr_py
-		trailer.dmrun_step_pixels(step_dx, step_dy, TRUE)
+		trailer.dmrun_step_pixels(step_dx, step_dy, TRUE, FALSE, FALSE, TRUE)
 		if(!QDELETED(trailer) && isturf(trailer.loc) && dmrun_pixel_x(trailer) == old_tr_px && dmrun_pixel_y(trailer) == old_tr_py && dist > ICON_SIZE_ALL * 1.5)
 			if(abs(step_dx) >= abs(step_dy))
 				if(step_dx)
-					trailer.dmrun_step_pixels(step_dx, 0, TRUE)
+					trailer.dmrun_step_pixels(step_dx, 0, TRUE, FALSE, FALSE, TRUE)
 				if(!QDELETED(trailer) && step_dy)
-					trailer.dmrun_step_pixels(0, step_dy, TRUE)
+					trailer.dmrun_step_pixels(0, step_dy, TRUE, FALSE, FALSE, TRUE)
 			else
 				if(step_dy)
-					trailer.dmrun_step_pixels(0, step_dy, TRUE)
+					trailer.dmrun_step_pixels(0, step_dy, TRUE, FALSE, FALSE, TRUE)
 				if(!QDELETED(trailer) && step_dx)
-					trailer.dmrun_step_pixels(step_dx, 0, TRUE)
+					trailer.dmrun_step_pixels(step_dx, 0, TRUE, FALSE, FALSE, TRUE)
 #endif

@@ -140,8 +140,9 @@ SUBSYSTEM_DEF(throwing)
 	if(dmrun_cell_movement_enabled() && ismovable(src.thrownthing) && src.thrownthing.dmrun_can_pixel_move())
 		var/start_px = dmrun_pixel_x(src.thrownthing)
 		var/start_py = dmrun_pixel_y(src.thrownthing)
-		var/targ_px = dmrun_pixel_x(target)
-		var/targ_py = dmrun_pixel_y(target)
+		var/list/tbox = target ? dmrun_visual_box(target) : null
+		var/targ_px = tbox ? (tbox[1] + tbox[3]) * 0.5 : dmrun_pixel_x(target)
+		var/targ_py = tbox ? (tbox[2] + tbox[4]) * 0.5 : dmrun_pixel_y(target)
 		if(isnum(start_px) && isnum(start_py) && isnum(targ_px) && isnum(targ_py) && src.starting_turf && src.target_turf && src.starting_turf.z == src.target_turf.z)
 			var/vec_dx = targ_px - start_px
 			var/vec_dy = targ_py - start_py
@@ -405,13 +406,56 @@ SUBSYSTEM_DEF(throwing)
 	if(!destination)
 		finalize()
 		return FALSE
+	var/final_sx = new_sx - (destination.x - origin.x) * ICON_SIZE_X
+	var/final_sy = new_sy - (destination.y - origin.y) * ICON_SIZE_Y
+	if((crossing_dir & (EAST|WEST)) && (crossing_dir & (NORTH|SOUTH)))
+		var/x_dir = crossing_dir & (EAST|WEST)
+		var/y_dir = crossing_dir & (NORTH|SOUTH)
+		var/turf/flank_x = get_step(origin, x_dir)
+		var/turf/flank_y = get_step(origin, y_dir)
+		var/fx_blocked = !flank_x || flank_x.density
+		var/fy_blocked = !flank_y || flank_y.density
+		if(fx_blocked != fy_blocked)
+			var/first_dir = fx_blocked ? y_dir : x_dir
+			var/second_dir = fx_blocked ? x_dir : y_dir
+			var/turf/open_flank = fx_blocked ? flank_y : flank_x
+			var/flank_sx = (first_dir & (EAST|WEST)) ? (new_sx - (open_flank.x - origin.x) * ICON_SIZE_X) : clamp(new_sx, -half_w, half_w - 1)
+			var/flank_sy = (first_dir & (NORTH|SOUTH)) ? (new_sy - (open_flank.y - origin.y) * ICON_SIZE_Y) : clamp(new_sy, -half_h, half_h - 1)
+			AM.dmrun_step_destination = open_flank
+			AM.dmrun_step_origin = origin
+			AM.dmrun_previous_step_x = AM.step_x
+			AM.dmrun_previous_step_y = AM.step_y
+			AM.dmrun_partial_step_dir = NONE
+			AM.dmrun_step_x = flank_sx
+			AM.dmrun_step_y = flank_sy
+			AM.dmrun_pixel_step_verified = TRUE
+			var/moved_flank = AM.Move(open_flank, first_dir, glide)
+			if(!QDELETED(AM))
+				AM.dmrun_pixel_step_verified = FALSE
+				AM.dmrun_step_destination = null
+				AM.dmrun_step_origin = null
+			if(!moved_flank)
+				if(!QDELETED(AM) && !QDELETED(src) && AM.throwing == src)
+					finalize()
+				return FALSE
+			if(QDELETED(AM) || QDELETED(src) || AM.throwing != src)
+				return FALSE
+			if(AM.loc != open_flank)
+				var/resync_px = dmrun_pixel_x(AM)
+				var/resync_py = dmrun_pixel_y(AM)
+				if(isnum(resync_px) && isnum(resync_py))
+					dmrun_px = resync_px
+					dmrun_py = resync_py
+				return TRUE
+			origin = open_flank
+			crossing_dir = second_dir
 	AM.dmrun_step_destination = destination
 	AM.dmrun_step_origin = origin
 	AM.dmrun_previous_step_x = AM.step_x
 	AM.dmrun_previous_step_y = AM.step_y
 	AM.dmrun_partial_step_dir = NONE
-	AM.dmrun_step_x = new_sx - (destination.x - origin.x) * ICON_SIZE_X
-	AM.dmrun_step_y = new_sy - (destination.y - origin.y) * ICON_SIZE_Y
+	AM.dmrun_step_x = final_sx
+	AM.dmrun_step_y = final_sy
 	AM.dmrun_pixel_step_verified = TRUE
 	var/moved = AM.Move(destination, crossing_dir, glide)
 	if(!QDELETED(AM))
@@ -474,10 +518,34 @@ SUBSYSTEM_DEF(throwing)
 		return
 
 	var/remaining = px_to_move
-	while(remaining > 0 && !QDELETED(AM) && !QDELETED(src) && AM.throwing == src && isturf(AM.loc))
+	var/substep_guard = 0
+	while(remaining > 0 && substep_guard < 64 && !QDELETED(AM) && !QDELETED(src) && AM.throwing == src && isturf(AM.loc))
+		substep_guard++
 		var/step_len = min(remaining, 8)
 		var/seg_x0 = dmrun_px
 		var/seg_y0 = dmrun_py
+		var/turf/cur_turf = AM.loc
+		var/tcx = (cur_turf.x - 1) * ICON_SIZE_X
+		var/tcy = (cur_turf.y - 1) * ICON_SIZE_Y
+		var/dist_x = INFINITY
+		if(dmrun_vx > 0)
+			dist_x = (tcx + ICON_SIZE_X * 0.5 - 0.5 - seg_x0) / dmrun_vx
+		else if(dmrun_vx < 0)
+			dist_x = (tcx - ICON_SIZE_X * 0.5 - 0.5 - seg_x0) / dmrun_vx
+		var/dist_y = INFINITY
+		if(dmrun_vy > 0)
+			dist_y = (tcy + ICON_SIZE_Y * 0.5 - 0.5 - seg_y0) / dmrun_vy
+		else if(dmrun_vy < 0)
+			dist_y = (tcy - ICON_SIZE_Y * 0.5 - 0.5 - seg_y0) / dmrun_vy
+		var/seam_dist = min(dist_x, dist_y)
+		if(seam_dist < step_len)
+			var/other_dist = max(dist_x, dist_y)
+			if(seam_dist < 0)
+				seam_dist = 0
+			var/push = 0.05
+			if(other_dist > seam_dist + 0.01 && other_dist < INFINITY)
+				push = min(0.05, (other_dist - seam_dist) * 0.5)
+			step_len = min(step_len, max(seam_dist + push, min(remaining, 0.05)))
 		var/seg_x1 = seg_x0 + dmrun_vx * step_len
 		var/seg_y1 = seg_y0 + dmrun_vy * step_len
 

@@ -454,13 +454,24 @@ GLOBAL_LIST_EMPTY(station_turfs)
 		var/orig_cy
 		var/dest_cx
 		var/dest_cy
+		var/is_pixel_thrown = !!(mover.throwing?.dmrun_pixel_active)
 		if(mover.dmrun_pixel_step_verified && mover.dmrun_step_destination == src)
 			dest_cx = (x - 1) * ICON_SIZE_X + mover.dmrun_step_x
 			dest_cy = (y - 1) * ICON_SIZE_Y + mover.dmrun_step_y
-			mover_dest_box = dmrun_composite_nav_box(mover, dest_cx, dest_cy)
+			if(is_pixel_thrown)
+				var/thrown_half = 2
+				var/list/mv_vbox = dmrun_visual_box(mover)
+				if(mv_vbox)
+					var/mv_span = max((mv_vbox[3] - mv_vbox[1]) * 0.5, (mv_vbox[4] - mv_vbox[2]) * 0.5)
+					var/mv_scale = isliving(mover) ? dmrun_mob_scale(mover) : dmrun_effective_scale(mover)
+					if(mv_scale > 1.25 || mv_span > 18)
+						thrown_half = clamp(round(mv_span, 1), 2, 128)
+				mover_dest_box = list(dest_cx - thrown_half, dest_cy - thrown_half, dest_cx + thrown_half, dest_cy + thrown_half)
+			else
+				mover_dest_box = dmrun_composite_nav_box(mover, dest_cx, dest_cy)
 			orig_cx = dmrun_pixel_x(mover)
 			orig_cy = dmrun_pixel_y(mover)
-			mover_orig_box = dmrun_composite_nav_box(mover)
+			mover_orig_box = is_pixel_thrown ? null : dmrun_composite_nav_box(mover)
 #endif
 		for(var/atom/movable/thing as anything in contents)
 			if(thing == mover || thing == mover_loc) // Multi tile objects and moving out of other objects
@@ -469,6 +480,8 @@ GLOBAL_LIST_EMPTY(station_turfs)
 			// The leader already moved by the very displacement now being
 			// copied to its follower. Other occupants still block this edge.
 			if(leading_edge && thing == mover.moving_from_pull && thing.pulling == mover)
+				continue
+			if(is_pixel_thrown && !dmrun_is_directional_border(thing) && !dmrun_is_nondense_blocker(thing))
 				continue
 			if(mover_dest_box)
 				if((thing.density || (thing.flags_1 & ON_BORDER_1) || dmrun_is_nondense_blocker(thing)) && !dmrun_box_hits_atom(mover_dest_box, thing))

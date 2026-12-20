@@ -173,7 +173,15 @@
 				if(!isturf(MT.loc) || isnull(LAZYACCESS(dmrun_start_target_z, MT)))
 					continue
 				if(isnull(MT.drift_handler))
-					if(dmrun_moved_too_far(MT, LAZYACCESS(dmrun_start_target_x, MT), LAZYACCESS(dmrun_start_target_y, MT), LAZYACCESS(dmrun_start_target_z, MT)))
+					var/t_cur_x = dmrun_pixel_x(MT)
+					var/t_cur_y = dmrun_pixel_y(MT)
+					var/turf/t_turf = get_turf(MT)
+					if(!t_turf || t_turf.z != LAZYACCESS(dmrun_start_target_z, MT) || isnull(t_cur_x) || isnull(t_cur_y))
+						cancel()
+						return
+					var/t_dx = t_cur_x - LAZYACCESS(dmrun_start_target_x, MT)
+					var/t_dy = t_cur_y - LAZYACCESS(dmrun_start_target_y, MT)
+					if(t_dx * t_dx + t_dy * t_dy > 576)
 						cancel()
 						return
 				else if(user)
@@ -304,8 +312,14 @@
 
 #ifdef DMRUN
 	if(dmrun_cell_movement_enabled() && isnull(source.drift_handler) && isturf(old_loc) && isturf(source.loc))
-		if(!dmrun_moved_too_far(source, LAZYACCESS(dmrun_start_target_x, source), LAZYACCESS(dmrun_start_target_y, source), LAZYACCESS(dmrun_start_target_z, source)) && source.Adjacent(user))
-			return
+		var/t_start_z = LAZYACCESS(dmrun_start_target_z, source)
+		var/t_cur_x = dmrun_pixel_x(source)
+		var/t_cur_y = dmrun_pixel_y(source)
+		if(!isnull(t_start_z) && source.loc.z == t_start_z && !isnull(t_cur_x) && !isnull(t_cur_y))
+			var/t_dx = t_cur_x - LAZYACCESS(dmrun_start_target_x, source)
+			var/t_dy = t_cur_y - LAZYACCESS(dmrun_start_target_y, source)
+			if(t_dx * t_dx + t_dy * t_dy <= 576 && source.Adjacent(user))
+				return
 #endif
 	if (isnull(source.drift_handler) || !source.Adjacent(user))
 		cancel()

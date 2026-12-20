@@ -179,6 +179,7 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 #ifdef DMRUN
 	var/cardinal_delay = add_delay
 	var/stride = ICON_SIZE_ALL
+	var/exact_stride = ICON_SIZE_ALL
 	var/next_accum = 0
 	var/use_pixel_step = FALSE
 	if(pixel_motion && L == mob && L.dmrun_can_pixel_move())
@@ -189,13 +190,14 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 		if(world.time - L.dmrun_pixel_accum_time > 3 * world.tick_lag)
 			L.dmrun_pixel_accum = 0
 		L.dmrun_pixel_accum = clamp(L.dmrun_pixel_accum, 0, 1)
-		var/exact_stride = ICON_SIZE_ALL * world.tick_lag / tile_delay
-		next_accum = L.dmrun_pixel_accum + exact_stride
+		exact_stride = ICON_SIZE_ALL * world.tick_lag / tile_delay
 		L.dmrun_pixel_accum_time = world.time
-		if(next_accum >= 1)
-			stride = clamp(floor(next_accum), 1, ICON_SIZE_ALL)
-		else
+		if(exact_stride < 1)
 			stride = 1
+			next_accum = 1
+		else
+			next_accum = L.dmrun_pixel_accum + exact_stride
+			stride = clamp(floor(next_accum), 1, ICON_SIZE_ALL)
 	var/pixel_step_direction = NONE
 	if(use_pixel_step)
 		pixel_step_direction = L.dmrun_step_direction(direct, stride)
@@ -215,7 +217,7 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 #ifdef DMRUN
 	var/pixel_step_delay = ISDIAGONALDIR(pixel_step_direction) ? glide_delay : cardinal_delay
 	if(pixel_step_direction)
-		add_delay = world.tick_lag
+		add_delay = (exact_stride < 1) ? max(world.tick_lag, max(pixel_step_delay, world.tick_lag) * stride / ICON_SIZE_ALL) : world.tick_lag
 #endif
 
 	var/after_glide = 0

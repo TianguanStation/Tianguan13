@@ -145,12 +145,11 @@ GLOBAL_VAR_INIT(glide_size_multiplier, 1.0)
 #define INERTIA_SPEED_COEF 0.375
 
 #ifdef DMRUN
-/// Maximum Euclidean pixel distance for 1-tile melee / touch adjacency (1.5 tiles = 48px;
-/// covers 32px cardinal and 45.25px diagonal centers, rejects 54-89px opposite-edge exploits,
-/// and accepts 33-48px seam-straddling close combat across 2 tiles when path is clear).
-#define DMRUN_MELEE_REACH_PX 48
+/// Maximum Euclidean pixel distance for 1-tile melee / touch adjacency (1.75 tiles = 56px;
+/// covers 48px cardinal far-edge and 45.25px diagonal centers with comfortable margin while rejecting 64px 2-tile centers).
+#define DMRUN_MELEE_REACH_PX 56
 /// Maximum Euclidean pixel distance for maintaining a pull tether / Move_Pulled across corners & seams.
-#define DMRUN_PULL_MAX_PX 56
+#define DMRUN_PULL_MAX_PX 62
 /// Pixel movement tolerance before a do_after timed action is cancelled by walking.
 #define DMRUN_DO_AFTER_MOVE_PX 16
 #endif

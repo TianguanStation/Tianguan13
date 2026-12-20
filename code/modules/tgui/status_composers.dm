@@ -120,7 +120,7 @@
 /proc/ui_status_user_strictly_adjacent(mob/user, atom/target)
 #ifdef DMRUN
 	if(dmrun_cell_movement_enabled())
-		if(!dmrun_in_pixel_reach(user, target, dmrun_reach_px(user), target, user))
+		if(!dmrun_in_pixel_reach(user, target, dmrun_reach_px(user) + 12, target, user))
 			return UI_CLOSE
 		return UI_INTERACTIVE
 #endif

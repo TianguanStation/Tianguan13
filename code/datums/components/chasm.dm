@@ -140,7 +140,7 @@
 		if(HAS_TRAIT(thing_to_check, TRAIT_CHASM_STOPPER))
 			return CHASM_NOT_DROPPING
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && dmrun_pit_overlap_fraction(dropped_thing) <= 0.5)
+	if(dmrun_cell_movement_enabled() && dmrun_pit_overlap_fraction(dropped_thing) <= 0.65)
 		return CHASM_REGISTER_SIGNALS
 #endif
 
