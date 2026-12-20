@@ -200,7 +200,7 @@
 	sleep(0.2 SECONDS)
 	victim.visible_message(span_hierophant_warning(LANG("obj.4bb7a725a18425e7", list(victim))))
 	var/success = do_teleport(victim, target_turf, no_effects = TRUE, channel = TELEPORT_CHANNEL_MAGIC)
-	animate(victim, alpha = 255, time = 0.2 SECONDS, SINE_EASING|EASE_OUT)
+	animate(victim, alpha = 255, time = 0.2 SECONDS, easing = SINE_EASING|EASE_OUT)
 	victim.visible_message(span_hierophant_warning(LANG("obj.61581aadb868bdab", list(victim))))
 	if (user != victim && success)
 		log_combat(user, victim, "teleported", null, "from [AREACOORD(user_turf)]")

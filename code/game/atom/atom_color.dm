@@ -114,7 +114,8 @@
 			color = checked_color[ATOM_COLOR_VALUE_INDEX]
 			break
 
-	ADD_KEEP_TOGETHER(src, ATOM_COLOR_TRAIT)
+	if (color || cached_color_filter)
+		ADD_KEEP_TOGETHER(src, ATOM_COLOR_TRAIT)
 	if (!(SEND_SIGNAL(src, COMSIG_ATOM_COLOR_UPDATED, old_color != color || old_filter != cached_color_filter) & COMPONENT_CANCEL_COLOR_APPEARANCE_UPDATE) && cached_color_filter != old_filter)
 		update_appearance()
 

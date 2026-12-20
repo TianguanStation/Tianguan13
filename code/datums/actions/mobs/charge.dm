@@ -301,6 +301,7 @@
 			continue
 		var/mob/living/simple_animal/hostile/megafauna/bubblegum/hallucination/our_clone = new /mob/living/simple_animal/hostile/megafauna/bubblegum/hallucination(place)
 		our_clone.appearance = owner.appearance
+		our_clone.render_target = null
 		our_clone.name = "[owner]'s hallucination"
 		our_clone.alpha = 127.5
 		our_clone.move_through_mob = owner

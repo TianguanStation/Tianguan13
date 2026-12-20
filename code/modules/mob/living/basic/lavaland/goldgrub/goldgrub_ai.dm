@@ -52,29 +52,43 @@
 /datum/bt_node/ai_behavior/dig_away_from_danger
 
 /datum/bt_node/ai_behavior/dig_away_from_danger/perform(seconds_per_tick, datum/ai_controller/controller)
+	var/async_flags = handle_async()
+	if(async_flags)
+		return async_flags
+
 	var/currently_underground = is_jaunting(controller.pawn)
 	var/storm_approaching = controller.blackboard[BB_STORM_APPROACHING]
-	var/datum/action/cooldown/dig_ability = controller.blackboard[BB_BURROW_ABILITY]
 
 	if(currently_underground && storm_approaching)
-		return AI_BEHAVIOR_DELAY // Stay underground while storm approaches  RUNNING blocks everything
-
-	if(!dig_ability?.IsAvailable())
-		return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_FAILED
+		return AI_BEHAVIOR_DELAY // Stay underground while storm approaches — RUNNING blocks everything
 
 	var/has_target = controller.blackboard_key_exists(BB_CURRENT_TARGET)
 
-	if(currently_underground && !has_target)
-		// No target/danger while underground  emerge
-		INVOKE_ASYNC(dig_ability, TYPE_PROC_REF(/datum/action, Trigger))
-		return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_SUCCEEDED
+	if(currently_underground && has_target)
+		return AI_BEHAVIOR_DELAY // Stay underground while danger is nearby
 
-	if(storm_approaching || has_target)
-		// Go underground to escape
-		INVOKE_ASYNC(dig_ability, TYPE_PROC_REF(/datum/action, Trigger))
-		return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_SUCCEEDED
+	var/datum/action/cooldown/dig_ability = controller.blackboard[BB_BURROW_ABILITY]
+	if(!dig_ability?.IsAvailable())
+		return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_FAILED
+
+	if(currently_underground && !has_target)
+		// No target/danger while underground — emerge
+		return start_async()
+
+	if(!currently_underground && (storm_approaching || has_target))
+		// Go underground to escape; halt movement so the 2.5s burrow do_after isn't cancelled
+		controller.ai_movement.stop_moving_towards(controller)
+		return start_async()
 
 	return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_FAILED
+
+/datum/bt_node/ai_behavior/dig_away_from_danger/perform_async(datum/ai_controller/controller)
+	var/datum/action/cooldown/dig_ability = controller.blackboard[BB_BURROW_ABILITY]
+	if(QDELETED(dig_ability) || !dig_ability.IsAvailable())
+		finish_async(AI_BEHAVIOR_FAILED)
+		return
+	var/succeeded = dig_ability.Trigger()
+	finish_async(succeeded ? AI_BEHAVIOR_SUCCEEDED : AI_BEHAVIOR_FAILED)
 
 
 /**
@@ -92,7 +106,7 @@
 
 	var/atom/movable/phased = living_pawn.loc
 	var/list/turfs_list = RANGE_TURFS(BURROW_RANGE, phased)
-	var/current_max_distance = 0
+	var/current_max_distance = -1
 	var/turf/selected_turf
 
 	for(var/turf/possible_turf as anything in turfs_list)
@@ -102,11 +116,9 @@
 		if(distance_to_target > current_max_distance)
 			current_max_distance = distance_to_target
 			selected_turf = possible_turf
-		if(distance_to_target == BURROW_RANGE)
-			break
 
 	if(isnull(selected_turf))
-		return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_FAILED
+		return AI_BEHAVIOR_DELAY
 
 	phased.forceMove(selected_turf)
 	return AI_BEHAVIOR_DELAY | AI_BEHAVIOR_SUCCEEDED

@@ -25,11 +25,6 @@
 	if(isturf(the_target) || isnull(the_target)) // bail out on invalids
 		return FALSE
 
-/datum/targeting_strategy/basic/is_valid_target(mob/living/living_mob, atom/the_target, vision_range, datum/ai_controller/controller = null)
-	// checks are ordered cheapest first so invalid targets are rejected before the expensive sight check
-	if(isturf(the_target) || isnull(the_target)) // bail out on invalids
-		return FALSE
-
 	var/datum/ai_controller/basic_controller/our_controller = living_mob.ai_controller
 
 	if(isnull(our_controller))
@@ -38,9 +33,13 @@
 	if(living_mob.see_invisible < the_target.invisibility) //Target's invisible to us, forget it
 		return FALSE
 
-	if(!isturf(living_mob.loc))
+	var/burrowed = istype(living_mob.loc, /obj/effect/dummy/phased_mob/grub_burrow)
+	if(!isturf(living_mob.loc) && !burrowed)
 		return FALSE
-	if(isturf(the_target.loc) && living_mob.z != the_target.z) // z check will always fail if target is in a mech or pawn is shapeshifted or jaunting
+	var/turf/mob_turf = get_turf(living_mob)
+	if(!mob_turf)
+		return FALSE
+	if(isturf(the_target.loc) && mob_turf.z != the_target.z) // z check will always fail if target is in a mech or pawn is shapeshifted or jaunting
 		return FALSE
 
 	if(isobj(the_target.loc))
@@ -54,10 +53,11 @@
 		if(HAS_TRAIT(the_target, TRAIT_GODMODE))
 			return FALSE
 
+	var/atom/dist_origin = burrowed ? mob_turf : living_mob
 #ifdef DMRUN
-	if (vision_range && (dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(living_mob, the_target) : get_dist(living_mob, the_target)) > vision_range)
+	if (vision_range && (dmrun_cell_movement_enabled() ? dmrun_pixel_dist_tiles(dist_origin, the_target) : get_dist(dist_origin, the_target)) > vision_range)
 #else
-	if (vision_range && get_dist(living_mob, the_target) > vision_range)
+	if (vision_range && get_dist(dist_origin, the_target) > vision_range)
 #endif
 		return FALSE
 
@@ -102,7 +102,7 @@
 	else //Not a type of thing we can target
 		return FALSE
 
-	if(!ignore_sight && !can_see(living_mob, the_target, vision_range)) //Sight check goes last, it's by far the most expensive
+	if(!ignore_sight && !burrowed && !can_see(living_mob, the_target, vision_range)) //Sight check goes last, it's by far the most expensive
 		return FALSE
 	return TRUE
 

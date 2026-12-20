@@ -7,10 +7,6 @@
 			"subtype": "/datum/bt_node/subtree/escape_captivity/pacifist"
 		},
 		{
-			"type": "leaf",
-			"behavior": "/datum/bt_node/ai_behavior/dig_away_from_danger"
-		},
-		{
 			"type": "parallel",
 			"failure_policy": "BT_PARALLEL_FAILURE_CHILD_ONE",
 			"success_policy": "BT_PARALLEL_SUCCESS_CHILD_ONE",
@@ -21,6 +17,91 @@
 				{
 					"type": "selector",
 					"children": [
+						{
+							"type": "decorator",
+							"decorator": "/datum/bt_node/decorator/pawn_loc_is_type",
+							"vars": {
+								"observer_abort": "BT_ABORT_BOTH",
+								"loc_type": "/obj/effect/dummy/phased_mob/grub_burrow"
+							},
+							"child": {
+								"type": "selector",
+								"children": [
+									{
+										"type": "decorator",
+										"decorator": "/datum/bt_node/decorator/bb_key_true",
+										"vars": {
+											"observer_abort": "BT_ABORT_BOTH",
+											"polling_rate": "1 SECONDS",
+											"key": "BB_STORM_APPROACHING"
+										},
+										"child": {
+											"type": "leaf",
+											"behavior": "/datum/bt_node/ai_behavior/dig_away_from_danger"
+										}
+									},
+									{
+										"type": "decorator",
+										"decorator": "/datum/bt_node/decorator/bb_key_set",
+										"vars": {
+											"observer_abort": "BT_ABORT_BOTH",
+											"key": "BB_CURRENT_TARGET"
+										},
+										"child": {
+											"type": "leaf",
+											"behavior": "/datum/bt_node/ai_behavior/dig_away_from_danger"
+										}
+									},
+									{
+										"type": "leaf",
+										"behavior": "/datum/bt_node/ai_behavior/dig_away_from_danger"
+									}
+								]
+							}
+						},
+						{
+							"type": "decorator",
+							"decorator": "/datum/bt_node/decorator/bb_key_true",
+							"vars": {
+								"observer_abort": "BT_ABORT_LOWER_PRIORITY",
+								"polling_rate": "1 SECONDS",
+								"key": "BB_STORM_APPROACHING"
+							},
+							"child": {
+								"type": "decorator",
+								"decorator": "/datum/bt_node/decorator/ability_available",
+								"vars": {
+									"observer_abort": "BT_ABORT_LOWER_PRIORITY",
+									"polling_rate": "1 SECONDS",
+									"ability_key": "BB_BURROW_ABILITY"
+								},
+								"child": {
+									"type": "leaf",
+									"behavior": "/datum/bt_node/ai_behavior/dig_away_from_danger"
+								}
+							}
+						},
+						{
+							"type": "decorator",
+							"decorator": "/datum/bt_node/decorator/bb_key_set",
+							"vars": {
+								"observer_abort": "BT_ABORT_LOWER_PRIORITY",
+								"key": "BB_CURRENT_TARGET"
+							},
+							"child": {
+								"type": "decorator",
+								"decorator": "/datum/bt_node/decorator/ability_available",
+								"vars": {
+									"observer_abort": "BT_ABORT_LOWER_PRIORITY",
+									"polling_rate": "1 SECONDS",
+									"ability_key": "BB_BURROW_ABILITY"
+								},
+								"child": {
+									"type": "leaf",
+									"behavior": "/datum/bt_node/ai_behavior/dig_away_from_danger"
+								}
+							}
+						},
 						{
 							"type": "decorator",
 							"decorator": "/datum/bt_node/decorator/bb_key_set",

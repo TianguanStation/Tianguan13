@@ -28,14 +28,19 @@
 	desc = "Burrow under soft ground, evading predators and increasing your speed."
 	cooldown_time = 7 SECONDS
 	click_to_activate = FALSE
+	can_be_shared = FALSE
 
 /datum/action/cooldown/mob_cooldown/burrow/IsAvailable(feedback)
 	. = ..()
 	if (!.)
 		return FALSE
 	var/turf/location = get_turf(owner)
+	if(!location)
+		return FALSE
+	if(LAZYACCESS(owner.do_afters, location))
+		return FALSE
 
-	if(!isasteroidturf(location) && !ismineralturf(location))
+	if(!is_jaunting(owner) && !isasteroidturf(location) && !ismineralturf(location))
 		if(feedback)
 			owner.balloon_alert(owner, LANG("datum.67c8f07afa1addca", null))
 		return FALSE
@@ -48,11 +53,14 @@
 	var/mob/living/grub = owner
 
 	if(!do_after(owner, 2.5 SECONDS, target = current_loc, extra_checks = CALLBACK(src, PROC_REF(health_check), grub.health)))
-		return
+		return FALSE
+
+	if(QDELETED(owner))
+		return FALSE
 
 	if(get_turf(owner) != current_loc)
 		to_chat(owner, span_warning(LANG("datum.cb91c92edc249bdd", null)))
-		return
+		return FALSE
 
 	if(!is_jaunting(owner))
 		owner.visible_message(span_danger(LANG("datum.2a2c29f3ec2c1c9c", list(owner))))
@@ -75,7 +83,7 @@
 
 /datum/action/cooldown/mob_cooldown/burrow/proc/health_check(health)
 	var/mob/living/grub = owner
-	return grub.health >= health
+	return !QDELETED(grub) && grub.health >= health
 
 /obj/effect/dummy/phased_mob/grub_burrow
 
