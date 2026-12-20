@@ -1086,16 +1086,18 @@
 	if(!moving || !destination || !direction || (direction & (UP|DOWN)) || priority > MOVEMENT_DEFAULT_PRIORITY || (flags & MOVEMENT_LOOP_OUTSIDE_CONTROL) || istype(moving, /obj/effect) || istype(moving, /obj/projectile) || !dmrun_cell_movement_enabled() || !moving.dmrun_can_pixel_move())
 		return null
 	var/atom/origin = moving.loc
-	var/exact_stride = ICON_SIZE_ALL * world.tick_lag / max(delay, 0.2)
+	var/mob/moving_mob = ismob(moving) ? moving : null
+	var/base_dt = (moving_mob && moving_mob.client) ? world.tick_lag : max(world.tick_lag * 3, min(delay, 0.15 SECONDS))
+	var/exact_stride = ICON_SIZE_ALL * base_dt / max(delay, 0.2)
 	var/stride
 	var/next_accum = 0
-	var/step_dt = world.tick_lag
+	var/step_dt = base_dt
 	if(exact_stride >= 2)
 		next_accum = dmrun_pixel_accum + exact_stride
 		stride = clamp(round(next_accum, 1), 2, ICON_SIZE_ALL)
 	else
 		stride = 2
-		step_dt = max(world.tick_lag, delay * stride / ICON_SIZE_ALL)
+		step_dt = max(base_dt, delay * stride / ICON_SIZE_ALL)
 	if(!(flags & MOVEMENT_LOOP_IGNORE_GLIDE) || moving.glide_size <= 0)
 		moving.set_glide_size(DELAY_TO_GLIDE_SIZE(delay))
 	if(!moving.dmrun_step_direction(direction, stride, !(flags & MOVEMENT_LOOP_NO_DIR_UPDATE)))
