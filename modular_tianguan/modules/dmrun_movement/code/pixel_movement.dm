@@ -1002,23 +1002,249 @@
 
 	if(blocker && !QDELETED(src))
 		dmrun_last_pixel_blocker = blocker
-		var/atom/movable/M_blocker = ismovable(blocker) ? blocker : null
-		if(!suppress_bump && !(M_blocker && M_blocker == moving_from_pull && M_blocker.pulling == src))
-			var/can_continuous_push = M_blocker && !M_blocker.anchored && !dmrun_pixel_push_guard && (!isliving(M_blocker) || (isliving(src) && resolve_intent_name(src) != "help"))
-			if(can_continuous_push || blocker != prev_blocker || world.time >= dmrun_last_bump_time + 2)
-				var/rem_dx = horizontal ? (axis_dx - moved_dx) : 0
-				var/rem_dy = horizontal ? 0 : (axis_dy - moved_dy)
-				var/saved_dx = dmrun_active_step_dx
-				var/saved_dy = dmrun_active_step_dy
-				dmrun_active_step_dx = rem_dx
-				dmrun_active_step_dy = rem_dy
-				Bump(blocker)
-				dmrun_active_step_dx = saved_dx
-				dmrun_active_step_dy = saved_dy
-				if(!QDELETED(src) && world.time >= dmrun_last_bump_time + 2)
-					dmrun_last_bump_time = world.time
+		if(!suppress_bump)
+			dmrun_emit_pixel_bump(blocker, horizontal, axis_dx - moved_dx, axis_dy - moved_dy, prev_blocker)
 
 	return moved_dir
+
+/// Emits a rate-limited or continuous-push Bump() against a pixel sweep blocker while preserving active step displacement.
+/atom/movable/proc/dmrun_emit_pixel_bump(atom/blocker, horizontal, rem_dx, rem_dy, atom/prev_blocker = null)
+	if(!blocker || QDELETED(src))
+		return
+	var/atom/movable/M_blocker = ismovable(blocker) ? blocker : null
+	if(M_blocker && M_blocker == moving_from_pull && M_blocker.pulling == src)
+		return
+	var/can_continuous_push = M_blocker && !M_blocker.anchored && !dmrun_pixel_push_guard && (!isliving(M_blocker) || (isliving(src) && resolve_intent_name(src) != "help"))
+	if(can_continuous_push || blocker != prev_blocker || world.time >= dmrun_last_bump_time + 2)
+		var/saved_dx = dmrun_active_step_dx
+		var/saved_dy = dmrun_active_step_dy
+		dmrun_active_step_dx = horizontal ? rem_dx : 0
+		dmrun_active_step_dy = horizontal ? 0 : rem_dy
+		Bump(blocker)
+		dmrun_active_step_dx = saved_dx
+		dmrun_active_step_dy = saved_dy
+		if(!QDELETED(src) && world.time >= dmrun_last_bump_time + 2)
+			dmrun_last_bump_time = world.time
+
+/// Computes the minimum perpendicular pixel nudge needed to smoothly clear a grazed wall/fixture corner
+/// into an adjacent open doorway, corridor, or closed door ahead along a single cardinal travel axis.
+/// Returns 0 when no valid doorway/corner opening exists (or when the mover is too wide / pushing a movable).
+/atom/movable/proc/dmrun_corner_nudge_delta(axis_dx, axis_dy, atom/blocker, ignore_mobswap = FALSE)
+	if(!blocker || QDELETED(src) || QDELETED(blocker) || !isturf(loc))
+		return 0
+	if((!axis_dx && !axis_dy) || (axis_dx && axis_dy))
+		return 0
+	if(moving_from_pull || anchored || isobserver(src) || (movement_type & PHASING))
+		return 0
+	if(!isliving(src) && !istype(src, /obj/vehicle))
+		return 0
+	if(!isturf(blocker))
+		if(!ismovable(blocker))
+			return 0
+		if(istype(blocker, /obj/machinery/door) || istype(blocker, /obj/structure/mineral_door))
+			return 0
+		var/atom/movable/MB = blocker
+		if(!MB.anchored && !dmrun_is_directional_border(MB))
+			return 0
+
+	var/turf/origin = loc
+	var/turf/b_turf = get_turf(blocker)
+	if(!b_turf || b_turf.z != origin.z)
+		return 0
+
+	var/list/cur_box = dmrun_composite_nav_box(src)
+	if(!cur_box)
+		return 0
+	var/cx = dmrun_pixel_x(src)
+	var/cy = dmrun_pixel_y(src)
+	if(isnull(cx) || isnull(cy))
+		return 0
+
+	var/horizontal = !!axis_dx
+	var/dir_sign = horizontal ? (axis_dx > 0 ? 1 : -1) : (axis_dy > 0 ? 1 : -1)
+	var/is_living_src = isliving(src)
+	var/mob/living/L_src = is_living_src ? src : null
+	var/mob/M_src = ismob(src) ? src : null
+
+	// Mirror dmrun_sweep_axis prone giant doorway squeezing so crawling giants also align smoothly.
+	if(is_living_src && L_src.body_position == LYING_DOWN && !length(buckled_mobs))
+		var/raw_cross = horizontal ? (cur_box[4] - cur_box[2]) : (cur_box[3] - cur_box[1])
+		if(raw_cross > 28 && raw_cross <= (horizontal ? 42 : 68) && dmrun_mob_scale(L_src) <= 3.05)
+			if(horizontal)
+				var/mid_y = clamp((cur_box[2] + cur_box[4]) * 0.5, cy - 13, cy + 13)
+				cur_box = list(cur_box[1], mid_y - 14, cur_box[3], mid_y + 14)
+			else
+				var/mid_x = clamp((cur_box[1] + cur_box[3]) * 0.5, cx - 13, cx + 13)
+				cur_box = list(mid_x - 14, cur_box[2], mid_x + 14, cur_box[4])
+
+	var/cross_span = horizontal ? (cur_box[4] - cur_box[2]) : (cur_box[3] - cur_box[1])
+	if(cross_span <= 0 || cross_span > ICON_SIZE_ALL)
+		return 0
+
+	// Compute the blocker's cross-axis span from the box(es) actually hit by the attempted forward sweep.
+	var/swept_x1 = horizontal ? min(cur_box[1], cur_box[1] + axis_dx) : cur_box[1]
+	var/swept_x2 = horizontal ? max(cur_box[3], cur_box[3] + axis_dx) : cur_box[3]
+	var/swept_y1 = horizontal ? cur_box[2] : min(cur_box[2], cur_box[2] + axis_dy)
+	var/swept_y2 = horizontal ? cur_box[4] : max(cur_box[4], cur_box[4] + axis_dy)
+	var/list/b_boxes
+	if(isturf(blocker))
+		var/btcx = (b_turf.x - 1) * ICON_SIZE_X
+		var/btcy = (b_turf.y - 1) * ICON_SIZE_Y
+		b_boxes = list(list(btcx - 16, btcy - 16, btcx + 16, btcy + 16))
+	else
+		b_boxes = dmrun_pixel_boxes(blocker)
+	if(!b_boxes)
+		return 0
+	var/ob_min = null
+	var/ob_max = null
+	for(var/list/obox as anything in b_boxes)
+		if(swept_x1 < obox[3] && swept_x2 > obox[1] && swept_y1 < obox[4] && swept_y2 > obox[2])
+			var/omin = horizontal ? obox[2] : obox[1]
+			var/omax = horizontal ? obox[4] : obox[3]
+			if(isnull(ob_min) || omin < ob_min)
+				ob_min = omin
+			if(isnull(ob_max) || omax > ob_max)
+				ob_max = omax
+	if(isnull(ob_min))
+		return 0
+
+	var/ahead_coord
+	if(horizontal)
+		ahead_coord = (dir_sign > 0) ? ((b_turf.x > origin.x) ? b_turf.x : (origin.x + 1)) : ((b_turf.x < origin.x) ? b_turf.x : (origin.x - 1))
+		if(ahead_coord < 1 || ahead_coord > world.maxx || abs(ahead_coord - origin.x) > 2)
+			return 0
+	else
+		ahead_coord = (dir_sign > 0) ? ((b_turf.y > origin.y) ? b_turf.y : (origin.y + 1)) : ((b_turf.y < origin.y) ? b_turf.y : (origin.y - 1))
+		if(ahead_coord < 1 || ahead_coord > world.maxy || abs(ahead_coord - origin.y) > 2)
+			return 0
+
+	var/travel_dir = horizontal ? (dir_sign > 0 ? EAST : WEST) : (dir_sign > 0 ? NORTH : SOUTH)
+	var/reverse_dir = turn(travel_dir, 180)
+	var/perp_pos_dir = horizontal ? NORTH : EAST
+	var/perp_neg_dir = horizontal ? SOUTH : WEST
+	var/cur_perp = horizontal ? cy : cx
+	var/b_min = horizontal ? cur_box[2] : cur_box[1]
+	var/b_max = horizontal ? cur_box[4] : cur_box[3]
+	var/neg_extent = cur_perp - b_min
+	var/pos_extent = b_max - cur_perp
+	var/adj_min_overlap = max(6, cross_span * 0.4)
+	var/best_nudge = 0
+	var/best_lane_zero = FALSE
+
+	for(var/lane_off in list(0, -1, 1))
+		var/goal_x = horizontal ? ahead_coord : (origin.x + lane_off)
+		var/goal_y = horizontal ? (origin.y + lane_off) : ahead_coord
+		if(goal_x < 1 || goal_x > world.maxx || goal_y < 1 || goal_y > world.maxy)
+			continue
+		var/turf/T_goal = locate(goal_x, goal_y, origin.z)
+		if(!T_goal || T_goal == blocker || T_goal.density)
+			continue
+		var/turf/T_from = horizontal ? locate(ahead_coord - dir_sign, goal_y, origin.z) : locate(goal_x, ahead_coord - dir_sign, origin.z)
+		if(!T_from)
+			continue
+		// Avoid sliding sideways off a ledge into lava, chasms, or uncatwalked openspace.
+		if(lane_off && !(movement_type & FLYING))
+			if((ischasm(T_goal) || islava(T_goal) || isopenspaceturf(T_goal)) && !(locate(/obj/structure/lattice/catwalk) in T_goal))
+				continue
+			if((ischasm(T_from) || islava(T_from) || isopenspaceturf(T_from)) && !(locate(/obj/structure/lattice/catwalk) in T_from))
+				continue
+
+		var/t_center = horizontal ? ((goal_y - 1) * ICON_SIZE_Y) : ((goal_x - 1) * ICON_SIZE_X)
+		var/tile_min = t_center - 16
+		var/tile_max = t_center + 16
+		var/overlap = min(b_max, tile_max) - max(b_min, tile_min)
+		if(lane_off == 0)
+			if(overlap <= 0)
+				continue
+		else if(overlap < adj_min_overlap)
+			continue
+
+		if(T_from != origin && (T_from.density || !T_from.CanPass(src, get_dir(T_from, origin))))
+			continue
+		if(!T_goal.CanPass(src, reverse_dir))
+			continue
+
+		// Reject if a non-door directional border on T_from blocks exiting into T_goal.
+		var/exit_blocked = FALSE
+		for(var/atom/movable/FM as anything in T_from.contents)
+			if(FM == src || !dmrun_is_directional_border(FM))
+				continue
+			if(!(FM.dir & travel_dir))
+				continue
+			if(istype(FM, /obj/machinery/door) || istype(FM, /obj/structure/mineral_door))
+				continue
+			if(!FM.CanPass(src, travel_dir))
+				exit_blocked = TRUE
+				break
+		if(exit_blocked)
+			continue
+
+		// Verify T_goal is passable (or holds a closed door we can bump open) and compute its clear cross-axis opening.
+		var/open_min = tile_min
+		var/open_max = tile_max
+		var/goal_blocked = FALSE
+		for(var/atom/movable/GM as anything in T_goal.contents)
+			if(GM == src)
+				continue
+			if(!GM.density && !(GM.flags_1 & ON_BORDER_1) && !dmrun_is_nondense_blocker(GM))
+				continue
+			if(buckled_mobs && (GM in buckled_mobs))
+				continue
+			if(M_src && GM == M_src.buckled)
+				continue
+			var/gm_is_border = dmrun_is_directional_border(GM)
+			var/gm_check_dir = gm_is_border ? GM.dir : reverse_dir
+			if(GM.CanPass(src, gm_check_dir))
+				continue
+			if(gm_is_border)
+				// Side-mounted directional borders narrow the opening; entry-side non-door borders block T_goal.
+				if(GM.dir & reverse_dir)
+					if(!istype(GM, /obj/machinery/door) && !istype(GM, /obj/structure/mineral_door))
+						goal_blocked = TRUE
+						break
+				if(GM.dir & perp_pos_dir)
+					open_max = min(open_max, t_center + 12)
+				if(GM.dir & perp_neg_dir)
+					open_min = max(open_min, t_center - 12)
+				continue
+			if(istype(GM, /obj/machinery/door) || istype(GM, /obj/structure/mineral_door))
+				continue
+			if(!ignore_mobswap && is_living_src && isliving(GM))
+				var/mob/living/L_other = GM
+				if(L_src.move_intent != MOVE_INTENT_WALK && !L_other.buckled && !L_other.has_buckled_mobs() && L_src.can_mobswap_with(L_other))
+					continue
+			goal_blocked = TRUE
+			break
+		if(goal_blocked || (open_max - open_min) < cross_span)
+			continue
+
+		var/min_valid = open_min + neg_extent
+		var/max_valid = open_max - pos_extent
+		if(min_valid > max_valid)
+			continue
+		var/ideal_perp = round((min_valid + max_valid) * 0.5, 1)
+
+		// Compute exact minimum perpendicular shift inside [min_valid, max_valid] that clears [ob_min, ob_max]
+		// (adding a 1px safety margin without overshooting past ideal_perp or into the opposite wall).
+		var/cand_nudge = 0
+		var/clear_neg = floor(ob_min - pos_extent)
+		if(clear_neg >= min_valid && clear_neg < cur_perp)
+			var/t_neg = (ideal_perp <= clear_neg) ? max(ideal_perp, clear_neg - 1) : max(min_valid, clear_neg - 1)
+			cand_nudge = t_neg - cur_perp
+		var/clear_pos = ceil(ob_max + neg_extent)
+		if(clear_pos <= max_valid && clear_pos > cur_perp)
+			var/t_pos = (ideal_perp >= clear_pos) ? min(ideal_perp, clear_pos + 1) : min(max_valid, clear_pos + 1)
+			var/pos_nudge = t_pos - cur_perp
+			if(!cand_nudge || abs(pos_nudge) < abs(cand_nudge))
+				cand_nudge = pos_nudge
+
+		if(!cand_nudge || abs(cand_nudge) > 18)
+			continue
+		if(!best_nudge || (lane_off == 0 && !best_lane_zero) || (abs(cand_nudge) < abs(best_nudge) && (lane_off == 0 || !best_lane_zero)))
+			best_nudge = cand_nudge
+			best_lane_zero = (lane_off == 0)
+
+	return best_nudge
 
 /atom/movable/proc/dmrun_step_pixels(delta_x, delta_y, update_direction = TRUE, ignore_mobswap = FALSE, suppress_bump = FALSE)
 	if(!dmrun_can_pixel_move() || (!delta_x && !delta_y))
@@ -1039,6 +1265,10 @@
 	dmrun_active_step_dx = delta_x
 	dmrun_active_step_dy = delta_y
 
+	var/allow_corner_nudge = update_direction && !suppress_bump && !ignore_mobswap && !moving_from_pull && (isliving(src) || istype(src, /obj/vehicle))
+	var/cardinal = (delta_x != 0) != (delta_y != 0)
+	var/corner_nudged = FALSE
+
 	var/max_comp = max(abs(delta_x), abs(delta_y))
 	var/steps = max(1, ceil(max_comp / (ICON_SIZE_ALL / 2)))
 	var/done_x = 0
@@ -1050,6 +1280,135 @@
 		var/sub_dy = target_dy - done_y
 		done_x = target_dx
 		done_y = target_dy
+
+		if(allow_corner_nudge && cardinal)
+			var/pre_x = dmrun_pixel_x(src)
+			var/pre_y = dmrun_pixel_y(src)
+			dmrun_last_pixel_blocker = null
+			if(sub_dx)
+				dmrun_sweep_axis(sub_dx, 0, FALSE, ignore_mobswap, TRUE, prev_blocker)
+			else
+				dmrun_sweep_axis(0, sub_dy, FALSE, ignore_mobswap, TRUE, prev_blocker)
+			if(QDELETED(src) || !isturf(loc) || z != start_z)
+				break
+			var/atom/hit_blocker = dmrun_last_pixel_blocker
+			if(hit_blocker)
+				var/rem_dx = sub_dx ? (sub_dx - (dmrun_pixel_x(src) - pre_x)) : 0
+				var/rem_dy = sub_dy ? (sub_dy - (dmrun_pixel_y(src) - pre_y)) : 0
+				var/nudge = (rem_dx || rem_dy) ? dmrun_corner_nudge_delta(rem_dx, rem_dy, hit_blocker, ignore_mobswap) : 0
+				if(nudge)
+					var/nudge_budget = clamp(ceil(max(abs(sub_dx), abs(sub_dy)) * 1.25), 4, ICON_SIZE_ALL / 2)
+					var/nudge_step = clamp(nudge, -nudge_budget, nudge_budget)
+					var/perp_before = sub_dx ? dmrun_pixel_y(src) : dmrun_pixel_x(src)
+					dmrun_last_pixel_blocker = null
+					if(sub_dx)
+						dmrun_sweep_axis(0, nudge_step, FALSE, ignore_mobswap, TRUE, prev_blocker)
+					else
+						dmrun_sweep_axis(nudge_step, 0, FALSE, ignore_mobswap, TRUE, prev_blocker)
+					if(QDELETED(src) || !isturf(loc) || z != start_z)
+						break
+					var/perp_moved = (sub_dx ? dmrun_pixel_y(src) : dmrun_pixel_x(src)) - perp_before
+					if(perp_moved)
+						corner_nudged = TRUE
+						// Suppress intermediate corner-wall Bump() while still mid-slide around a wide corner.
+						var/retry_suppress = (abs(perp_moved) < abs(nudge) && abs(perp_moved) >= abs(nudge_step))
+						dmrun_last_pixel_blocker = null
+						if(sub_dx)
+							dmrun_sweep_axis(rem_dx, 0, FALSE, ignore_mobswap, retry_suppress, prev_blocker)
+						else
+							dmrun_sweep_axis(0, rem_dy, FALSE, ignore_mobswap, retry_suppress, prev_blocker)
+						if(QDELETED(src) || !isturf(loc) || z != start_z)
+							break
+					else
+						dmrun_last_pixel_blocker = hit_blocker
+						dmrun_emit_pixel_bump(hit_blocker, !!sub_dx, rem_dx, rem_dy, prev_blocker)
+						if(QDELETED(src) || !isturf(loc) || z != start_z)
+							break
+				else
+					dmrun_emit_pixel_bump(hit_blocker, !!sub_dx, rem_dx, rem_dy, prev_blocker)
+					if(QDELETED(src) || !isturf(loc) || z != start_z)
+						break
+			continue
+
+		if(allow_corner_nudge && sub_dx && sub_dy)
+			var/pre_x = dmrun_pixel_x(src)
+			var/pre_y = dmrun_pixel_y(src)
+			dmrun_last_pixel_blocker = null
+			dmrun_sweep_axis(sub_dx, 0, FALSE, ignore_mobswap, TRUE, prev_blocker)
+			if(QDELETED(src) || !isturf(loc) || z != start_z)
+				break
+			var/atom/x_blocker = dmrun_last_pixel_blocker
+			var/post_x = dmrun_pixel_x(src)
+			var/rem_dx = sub_dx - (post_x - pre_x)
+
+			var/x_moved = (post_x != pre_x)
+			dmrun_last_pixel_blocker = null
+			dmrun_sweep_axis(0, sub_dy, FALSE, ignore_mobswap, x_moved, prev_blocker)
+			if(QDELETED(src) || !isturf(loc) || z != start_z)
+				break
+			var/atom/y_blocker = dmrun_last_pixel_blocker
+			var/post_y = dmrun_pixel_y(src)
+			var/rem_dy = sub_dy - (post_y - pre_y)
+			var/y_moved = (post_y != pre_y)
+
+			// If X was blocked before Y moved, retry X at the new Y (and catch doorways Y's stride skipped over).
+			if(x_blocker && rem_dx)
+				if(y_moved)
+					var/retry_x_before = dmrun_pixel_x(src)
+					dmrun_last_pixel_blocker = null
+					dmrun_sweep_axis(rem_dx, 0, FALSE, ignore_mobswap, TRUE, prev_blocker)
+					if(QDELETED(src) || !isturf(loc) || z != start_z)
+						break
+					var/atom/x_blocker2 = dmrun_last_pixel_blocker
+					var/rem_dx2 = rem_dx - (dmrun_pixel_x(src) - retry_x_before)
+					if(x_blocker2 && rem_dx2)
+						var/overshoot_y = dmrun_corner_nudge_delta(rem_dx2, 0, x_blocker2, ignore_mobswap)
+						if(overshoot_y && overshoot_y * (post_y - pre_y) < 0 && abs(overshoot_y) < abs(post_y - pre_y))
+							dmrun_last_pixel_blocker = null
+							dmrun_sweep_axis(0, overshoot_y, FALSE, ignore_mobswap, TRUE, prev_blocker)
+							if(QDELETED(src) || !isturf(loc) || z != start_z)
+								break
+							dmrun_last_pixel_blocker = null
+							dmrun_sweep_axis(rem_dx2, 0, FALSE, ignore_mobswap, FALSE, prev_blocker)
+							if(QDELETED(src) || !isturf(loc) || z != start_z)
+								break
+							corner_nudged = TRUE
+						else
+							dmrun_emit_pixel_bump(x_blocker2, TRUE, rem_dx2, 0, prev_blocker)
+							if(QDELETED(src) || !isturf(loc) || z != start_z)
+								break
+				else
+					dmrun_last_pixel_blocker = x_blocker
+					dmrun_emit_pixel_bump(x_blocker, TRUE, rem_dx, 0, prev_blocker)
+					if(QDELETED(src) || !isturf(loc) || z != start_z)
+						break
+
+			// If X moved and then Y was blocked, catch any North/South doorway X's stride skipped over.
+			if(x_moved && y_blocker && !QDELETED(y_blocker) && rem_dy)
+				if(dmrun_pixel_x(src) != post_x || dmrun_pixel_y(src) != post_y)
+					dmrun_last_pixel_blocker = null
+					dmrun_sweep_axis(0, rem_dy, FALSE, ignore_mobswap, FALSE, prev_blocker)
+					if(QDELETED(src) || !isturf(loc) || z != start_z)
+						break
+				else
+					var/overshoot_x = dmrun_corner_nudge_delta(0, rem_dy, y_blocker, ignore_mobswap)
+					if(overshoot_x && overshoot_x * (post_x - pre_x) < 0 && abs(overshoot_x) < abs(post_x - pre_x))
+						dmrun_last_pixel_blocker = null
+						dmrun_sweep_axis(overshoot_x, 0, FALSE, ignore_mobswap, TRUE, prev_blocker)
+						if(QDELETED(src) || !isturf(loc) || z != start_z)
+							break
+						dmrun_last_pixel_blocker = null
+						dmrun_sweep_axis(0, rem_dy, FALSE, ignore_mobswap, FALSE, prev_blocker)
+						if(QDELETED(src) || !isturf(loc) || z != start_z)
+							break
+						corner_nudged = TRUE
+					else
+						dmrun_last_pixel_blocker = y_blocker
+						dmrun_emit_pixel_bump(y_blocker, FALSE, 0, rem_dy, prev_blocker)
+						if(QDELETED(src) || !isturf(loc) || z != start_z)
+							break
+			continue
+
 		if(sub_dx)
 			dmrun_sweep_axis(sub_dx, 0, FALSE, ignore_mobswap, suppress_bump, prev_blocker)
 			if(QDELETED(src) || !isturf(loc) || z != start_z)
@@ -1071,7 +1430,7 @@
 	var/total_dx = dmrun_pixel_x(src) - start_px
 	var/total_dy = dmrun_pixel_y(src) - start_py
 	var/moved_dir = (total_dx > 0 ? EAST : total_dx < 0 ? WEST : NONE) | (total_dy > 0 ? NORTH : total_dy < 0 ? SOUTH : NONE)
-	if(update_direction && moved_dir && moved_dir != direction)
+	if(update_direction && moved_dir && moved_dir != direction && !corner_nudged)
 		dmrun_face_step(moved_dir)
 	return moved_dir
 
