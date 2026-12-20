@@ -431,7 +431,8 @@
 			symptom_data["desc"] = symptom_type::desc
 			symptom_data["illness"] = symptom_type::illness
 			symptom_data["spread_by"] = "N/A"
-			symptom_data["cured_by"] = symptom_type::symptom_cure::name
+			var/datum/reagent/cure_type = symptom_type::symptom_cure
+			symptom_data["cured_by"] = cure_type ? cure_type::name : null
 			symptom_data["id"] = symptom_type
 			symptom_data["level"] = "[symptom_type::level]"
 			disease_info += list(symptom_data)
