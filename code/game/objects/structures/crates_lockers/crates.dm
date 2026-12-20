@@ -74,7 +74,28 @@
 /obj/structure/closet/crate/CanAllowThrough(atom/movable/mover, border_dir)
 	. = ..()
 	if(!istype(mover, /obj/structure/closet))
-		var/obj/structure/closet/crate/locatedcrate = locate(/obj/structure/closet/crate) in get_turf(mover)
+		var/turf/mover_turf = get_turf(mover)
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled() && mover_turf)
+			// Under pixel movement, pushing a crate can place mover and crate on the same turf
+			// while their AABBs remain flush side-by-side (not climbing on top of the crate).
+			var/list/m_box = dmrun_nav_box(mover)
+			var/has_overlapping_crate = FALSE
+			var/on_closed_crate = FALSE
+			if(m_box)
+				for(var/obj/structure/closet/crate/C in mover_turf)
+					if(dmrun_boxes_overlap(m_box, dmrun_nav_box(C)))
+						has_overlapping_crate = TRUE
+						if(!C.opened)
+							on_closed_crate = TRUE
+							break
+			if(opened && has_overlapping_crate)
+				return TRUE
+			if(on_closed_crate)
+				return TRUE
+			return .
+#endif
+		var/obj/structure/closet/crate/locatedcrate = locate(/obj/structure/closet/crate) in mover_turf
 		if(locatedcrate) //you can walk on it like tables, if you're not in an open crate trying to move to a closed crate
 			if(opened) //if we're open, allow entering regardless of located crate openness
 				return TRUE

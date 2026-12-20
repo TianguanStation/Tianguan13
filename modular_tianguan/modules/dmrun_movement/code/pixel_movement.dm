@@ -1331,6 +1331,8 @@
 				if(moving_from_pull && GM == moving_from_pull && GM.pulling == src)
 					continue
 				var/gm_is_border = dmrun_is_directional_border(GM)
+				if(gm_is_border && !dmrun_pixel_boxes(GM))
+					continue
 				var/gm_check_dir = gm_is_border ? GM.dir : reverse_dir
 				var/gm_can_pass = GM.CanPass(src, gm_check_dir)
 				if(gm_can_pass && !density && length(buckled_mobs))

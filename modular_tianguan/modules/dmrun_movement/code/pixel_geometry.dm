@@ -1186,6 +1186,10 @@ var/global/list/dmrun_nondense_blocker_typecache
 	if(ismovable(A) && dmrun_is_directional_border(A))
 		var/atom/movable/M = A
 		if((M.dir & (NORTH|SOUTH)) && (M.dir & (EAST|WEST)))
+			// Only bitmask corner borders (railings, corner border-only firedoors) block cardinal movement on diagonal dirs;
+			// exact-match directional windows/windoors/flipped tables with diagonal dir (5/6/9/10) are non-colliding decorative corner posts in SS13.
+			if(!istype(M, /obj/structure/railing) && !istype(M, /obj/structure/firelock_frame/border_only))
+				return null
 			var/cx = isnum(cx_override) ? cx_override : dmrun_pixel_x(M)
 			var/cy = isnum(cy_override) ? cy_override : dmrun_pixel_y(M)
 			if(isnull(cx) || isnull(cy))
