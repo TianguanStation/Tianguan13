@@ -195,13 +195,40 @@
 			dir_step = get_dir(user, get_step(climbed_thing, climbed_thing.dir))
 #endif
 #ifdef DMRUN
-	if(pixel_mode && target_turf && get_dist(user, target_turf) > 1)
+	if(pixel_mode && same_loc && !(climbed_thing.flags_1 & ON_BORDER_1))
+		// Under pixel movement, a small mob standing flush beside a crate/table can already share
+		// climbed_thing.loc without overlapping it. Climb onto climbed_thing's pixel center directly.
+		var/list/u_box = dmrun_nav_box(user)
+		var/list/c_box = dmrun_nav_box(climbed_thing)
+		if(u_box && c_box && !dmrun_boxes_overlap(u_box, c_box))
+			var/atom/movable/same_climbed_movable = ismovable(climbed_thing) ? climbed_thing : null
+			var/target_sx = same_climbed_movable ? same_climbed_movable.step_x : 0
+			var/target_sy = same_climbed_movable ? same_climbed_movable.step_y : 0
+			var/old_sx = user.step_x
+			var/old_sy = user.step_y
+			dmrun_set_cell_step(user, target_sx, target_sy)
+			user.dmrun_sync_attachments()
+			if(LAZYACCESS(user._listen_lookup, COMSIG_DMRUN_PIXEL_STEP))
+				SEND_SIGNAL(user, COMSIG_DMRUN_PIXEL_STEP, old_sx, old_sy, user.step_x, user.step_y)
+			. = TRUE
+		else
+			. = step(user, dir_step)
+	else if(pixel_mode && target_turf && get_dist(user, target_turf) > 1)
 		if(step(user, get_dir(user, target_turf)) && !QDELETED(user) && !QDELETED(climbed_thing) && user.loc != target_turf)
 			. = step(user, get_dir(user, target_turf))
 		else
 			. = (!QDELETED(user) && user.loc == target_turf)
 	else
 		. = step(user, dir_step)
+	if(. && pixel_mode && !QDELETED(user) && !QDELETED(climbed_thing) && !(climbed_thing.flags_1 & ON_BORDER_1) && user.loc == climbed_thing.loc && ismovable(climbed_thing))
+		var/atom/movable/climbed_movable = climbed_thing
+		if(user.step_x != climbed_movable.step_x || user.step_y != climbed_movable.step_y)
+			var/old_sx2 = user.step_x
+			var/old_sy2 = user.step_y
+			dmrun_set_cell_step(user, climbed_movable.step_x, climbed_movable.step_y)
+			user.dmrun_sync_attachments()
+			if(LAZYACCESS(user._listen_lookup, COMSIG_DMRUN_PIXEL_STEP))
+				SEND_SIGNAL(user, COMSIG_DMRUN_PIXEL_STEP, old_sx2, old_sy2, user.step_x, user.step_y)
 #else
 	. = step(user, dir_step)
 #endif
