@@ -41,13 +41,14 @@
 	icon_state = "bankai_suit"
 	worn_icon = TIANGUAN_FASHION_WORN
 	worn_icon_state = "bankai_suit"
-	body_parts_covered = CHEST | GROIN | LEGS | ARMS | HANDS
+	body_parts_covered = CHEST | GROIN | LEGS | ARMS
 
 /obj/item/clothing/glasses/lhq_glasses
 	name = "蓝红球系列墨镜"
 	desc = "太空知名奢侈品，高定服装品牌［天关世家］出品。此墨镜为天关高定系列—蓝红球墨镜。由知名服装设计师【绘兔】设计。"
 	icon = TIANGUAN_FASHION_ICON
 	icon_state = "lhq_glasses"
+	inhand_icon_state = "sunglasses"
 	worn_icon = TIANGUAN_FASHION_WORN
 	worn_icon_state = "lhq_glasses"
 

@@ -55,9 +55,13 @@
 			TEST_FAIL("绘画接龙奖品 [reward_entry.type] 应标记 private_ckey_lock，否则赞助者解锁会清空它的 ckeywhitelist")
 		if(reward_entry.donator_only)
 			TEST_FAIL("绘画接龙奖品 [reward_entry.type] 不应被赞助者解锁改成 donator_only")
+		if(reward_entry.donator_tier)
+			TEST_FAIL("绘画接龙奖品 [reward_entry.type] 不应带有 donator_tier：实为 [reward_entry.donator_tier]")
 		if(!LAZYLEN(reward_entry.ckeywhitelist))
 			TEST_FAIL("绘画接龙奖品 [reward_entry.type] 的 ckeywhitelist 不应为空")
 			continue
+		if(length(reward_entry.ckeywhitelist) != length(reward_items[reward_path]))
+			TEST_FAIL("绘画接龙奖品 [reward_entry.type] 的 ckeywhitelist 数量不符：期望 [length(reward_items[reward_path])]，实为 [jointext(reward_entry.ckeywhitelist, ", ")]")
 		for(var/owner in reward_items[reward_path])
 			if(!(owner in reward_entry.ckeywhitelist))
 				TEST_FAIL("绘画接龙奖品 [reward_entry.type] 的 ckeywhitelist 缺少 [owner]：实为 [jointext(reward_entry.ckeywhitelist, ", ")]")

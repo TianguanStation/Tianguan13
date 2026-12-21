@@ -129,7 +129,7 @@
 
 /datum/loadout_item
 	/// 该条目的 ckeywhitelist 是「真实私人限定」，赞助者解锁不得清空它。
-	/// 目前只有蓝红球召唤信标使用（见 modular_tianguan/modules/lanhongqiu_pet）。
+	/// 用于蓝红球召唤信标（modular_tianguan/modules/lanhongqiu_pet）及活动获奖者专属奖品等私人条目。
 	var/private_ckey_lock = FALSE
 
 /// 在 modular_zzplurt/code/modules/loadout/loadout_items.dm 之后接管 /datum/loadout_item/New()：
