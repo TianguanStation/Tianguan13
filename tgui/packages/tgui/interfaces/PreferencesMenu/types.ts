@@ -94,7 +94,7 @@ export type Job = {
   description: string;
   department: string;
   tianguan_star?: boolean;
-  mentors_only?: boolean;
+  mentors_only?: boolean; // TIANGUAN EDIT ADDITION
   // SKYRAT EDIT
   alt_titles?: string[];
   // SKYRAT EDIT END
@@ -265,7 +265,7 @@ export type PreferencesMenuData = {
   species_restricted_jobs?: string[];
   is_tianguan_star?: BooleanLike;
   tianguan_star_restrictions?: BooleanLike;
-  is_mentor?: BooleanLike;
+  is_mentor?: BooleanLike; // TIANGUAN EDIT ADDITION
   ckey: string;
   // SKYRAT EDIT END
   // SPLURT EDIT START

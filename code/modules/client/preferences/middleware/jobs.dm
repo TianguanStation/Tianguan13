@@ -138,7 +138,7 @@
 	if(SSplayer_ranks.is_tianguan_star(user.client))
 		data["is_tianguan_star"] = TRUE
 	data["tianguan_star_restrictions"] = GLOB.tianguan_star_restrictions
-	if(SSplayer_ranks.is_mentor(user.client))
+	if(user.client && SSplayer_ranks.is_mentor(user.client))
 		data["is_mentor"] = TRUE
 	// TIANGUAN EDIT ADDITION END
 

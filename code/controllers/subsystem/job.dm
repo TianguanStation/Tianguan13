@@ -1011,7 +1011,7 @@ SUBSYSTEM_DEF(job)
 	if(GLOB.tianguan_star_restrictions && possible_job.tianguan_stars_only && !SSplayer_ranks.is_tianguan_star(player.client))
 		job_debug("[debug_prefix] Error: [get_job_unavailable_error_message(JOB_NOT_TIANGUAN_STAR, possible_job.title)], Player: [player][add_job_to_log ? ", Job: [possible_job]" : ""]")
 		return JOB_NOT_TIANGUAN_STAR
-	if(possible_job.mentors_only && !SSplayer_ranks.is_mentor(player.client))
+	if(possible_job.mentors_only && (!player.client || !SSplayer_ranks.is_mentor(player.client)))
 		job_debug("[debug_prefix] Error: [get_job_unavailable_error_message(JOB_NOT_MENTOR, possible_job.title)], Player: [player][add_job_to_log ? ", Job: [possible_job]" : ""]")
 		return JOB_NOT_MENTOR
 	// TIANGUAN EDIT ADDITION END

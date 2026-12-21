@@ -187,7 +187,7 @@
 	// TIANGUAN EDIT ADDITION
 	if(GLOB.tianguan_star_restrictions && job.tianguan_stars_only && !SSplayer_ranks.is_tianguan_star(client))
 		return JOB_NOT_TIANGUAN_STAR
-	if(job.mentors_only && !SSplayer_ranks.is_mentor(client))
+	if(job.mentors_only && (!client || !SSplayer_ranks.is_mentor(client)))
 		return JOB_NOT_MENTOR
 	if(!job.has_required_languages(client.prefs))
 		return JOB_UNAVAILABLE_LANGUAGE
