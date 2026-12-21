@@ -1,6 +1,10 @@
 /datum/job
 	/// Is this job restricted to TianGuan Star players when enable_tianguan_star_restrictions is enabled?
 	var/tianguan_stars_only = FALSE
+	// TIANGUAN EDIT ADDITION START
+	/// Is this job restricted to mentors (and admins via admin_bypass)?
+	var/mentors_only = FALSE
+	// TIANGUAN EDIT ADDITION END
 	/// The job's outfit that will be assigned for Vox
 	var/vox_outfit = null
 	/// The job's outfit that will be assigned for Akula

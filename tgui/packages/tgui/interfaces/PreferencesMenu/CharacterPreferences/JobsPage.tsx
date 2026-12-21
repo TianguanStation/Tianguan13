@@ -265,6 +265,14 @@ function JobRow(props: JobRowProps) {
         </Stack.Item>
       </Stack>
     );
+  } else if (job.mentors_only && !data.is_mentor) {
+    rightSide = (
+      <Stack align="center" height="100%" pr={1}>
+        <Stack.Item grow textAlign="right">
+          <b>Mentors Only</b>
+        </Stack.Item>
+      </Stack>
+    );
     // TIANGUAN EDIT ADDITION END
     // BUBBER EDIT ADDITION BEGIN - Species restricted jobs
   } else if (
