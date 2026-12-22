@@ -832,6 +832,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 			var/saved_half_cache = dmrun_icon_cache["__dmrun_half_cache"]
 			var/saved_nat_scale = dmrun_icon_cache["__dmrun_nat_scale"]
 			var/saved_hazard_tc = dmrun_icon_cache["__dmrun_hazard_ignore_tc"]
+			var/saved_fulltile_tc = dmrun_icon_cache["__dmrun_fulltile_tc"]
 			var/saved_hazard_guard = dmrun_icon_cache["__dmrun_hazard_guard"]
 			dmrun_icon_cache.Cut()
 			if(saved_ov_cache)
@@ -846,6 +847,8 @@ var/global/list/dmrun_nondense_blocker_typecache
 				dmrun_icon_cache["__dmrun_nat_scale"] = saved_nat_scale
 			if(saved_hazard_tc)
 				dmrun_icon_cache["__dmrun_hazard_ignore_tc"] = saved_hazard_tc
+			if(saved_fulltile_tc)
+				dmrun_icon_cache["__dmrun_fulltile_tc"] = saved_fulltile_tc
 			if(saved_hazard_guard)
 				dmrun_icon_cache["__dmrun_hazard_guard"] = saved_hazard_guard
 		dmrun_icon_cache[icon_key] = I
@@ -934,12 +937,13 @@ var/global/list/dmrun_nondense_blocker_typecache
 	if(!islist(half_cache))
 		half_cache = list()
 		dmrun_icon_cache["__dmrun_half_cache"] = half_cache
-	var/hkey = (A.icon == initial(A.icon) && A.icon_state == initial(A.icon_state)) ? A.type : "[A.type]|[A.icon]|[A.icon_state]"
+	var/use_dir = is_mob ? SOUTH : (A.dir || SOUTH)
+	var/hkey = (A.icon == initial(A.icon) && A.icon_state == initial(A.icon_state) && use_dir == SOUTH) ? A.type : "[A.type]|[A.icon]|[A.icon_state]|[use_dir]"
 	var/cached = half_cache[hkey]
 	if(isnum(cached))
 		return cached
 	var/derived = fallback
-	var/list/abox = dmrun_icon_alpha_box(A.icon, A.icon_state, SOUTH)
+	var/list/abox = dmrun_icon_alpha_box(A.icon, A.icon_state, use_dir)
 	if(abox)
 		var/ow = abox[3] - abox[1] + 1
 		var/oh = abox[4] - abox[2] + 1
@@ -955,6 +959,75 @@ var/global/list/dmrun_nondense_blocker_typecache
 		half_cache.Cut()
 	half_cache[hkey] = derived
 	return derived
+
+/// Lazily builds and caches the typecache of full-tile barrier/structural blockers (half-extent 16px)
+/// so adjacent barriers form continuous, zero-seam walls across shared turf boundaries.
+/proc/dmrun_get_fulltile_typecache()
+	if(!dmrun_icon_cache)
+		dmrun_icon_cache = list()
+	var/list/fulltile_tc = dmrun_icon_cache["__dmrun_fulltile_tc"]
+	if(!islist(fulltile_tc))
+		fulltile_tc = typecacheof(list(
+			/obj/machinery/door,
+			/obj/structure/mineral_door,
+			/obj/structure/window,
+			/obj/structure/grille,
+			/obj/structure/fence,
+			/obj/structure/barricade,
+			/obj/structure/hedge,
+			/obj/structure/falsewall,
+			/obj/structure/girder,
+			/obj/structure/inflatable,
+			/obj/structure/emergency_shield,
+			/obj/structure/projected_forcefield,
+			/obj/structure/foamedmetal,
+			/obj/structure/alien/resin,
+			/obj/structure/fans,
+			/obj/structure/blob,
+			/obj/structure/platform,
+			/obj/structure/tram,
+			/obj/structure/door_assembly,
+			/obj/structure/firelock_frame,
+			/obj/structure/puzzle_blockade,
+			/obj/structure/puzzgrid_effect,
+			/obj/structure/dungeon,
+			/obj/structure/filler,
+			/obj/structure/fleshmind/structure/wireweed_wall,
+			/obj/machinery/vending,
+			/obj/machinery/disposal,
+			/obj/effect/forcefield,
+			/obj/machinery/shieldwall,
+			/obj/machinery/nebula_shielding,
+			/obj/structure/holosign/barrier,
+			/obj/structure/plasticflaps,
+			/obj/machinery/prisongate,
+			/obj/machinery/field/containment,
+			/obj/structure/fluff/airlock_filler,
+		))
+		dmrun_icon_cache["__dmrun_fulltile_tc"] = fulltile_tc
+	return fulltile_tc
+
+/// Returns TRUE if neighbor turf T holds a stationary solid blocker flush against the shared edge_dir boundary
+/// (dense turf, anchored tile-aligned dense structure/machinery, or directional border facing REVERSE_DIR(edge_dir)).
+/proc/dmrun_turf_has_solid_bridge_neighbor(turf/T, edge_dir)
+	if(!T)
+		return FALSE
+	if(T.density)
+		return TRUE
+	var/facing_dir = REVERSE_DIR(edge_dir)
+	for(var/atom/movable/AM as anything in T.contents)
+		if(!AM.density || !AM.anchored || AM.step_x || AM.step_y)
+			continue
+		if(!istype(AM, /obj/structure) && !istype(AM, /obj/machinery))
+			continue
+		if(dmrun_is_directional_border(AM))
+			if(AM.dir & facing_dir)
+				return TRUE
+			continue
+		if(istype(AM, /obj/structure/tripwire))
+			continue
+		return TRUE
+	return FALSE
 
 /// Returns the unscaled base collision half-extent (in pixels) for atom A.
 /proc/dmrun_base_half(atom/A)
@@ -984,19 +1057,8 @@ var/global/list/dmrun_nondense_blocker_typecache
 		return 10
 	if(istype(A, /obj/vehicle))
 		return dmrun_derive_alpha_half(A, 9, 13, FALSE, 13)
-	if(istype(A, /obj/machinery/door) \
-		|| istype(A, /obj/structure/mineral_door) \
-		|| istype(A, /obj/structure/window) \
-		|| istype(A, /obj/structure/grille) \
-		|| istype(A, /obj/machinery/vending) \
-		|| istype(A, /obj/machinery/disposal) \
-		|| istype(A, /obj/effect/forcefield) \
-		|| istype(A, /obj/machinery/shieldwall) \
-		|| istype(A, /obj/structure/holosign/barrier) \
-		|| istype(A, /obj/structure/plasticflaps) \
-		|| istype(A, /obj/machinery/prisongate) \
-		|| istype(A, /obj/machinery/field/containment) \
-		|| istype(A, /obj/structure/fluff/airlock_filler))
+	var/list/fulltile_tc = dmrun_get_fulltile_typecache()
+	if(fulltile_tc[A.type])
 		return 16
 	if(istype(A, /obj/structure/table))
 		return 14
@@ -1044,15 +1106,31 @@ var/global/list/dmrun_nondense_blocker_typecache
 	if(isliving(A))
 		return dmrun_living_nav_box(A, cx, cy)
 	var/half = dmrun_base_half(A)
+	var/lx1 = -half
+	var/ly1 = -half
+	var/lx2 = half
+	var/ly2 = half
+	var/matrix/XM = A.transform
+	var/has_xf = dmrun_transform_is_non_identity(XM)
+	if(!has_xf && half < 16 && half >= 6 && isnull(cx_override) && isnull(cy_override) && (istype(A, /obj/structure) || istype(A, /obj/machinery)))
+		var/atom/movable/AM_b = A
+		if(AM_b.density && AM_b.anchored && !AM_b.step_x && !AM_b.step_y && isturf(AM_b.loc) && !istype(AM_b, /obj/structure/tripwire))
+			var/turf/T_b = AM_b.loc
+			if(T_b.x > 1 && dmrun_turf_has_solid_bridge_neighbor(locate(T_b.x - 1, T_b.y, T_b.z), WEST))
+				lx1 = -16
+			if(T_b.x < world.maxx && dmrun_turf_has_solid_bridge_neighbor(locate(T_b.x + 1, T_b.y, T_b.z), EAST))
+				lx2 = 16
+			if(T_b.y > 1 && dmrun_turf_has_solid_bridge_neighbor(locate(T_b.x, T_b.y - 1, T_b.z), SOUTH))
+				ly1 = -16
+			if(T_b.y < world.maxy && dmrun_turf_has_solid_bridge_neighbor(locate(T_b.x, T_b.y + 1, T_b.z), NORTH))
+				ly2 = 16
+	if(!has_xf)
+		return list(cx + lx1, cy + ly1, cx + lx2, cy + ly2)
 	var/list/raw_box
 	if(dmrun_has_native_pixel_ops())
-		raw_box = dmrun_native_atom_transform_box(A, -half, -half, half, half, 0, 256, cx, cy)
+		raw_box = dmrun_native_atom_transform_box(A, lx1, ly1, lx2, ly2, 0, 256, cx, cy)
 	else
-		var/matrix/XM = A.transform
-		if(dmrun_transform_is_non_identity(XM))
-			raw_box = dmrun_transform_aabb(cx, cy, -half, -half, half, half, XM, 256)
-		else
-			return list(cx - half, cy - half, cx + half, cy + half)
+		raw_box = dmrun_transform_aabb(cx, cy, lx1, ly1, lx2, ly2, XM, 256)
 	if(!raw_box)
 		return null
 	return list(floor(raw_box[1]), floor(raw_box[2]), ceil(raw_box[3]), ceil(raw_box[4]))
