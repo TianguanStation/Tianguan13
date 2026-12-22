@@ -4,6 +4,7 @@ import { isEscape, KEY } from 'tgui-core/keys';
 import type { BooleanLike } from 'tgui-core/react';
 
 import { useBackend } from '../backend';
+import { translateCurrent } from '../i18n';
 import { Window } from '../layouts';
 import { Loader } from './common/Loader';
 
@@ -51,11 +52,14 @@ export function AlertModal(props) {
   const paddingMagicNumber = 67 / buttons.length + 23;
 
   // At least one of the buttons has a long text message
-  const isVerbose = buttons.some(
-    (button) =>
-      textWidth(button, 'Verdana, Geneva', large_buttons ? 14 : 12) > // 14 is the larger font size for large buttons
-      windowWidth / buttons.length - paddingMagicNumber,
-  );
+  const isVerbose = buttons.some((button) => {
+    const label = translateCurrent(button);
+    const displayLabel = !large_buttons ? label : label.toUpperCase();
+    return (
+      textWidth(displayLabel, 'Verdana, Geneva', large_buttons ? 14 : 12) > // 14 is the larger font size for large buttons
+      windowWidth / buttons.length - paddingMagicNumber
+    );
+  });
   const largeSpacing = isVerbose && large_buttons ? 20 : 15;
 
   // Dynamically sets window dimensions
@@ -148,7 +152,10 @@ function HorizontalButtons(props: ButtonDisplayProps) {
             selected={selected === index}
             textAlign="center"
           >
-            {!large_buttons ? button : button.toUpperCase()}
+            {(() => {
+              const label = translateCurrent(button);
+              return !large_buttons ? label : label.toUpperCase();
+            })()}
           </Button>
         </Stack.Item>
       ))}
@@ -190,7 +197,10 @@ function VerticalButtons(props: ButtonDisplayProps) {
             selected={selected === index}
             textAlign="center"
           >
-            {!large_buttons ? button : button.toUpperCase()}
+            {(() => {
+              const label = translateCurrent(button);
+              return !large_buttons ? label : label.toUpperCase();
+            })()}
           </Button>
         </Stack.Item>
       ))}

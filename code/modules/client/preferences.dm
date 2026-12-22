@@ -143,11 +143,14 @@ GLOBAL_LIST_EMPTY(preferences_datums)
 		if(load_character())
 			// SKYRAT EDIT START - Sanitizing preferences
 			sanitize_languages()
+			if(!length(languages))
+				reset_default_languages()
 			sanitize_quirks()
 			// SKYRAT EDIT END
 			return // SKYRAT EDIT - Don't remove this. Just don't. Nothing is worth forced random characters.
 	//we couldn't load character data so just randomize the character appearance + name
 	randomise_appearance_prefs() //let's create a random character then - rather than a fat, bald and naked man.
+	reset_default_languages()
 	if(parent)
 		apply_all_client_preferences()
 		parent.set_macros()

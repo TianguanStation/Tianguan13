@@ -527,5 +527,7 @@
 	"manual.saline_green_cell_deficiency": "Green blood cell deficiency",
 	"manual.saline_potassium_deficiency": "Potassium deficiency",
 	"manual.saline_low_conductance": "Low specific conductance",
-	"manual.saline_alkalosis": "Alkalosis"
+	"manual.saline_alkalosis": "Alkalosis",
+	"manual.wall_healer_purchase_bandage": " Purchase a bandage with {0}.",
+	"manual.wall_healer_retrieve_bandage": " Retrieve a bandage with {0}."
 }

@@ -78,7 +78,8 @@
 		var/obj/item/organ/brain/brain_loc = target
 		var/mob/living/carbon/owner = brain_loc?.bodypart_owner?.owner
 		mypda.interact(owner)
-		mypda.handle_id_slot(owner, owner.get_item_by_slot(ITEM_SLOT_ID))
+		var/obj/item/worn_id = owner?.get_item_by_slot(ITEM_SLOT_ID)
+		mypda.handle_id_slot(owner, worn_id, show_message = (mypda.stored_id != worn_id?.GetID()))
 
 /obj/item/modular_computer/pda/synth/ui_state(mob/user)
 	return GLOB.default_state
@@ -107,14 +108,17 @@
 			return
 		synth_brain.internal_computer.handle_id_slot(synth_brain.owner, id_card, TRUE)
 		return
-	var/obj/item/organ/brain/cybernetic/cortical/cortical_brain = brain_loc
-	if(isnull(cortical_brain.internal_computer))
+	if(istype(brain_loc, /obj/item/organ/brain/cybernetic/cortical))
+		var/obj/item/organ/brain/cybernetic/cortical/cortical_brain = brain_loc
+		if(isnull(cortical_brain.internal_computer))
+			return
+		cortical_brain.internal_computer.handle_id_slot(cortical_brain.owner, id_card, TRUE)
 		return
-	cortical_brain.internal_computer.handle_id_slot(cortical_brain.owner, id_card, TRUE)
-	var/obj/item/organ/brain/cybernetic/surplus/surplus_brain = brain_loc
-	if(isnull(surplus_brain.internal_computer))
-		return
-	surplus_brain.internal_computer.handle_id_slot(surplus_brain.owner, id_card, TRUE)
+	if(istype(brain_loc, /obj/item/organ/brain/cybernetic/surplus))
+		var/obj/item/organ/brain/cybernetic/surplus/surplus_brain = brain_loc
+		if(isnull(surplus_brain.internal_computer))
+			return
+		surplus_brain.internal_computer.handle_id_slot(surplus_brain.owner, id_card, TRUE)
 
 
 /// Called when id slot item is unequipped from the id slot
@@ -152,8 +156,8 @@
 
 	// make sure we clear all the signals on the contained id too
 	var/obj/item/card/id/contained_id_item
-	if(istype(id_slot_item, /obj/item/modular_computer/pda))
-		var/obj/item/modular_computer/pda/id_slot_pda = id_slot_item
+	if(istype(id_slot_item, /obj/item/modular_computer))
+		var/obj/item/modular_computer/id_slot_pda = id_slot_item
 		contained_id_item = id_slot_pda.stored_id
 	else if(istype(id_slot_item, /obj/item/storage/wallet))
 		var/obj/item/storage/wallet/id_slot_wallet = id_slot_item
@@ -165,32 +169,39 @@
 /obj/item/modular_computer/pda/synth/proc/handle_id_slot(mob/living/carbon/human/synth, obj/item/id_item, show_message = TRUE)
 	if(!istype(synth))
 		return
+	if(stored_id)
+		clear_id_slot_signals(stored_id)
+		if(isitem(stored_id.loc))
+			clear_id_slot_signals(stored_id.loc)
 	if(isnull(id_item))
 		if(stored_id && show_message)
 			to_chat(synth, span_notice(LANG("obj.658a693253d8ee0f", null)))
 		stored_id = null
 		return
+	clear_id_slot_signals(id_item)
 	if(istype(id_item, /obj/item/card/id))
 		stored_id = id_item
 		if(show_message)
 			to_chat(synth, span_notice(LANG("obj.e1e47404597c0b2b", list(id_item))))
-		RegisterSignal(id_item, COMSIG_ITEM_POST_UNEQUIP, PROC_REF(on_id_item_unequipped))
+		RegisterSignal(id_item, COMSIG_ITEM_POST_UNEQUIP, PROC_REF(on_id_item_unequipped), override = TRUE)
 	else if(istype(id_item, /obj/item/modular_computer))
 		var/obj/item/modular_computer/pda = id_item
 		stored_id = pda.stored_id
 		if(show_message)
 			to_chat(synth, span_notice(LANG("obj.e1e47404597c0b2b", list(pda))))
-		RegisterSignal(pda, COMSIG_ITEM_POST_UNEQUIP, PROC_REF(on_id_item_unequipped))
-		RegisterSignal(pda, COMSIG_MODULAR_COMPUTER_INSERTED_ID, PROC_REF(on_id_item_stored))
-		RegisterSignal(pda.stored_id, COMSIG_MOVABLE_MOVED, PROC_REF(on_id_item_moved))
+		RegisterSignal(pda, COMSIG_ITEM_POST_UNEQUIP, PROC_REF(on_id_item_unequipped), override = TRUE)
+		RegisterSignal(pda, COMSIG_MODULAR_COMPUTER_INSERTED_ID, PROC_REF(on_id_item_stored), override = TRUE)
+		if(pda.stored_id)
+			RegisterSignal(pda.stored_id, COMSIG_MOVABLE_MOVED, PROC_REF(on_id_item_moved), override = TRUE)
 	else if(istype(id_item, /obj/item/storage/wallet))
 		var/obj/item/storage/wallet/your_wallet = id_item
 		stored_id = your_wallet.GetID()
 		if(show_message)
 			to_chat(synth, span_notice(LANG("obj.e1e47404597c0b2b", list(your_wallet))))
-		RegisterSignal(your_wallet, COMSIG_ITEM_POST_UNEQUIP, PROC_REF(on_id_item_unequipped))
-		RegisterSignal(your_wallet, COMSIG_STORAGE_STORED_ITEM, PROC_REF(on_id_item_stored))
-		RegisterSignal(your_wallet.GetID(), COMSIG_ITEM_UNSTORED, PROC_REF(on_id_item_moved))
+		RegisterSignal(your_wallet, COMSIG_ITEM_POST_UNEQUIP, PROC_REF(on_id_item_unequipped), override = TRUE)
+		RegisterSignal(your_wallet, COMSIG_STORAGE_STORED_ITEM, PROC_REF(on_id_item_stored), override = TRUE)
+		if(stored_id)
+			RegisterSignal(stored_id, COMSIG_ITEM_UNSTORED, PROC_REF(on_id_item_moved), override = TRUE)
 
 	else
 		stored_id = null

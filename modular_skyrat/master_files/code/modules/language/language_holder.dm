@@ -30,6 +30,10 @@ GLOBAL_DATUM_INIT(language_holder_adjustor, /datum/language_holder_adjustor, new
 	// no prefs? then don't remove any languages
 	if(!preferences)
 		return
+	if(!length(preferences.languages))
+		preferences.reset_default_languages()
+	if(!length(preferences.languages))
+		return
 
 	// remove the innate languages (like common, and other species languages) and instead use the language prefs
 	// do not remove any languages granted by spawners, which are denoted by source = LANGUAGE_SPAWNER

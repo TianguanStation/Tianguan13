@@ -75,15 +75,14 @@
 	background_info = sanitize_text(background_info)
 	exploitable_info = sanitize_text(exploitable_info)
 
-	var/list/save_languages = SANITIZE_LIST(save_data["languages"])
-	for(var/language in save_languages)
-		var/value = save_languages[language]
-		save_languages -= language
-
-		if(istext(language))
-			language = _text2path(language)
-		save_languages[language] = value
-	languages = save_languages
+	var/list/raw_languages = SANITIZE_LIST(save_data["languages"])
+	var/list/loaded_languages = list()
+	for(var/language in raw_languages)
+		var/value = raw_languages[language]
+		var/lang_path = istext(language) ? _text2path(language) : language
+		if(ispath(lang_path, /datum/language) && value)
+			loaded_languages[lang_path] = value
+	languages = loaded_languages
 
 	tgui_prefs_migration = save_data["tgui_prefs_migration"]
 	if(!tgui_prefs_migration && save_data["modular_version"] && save_data["modular_version"] < MODULAR_SAVEFILE_VERSION_MAX) // BUBBER EDIT - if we're missing version from migration, then the char is new. Won't be able to migrate either.
@@ -270,7 +269,7 @@
 	save_data["mismatched_customization"] = mismatched_customization
 	save_data["allow_advanced_colors"] = allow_advanced_colors
 	save_data["alt_job_titles"] = alt_job_titles
-	save_data["languages"] = languages
+	save_data["languages"] = islist(languages) ? languages.Copy() : list()
 	save_data["food_preferences"] = food_preferences
 	//if(updated) // BUBBER EDIT - This is bullshit, results in newly created characters getting invalid data. Load character should forcefully migrate it, so we can safely assume its up to date
 	//	save_data["modular_version"] = MODULAR_SAVEFILE_VERSION_MAX

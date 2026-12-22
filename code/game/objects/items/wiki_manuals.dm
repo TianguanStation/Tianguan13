@@ -4,7 +4,8 @@
 /// The size of the window that the wiki books open in.
 #define BOOK_WINDOW_BROWSE_SIZE "970x710"
 /// This macro will resolve to code that will open up the associated wiki page in the window.
-#define WIKI_PAGE_IFRAME(title, page_url) {" // ZH EDIT CHANGE - I18N - ORIGINAL: #define WIKI_PAGE_IFRAME(title, wikiurl, link_identifier) {"
+// ZH EDIT CHANGE - I18N - ORIGINAL: #define WIKI_PAGE_IFRAME(title, wikiurl, link_identifier) {"
+#define WIKI_PAGE_IFRAME(title, page_url) {"
 <html>
 	<head>
 		<meta http-equiv='Content-Type' content='text/html; charset=UTF-8'>

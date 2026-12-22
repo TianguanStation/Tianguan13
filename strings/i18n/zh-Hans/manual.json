@@ -527,5 +527,7 @@
 	"manual.saline_green_cell_deficiency": "绿血细胞不足",
 	"manual.saline_potassium_deficiency": "缺钾",
 	"manual.saline_low_conductance": "比电导率偏低",
-	"manual.saline_alkalosis": "碱中毒"
+	"manual.saline_alkalosis": "碱中毒",
+	"manual.wall_healer_purchase_bandage": "{0}购买绷带。",
+	"manual.wall_healer_retrieve_bandage": "{0}取用绷带。"
 }

@@ -92,19 +92,39 @@
 /// This helper proc gets the current species language holder and does any post-processing that's required in one easy to track place.
 /// This proc should *always* be edited or used when modifying or getting the default languages of a player controlled, unrestricted species, to prevent any errant conflicts.
 /datum/preferences/proc/get_adjusted_language_holder()
-	var/datum/species/species = read_preference(/datum/preference/choiced/species)
-	species = new species()
-	var/datum/language_holder/language_holder = new species.species_language_holder()
+	var/species_type = read_preference(/datum/preference/choiced/species)
+	var/datum/species/species = GLOB.species_prototypes?[species_type]
+	var/created_species = FALSE
+	if(!species && ispath(species_type, /datum/species))
+		species = new species_type()
+		created_species = TRUE
+	var/holder_type = species?.species_language_holder || /datum/language_holder/human_basic
+	var/datum/language_holder/language_holder = new holder_type()
+	if(created_species)
+		qdel(species)
 
 	// Do language post procesing here. Used to house our foreigner functionality.
 	// I saw little reason to remove this proc, considering it makes code using this a little easier to read.
 
 	return language_holder
 
+/// Resets the character's preference languages to the current species' default languages.
+/datum/preferences/proc/reset_default_languages()
+	languages = list()
+	var/datum/language_holder/language_holder = get_adjusted_language_holder()
+	if(isnull(language_holder))
+		return
+	for(var/language in language_holder.understood_languages)
+		languages[language] = (languages[language] || NONE) | UNDERSTOOD_LANGUAGE
+	for(var/language in language_holder.spoken_languages)
+		languages[language] = (languages[language] || NONE) | SPOKEN_LANGUAGE
+	qdel(language_holder)
+
 /// Tries to get the topmost language of the language holder. Should be the species' native language, and if it isn't, you should pester a coder.
 /datum/preferences/proc/try_get_common_language()
 	var/datum/language_holder/language_holder = get_adjusted_language_holder()
-	var/language = language_holder.spoken_languages[1]
+	var/language = language_holder?.spoken_languages?[1]
+	qdel(language_holder)
 	return language
 
 /datum/preferences/proc/validate_species_parts()

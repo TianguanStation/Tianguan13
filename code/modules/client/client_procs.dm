@@ -899,7 +899,7 @@ GLOBAL_LIST_INIT(unrecommended_builds, list(
 	if(CONFIG_GET(flag/disable_byond_account_age_check))
 		return
 	// ZH EDIT ADDITION END
-	var/list/http = world.Export("http://byond.com/members/[ckey]?format=text")
+	var/list/http = world.Export("http://www.byond.com/members/[ckey]?format=text")
 	if(!http)
 		log_world("Failed to connect to byond member page to age check [ckey]")
 		return
@@ -909,9 +909,13 @@ GLOBAL_LIST_INIT(unrecommended_builds, list(
 		if(R.Find(F))
 			. = R.group[1]
 		else
-			CRASH("Age check regex failed for [src.ckey]")
+			log_world("Age check regex failed for [src.ckey]")
 
 /client/proc/validate_key_in_db()
+	// ZH EDIT ADDITION START - BYOND_ACCOUNT_AGE_CHECK - allow operators to avoid external member page lookups
+	if(CONFIG_GET(flag/disable_byond_account_age_check))
+		return
+	// ZH EDIT ADDITION END
 	var/sql_key
 	var/datum/db_query/query_check_byond_key = SSdbcore.NewQuery(
 		"SELECT byond_key FROM [format_table_name("player")] WHERE ckey = :ckey",
@@ -924,13 +928,13 @@ GLOBAL_LIST_INIT(unrecommended_builds, list(
 		sql_key = query_check_byond_key.item[1]
 	qdel(query_check_byond_key)
 	if(key != sql_key)
-		var/list/http = world.Export("http://byond.com/members/[ckey]?format=text")
+		var/list/http = world.Export("http://www.byond.com/members/[ckey]?format=text")
 		if(!http)
 			log_world("Failed to connect to byond member page to get changed key for [ckey]")
 			return
 		var/F = file2text(http["CONTENT"])
 		if(F)
-			var/regex/R = regex("\\tkey = \"(.+)\"")
+			var/regex/R = regex("\\tkey = \"(\[^\\r\\n\"]+)\"")
 			if(R.Find(F))
 				var/web_key = R.group[1]
 				var/datum/db_query/query_update_byond_key = SSdbcore.NewQuery(
@@ -940,7 +944,7 @@ GLOBAL_LIST_INIT(unrecommended_builds, list(
 				query_update_byond_key.Execute()
 				qdel(query_update_byond_key)
 			else
-				CRASH("Key check regex failed for [ckey]")
+				log_world("Key check regex failed for [ckey]")
 
 /client/proc/add_system_note(system_ckey, message)
 	//check to see if we noted them in the last day.

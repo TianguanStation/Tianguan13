@@ -84,13 +84,13 @@
 	src.frequency = frequency
 	src.language = language
 	virt = speaker
-	var/datum/language/lang_instance = GLOB.language_datum_instances[language]
+	var/datum/language/lang_instance = language ? GLOB.language_datum_instances[language] : null
 	data = list(
 		"name" = speaker.name,
 		"job" = speaker.job,
 		"message" = message,
 		"compression" = rand(COMPRESSION_VOCAL_SIGNAL_MIN, COMPRESSION_VOCAL_SIGNAL_MAX),
-		"language" = lang_instance.name,
+		"language" = lang_instance?.name || /datum/language/common::name,
 		"spans" = spans,
 		"mods" = message_mods,
 	)

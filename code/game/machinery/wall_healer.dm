@@ -149,7 +149,12 @@
 /obj/machinery/wall_healer/examine(mob/user)
 	. = ..()
 	var/total_bandages = num_bandages + LAZYLEN(stocked_bandages)
-	. += span_notice(LANG("obj.6a8eb00c73441cb6", list(total_bandages, total_bandages ? " [is_free(user) ? "Purchase" : "Retrieve"] a bandage with [EXAMINE_HINT("right-click")]." : "")))
+	var/bandage_hint = ""
+	if(total_bandages)
+		bandage_hint = is_free(user) \
+			? LANG("manual.wall_healer_retrieve_bandage", list(EXAMINE_HINT("right-click"))) \
+			: LANG("manual.wall_healer_purchase_bandage", list(EXAMINE_HINT("right-click")))
+	. += span_notice("[LANG("obj.6a8eb00c73441cb6", list(total_bandages, ""))][bandage_hint]")
 	if(current_user)
 		. += span_notice(LANG("obj.018671782e522916", list(current_user, current_hand ? "has [current_user.p_their()] [current_hand.plaintext_zone] in" : "is using")))
 
