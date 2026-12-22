@@ -189,7 +189,7 @@ GLOBAL_PROTECT(href_token)
 	if (!isnull(cached_feedback_link))
 		return cached_feedback_link
 
-	if (!SSdbcore.IsConnected())
+	if (!SSdbcore.IsConnected() || !owner?.ckey)
 		return null
 
 	var/datum/db_query/feedback_query = SSdbcore.NewQuery("SELECT feedback FROM [format_table_name("admin")] WHERE ckey = '[owner.ckey]'")

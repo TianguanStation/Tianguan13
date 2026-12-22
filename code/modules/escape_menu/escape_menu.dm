@@ -68,11 +68,14 @@ GAME_VERB_NATIVE_INSTANT(/client, reset_held_keys_verb, "Reset Held Keys", null)
 	return ..()
 
 /datum/escape_menu/process(seconds_per_tick)
+	var/list/admins = build_admin_list()
+	if(QDELETED(src) || !window)
+		return
 	send_update(list(
 		"serverTime" = server_timestamp(format = "hh:mm:ss"),
 		"shiftTime" = (SSticker.round_start_time == 0) ? "Pre-Game" : round_timestamp(),
 		"timeDilation" = "[round(SStime_track.time_dilation_current, 1)]",
-		"admins" = build_admin_list(),
+		"admins" = admins,
 		"players" = build_player_list(),
 		"ignoredOffline" = build_ignored_offline(),
 	))
@@ -135,6 +138,10 @@ GAME_VERB_NATIVE_INSTANT(/client, reset_held_keys_verb, "Reset Held Keys", null)
 
 	resources += list(list("id" = "changelog", "label" = "Change Log", "tooltip" = "See all changes to the server"))
 
+	var/list/admins = build_admin_list()
+	if(QDELETED(src) || !window)
+		return
+
 	window.send_message("init", list(
 		"stationName" = station_name(),
 		"roundId" = GLOB.round_id || "Unset",
@@ -148,7 +155,7 @@ GAME_VERB_NATIVE_INSTANT(/client, reset_held_keys_verb, "Reset Held Keys", null)
 		"canAdminHelp" = (/client/verb/adminhelp in client?.verbs),
 		"canSeeNotes" = CONFIG_GET(flag/see_own_notes),
 		"hasTicketNotification" = !isnull(client?.current_ticket) && !client.current_ticket.player_replied,
-		"admins" = build_admin_list(),
+		"admins" = admins,
 		"players" = build_player_list(),
 		"ignoredOffline" = build_ignored_offline(),
 		"resources" = resources,
@@ -158,21 +165,34 @@ GAME_VERB_NATIVE_INSTANT(/client, reset_held_keys_verb, "Reset Held Keys", null)
 
 /datum/escape_menu/proc/build_admin_list()
 	var/list/result = list()
-	for(var/client/admin as anything in GLOB.admins)
+	for(var/client/admin as anything in GLOB.admins.Copy())
+		if(isnull(admin) || QDELETED(admin))
+			continue
+		var/datum/admins/holder = admin.holder
+		var/feedback_link = holder?.feedback_link()
+		// feedback_link() may sleep on a DB query; re-validate admin and holder afterwards.
+		if(isnull(admin) || QDELETED(admin))
+			continue
+		holder = admin.holder
+		var/admin_ckey = admin.ckey
+		if(!admin_ckey)
+			continue
 		result += list(list(
-			"ckey" = admin.ckey,
-			"displayName" = admin.holder?.fakekey || admin.ckey,
-			"rank" = admin.holder?.rank_names(),
-			"feedbackLink" = admin.holder?.feedback_link(),
+			"ckey" = admin_ckey,
+			"displayName" = holder?.fakekey || admin_ckey,
+			"rank" = holder?.rank_names(),
+			"feedbackLink" = feedback_link,
 			"ping" = round(admin.avgping, 1),
-			"ignored" = (admin.ckey in client?.prefs?.ignoring),
-			"isSelf" = (admin.ckey == client?.ckey),
+			"ignored" = (admin_ckey in client?.prefs?.ignoring),
+			"isSelf" = (admin_ckey == client?.ckey),
 		))
 	return result
 
 /datum/escape_menu/proc/build_player_list()
 	var/list/result = list()
 	for(var/client/player as anything in GLOB.clients - GLOB.admins)
+		if(isnull(player) || QDELETED(player) || !player.ckey)
+			continue
 		result += list(list(
 			"ckey" = player.ckey,
 			"displayName" = player.ckey,
@@ -191,7 +211,7 @@ GAME_VERB_NATIVE_INSTANT(/client, reset_held_keys_verb, "Reset Held Keys", null)
 	return result
 
 /datum/escape_menu/proc/send_update(list/data)
-	window.send_message("state", data)
+	window?.send_message("state", data)
 
 /datum/escape_menu/proc/on_message(type, payload, href_list)
 	if(type == "ready")

@@ -19,12 +19,13 @@
 
 	RegisterSignals(target, list(COMSIG_ATOM_ENTERING, COMSIG_MOVABLE_TURF_INITIALIZING), PROC_REF(on_source_entering))
 	RegisterSignal(target, COMSIG_ATOM_EXITING, PROC_REF(on_source_exiting))
+	RegisterSignal(target, COMSIG_MOVABLE_MOVED, PROC_REF(on_source_moved))
 
 	var/atom/atom_target = target
 	register_turf(atom_target, atom_target.loc)
 
 /datum/element/elevation/Detach(atom/movable/source)
-	UnregisterSignal(source, list(COMSIG_ATOM_ENTERING, COMSIG_MOVABLE_TURF_INITIALIZING, COMSIG_ATOM_EXITING))
+	UnregisterSignal(source, list(COMSIG_ATOM_ENTERING, COMSIG_MOVABLE_TURF_INITIALIZING, COMSIG_ATOM_EXITING, COMSIG_MOVABLE_MOVED))
 	unregister_turf(source, source.loc)
 	REMOVE_TRAIT(source, TRAIT_ELEVATING_OBJECT, ref(src))
 	return ..()
@@ -53,14 +54,26 @@
 	SIGNAL_HANDLER
 	unregister_turf(source, exiting)
 
+/// Handles movements that bypass Exited()/Entered() such as abstract_move() (e.g. shuttles, bitrunning crate swaps, teleports).
+/datum/element/elevation/proc/on_source_moved(atom/movable/source, atom/old_loc)
+	SIGNAL_HANDLER
+	if(old_loc == source.loc)
+		return
+	if(isturf(old_loc) && HAS_TRAIT_FROM(old_loc, TRAIT_TURF_HAS_ELEVATED_OBJ(pixel_shift), ref(source)))
+		unregister_turf(source, old_loc)
+	if(!QDELETED(source) && isturf(source.loc) && !HAS_TRAIT_FROM(source.loc, TRAIT_TURF_HAS_ELEVATED_OBJ(pixel_shift), ref(source)))
+		register_turf(source, source.loc)
+
 /datum/element/elevation/proc/register_turf(atom/movable/source, atom/location)
 	if(!isturf(location))
 		return
-	if(!HAS_TRAIT(location, TRAIT_TURF_HAS_ELEVATED_OBJ(pixel_shift)))
-		RegisterSignal(location, COMSIG_TURF_RESET_ELEVATION, PROC_REF(check_elevation))
-		reset_elevation(location) // This needs to go in the before COMSIG_TURF_CHANGE, or we can end up bouncing back into this and getting a runtime
-		RegisterSignal(location, COMSIG_TURF_CHANGE, PROC_REF(pre_change_turf))
+	var/already_elevated = HAS_TRAIT(location, TRAIT_TURF_HAS_ELEVATED_OBJ(pixel_shift))
 	ADD_TRAIT(location, TRAIT_TURF_HAS_ELEVATED_OBJ(pixel_shift), ref(source))
+	if(!already_elevated)
+		RegisterSignal(location, COMSIG_TURF_RESET_ELEVATION, PROC_REF(check_elevation), override = TRUE)
+		reset_elevation(location) // This needs to go in before COMSIG_TURF_CHANGE, or we can end up bouncing back into this and getting a runtime
+		if(HAS_TRAIT(location, TRAIT_TURF_HAS_ELEVATED_OBJ(pixel_shift)))
+			RegisterSignal(location, COMSIG_TURF_CHANGE, PROC_REF(pre_change_turf), override = TRUE)
 
 /datum/element/elevation/proc/unregister_turf(atom/movable/source, atom/location)
 	if(!isturf(location))
@@ -70,15 +83,16 @@
 		UnregisterSignal(location, list(COMSIG_TURF_RESET_ELEVATION, COMSIG_TURF_CHANGE))
 		reset_elevation(location)
 
-/// When a turf with elevated objects changes, we need to unregister all the elevating objects on it. When a turf Initializes(),
-/// it calls Entered() on all of its moveable contents, which will invoke on_source_entering(), which will register each elevating
-/// object with the new turf. We need to do this because turfs do not keep their traits when changed, and so the check for
-/// TRAIT_TURF_HAS_ELEVATED_OBJ above will fail and cause override runtimes when we attempt to register the signals again.
+/// When a turf with elevated objects changes, clear all elevation trait sources and signals on it unconditionally.
+/// When the replacement turf Initializes(), initialize_occupant() sends COMSIG_MOVABLE_TURF_INITIALIZING to its
+/// movable contents, which invokes on_source_entering() and cleanly re-registers each elevating object.
+/// Unconditional cleanup ensures stale trait sources (e.g. if an occupant left without firing COMSIG_ATOM_EXITING)
+/// cannot leak COMSIG_TURF_RESET_ELEVATION / COMSIG_TURF_CHANGE onto the replacement turf.
 /datum/element/elevation/proc/pre_change_turf(turf/changed, path, list/new_baseturfs, flags, list/post_change_callbacks)
 	SIGNAL_HANDLER
-	for (var/atom/movable/content as anything in changed)
-		if(HAS_TRAIT_FROM(content, TRAIT_ELEVATING_OBJECT, ref(src)))
-			unregister_turf(content, changed)
+	REMOVE_TRAIT(changed, TRAIT_TURF_HAS_ELEVATED_OBJ(pixel_shift), null)
+	UnregisterSignal(changed, list(COMSIG_TURF_RESET_ELEVATION, COMSIG_TURF_CHANGE))
+	reset_elevation(changed)
 
 #define ELEVATE_TIME 0.2 SECONDS
 #define ELEVATION_SOURCE(datum) "elevation_[REF(datum)]"
