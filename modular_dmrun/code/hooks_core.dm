@@ -265,6 +265,18 @@
 	var/total_move_distance = pixels_to_move
 	var/movements_done = 0
 	last_projectile_move = world.time
+
+	var/turf/start_turf = loc
+	var/tick_start_wx = (start_turf.x - 1) * ICON_SIZE_X + pixel_x
+	var/tick_start_wy = (start_turf.y - 1) * ICON_SIZE_Y + pixel_y
+	var/tick_start_z = start_turf.z
+	// World-pixel waypoints recorded on mid-tick direction changes (ricochet / homing turn).
+	// Each entry is list(wx, wy, seg_dist).
+	var/list/visual_waypoints
+	var/seg_accum_dist = 0
+	var/did_visual_move = FALSE
+	var/delete_anim_final = FALSE
+
 	while (pixels_to_move > 0 && isturf(loc) && !QDELETED(src) && !deletion_queued)
 		var/pixel_x_actual = pixel_x + ICON_SIZE_X / 2
 		if(pixel_x_actual > ICON_SIZE_X)
@@ -321,24 +333,37 @@
 			if(!hitscan)
 				delete_distance = sqrt((dmrun_ray_hit_x - prev_wx) ** 2 + (dmrun_ray_hit_y - prev_wy) ** 2)
 		else if(loc != cur_turf)
+			// Mid-tick teleport (e.g. portal): rebase visual start to post-teleport turf so we never streak across the map.
+			if(!hitscan && isturf(loc))
+				var/turf/tele_turf = loc
+				tick_start_wx = (tele_turf.x - 1) * ICON_SIZE_X + pixel_x
+				tick_start_wy = (tele_turf.y - 1) * ICON_SIZE_Y + pixel_y
+				tick_start_z = tele_turf.z
+				visual_waypoints = null
+				seg_accum_dist = 0
+				did_visual_move = FALSE
 			movements_done += 1
 			continue
 		else if(angle != pre_angle)
-			// Ricocheted inside cur_turf; advance visual position to the ricochet point (nudged 0.5px outward along normal) and continue along the new angle.
+			// Ricocheted inside cur_turf; advance position to the ricochet point (nudged 0.5px outward along normal) and continue along the new angle.
 			var/traveled = sqrt((dmrun_ray_hit_x - prev_wx) ** 2 + (dmrun_ray_hit_y - prev_wy) ** 2)
 			var/rico_x = clamp(dmrun_ray_hit_x + dmrun_ray_hit_nx * 0.5 - (cur_turf.x - 1) * ICON_SIZE_X, -ICON_SIZE_X / 2 + 0.5, ICON_SIZE_X / 2 - 0.5)
 			var/rico_y = clamp(dmrun_ray_hit_y + dmrun_ray_hit_ny * 0.5 - (cur_turf.y - 1) * ICON_SIZE_Y, -ICON_SIZE_Y / 2 + 0.5, ICON_SIZE_Y / 2 - 0.5)
-			if(hitscan)
-				pixel_x = rico_x
-				pixel_y = rico_y
-			else if(!move_animate(rico_x, rico_y))
-				animate(src, pixel_x = rico_x, pixel_y = rico_y, time = world.tick_lag * traveled / total_move_distance, flags = ANIMATION_PARALLEL | ANIMATION_CONTINUE)
+			pixel_x = rico_x
+			pixel_y = rico_y
+			if(!hitscan)
+				seg_accum_dist += traveled
+				LAZYADD(visual_waypoints, list(list((cur_turf.x - 1) * ICON_SIZE_X + rico_x, (cur_turf.y - 1) * ICON_SIZE_Y + rico_y, seg_accum_dist)))
+				seg_accum_dist = 0
+				did_visual_move = TRUE
 			pixels_to_move -= max(1, traveled)
 			pixels_moved_last_tile += traveled
 			if(pixels_moved_last_tile >= ICON_SIZE_ALL)
 				reduce_range()
 				if(QDELETED(src))
 					return movements_done
+				if(deletion_queued && !hitscan)
+					delete_anim_final = TRUE
 			movements_done += 1
 			continue
 
@@ -379,6 +404,18 @@
 					if(!deletion_queued && (entry_x || entry_y))
 						entry_x = clamp(pixel_x + movement_vector.pixel_x * distance_to_move - x_shift * ICON_SIZE_X, -ICON_SIZE_X / 2 + 0.5, ICON_SIZE_X / 2 - 0.5)
 						entry_y = clamp(pixel_y + movement_vector.pixel_y * distance_to_move - y_shift * ICON_SIZE_Y, -ICON_SIZE_Y / 2 + 0.5, ICON_SIZE_Y / 2 - 0.5)
+				else if(!deletion_queued && loc != cur_turf)
+					// Teleported to an unrelated turf during step_towards/Crossed.
+					if(!hitscan && isturf(loc))
+						var/turf/step_tele_turf = loc
+						tick_start_wx = (step_tele_turf.x - 1) * ICON_SIZE_X + pixel_x
+						tick_start_wy = (step_tele_turf.y - 1) * ICON_SIZE_Y + pixel_y
+						tick_start_z = step_tele_turf.z
+						visual_waypoints = null
+						seg_accum_dist = 0
+						did_visual_move = FALSE
+					movements_done += 1
+					continue
 				else
 					moving_turfs = FALSE
 			else if(!deletion_queued && (pixels_to_move <= distance_to_move || tile_limit))
@@ -408,36 +445,102 @@
 
 			var/delete_x = pixel_x + movement_vector.pixel_x * delete_distance
 			var/delete_y = pixel_y + movement_vector.pixel_y * delete_distance
-			var/animate_time = world.tick_lag * delete_distance / total_move_distance
 			if (delete_distance > pixels_to_move)
 				ticks_to_deletion += 1
-			if (!move_animate(delete_x, delete_y, animate_time, deleting = TRUE))
-				animate(src, pixel_x = delete_x, pixel_y = delete_y, time = animate_time, flags = ANIMATION_PARALLEL | ANIMATION_CONTINUE)
-				animate(alpha = 0, time = 0, flags = ANIMATION_CONTINUE)
-			return movements_done
+			pixel_x = delete_x
+			pixel_y = delete_y
+			seg_accum_dist += max(0, delete_distance)
+			did_visual_move = TRUE
+			delete_anim_final = TRUE
+			break
 
 		pixels_to_move -= distance_to_move
-		if (hitscan)
+		if (!moving_turfs && angle != pre_angle && loc == cur_turf)
+			// Ricocheted off a dense neighbor turf during step_towards; place at the cur_turf border and record a corner waypoint.
+			var/wall_x = clamp(next_wx - (cur_turf.x - 1) * ICON_SIZE_X, -ICON_SIZE_X / 2 + 0.5, ICON_SIZE_X / 2 - 0.5)
+			var/wall_y = clamp(next_wy - (cur_turf.y - 1) * ICON_SIZE_Y, -ICON_SIZE_Y / 2 + 0.5, ICON_SIZE_Y / 2 - 0.5)
+			pixel_x = wall_x
+			pixel_y = wall_y
+			if(!hitscan)
+				seg_accum_dist += distance_to_move
+				LAZYADD(visual_waypoints, list(list((cur_turf.x - 1) * ICON_SIZE_X + wall_x, (cur_turf.y - 1) * ICON_SIZE_Y + wall_y, seg_accum_dist)))
+				seg_accum_dist = 0
+				did_visual_move = TRUE
+		else
 			pixel_x = entry_x
 			pixel_y = entry_y
-		else
-			pixel_x -= x_shift * ICON_SIZE_X
-			pixel_y -= y_shift * ICON_SIZE_Y
-			if (!move_animate(entry_x, entry_y))
-				animate(src, pixel_x = entry_x, pixel_y = entry_y, time = world.tick_lag * distance_to_move / total_move_distance, flags = ANIMATION_PARALLEL | ANIMATION_CONTINUE)
+			if(!hitscan)
+				seg_accum_dist += distance_to_move
+				did_visual_move = TRUE
 
 		if (homing)
+			var/pre_homing_angle = angle
 			process_homing()
+			if(!hitscan && !QDELETED(src) && isturf(loc) && angle != pre_homing_angle && seg_accum_dist > 0)
+				LAZYADD(visual_waypoints, list(list((x - 1) * ICON_SIZE_X + pixel_x, (y - 1) * ICON_SIZE_Y + pixel_y, seg_accum_dist)))
+				seg_accum_dist = 0
 
 		if (paused)
-			return movements_done
+			break
 
 		if (TICK_CHECK)
 			overrun += pixels_to_move
-			return movements_done
+			break
 
 		if (tile_limit && moving_turfs)
-			return movements_done
+			break
+
+	// Emit a single coordinate-consistent animation relative to the projectile's FINAL turf `loc`,
+	// eliminating mid-tick turf-origin jumps when a projectile crosses 2+ turfs in one tick.
+	if (!hitscan && did_visual_move && !QDELETED(src) && isturf(loc))
+		var/turf/final_turf = loc
+		if (final_turf.z == tick_start_z)
+			var/final_turf_wx = (final_turf.x - 1) * ICON_SIZE_X
+			var/final_turf_wy = (final_turf.y - 1) * ICON_SIZE_Y
+			var/final_px = pixel_x
+			var/final_py = pixel_y
+			var/time_scale = total_move_distance > 0 ? (world.tick_lag / total_move_distance) : 0
+
+			pixel_x = tick_start_wx - final_turf_wx
+			pixel_y = tick_start_wy - final_turf_wy
+
+			var/has_started_chain = FALSE
+			if (LAZYLEN(visual_waypoints))
+				for (var/list/wp as anything in visual_waypoints)
+					var/wp_px = wp[1] - final_turf_wx
+					var/wp_py = wp[2] - final_turf_wy
+					var/wp_time = wp[3] * time_scale
+					if (!has_started_chain)
+						if (!move_animate(wp_px, wp_py, wp_time, deleting = FALSE))
+							animate(src, pixel_x = wp_px, pixel_y = wp_py, time = wp_time, flags = ANIMATION_PARALLEL | ANIMATION_CONTINUE)
+							has_started_chain = TRUE
+						else
+							pixel_x = wp_px
+							pixel_y = wp_py
+					else
+						animate(pixel_x = wp_px, pixel_y = wp_py, time = wp_time)
+
+			var/final_time = seg_accum_dist * time_scale
+			var/need_final_segment = !has_started_chain || seg_accum_dist > 0 || pixel_x != final_px || pixel_y != final_py
+			if (need_final_segment)
+				if (!has_started_chain)
+					if (!move_animate(final_px, final_py, final_time, deleting = delete_anim_final))
+						animate(src, pixel_x = final_px, pixel_y = final_py, time = final_time, flags = ANIMATION_PARALLEL | ANIMATION_CONTINUE)
+						if (delete_anim_final)
+							animate(alpha = 0, time = 0, flags = ANIMATION_CONTINUE)
+					else
+						pixel_x = final_px
+						pixel_y = final_py
+				else
+					animate(pixel_x = final_px, pixel_y = final_py, time = final_time)
+					if (delete_anim_final)
+						animate(alpha = 0, time = 0, flags = ANIMATION_CONTINUE)
+			else if (delete_anim_final)
+				animate(alpha = 0, time = 0, flags = ANIMATION_CONTINUE)
+
+			if (pixel_x != final_px || pixel_y != final_py)
+				pixel_x = final_px
+				pixel_y = final_py
 
 	return movements_done
 
