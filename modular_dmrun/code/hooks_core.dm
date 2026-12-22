@@ -262,9 +262,20 @@
 /obj/projectile/proc/dmrun_process_movement(pixels_to_move, hitscan = FALSE, tile_limit = FALSE)
 	if (!isturf(loc) || !movement_vector)
 		return 0
+	if (pixels_to_move <= 0)
+		return 0
+	// Purge any projectile whose pixel offsets ran away due to an unnormalized border loop.
+	if (abs(pixel_x) > ICON_SIZE_X * 4 || abs(pixel_y) > ICON_SIZE_Y * 4)
+		qdel(src)
+		return 0
 	var/total_move_distance = pixels_to_move
 	var/movements_done = 0
+	var/loop_iterations = 0
+	var/zero_progress_steps = 0
 	last_projectile_move = world.time
+
+	pixel_x = clamp(pixel_x, -ICON_SIZE_X / 2, ICON_SIZE_X / 2)
+	pixel_y = clamp(pixel_y, -ICON_SIZE_Y / 2, ICON_SIZE_Y / 2)
 
 	var/turf/start_turf = loc
 	var/tick_start_wx = (start_turf.x - 1) * ICON_SIZE_X + pixel_x
@@ -278,13 +289,18 @@
 	var/delete_anim_final = FALSE
 
 	while (pixels_to_move > 0 && isturf(loc) && !QDELETED(src) && !deletion_queued)
-		var/pixel_x_actual = pixel_x + ICON_SIZE_X / 2
-		if(pixel_x_actual > ICON_SIZE_X)
-			pixel_x_actual = pixel_x_actual % ICON_SIZE_X
+		if (++loop_iterations > 64)
+			overrun = 0
+			break
 
+		// Keep pixel_x/pixel_y strictly within [-half, +half] before computing border distances.
+		// Modding pixel_x_actual/pixel_y_actual alone (without normalizing pixel_x/pixel_y) causes
+		// any 1-ULP overshoot above +16 while moving south/west to wrap distance_to_move to 0 and
+		// grow pixel_x/pixel_y by +32 every iteration indefinitely, starving SSprojectiles.
+		pixel_x = clamp(pixel_x, -ICON_SIZE_X / 2, ICON_SIZE_X / 2)
+		pixel_y = clamp(pixel_y, -ICON_SIZE_Y / 2, ICON_SIZE_Y / 2)
+		var/pixel_x_actual = pixel_x + ICON_SIZE_X / 2
 		var/pixel_y_actual = pixel_y + ICON_SIZE_Y / 2
-		if(pixel_y_actual > ICON_SIZE_Y)
-			pixel_y_actual = pixel_y_actual % ICON_SIZE_Y
 
 		var/distance_to_border = INFINITY
 		var/x_to_border = INFINITY
@@ -308,15 +324,22 @@
 			qdel(src)
 			return movements_done
 
-		var/distance_to_move = min(distance_to_border, pixels_to_move)
+		var/distance_to_move = max(0, min(distance_to_border, pixels_to_move))
 		if (homing && distance_to_move > SSprojectiles.pixels_per_decisecond)
 			distance_to_move = SSprojectiles.pixels_per_decisecond
+
+		if (distance_to_move <= 0.001)
+			if (++zero_progress_steps > 4)
+				overrun = 0
+				break
+		else
+			zero_progress_steps = 0
 
 		var/x_shift = distance_to_move >= x_to_border ? sign(movement_vector.pixel_x) : 0
 		var/y_shift = distance_to_move >= y_to_border ? sign(movement_vector.pixel_y) : 0
 		var/moving_turfs = x_shift || y_shift
-		entry_x = pixel_x + movement_vector.pixel_x * distance_to_move - x_shift * ICON_SIZE_X
-		entry_y = pixel_y + movement_vector.pixel_y * distance_to_move - y_shift * ICON_SIZE_Y
+		entry_x = clamp(pixel_x + movement_vector.pixel_x * distance_to_move - x_shift * ICON_SIZE_X, -ICON_SIZE_X / 2, ICON_SIZE_X / 2)
+		entry_y = clamp(pixel_y + movement_vector.pixel_y * distance_to_move - y_shift * ICON_SIZE_Y, -ICON_SIZE_Y / 2, ICON_SIZE_Y / 2)
 		var/delete_distance = 0
 
 		var/turf/cur_turf = loc
@@ -334,8 +357,20 @@
 				delete_distance = sqrt((dmrun_ray_hit_x - prev_wx) ** 2 + (dmrun_ray_hit_y - prev_wy) ** 2)
 		else if(loc != cur_turf)
 			// Mid-tick teleport (e.g. portal): rebase visual start to post-teleport turf so we never streak across the map.
+			var/tele_cost = max(1, distance_to_move)
+			pixels_to_move -= tele_cost
+			pixels_moved_last_tile += tele_cost
+			if (pixels_moved_last_tile >= ICON_SIZE_ALL)
+				reduce_range()
+				if (QDELETED(src))
+					return movements_done
+				if (deletion_queued && !hitscan)
+					delete_anim_final = TRUE
+					break
 			if(!hitscan && isturf(loc))
 				var/turf/tele_turf = loc
+				pixel_x = clamp(pixel_x, -ICON_SIZE_X / 2, ICON_SIZE_X / 2)
+				pixel_y = clamp(pixel_y, -ICON_SIZE_Y / 2, ICON_SIZE_Y / 2)
 				tick_start_wx = (tele_turf.x - 1) * ICON_SIZE_X + pixel_x
 				tick_start_wy = (tele_turf.y - 1) * ICON_SIZE_Y + pixel_y
 				tick_start_z = tele_turf.z
@@ -343,6 +378,9 @@
 				seg_accum_dist = 0
 				did_visual_move = FALSE
 			movements_done += 1
+			if (TICK_CHECK)
+				overrun += max(0, pixels_to_move)
+				break
 			continue
 		else if(angle != pre_angle)
 			// Ricocheted inside cur_turf; advance position to the ricochet point (nudged 0.5px outward along normal) and continue along the new angle.
@@ -405,9 +443,21 @@
 						entry_x = clamp(pixel_x + movement_vector.pixel_x * distance_to_move - x_shift * ICON_SIZE_X, -ICON_SIZE_X / 2 + 0.5, ICON_SIZE_X / 2 - 0.5)
 						entry_y = clamp(pixel_y + movement_vector.pixel_y * distance_to_move - y_shift * ICON_SIZE_Y, -ICON_SIZE_Y / 2 + 0.5, ICON_SIZE_Y / 2 - 0.5)
 				else if(!deletion_queued && loc != cur_turf)
-					// Teleported to an unrelated turf during step_towards/Crossed.
+					// Teleported to an unrelated turf during step_towards/Crossed (e.g. space z-transit or portal).
+					var/step_tele_cost = max(1, distance_to_move)
+					pixels_to_move -= step_tele_cost
+					pixels_moved_last_tile += step_tele_cost
+					if (pixels_moved_last_tile >= ICON_SIZE_ALL)
+						reduce_range()
+						if (QDELETED(src))
+							return movements_done
+						if (deletion_queued && !hitscan)
+							delete_anim_final = TRUE
+							break
 					if(!hitscan && isturf(loc))
 						var/turf/step_tele_turf = loc
+						pixel_x = clamp(pixel_x, -ICON_SIZE_X / 2, ICON_SIZE_X / 2)
+						pixel_y = clamp(pixel_y, -ICON_SIZE_Y / 2, ICON_SIZE_Y / 2)
 						tick_start_wx = (step_tele_turf.x - 1) * ICON_SIZE_X + pixel_x
 						tick_start_wy = (step_tele_turf.y - 1) * ICON_SIZE_Y + pixel_y
 						tick_start_z = step_tele_turf.z
@@ -415,9 +465,14 @@
 						seg_accum_dist = 0
 						did_visual_move = FALSE
 					movements_done += 1
+					if (TICK_CHECK)
+						overrun += max(0, pixels_to_move)
+						break
 					continue
 				else
 					moving_turfs = FALSE
+					entry_x = clamp(pixel_x + movement_vector.pixel_x * distance_to_move, -ICON_SIZE_X / 2, ICON_SIZE_X / 2)
+					entry_y = clamp(pixel_y + movement_vector.pixel_y * distance_to_move, -ICON_SIZE_Y / 2, ICON_SIZE_Y / 2)
 			else if(!deletion_queued && (pixels_to_move <= distance_to_move || tile_limit))
 				// Entering new_turf at the end of this tick's budget: probe entry border for immediate full-tile blockers.
 				dmrun_check_ray_hits(next_wx, next_wy, next_wx + movement_vector.pixel_x * 0.5, next_wy + movement_vector.pixel_y * 0.5, new_turf, FALSE)

@@ -1029,16 +1029,18 @@
 #endif
 	var/total_move_distance = pixels_to_move
 	var/movements_done = 0
+	var/loop_iterations = 0
 	last_projectile_move = world.time
 	while (pixels_to_move > 0 && isturf(loc) && !QDELETED(src) && !deletion_queued)
-		// Because pixel_x/y represents offset and not actual visual position of the projectile, we add 16 pixels to each and cut the excess because projectiles are not meant to be highly offset by default
+		if (++loop_iterations > 64)
+			overrun = 0
+			return movements_done
+		// Keep pixel_x/pixel_y normalized within [-half, +half] so 1-ULP overshoot above +16
+		// never wraps pixel_x_actual/pixel_y_actual to 0 and diverges entry_x/entry_y by +32/step.
+		pixel_x = clamp(pixel_x, -ICON_SIZE_X / 2, ICON_SIZE_X / 2)
+		pixel_y = clamp(pixel_y, -ICON_SIZE_Y / 2, ICON_SIZE_Y / 2)
 		var/pixel_x_actual = pixel_x + ICON_SIZE_X / 2
-		if(pixel_x_actual > ICON_SIZE_X)
-			pixel_x_actual = pixel_x_actual % ICON_SIZE_X
-
 		var/pixel_y_actual = pixel_y + ICON_SIZE_Y / 2
-		if(pixel_y_actual > ICON_SIZE_Y)
-			pixel_y_actual = pixel_y_actual % ICON_SIZE_Y
 
 		var/distance_to_border = INFINITY
 		// What distances do we need to move to hit the horizontal/vertical turf border
@@ -1065,7 +1067,7 @@
 			qdel(src)
 			return movements_done
 
-		var/distance_to_move = min(distance_to_border, pixels_to_move)
+		var/distance_to_move = max(0, min(distance_to_border, pixels_to_move))
 		// For homing we cap the maximum distance to move every loop
 		if (homing && distance_to_move > SSprojectiles.pixels_per_decisecond)
 			distance_to_move = SSprojectiles.pixels_per_decisecond
@@ -1076,8 +1078,8 @@
 		var/moving_turfs = x_shift || y_shift
 		// Calculate where in the turf we will be when we cross the edge.
 		// This is a projectile variable because its also used in hit VFX
-		entry_x = pixel_x + movement_vector.pixel_x * distance_to_move - x_shift * ICON_SIZE_X
-		entry_y = pixel_y + movement_vector.pixel_y * distance_to_move - y_shift * ICON_SIZE_Y
+		entry_x = clamp(pixel_x + movement_vector.pixel_x * distance_to_move - x_shift * ICON_SIZE_X, -ICON_SIZE_X / 2, ICON_SIZE_X / 2)
+		entry_y = clamp(pixel_y + movement_vector.pixel_y * distance_to_move - y_shift * ICON_SIZE_Y, -ICON_SIZE_Y / 2, ICON_SIZE_Y / 2)
 		var/delete_distance = 0
 
 		if (!deletion_queued && moving_turfs)
