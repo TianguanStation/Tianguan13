@@ -239,18 +239,25 @@ GLOBAL_LIST_INIT(freqtospan, list(
 			var/icon_tag = sheet.icon_tag("language-[dialect.icon_state][dialect_icon_type == DISPLAY_LANGUAGE_ICON_PARTIAL ? "-partial" : ""]")
 			languageicon = span_tooltip_subtle(dialect.name, icon_tag) + " "
 
+	// TIANGUAN EDIT ADDITION - radio job HUD shown after the channel tag, bound to the speaker's ID card.
+	var/radio_job_hud = radio_freq ? speaker.compose_radio_job_hud(message_mods) : ""
+
 	// The actual message part.
 	var/messagepart = speaker.generate_messagepart(raw_message, spans, message_mods)
 	messagepart = " <span class='message'>[messagepart]</span></span>"
 
 	var/speaker_voice_description = message_mods[MODE_SPEAKER_GENDER_OVERRIDE] || speaker.get_voice_description()
 
-	return "[spanpart1][spanpart2][freqpart][languageicon][compose_track_href(speaker, namepart)][span_tooltip_subtle(speaker_voice_description, namepart)][compose_job(speaker, message_language, raw_message, radio_freq)][endspanpart][messagepart]"
+	return "[spanpart1][spanpart2][freqpart][radio_job_hud][languageicon][compose_track_href(speaker, namepart)][span_tooltip_subtle(speaker_voice_description, namepart)][compose_job(speaker, message_language, raw_message, radio_freq)][endspanpart][messagepart]"
 
 /atom/movable/proc/compose_track_href(atom/movable/speaker, message_langs, raw_message, radio_freq)
 	return ""
 
 /atom/movable/proc/compose_job(atom/movable/speaker, message_langs, raw_message, radio_freq)
+	return ""
+
+/// TIANGUAN EDIT ADDITION - Returns the HTML for a job HUD shown after the radio channel tag.
+/atom/movable/proc/compose_radio_job_hud(list/message_mods)
 	return ""
 
 /**
