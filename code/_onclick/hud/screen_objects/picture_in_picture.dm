@@ -180,15 +180,22 @@
 		C.screen -= src
 
 /atom/movable/screen/movable/pic_in_pic/proc/pop_to_screen()
-	if(usr.client.screen_maps["camera-[REF(src)]_map"])
+	if(!usr?.client)
+		return
+	var/map_name = "camera-[REF(src)]_map"
+	if(usr.client.screen_maps[map_name])
+		for(var/atom/movable/screen/screen_obj as anything in usr.client.screen_maps[map_name])
+			usr.client.screen |= screen_obj
+		popup_screen.display_to(usr)
+		refresh_view()
 		return
 	usr.client.setup_popup("camera-[REF(src)]", width, height, 2, "1984")
 	popup_screen.display_to(usr)
-	RegisterSignal(usr.client, COMSIG_POPUP_CLEARED, PROC_REF(on_popup_clear))
+	RegisterSignal(usr.client, COMSIG_POPUP_CLEARED, PROC_REF(on_popup_clear), override = TRUE)
 
 /atom/movable/screen/movable/pic_in_pic/proc/on_popup_clear(client/source, window)
 	SIGNAL_HANDLER
 	if (window == "camera-[REF(src)]")
-		UnregisterSignal(usr.client, COMSIG_POPUP_CLEARED)
-		popup_screen.hide_from(usr)
+		UnregisterSignal(source, COMSIG_POPUP_CLEARED)
+		popup_screen.hide_from_client(source)
 

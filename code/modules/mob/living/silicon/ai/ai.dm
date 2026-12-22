@@ -382,7 +382,7 @@ GAME_VERB_HIDDEN(/mob/living/silicon/ai, ai_camera_track, "track") //Don't displ
 /mob/living/silicon/ai/proc/tracked_glidesize_changed(datum/trackable/source, mob/living/target, new_glide_size)
 	SIGNAL_HANDLER
 	if(eyeobj)
-		eyeobj.glide_size = new_glide_size
+		eyeobj.glide_size = new_glide_size > 0 ? max(new_glide_size, 16) : 0
 
 GAME_VERB(/mob/living/silicon/ai, toggle_anchor, "切换地板螺栓", "AI Commands")
 	if(!isturf(loc)) // if their location isn't a turf

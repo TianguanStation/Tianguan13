@@ -10,3 +10,13 @@
 	if(multicam_on)
 		end_multicam()
 	view_core()
+	for(var/atom/movable/screen/movable/pic_in_pic/ai/camera_screen as anything in multicam_screens)
+		if(camera_screen.aiEye)
+			camera_screen.aiEye.clear_camera_chunks()
+			camera_screen.aiEye.update_visibility()
+		var/popup_map = camera_screen.popup_screen?.assigned_map
+		if(popup_map && client.screen_maps[popup_map])
+			for(var/atom/movable/screen/screen_obj as anything in client.screen_maps[popup_map])
+				client.screen |= screen_obj
+			camera_screen.popup_screen.display_to_client(client)
+			camera_screen.refresh_view()

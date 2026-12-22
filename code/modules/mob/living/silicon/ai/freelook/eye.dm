@@ -139,6 +139,7 @@
 	if(AI.eyeobj && (AI.multicam_on || (AI.client.eye == AI.eyeobj)) && (AI.eyeobj.z == z))
 		AI.ai_tracking_tool.reset_tracking()
 		if (isturf(loc) || isturf(src))
+			AI.eyeobj.glide_size = 0
 			AI.eyeobj.setLoc(src)
 
 // This will move the AIEye. It will also cause lights near the eye to light up, if toggled.
