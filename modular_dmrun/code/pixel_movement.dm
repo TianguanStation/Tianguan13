@@ -1648,6 +1648,12 @@
 	var/moved_dir = (total_dx > 0 ? EAST : total_dx < 0 ? WEST : NONE) | (total_dy > 0 ? NORTH : total_dy < 0 ? SOUTH : NONE)
 	if(update_direction && moved_dir && moved_dir != direction && !corner_nudged)
 		dmrun_face_step(moved_dir)
+	// Trigger zero-G drift once per pixel step using the true movement vector (not an axis-split
+	// cardinal or perpendicular doorway corner nudge) and also catch intra-tile exits from handhold reach.
+	if(!isobserver(src) && !inertia_moving && !throwing && !anchored && !moving_diagonally && (total_dx || total_dy) && (!drift_handler || !drift_handler.drifting_loop || loc != start_loc))
+		var/forward_progress = (delta_x && total_dx * delta_x > 0) || (delta_y && total_dy * delta_y > 0)
+		var/drift_angle = (corner_nudged && forward_progress) ? delta_to_angle(delta_x, delta_y) : delta_to_angle(total_dx, total_dy)
+		newtonian_move(drift_angle)
 	return moved_dir
 
 /atom/movable/proc/dmrun_commit_cell_step(atom/newloc)
@@ -1691,7 +1697,8 @@
 /obj/vehicle/sealed/proc/dmrun_vehicle_stride(direction, delay)
 	if(!direction || (direction & (UP|DOWN)) || trailer || !dmrun_cell_movement_enabled() || !dmrun_can_pixel_move())
 		return 0
-	return clamp(ceil(ICON_SIZE_ALL * world.tick_lag / max(delay, 0.2)), 4, ICON_SIZE_ALL)
+	var/eff_delay = ISDIAGONALDIR(direction) ? (max(delay, 0.2) * sqrt(2)) : max(delay, 0.2)
+	return clamp(ceil(ICON_SIZE_ALL * world.tick_lag / eff_delay), 4, ICON_SIZE_ALL)
 
 /obj/vehicle/sealed/mecha/phazon/dmrun_vehicle_stride(direction, delay)
 	if(phasing)

@@ -1647,6 +1647,32 @@ GAME_VERB_SRC(/obj/item, verb_pickup, oview(1), "拾取", null)
 	// This is instant on byond's end, but to our clients this looks like a quick drop
 	animate(src, alpha = old_alpha, pixel_x = old_x, pixel_y = old_y, transform = old_transform, time = 3, easing = CUBIC_EASING)
 
+/// Returns list(ox, oy) visual offset from a thin directional border atom's tile center onto its border pane.
+/proc/border_attack_visual_offset(atom/attacked_atom)
+	if(!ismovable(attacked_atom))
+		return null
+	var/is_border = FALSE
+	if(istype(attacked_atom, /obj/structure/window))
+		var/obj/structure/window/W = attacked_atom
+		is_border = !W.fulltile
+	else if(istype(attacked_atom, /obj/structure/table))
+		var/obj/structure/table/T = attacked_atom
+		is_border = !!T.is_flipped
+	else if(istype(attacked_atom, /obj/machinery/door/window) || istype(attacked_atom, /obj/structure/railing) || istype(attacked_atom, /obj/machinery/door/firedoor/border_only) || (attacked_atom.flags_1 & ON_BORDER_1))
+		is_border = TRUE
+	if(!is_border)
+		return null
+	switch(attacked_atom.dir)
+		if(NORTH)
+			return list(0, 13)
+		if(SOUTH)
+			return list(0, -13)
+		if(EAST)
+			return list(13, 0)
+		if(WEST)
+			return list(-13, 0)
+	return null
+
 /atom/movable/proc/do_item_attack_animation(atom/attacked_atom, visual_effect_icon, obj/item/used_item, animation_type)
 	if (!visual_effect_icon)
 		if (used_item)
@@ -1655,6 +1681,14 @@ GAME_VERB_SRC(/obj/item, verb_pickup, oview(1), "拾取", null)
 
 	var/image/attack_image = image(icon = 'icons/effects/effects.dmi', icon_state = visual_effect_icon)
 	attack_image.plane = attacked_atom.plane + 1
+#ifdef DMRUN
+	var/list/border_off = dmrun_attack_border_offset(src, attacked_atom) // DMRUN HOOK
+#else
+	var/list/border_off = border_attack_visual_offset(attacked_atom)
+#endif
+	if(border_off)
+		attack_image.pixel_w += border_off[1]
+		attack_image.pixel_z += border_off[2]
 	// Scale the icon.
 	attack_image.transform *= 0.4
 	// The icon should not rotate.
@@ -1694,6 +1728,14 @@ GAME_VERB_SRC(/obj/item, verb_pickup, oview(1), "拾取", null)
 	attack_image.plane = attacked_atom.plane + 1
 	attack_image.pixel_w = attacker.base_pixel_x + attacker.base_pixel_w - attacked_atom.base_pixel_x - attacked_atom.base_pixel_w
 	attack_image.pixel_z = attacker.base_pixel_y + attacker.base_pixel_z - attacked_atom.base_pixel_y - attacked_atom.base_pixel_z
+#ifdef DMRUN
+	var/list/border_off = dmrun_attack_border_offset(attacker, attacked_atom) // DMRUN HOOK
+#else
+	var/list/border_off = border_attack_visual_offset(attacked_atom)
+#endif
+	if(border_off)
+		attack_image.pixel_w += border_off[1]
+		attack_image.pixel_z += border_off[2]
 	// Scale the icon.
 	attack_image.transform *= 0.5
 	// The icon should not rotate.
@@ -1709,6 +1751,8 @@ GAME_VERB_SRC(/obj/item, verb_pickup, oview(1), "拾取", null)
 	var/pixel_angle = attack_vec[2]
 #else
 	var/direction = get_dir(attacker, attacked_atom)
+	if(!direction && border_off)
+		direction = attacked_atom.dir
 #endif
 	if (direction & NORTH)
 		y_sign = -1

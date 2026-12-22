@@ -165,6 +165,11 @@ SUBSYSTEM_DEF(admin_verbs)
 		return
 
 	UnregisterSignal(admin, COMSIG_CLIENT_MOB_LOGIN)
+	var/list/verbs_to_remove = list()
 	for(var/datum/admin_verb/verb_type as anything in admin_verbs_by_type)
-		admin_verbs_by_type[verb_type].unassign_from_client(admin)
+		var/datum/admin_verb/verb_singleton = admin_verbs_by_type[verb_type]
+		verbs_to_remove += verb_singleton.get_verb_path()
+	if(length(verbs_to_remove))
+		remove_verb(admin, verbs_to_remove)
 	admin_visibility_flags -= list(admin.ckey)
+	admin.init_verbs()

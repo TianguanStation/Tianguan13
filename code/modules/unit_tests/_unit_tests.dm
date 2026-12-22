@@ -417,6 +417,7 @@
 #include "~zh\slime_naming.dm"
 #include "~zh\vore_default_i18n.dm"
 #include "~zh\tts_controls.dm"
+#include "~zh\feedback_263_core_fixes.dm"
 // ZH EDIT END
 // TIANGUAN EDIT START
 #include "~tianguan\admin_id_editor.dm"

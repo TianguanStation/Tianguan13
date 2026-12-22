@@ -590,15 +590,33 @@
 	return list(from_x, from_y)
 
 /obj/item/proc/dmrun_attack_anim_vector(atom/movable/attacker, atom/attacked_atom)
+	var/list/border_off = dmrun_attack_border_offset(attacker, attacked_atom)
 	if(!dmrun_cell_movement_enabled())
-		return list(get_dir(attacker, attacked_atom), null)
-	var/direction = dmrun_pixel_dir(attacker, attacked_atom) || get_dir(attacker, attacked_atom)
-	var/pixel_angle = null
+		var/tile_dir = get_dir(attacker, attacked_atom)
+		if(!tile_dir && border_off)
+			tile_dir = attacked_atom.dir
+		return list(tile_dir, null)
 	var/pdx = dmrun_pixel_dx(attacker, attacked_atom)
 	var/pdy = dmrun_pixel_dy(attacker, attacked_atom)
-	if(isnum(pdx) && isnum(pdy) && (pdx || pdy))
-		pixel_angle = dmrun_pixel_angle(attacker, attacked_atom)
-	return list(direction, pixel_angle)
+	if(isnum(pdx) && isnum(pdy))
+		if(border_off)
+			pdx += border_off[1]
+			pdy += border_off[2]
+		if(pdx || pdy)
+			var/adx = abs(pdx)
+			var/ady = abs(pdy)
+			var/direction
+			if(adx > ady * 2.414)
+				direction = pdx > 0 ? EAST : WEST
+			else if(ady > adx * 2.414)
+				direction = pdy > 0 ? NORTH : SOUTH
+			else
+				direction = (pdx > 0 ? EAST : WEST) | (pdy > 0 ? NORTH : SOUTH)
+			return list(direction, delta_to_angle(pdx, pdy))
+	var/fallback_dir = get_dir(attacker, attacked_atom)
+	if(!fallback_dir && border_off)
+		fallback_dir = attacked_atom.dir
+	return list(fallback_dir, null)
 
 
 // ============================================================================

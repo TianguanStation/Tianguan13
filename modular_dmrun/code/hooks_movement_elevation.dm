@@ -22,8 +22,10 @@
 	// Continuing keyboard input keeps a full stride across skipped subsystem ticks.
 	// Direct Move() calls still use their original tick-based behavior.
 	var/continued = isnull(dmrun_continued_hold) ? old_move_delay == world.time : dmrun_continued_hold && dmrun_previous_observer_step == observer
-	var/stride = continued ? ICON_SIZE_ALL : ICON_SIZE_ALL / 2
-	observer.set_glide_size(ICON_SIZE_ALL)
+	var/base_stride = continued ? ICON_SIZE_ALL : ICON_SIZE_ALL / 2
+	var/is_diag = ISDIAGONALDIR(direct)
+	var/stride = is_diag ? max(1, round(base_stride / sqrt(2), 1)) : base_stride
+	observer.set_glide_size(is_diag ? round(ICON_SIZE_ALL / sqrt(2), 1) : ICON_SIZE_ALL)
 #ifdef DMRUN_CAP_EARLY_OBSERVER_VIEW
 	var/publish_early = early_observer == observer && eye == observer && observer.focus == observer && !movement_locked && !observer.orbiting && !observer.following && !observer.observetarget
 #endif
@@ -44,7 +46,9 @@
 /mob/living/proc/dmrun_client_pixel_step(direct, glide_delay, cardinal_delay)
 	// Fractional Bresenham pixel accumulator keeps server steps landing on every
 	// world.tick_lag tick at the exact target average tile velocity (fast mobs substep in <=16px chunks).
-	var/tile_delay = max(glide_delay, world.tick_lag)
+	// Use the exact un-floored sqrt(2) diagonal tile delay so diagonal Euclidean speed matches cardinal speed.
+	var/base_cardinal_delay = max(cardinal_delay, world.tick_lag)
+	var/tile_delay = ISDIAGONALDIR(direct) ? (base_cardinal_delay * sqrt(2)) : base_cardinal_delay
 	if(world.time - dmrun_pixel_accum_time > 3 * world.tick_lag)
 		dmrun_pixel_accum = 0
 	dmrun_pixel_accum = clamp(dmrun_pixel_accum, 0, 1)
@@ -58,11 +62,12 @@
 	else
 		next_accum = dmrun_pixel_accum + exact_stride
 		stride = clamp(floor(next_accum), 1, ICON_SIZE_ALL)
+	set_glide_size(DELAY_TO_GLIDE_SIZE(tile_delay))
 	var/pixel_step_direction = dmrun_step_direction(direct, stride)
 	if(pixel_step_direction)
 		dmrun_pixel_accum = clamp(next_accum - stride, 0, 1)
-		var/pixel_step_delay = ISDIAGONALDIR(pixel_step_direction) ? glide_delay : cardinal_delay
-		var/pixel_add_delay = (exact_stride < 1) ? max(world.tick_lag, max(pixel_step_delay, world.tick_lag) * stride / ICON_SIZE_ALL) : world.tick_lag
+		var/pixel_step_delay = tile_delay
+		var/pixel_add_delay = (exact_stride < 1) ? max(world.tick_lag, tile_delay * stride / ICON_SIZE_ALL) : world.tick_lag
 		return list(pixel_step_direction, pixel_add_delay, pixel_step_delay)
 	dmrun_pixel_accum = 0
 	return null
@@ -74,7 +79,8 @@
 	var/turf/origin = L.loc
 	var/continued = (world.time <= L.dmrun_pixel_accum_time + 2 * world.tick_lag)
 	L.dmrun_pixel_accum_time = world.time
-	var/stride = continued ? 24 : (ICON_SIZE_ALL / 2)
+	var/base_stride = continued ? 24 : (ICON_SIZE_ALL / 2)
+	var/stride = ISDIAGONALDIR(direct) ? max(1, round(base_stride / sqrt(2), 1)) : base_stride
 	var/dx = stride * (!!(direct & EAST) - !!(direct & WEST))
 	var/dy = stride * (!!(direct & NORTH) - !!(direct & SOUTH))
 	if(!dx && !dy)
@@ -534,7 +540,13 @@
 		return null
 	var/pdx = dmrun_pixel_dx(src, attacked_atom)
 	var/pdy = dmrun_pixel_dy(src, attacked_atom)
-	if(!isnum(pdx) || !isnum(pdy) || (!pdx && !pdy))
+	if(!isnum(pdx) || !isnum(pdy))
+		return null
+	var/list/border_off = dmrun_attack_border_offset(src, attacked_atom)
+	if(border_off)
+		pdx += border_off[1]
+		pdy += border_off[2]
+	if(!pdx && !pdy)
 		return null
 	var/plen = sqrt(pdx * pdx + pdy * pdy)
 	var/pixel_x_diff = round(8 * pdx / plen, 1)

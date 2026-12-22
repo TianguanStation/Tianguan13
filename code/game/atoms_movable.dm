@@ -939,8 +939,13 @@
 		dmrun_set_cell_step(src, 0, 0)
 #endif
 
+#ifdef DMRUN
+	if (!moving_diagonally && !inertia_moving && momentum_change && movement_dir && !dmrun_pixel_step_verified)
+		newtonian_move(dir2angle(movement_dir))
+#else
 	if (!moving_diagonally && !inertia_moving && momentum_change && movement_dir)
 		newtonian_move(dir2angle(movement_dir))
+#endif
 
 	SEND_SIGNAL(src, COMSIG_MOVABLE_MOVED, old_loc, movement_dir, forced, old_locs, momentum_change)
 
@@ -1638,6 +1643,8 @@
 	var/turn_dir = 1
 
 	var/direction = get_dir(src, attacked_atom)
+	if(!direction && border_attack_visual_offset(attacked_atom))
+		direction = attacked_atom.dir
 	if(direction & NORTH)
 		pixel_y_diff = 8
 		turn_dir = prob(50) ? -1 : 1

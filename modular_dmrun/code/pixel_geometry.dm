@@ -353,6 +353,31 @@ var/global/list/dmrun_nondense_blocker_typecache
 		return TRUE
 	return !!(A.flags_1 & ON_BORDER_1)
 
+/// Returns list(ox, oy) pixel offset from attacked_atom's tile center onto its thin directional border pane
+/// (windoors, directional windows, railings, border firedoors, flipped tables), clamped along the pane toward attacker.
+/proc/dmrun_attack_border_offset(atom/attacker, atom/attacked_atom)
+	if(!attacked_atom || !dmrun_is_directional_border(attacked_atom))
+		return null
+	var/tangent_x = 0
+	var/tangent_y = 0
+	if(dmrun_cell_movement_enabled() && attacker && isturf(get_turf(attacker)) && isturf(get_turf(attacked_atom)))
+		var/adx = dmrun_pixel_dx(attacked_atom, attacker)
+		var/ady = dmrun_pixel_dy(attacked_atom, attacker)
+		if(isnum(adx))
+			tangent_x = clamp(round(adx, 1), -8, 8)
+		if(isnum(ady))
+			tangent_y = clamp(round(ady, 1), -8, 8)
+	switch(attacked_atom.dir)
+		if(NORTH)
+			return list(tangent_x, 13)
+		if(SOUTH)
+			return list(tangent_x, -13)
+		if(EAST)
+			return list(13, tangent_y)
+		if(WEST)
+			return list(-13, tangent_y)
+	return null
+
 /// Returns TRUE if atom A is a non-dense movable whose CanPass/CanAllowThrough can still block movement.
 /proc/dmrun_is_nondense_blocker(atom/A)
 	if(!A)

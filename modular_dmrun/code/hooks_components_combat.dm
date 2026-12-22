@@ -474,7 +474,8 @@
 /datum/component/riding/creature/proc/dmrun_driver_pixel_step(mob/living/living_parent, direction, modified_move_delay)
 	if(!dmrun_cell_movement_enabled() || !living_parent.dmrun_can_pixel_move())
 		return FALSE
-	var/tile_delay = max(modified_move_delay, world.tick_lag)
+	var/base_delay = max(modified_move_delay, world.tick_lag)
+	var/tile_delay = ISDIAGONALDIR(direction) ? (base_delay * sqrt(2)) : base_delay
 	if(world.time - dmrun_pixel_accum_time > 3 * world.tick_lag)
 		dmrun_pixel_accum = 0
 	dmrun_pixel_accum = clamp(dmrun_pixel_accum, 0, 1)
@@ -490,7 +491,7 @@
 	else
 		next_accum = dmrun_pixel_accum + exact_stride
 		stride = clamp(floor(next_accum), 1, ICON_SIZE_ALL)
-	living_parent.set_glide_size(DELAY_TO_GLIDE_SIZE(modified_move_delay))
+	living_parent.set_glide_size(DELAY_TO_GLIDE_SIZE(tile_delay))
 	if(living_parent.dmrun_step_direction(direction, stride))
 		dmrun_pixel_accum = clamp(next_accum - stride, 0, 1)
 	else
@@ -534,6 +535,21 @@
 	if(drifting_loop.timer <= world.time && force_loop)
 		SSnewtonian_movement.fire_moveloop(drifting_loop)
 	return TRUE
+
+/datum/drift_handler/proc/dmrun_on_drift_created(instant, start_delay)
+	if(instant || start_delay || !drifting_loop || !dmrun_cell_movement_enabled() || !parent?.dmrun_can_pixel_move())
+		return
+	// A pixel-movement step lasts one world.tick_lag, not a full 32px tile glide; start drifting
+	// on the very next tick so gravity -> zero-G transitions never stall motionless in mid-air.
+	drifting_loop.pause_for(world.tick_lag)
+
+/datum/drift_handler/proc/dmrun_handle_glidesize_update(glide_size)
+	if(!drifting_loop || !dmrun_cell_movement_enabled() || !parent?.dmrun_can_pixel_move())
+		return FALSE
+	// Active pixel steps and fresh next-tick pixel drift transitions must not trigger a full-tile pause.
+	if(parent.dmrun_active_step_dx || parent.dmrun_active_step_dy || drifting_loop.timer <= world.time + world.tick_lag)
+		return TRUE
+	return FALSE
 
 /datum/drift_handler/proc/dmrun_halt_delay(visual_delay)
 	return (dmrun_cell_movement_enabled() && drifting_loop?.dmrun_interval) ? (drifting_loop.dmrun_interval * SSnewtonian_movement.visual_delay) : visual_delay

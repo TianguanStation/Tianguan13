@@ -108,11 +108,12 @@
 #ifdef DMRUN
 	var/stride = dmrun_vehicle_stride(direction, vehicle_move_delay)
 	if(stride)
-		set_glide_size(DELAY_TO_GLIDE_SIZE(vehicle_move_delay))
+		var/eff_delay = ISDIAGONALDIR(direction) ? (vehicle_move_delay * sqrt(2)) : vehicle_move_delay
+		set_glide_size(DELAY_TO_GLIDE_SIZE(eff_delay))
 		after_move(direction)
 		if(!dmrun_step_direction(direction, stride))
 			return FALSE
-		dmrun_continue_drive(vehicle_move_delay, stride, previous_deadline)
+		dmrun_continue_drive(eff_delay, stride, previous_deadline)
 		return TRUE
 	dmrun_clear_drive_offset()
 #endif

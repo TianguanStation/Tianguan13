@@ -124,12 +124,12 @@
 		return COMPONENT_DRIVER_BLOCK_MOVE
 	var/mob/living/living_parent = parent
 	var/modified_move_delay = get_move_delay(living_parent, user, direction)
-	if(NSCOMPONENT(direction) && EWCOMPONENT(direction))
-		modified_move_delay = FLOOR(modified_move_delay * sqrt(2), world.tick_lag)
 #ifdef DMRUN
 	if(dmrun_driver_pixel_step(living_parent, direction, modified_move_delay)) // DMRUN HOOK
 		return ..()
 #endif
+	if(NSCOMPONENT(direction) && EWCOMPONENT(direction))
+		modified_move_delay = FLOOR(modified_move_delay * sqrt(2), world.tick_lag)
 	step(living_parent, direction)
 	COOLDOWN_START(src, vehicle_move_cooldown, modified_move_delay)
 	return ..()

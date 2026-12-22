@@ -1087,8 +1087,9 @@
 		return null
 	var/atom/origin = moving.loc
 	var/mob/moving_mob = ismob(moving) ? moving : null
-	var/base_dt = (moving_mob && moving_mob.client) ? world.tick_lag : max(world.tick_lag * 3, min(delay, 0.15 SECONDS))
-	var/exact_stride = ICON_SIZE_ALL * base_dt / max(delay, 0.2)
+	var/eff_delay = (ISDIAGONALDIR(direction) && !istype(src, /datum/move_loop/smooth_move)) ? (max(delay, 0.2) * sqrt(2)) : max(delay, 0.2)
+	var/base_dt = (moving_mob && moving_mob.client) ? world.tick_lag : max(world.tick_lag * 3, min(eff_delay, 0.15 SECONDS))
+	var/exact_stride = ICON_SIZE_ALL * base_dt / eff_delay
 	var/stride
 	var/next_accum = 0
 	var/step_dt = base_dt
@@ -1097,9 +1098,9 @@
 		stride = clamp(round(next_accum, 1), 2, ICON_SIZE_ALL)
 	else
 		stride = 2
-		step_dt = max(base_dt, delay * stride / ICON_SIZE_ALL)
+		step_dt = max(base_dt, eff_delay * stride / ICON_SIZE_ALL)
 	if(!(flags & MOVEMENT_LOOP_IGNORE_GLIDE) || moving.glide_size <= 0)
-		moving.set_glide_size(DELAY_TO_GLIDE_SIZE(delay))
+		moving.set_glide_size(DELAY_TO_GLIDE_SIZE(eff_delay))
 	if(!moving.dmrun_step_direction(direction, stride, !(flags & MOVEMENT_LOOP_NO_DIR_UPDATE)))
 		return MOVELOOP_FAILURE
 	dmrun_pixel_accum = exact_stride >= 2 ? clamp(next_accum - stride, -1, 1) : 0

@@ -426,6 +426,8 @@
 	var/stride = drive_ctx[1]
 	var/drained_energy = drive_ctx[2]
 	if(stride)
+		var/eff_delay = ISDIAGONALDIR(direction) ? (drive_delay * sqrt(2)) : drive_delay
+		set_glide_size(DELAY_TO_GLIDE_SIZE(eff_delay))
 		if(isnull(dmrun_sound_last_px) && isturf(loc))
 			dmrun_sound_last_px = dmrun_pixel_x(src)
 			dmrun_sound_last_py = dmrun_pixel_y(src)
@@ -438,12 +440,12 @@
 			var/moved_px = stride
 			if(!QDELETED(src) && isturf(loc) && z == start_z && !isnull(start_px) && !isnull(start_py))
 				moved_px = clamp(max(abs(dmrun_pixel_x(src) - start_px), abs(dmrun_pixel_y(src) - start_py)), 1, stride)
-			dmrun_continue_drive(drive_delay, moved_px, previous_deadline)
+			dmrun_continue_drive(eff_delay, moved_px, previous_deadline)
 			if(drained_energy > 0 && moved_px < stride && !QDELETED(src) && cell)
 				give_power(drained_energy * (stride - moved_px) / stride)
 				diag_hud_set_mechcell()
 		else
-			dmrun_continue_drive(drive_delay, stride, previous_deadline)
+			dmrun_continue_drive(eff_delay, stride, previous_deadline)
 			if(drained_energy > 0 && !QDELETED(src) && cell)
 				give_power(drained_energy)
 				diag_hud_set_mechcell()
@@ -523,11 +525,11 @@
 /datum/component/riding/vehicle/proc/dmrun_handle_ride(mob/user, direction, turf/next, turf/current)
 	var/atom/movable/movable_parent = parent
 	dmrun_drive_fraction = 1
+	var/is_diag = NSCOMPONENT(direction) && EWCOMPONENT(direction)
 	var/move_delay = vehicle_move_delay
-	if(NSCOMPONENT(direction) && EWCOMPONENT(direction))
-		move_delay = FLOOR(move_delay * sqrt(2), world.tick_lag)
 	if(dmrun_cell_movement_enabled() && movable_parent.dmrun_can_pixel_move())
-		var/tile_delay = max(move_delay, world.tick_lag)
+		var/base_delay = max(move_delay, world.tick_lag)
+		var/tile_delay = is_diag ? (base_delay * sqrt(2)) : base_delay
 		if(world.time - dmrun_pixel_accum_time > 3 * world.tick_lag)
 			dmrun_pixel_accum = 0
 		dmrun_pixel_accum = clamp(dmrun_pixel_accum, 0, 1)
@@ -579,7 +581,7 @@
 			to_chat(user, span_warning(LANG("datum.68f10628787bbd95", list(movable_parent, blocked_turf || next))))
 			return
 		var/used_stride = max(abs(move_dx), abs(move_dy))
-		movable_parent.set_glide_size(DELAY_TO_GLIDE_SIZE(move_delay))
+		movable_parent.set_glide_size(DELAY_TO_GLIDE_SIZE(tile_delay))
 		var/step_result = NONE
 		if(move_dx && move_dy && abs(move_dx) != abs(move_dy))
 			step_result = movable_parent.dmrun_step_pixels(move_dx, move_dy, TRUE)
@@ -599,6 +601,8 @@
 			return
 		update_parent_layer_and_offsets(movable_parent.dir)
 		return TRUE
+	if(is_diag)
+		move_delay = FLOOR(move_delay * sqrt(2), world.tick_lag)
 	if(!turf_check(next, current))
 		to_chat(user, span_warning(LANG("datum.68f10628787bbd95", list(movable_parent, next))))
 		return

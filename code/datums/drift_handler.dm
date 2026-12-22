@@ -52,6 +52,10 @@
 	if(!instant && start_delay)
 		drifting_loop.pause_for(start_delay)
 		visual_delay = start_delay
+#ifdef DMRUN
+	else
+		dmrun_on_drift_created(instant, start_delay) // DMRUN HOOK
+#endif
 
 	apply_initial_visuals(visual_delay)
 	// Fire the engines!
@@ -194,6 +198,13 @@
 	if(ignore_next_glide)
 		ignore_next_glide = FALSE
 		return
+	// Redundant set_glide_size() calls (e.g. client/Move() re-applying visual_delay) must not pause drift.
+	if(glide_size == parent.glide_size)
+		return
+#ifdef DMRUN
+	if(dmrun_handle_glidesize_update(glide_size)) // DMRUN HOOK
+		return
+#endif
 	var/glide_delay = round(ICON_SIZE_ALL / glide_size, 1) * world.tick_lag
 	drifting_loop.pause_for(glide_delay)
 	delayed = TRUE
