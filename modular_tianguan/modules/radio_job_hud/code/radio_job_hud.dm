@@ -32,6 +32,12 @@
 	. = ..()
 	insert_radio_job_hud_icons()
 
+/datum/asset/spritesheet_batched/chat/generate_css()
+	. = ..()
+	// tgui/public 的构建产物不入库，把对齐样式同步写入运行时生成的 spritesheet_chat.css，
+	// 确保无需额外重编前端产物即可在深/浅色聊天主题、聊天日志导出和终端界面里生效。
+	return "[.]\n.radio_job_hud_icon{vertical-align:middle;}"
+
 /datum/asset/spritesheet_batched/chat/proc/insert_radio_job_hud_icons()
 	// 只收录实际会被职业 ID / AI / 无 ID 使用的 sechud 状态，避免把 DEFAULT_HUDS_DMI 里的
 	// 血条、医疗、纳米与分隔符等百余张无关状态裁成空白图标塞进聊天图集。
