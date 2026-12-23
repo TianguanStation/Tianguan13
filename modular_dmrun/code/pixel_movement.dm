@@ -127,7 +127,7 @@
 	return Move(destination, direction, 0, update_direction)
 
 /mob/dead/observer/dmrun_cross_cell(turf/destination, direction, update_direction)
-	Move(destination, direction, glide_size)
+	Move(destination, direction, glide_size, update_direction)
 	return loc == destination
 
 /mob/dead/observer/dmrun_step_edge_clear(turf/origin, direction)
@@ -2041,4 +2041,58 @@
 				AM.check_pulling()
 
 	return TRUE
+
+#if defined(UNIT_TESTS) || defined(SPACEMAN_DMM)
+/datum/unit_test/dmrun_observer_diagonal_dir/Run()
+	if(!dmrun_cell_movement_enabled())
+		return
+	var/turf/bl = run_loc_floor_bottom_left
+	var/turf/center = locate(bl.x + 2, bl.y + 2, bl.z)
+	TEST_ASSERT_NOTNULL(center, "Expected valid center turf in test arena.")
+
+	var/mob/dead/observer/ghost = allocate(/mob/dead/observer, center)
+	ghost.forceMove(center)
+	dmrun_set_cell_step(ghost, 0, 0)
+	TEST_ASSERT(ghost.updatedir, "Default ghost form must have updatedir enabled.")
+
+	var/list/diag_cases = list(
+		list(NORTH | EAST, EAST, "NE"),
+		list(NORTH | WEST, WEST, "NW"),
+		list(SOUTH | EAST, EAST, "SE"),
+		list(SOUTH | WEST, WEST, "SW"),
+	)
+	for(var/list/case_data as anything in diag_cases)
+		var/move_dir = case_data[1]
+		var/expected_dir = case_data[2]
+		var/label = case_data[3]
+		ghost.forceMove(center)
+		dmrun_set_cell_step(ghost, 0, 0)
+		ghost.setDir(SOUTH)
+		var/crossed_y = FALSE
+		var/start_y = ghost.y
+		for(var/step_i in 1 to 6)
+			var/stride = (step_i == 1) ? 11 : 23
+			ghost.dmrun_step_direction(move_dir, stride)
+			if(ghost.y != start_y)
+				crossed_y = TRUE
+			TEST_ASSERT_EQUAL(ghost.dir, expected_dir, "Observer moving [label] must keep dir=[expected_dir] on step [step_i] (got [ghost.dir]).")
+		TEST_ASSERT(crossed_y, "Test must cross a Y turf boundary for [label].")
+
+	ghost.forceMove(center)
+	dmrun_set_cell_step(ghost, 0, 0)
+	ghost.setDir(EAST)
+	ghost.dmrun_step_direction(NORTH, ICON_SIZE_ALL, update_direction = FALSE)
+	TEST_ASSERT_EQUAL(ghost.y, center.y + 1, "Observer should have crossed north turf.")
+	TEST_ASSERT_EQUAL(ghost.dir, EAST, "Observer dmrun_step_direction with update_direction=FALSE must preserve dir across turf crossings.")
+
+	ghost.forceMove(center)
+	ghost.setDir(EAST)
+	ghost.Move(get_step(center, NORTH), NORTH)
+	TEST_ASSERT_EQUAL(ghost.dir, NORTH, "Direct observer.Move with default update_dir=TRUE must still update dir.")
+
+	ghost.updatedir = FALSE
+	ghost.setDir(SOUTH)
+	ghost.dmrun_step_direction(EAST, ICON_SIZE_ALL)
+	TEST_ASSERT_EQUAL(ghost.dir, SOUTH, "Observer with updatedir=FALSE must keep dir unchanged on pixel movement.")
+#endif
 #endif

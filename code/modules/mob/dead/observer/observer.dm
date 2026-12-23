@@ -331,8 +331,8 @@ GAME_VERB_DESC(/mob/eye, ghost, "幽灵", "Relinquish your life and enter the la
 		return
 	ghostize(FALSE)
 
-/mob/dead/observer/Move(NewLoc, direct, glide_size_override = 32)
-	if(updatedir)
+/mob/dead/observer/Move(NewLoc, direct, glide_size_override = 32, update_dir = TRUE)
+	if(updatedir && update_dir)
 		setDir(direct)//only update dir if we actually need it, so overlays won't spin on base sprites that don't have directions of their own
 
 	if(glide_size_override)
