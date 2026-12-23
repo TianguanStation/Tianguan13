@@ -857,13 +857,13 @@
 		var/sx = dmrun_pixel_x(climbed_thing)
 		var/sy = dmrun_pixel_y(climbed_thing)
 		if(isnum(ux) && isnum(uy) && isnum(sx) && isnum(sy))
-			if((climbed_thing.dir & EAST) && ux >= sx + 12)
+			if((climbed_thing.dir & EAST) && ux >= sx + 14)
 				on_border_front = TRUE
-			else if((climbed_thing.dir & WEST) && ux <= sx - 12)
+			else if((climbed_thing.dir & WEST) && ux <= sx - 14)
 				on_border_front = TRUE
-			if((climbed_thing.dir & NORTH) && uy >= sy + 12)
+			if((climbed_thing.dir & NORTH) && uy >= sy + 14)
 				on_border_front = TRUE
-			else if((climbed_thing.dir & SOUTH) && uy <= sy - 12)
+			else if((climbed_thing.dir & SOUTH) && uy <= sy - 14)
 				on_border_front = TRUE
 		else if(dir_step & REVERSE_DIR(climbed_thing.dir))
 			on_border_front = TRUE

@@ -339,7 +339,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 		return dmrun_pixel_ray_clear(ax, ay, bx, by, TA.z, target || B, mover || (ismovable(A) ? A : null), LETPASSTHROW | LETPASSCLICKS)
 	return dmrun_pixel_path_clear(TA, TB, target, mover)
 
-/// Returns TRUE if atom A is a directional edge/border obstacle (thin 4px slab along A.dir).
+/// Returns TRUE if atom A is a directional edge/border obstacle (thin 2px slab along A.dir).
 /proc/dmrun_is_directional_border(atom/A)
 	if(!ismovable(A))
 		return FALSE
@@ -369,13 +369,13 @@ var/global/list/dmrun_nondense_blocker_typecache
 			tangent_y = clamp(round(ady, 1), -8, 8)
 	switch(attacked_atom.dir)
 		if(NORTH)
-			return list(tangent_x, 13)
+			return list(tangent_x, 15)
 		if(SOUTH)
-			return list(tangent_x, -13)
+			return list(tangent_x, -15)
 		if(EAST)
-			return list(13, tangent_y)
+			return list(15, tangent_y)
 		if(WEST)
-			return list(-13, tangent_y)
+			return list(-15, tangent_y)
 	return null
 
 /// Returns TRUE if atom A is a non-dense movable whose CanPass/CanAllowThrough can still block movement.
@@ -1114,15 +1114,18 @@ var/global/list/dmrun_nondense_blocker_typecache
 			var/by0 = cy - 16 + M.bound_y
 			return list(bx0, by0, bx0 + M.bound_width, by0 + M.bound_height)
 		if(dmrun_is_directional_border(M))
+			// Thin 2px border slabs (14..16) leave a 28px clear passage inside 1-tile dual-railing
+			// corridors (NORTH+SOUTH or EAST+WEST) so standing humans pass without proning while
+			// swept AABB / ray checks still block crossing through the border from either side.
 			switch(M.dir)
 				if(NORTH)
-					return list(cx - 16, cy + 12, cx + 16, cy + 16)
+					return list(cx - 16, cy + 14, cx + 16, cy + 16)
 				if(SOUTH)
-					return list(cx - 16, cy - 16, cx + 16, cy - 12)
+					return list(cx - 16, cy - 16, cx + 16, cy - 14)
 				if(EAST)
-					return list(cx + 12, cy - 16, cx + 16, cy + 16)
+					return list(cx + 14, cy - 16, cx + 16, cy + 16)
 				if(WEST)
-					return list(cx - 16, cy - 16, cx - 12, cy + 16)
+					return list(cx - 16, cy - 16, cx - 14, cy + 16)
 				else
 					return list(cx - 16, cy - 16, cx + 16, cy + 16)
 	if(isliving(A))
@@ -1205,14 +1208,15 @@ var/global/list/dmrun_nondense_blocker_typecache
 		var/bx2 = ceil(hbox[3])
 		var/by2 = ceil(hbox[4])
 		// Keep standing normal-creation taller characters (1.0 < s <= 2.05) able to walk through 32px doorways
-		// while preserving foot bottom accuracy and full visual box for combat/clicking (macro > 2.05 still needs prone squeeze).
+		// and 28px dual-railing 1-tile corridors while preserving foot bottom accuracy and full visual box for
+		// combat/clicking (macro > 2.05 still needs prone squeeze).
 		if(H.body_position == STANDING_UP && !H.lying_angle && abs(HM.b) < 0.01 && abs(HM.d) < 0.01 && s > 1 && s <= 2.05 && HM.f > 0)
-			if(by2 - by1 > 28)
-				by2 = by1 + 28
-			if(bx2 - bx1 > 26)
+			if(by2 - by1 > 26)
+				by2 = by1 + 26
+			if(bx2 - bx1 > 24)
 				var/hmx = floor((bx1 + bx2) * 0.5)
-				bx1 = hmx - 13
-				bx2 = hmx + 13
+				bx1 = hmx - 12
+				bx2 = hmx + 12
 		// Enforce minimum 6px span for extreme micro shrinks so tiny mobs remain solid and catchable.
 		if(bx2 - bx1 < 6)
 			var/mx = round((bx1 + bx2) * 0.5, 1)
@@ -1516,8 +1520,8 @@ var/global/list/dmrun_nondense_blocker_typecache
 			var/cy = isnum(cy_override) ? cy_override : dmrun_pixel_y(M)
 			if(isnull(cx) || isnull(cy))
 				return null
-			var/list/ns_slab = (M.dir & NORTH) ? list(cx - 16, cy + 12, cx + 16, cy + 16) : list(cx - 16, cy - 16, cx + 16, cy - 12)
-			var/list/ew_slab = (M.dir & EAST) ? list(cx + 12, cy - 16, cx + 16, cy + 16) : list(cx - 16, cy - 16, cx - 12, cy + 16)
+			var/list/ns_slab = (M.dir & NORTH) ? list(cx - 16, cy + 14, cx + 16, cy + 16) : list(cx - 16, cy - 16, cx + 16, cy - 14)
+			var/list/ew_slab = (M.dir & EAST) ? list(cx + 14, cy - 16, cx + 16, cy + 16) : list(cx - 16, cy - 16, cx - 14, cy + 16)
 			return list(ns_slab, ew_slab)
 	var/list/single = dmrun_nav_box(A, cx_override, cy_override)
 	return single ? list(single) : null
@@ -1724,7 +1728,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 	return hit ? list(hit[1], hit[2], hit[3]) : null
 
 /// Fast 2D pixel DDA raycast from (x0, y0) to (x1, y1) on z-level z.
-/// Checks dense turfs, 4px ON_BORDER_1 slabs, and dense /obj obstacles (respecting pass_flags).
+/// Checks dense turfs, 2px ON_BORDER_1 slabs, and dense /obj obstacles (respecting pass_flags).
 /proc/dmrun_pixel_ray_clear(x0, y0, x1, y1, z, atom/target = null, atom/movable/mover = null, pass_flags = NONE)
 	if(isnull(x0) || isnull(y0) || isnull(x1) || isnull(y1) || !z || z < 1 || z > world.maxz)
 		return FALSE

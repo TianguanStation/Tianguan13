@@ -1415,9 +1415,9 @@
 							goal_blocked = TRUE
 							break
 					if(GM.dir & perp_pos_dir)
-						open_max = min(open_max, t_center + 12)
+						open_max = min(open_max, t_center + 14)
 					if(GM.dir & perp_neg_dir)
-						open_min = max(open_min, t_center - 12)
+						open_min = max(open_min, t_center - 14)
 					continue
 				if(istype(GM, /obj/machinery/door) || istype(GM, /obj/structure/mineral_door))
 					continue

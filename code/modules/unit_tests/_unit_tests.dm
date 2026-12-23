@@ -423,6 +423,7 @@
 #include "~zh\feedback_269_272_fixes.dm"
 #include "~zh\feedback_271_pixel_push_mobs.dm"
 #include "~zh\feedback_273_pve_reach_and_ai_turn.dm"
+#include "~zh\feedback_railing_corridor_pass.dm"
 // ZH EDIT END
 // TIANGUAN EDIT START
 #include "~tianguan\admin_id_editor.dm"
