@@ -8,6 +8,7 @@
 
 
 #define CURE_TIME (10 SECONDS)
+#define MUTANT_INFECTION_TRANSFORM_TIME (1 MINUTES)
 #define REVIVE_TIME_LOWER (2 MINUTES)
 #define REVIVE_TIME_UPPER (3 MINUTES)
 #define IMMUNITY_LOWER (5 MINUTES)
@@ -35,6 +36,10 @@
 	var/rna_extracted = FALSE
 	/// How much toxin damage we take per tick. - Can probably be a define.
 	var/tox_loss_mod = 0.5
+	/// Whether the infection has been cured and should no longer be considered active.
+	var/cured = FALSE
+	/// Whether the host died in stage three and should rise again almost immediately.
+	var/fast_revive = FALSE
 
 /datum/component/mutant_infection/Initialize()
 	. = ..()
@@ -43,22 +48,29 @@
 	host = parent
 
 	if(host.stat == DEAD)
-		var/revive_time = rand(REVIVE_TIME_LOWER, REVIVE_TIME_UPPER)
-		timer_id = addtimer(CALLBACK(src, PROC_REF(transform_host)), revive_time, TIMER_STOPPABLE)
 		to_chat(host, span_userdanger(LANG("datum.d1495d43e3332d7c", null)))
+		schedule_transformation()
 
 	RegisterSignal(parent, COMSIG_MUTANT_CURED, PROC_REF(cure_host))
+	RegisterSignal(parent, COMSIG_LIVING_DEATH, PROC_REF(on_host_death))
 
 	START_PROCESSING(SSobj, src)
+
+/datum/component/mutant_infection/RegisterWithParent()
+	if(host && !QDELETED(host))
+		refresh_zombie_infection_progression(host)
 
 /datum/component/mutant_infection/Destroy(force, silent)
 	STOP_PROCESSING(SSobj, src)
 	UnregisterSignal(parent, list(COMSIG_MUTANT_CURED, COMSIG_LIVING_DEATH))
+	cured = TRUE
 	if(timer_id)
 		deltimer(timer_id)
 		timer_id = null
 	if(host)
-		remove_infection()
+		if(!QDELETED(host))
+			refresh_zombie_infection_progression(host)
+			remove_infection()
 		host = null
 	return ..()
 
@@ -88,40 +100,51 @@
 	REMOVE_TRAIT(src, TRAIT_MUTANT_IMMUNE, "mutant_virus")
 
 /datum/component/mutant_infection/process(seconds_per_tick)
-	if(!ismutant(host) && host.stat != DEAD)
-		var/toxloss = host.get_tox_loss()
-		if(toxloss < 50)
-			host.adjust_tox_loss(tox_loss_mod * seconds_per_tick)
-			if(SPT_PROB(5, seconds_per_tick))
-				to_chat(host, span_userdanger(LANG("datum.ed8f3a6094e0d0e8", null)))
-				host.Paralyze(10)
-		else
-			host.adjust_tox_loss((tox_loss_mod * 2) * seconds_per_tick)
-			if(SPT_PROB(10, seconds_per_tick))
-				var/obj/item/bodypart/wound_area = host.get_bodypart(BODY_ZONE_CHEST)
-				if(wound_area)
-					var/datum/wound/slash/flesh/moderate/rotting_wound = new
-					rotting_wound.apply_wound(wound_area)
-				host.emote(pick(list("cough", "sneeze", "scream")))
 	if(timer_id)
 		return
-	if(host.stat != DEAD)
+	if(host.stat != DEAD || ismutant(host))
 		return
-	if(!ismutant(host))
-		to_chat(host, span_cult_large(LANG("datum.35245f8e900fcd82", null)))
-	var/revive_time = rand(REVIVE_TIME_LOWER, REVIVE_TIME_UPPER)
+	to_chat(host, span_cult_large(LANG("datum.35245f8e900fcd82", null)))
+	schedule_transformation()
+
+/datum/component/mutant_infection/proc/on_host_death(datum/source)
+	SIGNAL_HANDLER
+	if(timer_id || cured || ismutant(host) || host.stat != DEAD)
+		return
+	to_chat(host, span_cult_large(LANG("datum.35245f8e900fcd82", null)))
+	schedule_transformation()
+
+/datum/component/mutant_infection/proc/schedule_transformation()
+	if(timer_id || cured || ismutant(host) || host.stat != DEAD)
+		return FALSE
+	var/datum/status_effect/zombie_infection_stage/stage_effect = host.has_status_effect(/datum/status_effect/zombie_infection_stage)
+	fast_revive = stage_effect && stage_effect.stage >= 3
+	var/revive_time = fast_revive ? 5 SECONDS : MUTANT_INFECTION_TRANSFORM_TIME
 	to_chat(host, span_redtext(LANG("datum.f52b22ddf2e37358", list(revive_time/10))))
 	timer_id = addtimer(CALLBACK(src, PROC_REF(transform_host)), revive_time, TIMER_STOPPABLE)
+	return TRUE
 
 /datum/component/mutant_infection/proc/cure_host()
 	SIGNAL_HANDLER
-	if(!host.stat == DEAD)
+	if(host.stat != DEAD)
 		to_chat(host, span_notice(LANG("datum.cab1140ef7587fa5", null)))
+	cured = TRUE
+	fast_revive = FALSE
+	if(timer_id)
+		deltimer(timer_id)
+		timer_id = null
+	refresh_zombie_infection_progression(host)
+	host.remove_status_effect(/datum/status_effect/zombie_instinct)
 	STOP_PROCESSING(SSobj, src)
 	addtimer(CALLBACK(src, PROC_REF(Destroy)), CURE_TIME)
 
 /datum/component/mutant_infection/proc/transform_host()
 	timer_id = null
+	var/was_fast = fast_revive
+	fast_revive = FALSE
+	if(QDELETED(src) || QDELETED(host) || cured || host.stat != DEAD)
+		return
+	host.remove_status_effect(/datum/status_effect/zombie_infection_stage)
 
 	selected_type = pick(mutant_species)
 
@@ -133,6 +156,9 @@
 
 	//Fully heal the mutant's damage the first time they rise
 	regenerate()
+	if(was_fast && host.stat != DEAD)
+		host.apply_status_effect(/datum/status_effect/zombie_reanimation_haste)
+		host.get_up()
 
 	host.do_jitter_animation(30)
 	host.visible_message(span_danger(LANG("datum.e2ac2f24fb1309ef", list(host, host.p_they(), stand_up ? " stagger to [host.p_their()] feet and" : "", host.p_their()))), span_alien(LANG("datum.18944b9a2169fca5", null)))
@@ -144,10 +170,13 @@
 	to_chat(host, span_alertalien(LANG("datum.05a7620c3adfedbd", null)))
 	host.mind?.add_antag_datum(/datum/antagonist/mutant)
 	create_glow()
+	UnregisterSignal(parent, COMSIG_LIVING_DEATH)
 	RegisterSignal(parent, COMSIG_LIVING_DEATH, PROC_REF(mutant_death))
 
 /datum/component/mutant_infection/proc/mutant_death()
 	SIGNAL_HANDLER
+	if(timer_id || cured)
+		return
 	var/revive_time = rand(REVIVE_TIME_LOWER, REVIVE_TIME_UPPER)
 	to_chat(host, span_cult_large(LANG("datum.d09933afdccea9c3", null)))
 	to_chat(host, span_redtext(LANG("datum.497013cdffad4671", list(revive_time/10))))
@@ -180,6 +209,7 @@
 	animate(alpha = 40, time = 2.5 SECONDS)
 
 #undef CURE_TIME
+#undef MUTANT_INFECTION_TRANSFORM_TIME
 #undef REVIVE_TIME_LOWER
 #undef REVIVE_TIME_UPPER
 #undef IMMUNITY_LOWER

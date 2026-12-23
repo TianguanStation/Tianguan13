@@ -1,0 +1,920 @@
+// Zombie instincts: autonomous crowd seeking, retaliation, following, and horde calls.
+
+#define ZOMBIE_RALLY_RANGE 10
+#define ZOMBIE_HORDE_DURATION (60 SECONDS)
+#define ZOMBIE_CROWD_SCAN_RADIUS 3
+#define ZOMBIE_TARGET_SCAN_RANGE 9
+#define ZOMBIE_TARGET_LOSS_DISTANCE 16
+#define ZOMBIE_TARGET_CLAIM_LIMIT 4
+#define ZOMBIE_ALERT_RANGE 8
+#define ZOMBIE_ALERT_LINGER (8 SECONDS)
+#define ZOMBIE_WANDER_MIN_DISTANCE 8
+#define ZOMBIE_WANDER_MAX_DISTANCE 18
+#define ZOMBIE_WANDER_MIN_TIME (10 SECONDS)
+#define ZOMBIE_WANDER_MAX_TIME (22 SECONDS)
+#define ZOMBIE_ESCORT_SCAN_RADIUS 9
+#define ZOMBIE_ESCORT_DONE_RADIUS 2
+#define ZOMBIE_ESCORT_DEST_SCAN_DELAY (2 SECONDS)
+
+GLOBAL_LIST_INIT(zombie_breakable_obstacles, typecacheof(list(
+	/obj/structure/window,
+	/obj/structure/grille,
+	/obj/machinery/door,
+)))
+
+/// Cache of the most attractive crowd destination for each Z-level.
+GLOBAL_LIST_EMPTY(zombie_crowd_hotspot_cache)
+/// Cache of the most infected-populated destination for each Z-level.
+GLOBAL_LIST_EMPTY(zombie_infected_hotspot_cache)
+/// Every active zombie AI controller, used to spread attackers between targets.
+GLOBAL_LIST_EMPTY(zombie_ai_controllers)
+
+/// Returns TRUE for the humanoid zombie types created by the infection systems.
+/proc/zombie_is_mob(mob/living/target)
+	if(!ishuman(target) || isdummy(target))
+		return FALSE
+	var/mob/living/carbon/human/human_target = target
+	if(human_target.has_status_effect(/datum/status_effect/zombie))
+		return TRUE
+	return istype(human_target.dna?.species, /datum/species/mutant/infectious)
+
+/// Returns TRUE for living humans who have reached the terminal infection stage.
+/proc/zombie_is_stage_three_infected(mob/living/target)
+	if(!ishuman(target))
+		return FALSE
+	var/datum/status_effect/zombie_infection_stage/stage_effect = target.has_status_effect(/datum/status_effect/zombie_infection_stage)
+	return stage_effect && stage_effect.stage >= 3
+
+/// A healthy-or-wounded human or monkey, or a non-zombie lifeform that recently attacked a zombie.
+/// Stage-three infected are deliberately excluded: zombies escort them instead of attacking.
+/proc/zombie_can_target(mob/living/carbon/human/zombie, atom/target)
+	if(QDELETED(target) || !isliving(target) || target == zombie)
+		return FALSE
+	var/mob/living/living_target = target
+	if(living_target.stat == DEAD || living_target.z != zombie.z)
+		return FALSE
+	if(zombie_is_mob(living_target) || zombie_is_stage_three_infected(living_target))
+		return FALSE
+	if(ishuman(living_target) || ismonkey(living_target))
+		return TRUE
+	return living_target.has_status_effect(/datum/status_effect/zombie_retaliation) ? TRUE : FALSE
+
+/// A stage-three infected who can be grabbed and towed to an infected gathering.
+/proc/zombie_can_drag(mob/living/carbon/human/zombie, atom/target)
+	if(QDELETED(target) || target == zombie || !ishuman(target))
+		return FALSE
+	var/mob/living/living_target = target
+	if(living_target.stat == DEAD || living_target.z != zombie.z)
+		return FALSE
+	if(!zombie_is_stage_three_infected(living_target))
+		return FALSE
+	var/atom/movable/existing_puller = living_target.pulledby
+	if(existing_puller && existing_puller != zombie && isliving(existing_puller) && zombie_is_mob(existing_puller))
+		return FALSE
+	return TRUE
+
+/// Counts nearby primary prey to favour moving toward the densest rooms.
+/proc/zombie_crowd_density(atom/center)
+	var/nearby_people = 0
+	for(var/mob/living/other in range(ZOMBIE_CROWD_SCAN_RADIUS, center))
+		if(other.stat == DEAD || zombie_is_mob(other) || zombie_is_stage_three_infected(other))
+			continue
+		if(ishuman(other) || ismonkey(other))
+			nearby_people++
+	return nearby_people
+
+/// Number of other zombies already assigned to this target.
+/proc/zombie_target_claim_count(mob/living/target, datum/ai_controller/zombie/requester = null)
+	var/assigned = 0
+	for(var/datum/ai_controller/zombie/other as anything in GLOB.zombie_ai_controllers)
+		if(other == requester || QDELETED(other))
+			continue
+		if(other.attack_target?.resolve() == target && other.ai_status != AI_STATUS_OFF)
+			assigned++
+	return assigned
+
+/// Healthier prey is preferred, then crowded rooms; attackers get a small priority bump.
+/proc/zombie_target_score(mob/living/carbon/human/zombie, mob/living/candidate)
+	var/health_fraction = clamp(candidate.health / max(candidate.maxHealth, 1), 0, 1)
+	var/score = round(health_fraction * 10000) + zombie_crowd_density(candidate) * 100 - get_dist(zombie, candidate)
+	if(candidate.has_status_effect(/datum/status_effect/zombie_retaliation))
+		score += 2000
+	return score
+
+/// Picks the best visible attack target not already being handled by four other zombies.
+/proc/find_zombie_attack_target(mob/living/carbon/human/zombie, datum/ai_controller/zombie/requester = null)
+	var/mob/living/best_target
+	var/best_score = -INFINITY
+	for(var/mob/living/candidate in oview(ZOMBIE_TARGET_SCAN_RANGE, zombie))
+		if(!zombie_can_target(zombie, candidate))
+			continue
+		if(zombie_target_claim_count(candidate, requester) >= ZOMBIE_TARGET_CLAIM_LIMIT)
+			continue
+		var/score = zombie_target_score(zombie, candidate)
+		if(score > best_score)
+			best_score = score
+			best_target = candidate
+	return best_target
+
+/// Finds a populated area anywhere on the zombie's Z-level. Cached briefly per Z.
+/proc/get_zombie_crowd_hotspot(mob/living/carbon/human/zombie)
+	var/z_level = zombie.z
+	if(!z_level)
+		return null
+	var/z_key = "[z_level]"
+	var/list/cache = GLOB.zombie_crowd_hotspot_cache
+	var/list/cached = cache[z_key]
+	if(cached && cached["time"] <= world.time && world.time - cached["time"] < 3 SECONDS)
+		var/datum/weakref/cached_ref = cached["target"]
+		var/mob/living/cached_target = cached_ref?.resolve()
+		if(cached_target && !QDELETED(cached_target) && cached_target.z == z_level)
+			return cached_target
+
+	var/mob/living/best_target
+	var/best_score = -INFINITY
+	for(var/mob/living/candidate as anything in GLOB.mob_living_list)
+		if(!zombie_can_target(zombie, candidate))
+			continue
+		var/score = zombie_target_score(zombie, candidate)
+		if(score > best_score)
+			best_score = score
+			best_target = candidate
+
+	cache[z_key] = list("time" = world.time, "target" = best_target ? WEAKREF(best_target) : null)
+	return best_target
+
+/// Finds the turf of the largest local concentration of zombies or infected humans.
+/proc/get_zombie_infected_hotspot(mob/living/carbon/human/zombie, mob/living/excluded = null)
+	var/z_level = zombie.z
+	if(!z_level)
+		return null
+	var/z_key = "[z_level]"
+	if(!excluded)
+		var/list/cached = GLOB.zombie_infected_hotspot_cache[z_key]
+		if(cached && cached["time"] <= world.time && world.time - cached["time"] < 3 SECONDS)
+			var/datum/weakref/cached_ref = cached["target"]
+			var/mob/living/cached_target = cached_ref?.resolve()
+			if(cached_target && !QDELETED(cached_target) && cached_target.z == z_level)
+				return get_turf(cached_target)
+
+	var/mob/living/best_center
+	var/best_score = -INFINITY
+	for(var/mob/living/candidate as anything in GLOB.mob_living_list)
+		if(candidate.z != z_level || candidate.stat == DEAD || candidate == zombie || candidate == excluded)
+			continue
+		if(!zombie_is_mob(candidate) && !zombie_infection_is_active(candidate))
+			continue
+		var/infected_nearby = 0
+		for(var/mob/living/other in range(4, candidate))
+			if(other.stat == DEAD || other == zombie || other == excluded)
+				continue
+			if(zombie_is_mob(other) || zombie_infection_is_active(other))
+				infected_nearby++
+		var/score = infected_nearby * 100 - get_dist(zombie, candidate)
+		if(score > best_score)
+			best_score = score
+			best_center = candidate
+
+	if(!excluded)
+		GLOB.zombie_infected_hotspot_cache[z_key] = list("time" = world.time, "target" = best_center ? WEAKREF(best_center) : null)
+	return get_turf(best_center)
+
+/// TRUE when the zombie is standing inside any shuttle area of the emergency shuttle.
+/proc/zombie_is_on_evac_shuttle(mob/living/carbon/human/zombie)
+	if(!SSshuttle || !SSshuttle.emergency)
+		return FALSE
+	var/obj/docking_port/mobile/emergency/evac = SSshuttle.emergency
+	if(!evac.shuttle_areas || !length(evac.shuttle_areas))
+		return FALSE
+	var/area/current_area = get_area(zombie)
+	return current_area in evac.shuttle_areas
+
+/// Picks an interior tile of the docked emergency shuttle for one zombie to board.
+/proc/get_zombie_evac_target(mob/living/carbon/human/zombie)
+	if(!SSshuttle || !SSshuttle.emergency)
+		return null
+	var/obj/docking_port/mobile/emergency/evac = SSshuttle.emergency
+	if((evac.mode != SHUTTLE_DOCKED && evac.mode != SHUTTLE_IGNITING) || !evac.shuttle_areas || !length(evac.shuttle_areas))
+		return null
+
+	var/list/turf/open/interior = list()
+	for(var/turf/candidate as anything in evac.return_turfs())
+		if(candidate.z != zombie.z || !istype(candidate, /turf/open))
+			continue
+		if(is_space_or_openspace(candidate) || candidate.is_blocked_turf(exclude_mobs = TRUE, source_atom = zombie))
+			continue
+		if(!(get_area(candidate) in evac.shuttle_areas))
+			continue
+		var/has_outside_neighbor = FALSE
+		for(var/neighbor_dir in GLOB.alldirs)
+			var/turf/neighbor = get_step(candidate, neighbor_dir)
+			if(!neighbor || neighbor.z != candidate.z || !(get_area(neighbor) in evac.shuttle_areas))
+				has_outside_neighbor = TRUE
+				break
+		if(!has_outside_neighbor)
+			interior += candidate
+
+	if(!length(interior))
+		return null
+	return pick(interior)
+
+/// A random safe destination on the same Z-level, avoiding space and open holes.
+/proc/zombie_pick_roam_turf(mob/living/carbon/human/zombie)
+	var/turf/origin = get_turf(zombie)
+	if(!origin)
+		return null
+	for(var/i = 1 to 12)
+		var/turf/candidate = get_ranged_target_turf(origin, pick(GLOB.alldirs), rand(ZOMBIE_WANDER_MIN_DISTANCE, ZOMBIE_WANDER_MAX_DISTANCE))
+		if(!candidate || candidate.z != origin.z || candidate == origin)
+			continue
+		if(is_space_or_openspace(candidate) || !isopenturf(candidate))
+			continue
+		if(candidate.is_blocked_turf(exclude_mobs = TRUE, source_atom = zombie))
+			continue
+		return candidate
+	return null
+
+/// Marks a living creature that attacked a zombie so living zombies will retaliate.
+/datum/status_effect/zombie_retaliation
+	id = "zombie_retaliation"
+	alert_type = null
+	duration = 60 SECONDS
+	tick_interval = STATUS_EFFECT_NO_TICK
+	status_type = STATUS_EFFECT_REFRESH
+
+/// AI controller used by infected humanoid zombies while no client is attached.
+/datum/ai_controller/zombie
+	ai_movement = /datum/ai_movement/jps
+	movement_delay = 0.4 SECONDS
+
+	var/datum/weakref/attack_target
+	var/datum/weakref/investigate_target
+	var/investigate_until = 0
+	var/datum/weakref/wander_target
+	var/wander_expires_at = 0
+	var/wander_arrived = FALSE
+	var/datum/weakref/escort_target
+	var/turf/escort_destination
+	var/next_escort_dest_scan = 0
+	var/next_escort_scan = 0
+	var/turf/evac_target
+	var/next_target_scan = 0
+	var/next_attack_time = 0
+	var/next_obstacle_attack = 0
+	var/next_move_retry = 0
+	var/current_min_distance = 1
+
+/datum/ai_controller/zombie/TryPossessPawn(atom/new_pawn)
+	. = ..()
+	GLOB.zombie_ai_controllers |= src
+	return .
+
+/datum/ai_controller/zombie/Destroy(force)
+	GLOB.zombie_ai_controllers -= src
+	release_escort()
+	stop_zombie_movement()
+	attack_target = null
+	investigate_target = null
+	wander_target = null
+	escort_target = null
+	escort_destination = null
+	evac_target = null
+	return ..(force)
+
+/datum/ai_controller/zombie/on_sentience_gained()
+	. = ..()
+	attack_target = null
+	investigate_target = null
+	wander_target = null
+	evac_target = null
+	release_escort()
+	stop_zombie_movement()
+
+/datum/ai_controller/zombie/SelectBehaviors(seconds_per_tick)
+	if(QDELETED(pawn) || !ishuman(pawn))
+		return
+	var/mob/living/carbon/human/zombie = pawn
+	if(zombie.stat == DEAD || !zombie_is_mob(zombie))
+		release_escort()
+		stop_zombie_movement()
+		attack_target = null
+		return
+
+	var/datum/status_effect/zombie_instinct/instinct = zombie.has_status_effect(/datum/status_effect/zombie_instinct)
+	if(!istype(instinct))
+		release_escort()
+		stop_zombie_movement()
+		attack_target = null
+		return
+
+	var/mob/living/current_investigate_target = investigate_target?.resolve()
+	if(!current_investigate_target || world.time > investigate_until || !zombie_can_target(zombie, current_investigate_target))
+		investigate_target = null
+		current_investigate_target = null
+
+	var/mob/living/current_attack_target = attack_target?.resolve()
+	if(world.time >= next_target_scan || !zombie_attack_target_valid(zombie, current_attack_target))
+		next_target_scan = world.time + 1 SECONDS
+		var/mob/living/previous_target = current_attack_target
+		current_attack_target = find_zombie_attack_target(zombie, src)
+		attack_target = current_attack_target ? WEAKREF(current_attack_target) : null
+		if(current_attack_target && current_attack_target != previous_target)
+			zombie_announce_attack_target(zombie, current_attack_target)
+
+	// A follower breaks off as soon as it has a target. The target is kept while
+	// it remains within loss range so the zombie does not abandon a wounded prey.
+	if(current_attack_target && zombie_attack_target_valid(zombie, current_attack_target))
+		release_escort()
+		if(zombie.Adjacent(current_attack_target))
+			stop_zombie_movement()
+			try_attack_adjacent(zombie, current_attack_target)
+		else
+			start_zombie_movement(zombie, current_attack_target)
+			try_break_obstacles(zombie, current_attack_target)
+		return
+	attack_target = null
+
+	if(try_zombie_evacuation(zombie))
+		return
+
+	// The horde call overrides following, dragging, and ordinary roaming.
+	if(instinct.horde_destination && world.time <= instinct.horde_expires_at && instinct.horde_destination.z == zombie.z)
+		release_escort()
+		if(get_dist(zombie, instinct.horde_destination) > 2)
+			start_zombie_movement(zombie, instinct.horde_destination)
+			try_break_obstacles(zombie, instinct.horde_destination)
+		else
+			stop_zombie_movement()
+		return
+
+	if(try_zombie_escort(zombie))
+		return
+
+	if(current_investigate_target && world.time <= investigate_until && zombie_can_target(zombie, current_investigate_target))
+		release_escort()
+		if(!zombie.Adjacent(current_investigate_target))
+			start_zombie_movement(zombie, current_investigate_target)
+			try_break_obstacles(zombie, current_investigate_target)
+		else
+			stop_zombie_movement()
+		return
+
+	var/mob/living/carbon/human/leader = instinct.follow_leader?.resolve()
+	if(leader && zombie_is_mob(leader) && leader.stat != DEAD && leader.z == zombie.z)
+		if(!zombie.Adjacent(leader))
+			start_zombie_movement(zombie, leader)
+			try_break_obstacles(zombie, leader)
+		else
+			stop_zombie_movement()
+		return
+	else if(instinct.follow_leader)
+		instinct.follow_leader = null
+
+	if(try_zombie_wander(zombie))
+		return
+	stop_zombie_movement()
+
+/// Handles the emergency shuttle: board when docked, stay aboard after departure.
+/datum/ai_controller/zombie/proc/try_zombie_evacuation(mob/living/carbon/human/zombie)
+	if(!SSshuttle || !SSshuttle.emergency)
+		return FALSE
+	var/obj/docking_port/mobile/emergency/evac = SSshuttle.emergency
+	var/evac_active = evac.mode == SHUTTLE_DOCKED || evac.mode == SHUTTLE_IGNITING
+	if(evac_active)
+		release_escort()
+		if(QDELETED(evac_target) || evac_target.z != zombie.z)
+			evac_target = get_zombie_evac_target(zombie)
+		if(!evac_target)
+			if(zombie_is_on_evac_shuttle(zombie))
+				stop_zombie_movement()
+				return TRUE
+			return FALSE
+		if(zombie_is_on_evac_shuttle(zombie) && zombie.Adjacent(evac_target))
+			stop_zombie_movement()
+		else
+			start_zombie_movement(zombie, evac_target, 0)
+			try_break_obstacles(zombie, evac_target)
+		return TRUE
+	if(zombie_is_on_evac_shuttle(zombie))
+		release_escort()
+		stop_zombie_movement()
+		return TRUE
+	return FALSE
+
+/// Tries to grab a stage-three infected and tow them toward the densest infected group.
+/datum/ai_controller/zombie/proc/try_zombie_escort(mob/living/carbon/human/zombie)
+	var/mob/living/current_escort = escort_target?.resolve()
+	if(escort_target && (!current_escort || !zombie_can_drag(zombie, current_escort)))
+		release_escort()
+		current_escort = null
+		next_escort_scan = world.time + 1 SECONDS
+
+	if(!current_escort && world.time >= next_escort_scan)
+		next_escort_scan = world.time + 1 SECONDS
+		var/mob/living/candidate = find_zombie_escort_target(zombie)
+		if(candidate)
+			var/turf/destination = get_zombie_infected_hotspot(zombie, candidate)
+			if(destination && get_dist(candidate, destination) > ZOMBIE_ESCORT_DONE_RADIUS)
+				current_escort = candidate
+				escort_target = WEAKREF(candidate)
+				escort_destination = destination
+				next_escort_dest_scan = world.time + ZOMBIE_ESCORT_DEST_SCAN_DELAY
+			else
+				next_escort_scan = world.time + 5 SECONDS
+
+	if(!current_escort)
+		return FALSE
+
+	if(zombie.pulling != current_escort)
+		if(!zombie.Adjacent(current_escort))
+			start_zombie_movement(zombie, current_escort)
+			try_break_obstacles(zombie, current_escort)
+			return TRUE
+		if(zombie.pulling)
+			zombie.stop_pulling()
+		zombie.start_pulling(current_escort, supress_message = TRUE)
+		if(zombie.pulling != current_escort)
+			release_escort()
+			next_escort_scan = world.time + 5 SECONDS
+			return FALSE
+
+	if(world.time >= next_escort_dest_scan || QDELETED(escort_destination))
+		escort_destination = get_zombie_infected_hotspot(zombie, current_escort)
+		next_escort_dest_scan = world.time + ZOMBIE_ESCORT_DEST_SCAN_DELAY
+
+	if(!escort_destination)
+		stop_zombie_movement()
+		return TRUE
+	if(get_dist(zombie, escort_destination) <= ZOMBIE_ESCORT_DONE_RADIUS)
+		stop_zombie_movement()
+		release_escort()
+		next_escort_scan = world.time + 5 SECONDS
+		return FALSE
+
+	start_zombie_movement(zombie, escort_destination)
+	try_break_obstacles(zombie, escort_destination)
+	return TRUE
+
+/// Self-directed roaming. Sometimes heads to a shared gathering spot, sometimes splits off alone.
+/datum/ai_controller/zombie/proc/try_zombie_wander(mob/living/carbon/human/zombie)
+	var/atom/current_wander = wander_target?.resolve()
+	if(world.time >= wander_expires_at || !zombie_wander_target_valid(zombie, current_wander))
+		current_wander = choose_zombie_wander_target(zombie, current_wander)
+		wander_target = current_wander ? WEAKREF(current_wander) : null
+		wander_arrived = FALSE
+		if(!current_wander)
+			wander_expires_at = world.time + 3 SECONDS
+			return FALSE
+
+	if(current_wander && zombie.Adjacent(current_wander))
+		stop_zombie_movement()
+		if(!wander_arrived)
+			wander_arrived = TRUE
+			wander_expires_at = min(wander_expires_at, world.time + rand(2 SECONDS, 5 SECONDS))
+		return TRUE
+
+	wander_arrived = FALSE
+	start_zombie_movement(zombie, current_wander)
+	try_break_obstacles(zombie, current_wander)
+	return TRUE
+
+/datum/ai_controller/zombie/proc/choose_zombie_wander_target(mob/living/carbon/human/zombie, atom/previous_target = null)
+	var/atom/new_target
+	if(prob(70))
+		var/list/gather_spots = list()
+		var/mob/living/humans = get_zombie_crowd_hotspot(zombie)
+		if(humans)
+			gather_spots += humans
+		var/turf/infected_turf = get_zombie_infected_hotspot(zombie)
+		if(infected_turf)
+			gather_spots += infected_turf
+		if(length(gather_spots))
+			new_target = pick(gather_spots)
+	if(!new_target || new_target == previous_target)
+		new_target = zombie_pick_roam_turf(zombie)
+	if(!new_target)
+		wander_expires_at = world.time + 3 SECONDS
+		return null
+	wander_expires_at = world.time + rand(ZOMBIE_WANDER_MIN_TIME, ZOMBIE_WANDER_MAX_TIME)
+	return new_target
+
+/datum/ai_controller/zombie/proc/zombie_wander_target_valid(mob/living/carbon/human/zombie, atom/target)
+	if(QDELETED(target) || target.z != zombie.z)
+		return FALSE
+	if(isliving(target))
+		return zombie_can_target(zombie, target)
+	if(isturf(target))
+		var/turf/wander_turf = target
+		return !is_space_or_openspace(wander_turf) && !wander_turf.is_blocked_turf(exclude_mobs = TRUE, source_atom = zombie)
+	return FALSE
+
+/datum/ai_controller/zombie/proc/zombie_attack_target_valid(mob/living/carbon/human/zombie, atom/target)
+	return zombie_can_target(zombie, target) && get_dist(zombie, target) <= ZOMBIE_TARGET_LOSS_DISTANCE
+
+/// Called when another living thing attacks the controlling zombie.
+/datum/ai_controller/zombie/proc/alert_to_attacker(mob/living/attacker)
+	if(!zombie_can_target(pawn, attacker))
+		return
+	if(zombie_target_claim_count(attacker, src) >= ZOMBIE_TARGET_CLAIM_LIMIT)
+		investigate_target = WEAKREF(attacker)
+		investigate_until = world.time + ZOMBIE_ALERT_LINGER
+		return
+	attack_target = WEAKREF(attacker)
+	next_target_scan = world.time + 3 SECONDS
+	zombie_announce_attack_target(pawn, attacker)
+
+/// Another zombie calls this when it finds prey; join if a target slot is free.
+/datum/ai_controller/zombie/proc/hear_zombie_alert(mob/living/target)
+	if(!zombie_can_target(pawn, target))
+		return
+	var/mob/living/current_attack_target = attack_target?.resolve()
+	if(current_attack_target && zombie_attack_target_valid(pawn, current_attack_target))
+		return
+	if(zombie_target_claim_count(target, src) >= ZOMBIE_TARGET_CLAIM_LIMIT)
+		investigate_target = WEAKREF(target)
+		investigate_until = world.time + ZOMBIE_ALERT_LINGER
+		return
+	attack_target = WEAKREF(target)
+	next_target_scan = world.time + 3 SECONDS
+
+/datum/ai_controller/zombie/proc/stop_zombie_movement()
+	if(ai_movement.moving_controllers[src])
+		ai_movement.stop_moving_towards(src)
+	current_min_distance = 1
+
+/datum/ai_controller/zombie/proc/start_zombie_movement(mob/living/carbon/human/zombie, atom/target, min_distance = 1)
+	var/already_moving = ai_movement.moving_controllers[src]
+	if(already_moving == target && current_min_distance == min_distance)
+		return
+	if(already_moving)
+		ai_movement.stop_moving_towards(src)
+	else if(world.time < next_move_retry)
+		return
+	if(!already_moving)
+		next_move_retry = world.time + 1 SECONDS
+	current_min_distance = min_distance
+	ai_movement.start_moving_towards(src, target, min_distance)
+
+/datum/ai_controller/zombie/proc/try_attack_adjacent(mob/living/carbon/human/zombie, mob/living/target)
+	if(world.time < next_attack_time)
+		return
+	next_attack_time = world.time + 0.6 SECONDS
+	INVOKE_ASYNC(src, TYPE_PROC_REF(/datum/ai_controller, ai_interact), target, TRUE)
+
+/datum/ai_controller/zombie/proc/release_escort()
+	var/mob/living/current_escort = escort_target?.resolve()
+	if(current_escort && ishuman(pawn))
+		var/mob/living/carbon/human/zombie = pawn
+		if(zombie.pulling == current_escort)
+			zombie.stop_pulling()
+	escort_target = null
+	escort_destination = null
+
+/// Attacks doors, windows, and grilles that block the chosen route.
+/datum/ai_controller/zombie/proc/try_break_obstacles(mob/living/carbon/human/zombie, atom/target)
+	if(world.time < next_obstacle_attack)
+		return
+	var/turf/zombie_turf = get_turf(zombie)
+	if(!zombie_turf)
+		return
+	var/direction = get_dir(zombie, target)
+	if(!direction)
+		return
+	var/list/directions = list(direction)
+	if(ISDIAGONALDIR(direction))
+		directions = list()
+		for(var/cardinal in GLOB.cardinals)
+			if(cardinal & direction)
+				directions += cardinal
+
+	for(var/direction_to_check as anything in directions)
+		// First check directional border obstacles (windows/windoors) on the zombie's own turf.
+		for(var/obj/obstacle in zombie_turf.contents)
+			if(!(obstacle.flags_1 & ON_BORDER_1) || obstacle.dir != direction_to_check)
+				continue
+			if(!is_type_in_typecache(obstacle, GLOB.zombie_breakable_obstacles))
+				continue
+			if(!obstacle.density || obstacle.IsObscured() || zombie.see_invisible < obstacle.invisibility)
+				continue
+			next_obstacle_attack = world.time + 1 SECONDS
+			INVOKE_ASYNC(src, TYPE_PROC_REF(/datum/ai_controller, ai_interact), obstacle, TRUE)
+			return
+
+		var/turf/next_turf = get_step(zombie, direction_to_check)
+		if(!next_turf)
+			continue
+		if(!next_turf.is_blocked_turf(exclude_mobs = TRUE, source_atom = zombie) && get_step_to(zombie, next_turf))
+			continue
+		var/reverse_dir = turn(direction_to_check, 180)
+		for(var/obj/obstacle in next_turf.contents)
+			if(!is_type_in_typecache(obstacle, GLOB.zombie_breakable_obstacles))
+				continue
+			if((obstacle.flags_1 & ON_BORDER_1) && obstacle.dir != reverse_dir)
+				continue
+			if(!obstacle.density || obstacle.IsObscured() || zombie.see_invisible < obstacle.invisibility)
+				continue
+			next_obstacle_attack = world.time + 1 SECONDS
+			INVOKE_ASYNC(src, TYPE_PROC_REF(/datum/ai_controller, ai_interact), obstacle, TRUE)
+			return
+
+/proc/find_zombie_escort_target(mob/living/carbon/human/zombie)
+	var/mob/living/best_target
+	var/best_distance = INFINITY
+	for(var/mob/living/candidate in oview(ZOMBIE_ESCORT_SCAN_RADIUS, zombie))
+		if(!zombie_can_drag(zombie, candidate))
+			continue
+		var/distance = get_dist(zombie, candidate)
+		if(distance < best_distance)
+			best_distance = distance
+			best_target = candidate
+	return best_target
+
+/// A nearby zombie spots prey and calls out; nearby zombies swarm to the same target.
+/proc/zombie_announce_attack_target(mob/living/carbon/human/zombie, mob/living/target)
+	playsound(get_turf(zombie), 'sound/effects/hallucinations/growl1.ogg', 50, TRUE, ZOMBIE_ALERT_RANGE)
+	for(var/mob/living/carbon/human/hearer in range(ZOMBIE_ALERT_RANGE, zombie))
+		if(hearer == zombie || hearer.client || !zombie_is_mob(hearer))
+			continue
+		var/datum/ai_controller/zombie/listener = hearer.ai_controller
+		if(istype(listener))
+			listener.hear_zombie_alert(target)
+
+/// Shared zombie instincts: player abilities, follow orders, and horde orders.
+/datum/status_effect/zombie_instinct
+	id = "zombie_instinct"
+	alert_type = null
+	duration = STATUS_EFFECT_PERMANENT
+	tick_interval = 0.5 SECONDS
+
+	var/datum/weakref/follow_leader
+	var/turf/horde_destination
+	var/horde_expires_at = 0
+	var/datum/action/cooldown/zombie/rally/rally_action
+	var/datum/action/cooldown/zombie/horde/horde_action
+	var/datum/action/cooldown/zombie/dismiss/dismiss_action
+	var/atom/movable/screen/zombie_horde_arrow/horde_arrow
+	/// Whether this status effect attached `/datum/element/relay_attackers` to owner.
+	var/added_relay_attackers = FALSE
+
+/datum/status_effect/zombie_instinct/on_apply()
+	. = ..()
+	var/mob/living/carbon/human/zombie = owner
+	if(!zombie_is_mob(zombie) || isdummy(zombie))
+		return FALSE
+
+	if(!HAS_TRAIT(zombie, TRAIT_RELAYING_ATTACKER))
+		zombie.AddElement(/datum/element/relay_attackers)
+		added_relay_attackers = TRUE
+	RegisterSignal(zombie, COMSIG_ATOM_WAS_ATTACKED, PROC_REF(on_owner_attacked))
+	RegisterSignal(zombie, COMSIG_MOB_LOGOUT, PROC_REF(on_owner_logout))
+
+	ensure_zombie_ai_controller(zombie)
+
+	rally_action = new(zombie)
+	horde_action = new(zombie)
+	dismiss_action = new(zombie)
+	rally_action.Grant(zombie)
+	horde_action.Grant(zombie)
+	dismiss_action.Grant(zombie)
+	return .
+
+/datum/status_effect/zombie_instinct/proc/ensure_zombie_ai_controller(mob/living/carbon/human/zombie)
+	if(!SSai_movement?.initialized || !SSai_movement.movement_types)
+		return
+	if(zombie.ai_controller && !istype(zombie.ai_controller, /datum/ai_controller/zombie))
+		qdel(zombie.ai_controller)
+	if(!istype(zombie.ai_controller, /datum/ai_controller/zombie))
+		zombie.ai_controller = new /datum/ai_controller/zombie(zombie)
+	if(zombie.client)
+		zombie.ai_controller.on_sentience_gained()
+
+/datum/status_effect/zombie_instinct/on_remove()
+	if(owner)
+		UnregisterSignal(owner, list(COMSIG_ATOM_WAS_ATTACKED, COMSIG_MOB_LOGOUT))
+		if(added_relay_attackers)
+			owner.RemoveElement(/datum/element/relay_attackers)
+			added_relay_attackers = FALSE
+		if(owner.client && horde_arrow)
+			owner.client.screen -= horde_arrow
+		if(owner.ai_controller && istype(owner.ai_controller, /datum/ai_controller/zombie))
+			qdel(owner.ai_controller)
+	QDEL_NULL(horde_arrow)
+	QDEL_NULL(rally_action)
+	QDEL_NULL(horde_action)
+	QDEL_NULL(dismiss_action)
+	return ..()
+
+/datum/status_effect/zombie_instinct/proc/on_owner_logout(datum/source)
+	SIGNAL_HANDLER
+	if(owner?.client && horde_arrow)
+		owner.client.screen -= horde_arrow
+
+/datum/status_effect/zombie_instinct/tick(seconds_between_ticks)
+	var/mob/living/carbon/human/zombie = owner
+	if(QDELETED(zombie) || !zombie_is_mob(zombie))
+		qdel(src)
+		return
+
+	if(!istype(zombie.ai_controller, /datum/ai_controller/zombie))
+		ensure_zombie_ai_controller(zombie)
+
+	if(horde_destination && (world.time > horde_expires_at || zombie.z != horde_destination.z))
+		clear_horde_order()
+
+	update_horde_arrow(zombie)
+
+/datum/status_effect/zombie_instinct/proc/set_follow_leader(mob/living/carbon/human/leader)
+	follow_leader = WEAKREF(leader)
+	clear_horde_order()
+
+/datum/status_effect/zombie_instinct/proc/set_horde_destination(turf/destination, duration)
+	horde_destination = destination
+	horde_expires_at = world.time + duration
+
+/datum/status_effect/zombie_instinct/proc/clear_horde_order()
+	horde_destination = null
+	horde_expires_at = 0
+	update_horde_arrow(owner)
+
+/datum/status_effect/zombie_instinct/proc/on_owner_attacked(datum/source, mob/living/attacker, attack_flags, direction)
+	SIGNAL_HANDLER
+	if(QDELETED(attacker) || !isliving(attacker) || attacker == owner || zombie_is_mob(attacker))
+		return
+	attacker.apply_status_effect(/datum/status_effect/zombie_retaliation)
+	if(istype(owner.ai_controller, /datum/ai_controller/zombie))
+		var/datum/ai_controller/zombie/zombie_controller = owner.ai_controller
+		zombie_controller.alert_to_attacker(attacker)
+
+/datum/status_effect/zombie_instinct/proc/update_horde_arrow(mob/living/carbon/human/zombie)
+	if(!zombie.client)
+		return
+	if(!horde_destination || zombie.z != horde_destination.z)
+		if(horde_arrow)
+			zombie.client.screen -= horde_arrow
+		return
+	var/direction = get_dir(zombie, horde_destination)
+	if(!direction)
+		if(horde_arrow)
+			zombie.client.screen -= horde_arrow
+		return
+	var/arrow_symbol
+	switch(direction)
+		if(NORTH)
+			arrow_symbol = "↑"
+		if(SOUTH)
+			arrow_symbol = "↓"
+		if(EAST)
+			arrow_symbol = "→"
+		if(WEST)
+			arrow_symbol = "←"
+		if(NORTHEAST)
+			arrow_symbol = "↗"
+		if(NORTHWEST)
+			arrow_symbol = "↖"
+		if(SOUTHEAST)
+			arrow_symbol = "↘"
+		if(SOUTHWEST)
+			arrow_symbol = "↙"
+	if(!arrow_symbol)
+		if(horde_arrow)
+			zombie.client.screen -= horde_arrow
+		return
+	if(!horde_arrow)
+		horde_arrow = new()
+	horde_arrow.maptext = "<span style='font-size: 56px; font-weight: bold; color: #ff2626; text-align: center'>[arrow_symbol]</span>"
+	zombie.client.screen |= horde_arrow
+
+/// A large on-screen direction glyph shown to client-controlled zombies during a horde call.
+/atom/movable/screen/zombie_horde_arrow
+	name = "horde direction"
+	icon_state = "blank"
+	screen_loc = "CENTER-2,CENTER+2"
+	mouse_opacity = MOUSE_OPACITY_TRANSPARENT
+	maptext_width = 128
+	maptext_height = 128
+	maptext_x = 16
+	maptext_y = 16
+	layer = 1000
+
+/// Cooldown action that turns nearby zombies into followers.
+/datum/action/cooldown/zombie/rally
+	name = "Rally Zombies"
+	desc = "Call nearby zombies to follow you. They will break off to attack when they find a target, then resume following."
+	button_icon = 'icons/mob/actions/actions_animal.dmi'
+	button_icon_state = "command"
+	check_flags = AB_CHECK_CONSCIOUS
+	cooldown_time = 0
+
+/datum/action/cooldown/zombie/rally/New(Target)
+	name = LANG("manual.zombie_rally_name", null)
+	desc = LANG("manual.zombie_rally_desc", null)
+	return ..()
+
+/datum/action/cooldown/zombie/rally/Activate(atom/target)
+	if(!istype(owner, /mob/living/carbon/human))
+		return FALSE
+	var/mob/living/carbon/human/leader = owner
+	for(var/mob/living/carbon/human/follower in range(ZOMBIE_RALLY_RANGE, leader))
+		if(follower == leader || !zombie_is_mob(follower))
+			continue
+		var/datum/status_effect/zombie_instinct/instinct = follower.has_status_effect(/datum/status_effect/zombie_instinct)
+		if(instinct)
+			instinct.set_follow_leader(leader)
+	to_chat(leader, span_notice(LANG("manual.zombie_rally_feedback", null)))
+	StartCooldown()
+	return TRUE
+
+/// Releases every zombie that is currently following the caster.
+/datum/action/cooldown/zombie/dismiss
+	name = "Dismiss Followers"
+	desc = "Release all zombies currently following you."
+	button_icon = 'icons/mob/actions/actions_animal.dmi'
+	button_icon_state = "message"
+	check_flags = AB_CHECK_CONSCIOUS
+	cooldown_time = 0
+
+/datum/action/cooldown/zombie/dismiss/New(Target)
+	name = LANG("manual.zombie_dismiss_name", null)
+	desc = LANG("manual.zombie_dismiss_desc", null)
+	return ..()
+
+/datum/action/cooldown/zombie/dismiss/Activate(atom/target)
+	if(!istype(owner, /mob/living/carbon/human))
+		return FALSE
+	var/mob/living/carbon/human/leader = owner
+	for(var/mob/living/carbon/human/zombie in GLOB.human_list)
+		if(zombie == leader || !zombie_is_mob(zombie))
+			continue
+		var/datum/status_effect/zombie_instinct/instinct = zombie.has_status_effect(/datum/status_effect/zombie_instinct)
+		if(instinct && instinct.follow_leader?.resolve() == leader)
+			instinct.follow_leader = null
+	to_chat(leader, span_notice(LANG("manual.zombie_dismiss_feedback", null)))
+	StartCooldown()
+	return TRUE
+
+/// Five-minute cooldown action that directs every zombie on the Z-level to the caster.
+/datum/action/cooldown/zombie/horde
+	name = "Summon the Horde"
+	desc = "All zombies on your Z-level advance toward your position. Cooldown: 5 minutes."
+	check_flags = AB_CHECK_CONSCIOUS
+	cooldown_time = 5 MINUTES
+	button_icon_state = "default"
+
+/datum/action/cooldown/zombie/horde/New(Target)
+	name = LANG("manual.zombie_horde_name", null)
+	desc = LANG("manual.zombie_horde_desc", null)
+	return ..()
+
+/datum/action/cooldown/zombie/horde/Activate(atom/target)
+	if(!istype(owner, /mob/living/carbon/human))
+		return FALSE
+	var/mob/living/carbon/human/caster = owner
+	var/turf/destination = get_turf(caster)
+	if(!destination)
+		return FALSE
+	for(var/mob/living/carbon/human/zombie in GLOB.human_list)
+		if(zombie.z != caster.z || zombie.stat == DEAD || !zombie_is_mob(zombie))
+			continue
+		var/datum/status_effect/zombie_instinct/instinct = zombie.has_status_effect(/datum/status_effect/zombie_instinct)
+		if(instinct)
+			instinct.set_horde_destination(destination, ZOMBIE_HORDE_DURATION)
+	to_chat(caster, span_notice(LANG("manual.zombie_horde_feedback", null)))
+	StartCooldown()
+	return TRUE
+
+/// Gives a freshly risen stage-three casualty four seconds of baseline human speed.
+/datum/status_effect/zombie_reanimation_haste
+	id = "zombie_reanimation_haste"
+	alert_type = null
+	duration = 4 SECONDS
+	tick_interval = STATUS_EFFECT_NO_TICK
+
+/datum/status_effect/zombie_reanimation_haste/on_apply()
+	. = ..()
+	var/base_slowdown = owner.cached_multiplicative_slowdown
+	if(base_slowdown > 0)
+		owner.add_or_update_variable_movespeed_modifier(/datum/movespeed_modifier/zombie_reanimation_haste, multiplicative_slowdown = -base_slowdown)
+	return .
+
+/datum/status_effect/zombie_reanimation_haste/on_remove()
+	owner.remove_movespeed_modifier(/datum/movespeed_modifier/zombie_reanimation_haste)
+	return ..()
+
+/datum/movespeed_modifier/zombie_reanimation_haste
+	variable = TRUE
+
+#undef ZOMBIE_RALLY_RANGE
+#undef ZOMBIE_HORDE_DURATION
+#undef ZOMBIE_CROWD_SCAN_RADIUS
+#undef ZOMBIE_TARGET_SCAN_RANGE
+#undef ZOMBIE_TARGET_LOSS_DISTANCE
+#undef ZOMBIE_TARGET_CLAIM_LIMIT
+#undef ZOMBIE_ALERT_RANGE
+#undef ZOMBIE_ALERT_LINGER
+#undef ZOMBIE_WANDER_MIN_DISTANCE
+#undef ZOMBIE_WANDER_MAX_DISTANCE
+#undef ZOMBIE_WANDER_MIN_TIME
+#undef ZOMBIE_WANDER_MAX_TIME
+#undef ZOMBIE_ESCORT_SCAN_RADIUS
+#undef ZOMBIE_ESCORT_DONE_RADIUS
+#undef ZOMBIE_ESCORT_DEST_SCAN_DELAY

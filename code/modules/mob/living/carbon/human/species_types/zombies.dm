@@ -100,12 +100,19 @@
 	/// Tongue we removed and stored away for later restoration
 	VAR_PRIVATE/datum/weakref/removed_tongue
 
+/datum/status_effect/zombie/on_creation(mob/living/new_owner, ...)
+	. = ..()
+	if(. && new_owner && !QDELETED(src))
+		new_owner.apply_status_effect(/datum/status_effect/zombie_instinct)
+	return .
+
 /datum/status_effect/zombie/on_apply()
 	if(!ishuman(owner) || HAS_TRAIT(owner, TRAIT_UNHUSKABLE))
 		return FALSE
 
 	var/mob/living/carbon/human/new_zombie = owner
 	RegisterSignal(new_zombie, COMSIG_HUMAN_SPEC_STUN, PROC_REF(on_spec_stun))
+	RegisterSignal(new_zombie, COMSIG_LIVING_ADJUST_STAMINA_DAMAGE, PROC_REF(on_stamina_damage))
 	if(!isnull(movespeed_mod))
 		new_zombie.add_movespeed_modifier(movespeed_mod)
 	MODIFY_PHYSIOLOGY(new_zombie, STAMINA, stamina_modifier) // Zombie stam resist
@@ -167,6 +174,7 @@
 
 /datum/status_effect/zombie/on_remove()
 	var/mob/living/carbon/human/was_zombie = owner
+	was_zombie.remove_status_effect(/datum/status_effect/zombie_instinct)
 
 	var/obj/item/organ/tongue/zombie/old_tongue = was_zombie.get_organ_slot(ORGAN_SLOT_TONGUE)
 	var/obj/item/organ/tongue/removed_tongue_real = removed_tongue?.resolve()
@@ -182,6 +190,7 @@
 	qdel(was_zombie.GetComponent(/datum/component/mutant_hands))
 	qdel(was_zombie.GetComponent(/datum/component/regenerator))
 	UnregisterSignal(was_zombie, COMSIG_HUMAN_SPEC_STUN)
+	UnregisterSignal(was_zombie, COMSIG_LIVING_ADJUST_STAMINA_DAMAGE)
 	if(!isnull(movespeed_mod))
 		was_zombie.remove_movespeed_modifier(movespeed_mod)
 	MODIFY_PHYSIOLOGY(was_zombie, STAMINA, 1 / stamina_modifier)
@@ -214,9 +223,15 @@
 		owner.mob_biotypes &= ~MOB_ORGANIC
 		removed_biotypes = MOB_ORGANIC
 
-/datum/status_effect/zombie/proc/on_spec_stun(list/amount)
+/datum/status_effect/zombie/proc/on_spec_stun(datum/source, list/amount)
 	SIGNAL_HANDLER
 	amount[1] = min(amount[1], max_stun_length)
+
+/// Zombies do not suffer stamina damage.
+/datum/status_effect/zombie/proc/on_stamina_damage(datum/source, damage_type, amount, forced)
+	SIGNAL_HANDLER
+	if(amount > 0)
+		return COMPONENT_IGNORE_CHANGE
 
 /datum/status_effect/zombie/proc/remove_zombie_biotypes()
 	owner.mob_biotypes &= ~added_biotypes

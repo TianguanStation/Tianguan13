@@ -30,15 +30,9 @@
 
 /proc/try_to_zombie_infect(mob/living/carbon/human/target, mob/living/user, def_zone = BODY_ZONE_CHEST, base_chance = 100)
 	CHECK_DNA_AND_SPECIES(target)
-	if(!prob(base_chance))
-		return
 
 	// Can't zombify with no head
 	if(!target.get_bodypart(BODY_ZONE_HEAD))
-		return
-
-	// spaceacillin has a 75% chance to block infection
-	if(HAS_TRAIT(target, TRAIT_VIRUS_RESISTANCE) && !HAS_TRAIT(target, TRAIT_IMMUNODEFICIENCY) && prob(75))
 		return
 
 	var/obj/item/bodypart/actual_limb = target.get_bodypart(def_zone)
@@ -47,18 +41,36 @@
 	if(!actual_limb)
 		return
 
-	var/limb_damage = actual_limb.get_damage()
-	var/limb_armor = max(0, target.getarmor(actual_limb, BIO) - 25)
+	// A claw hit can tear a blocker out of the body regardless of whether the
+	// scratch goes on to infect or damage the target.
+	zombie_claw_try_clear_blocker(target, actual_limb)
 
-	// This is a pretty jank way to do this, but in short:
-	// if they have thick material on that bodypart it will always need at least 25 previous limb damage to trigger an infection.
-	// and if their bio armor isn't thick it's a bit weaker.
-	for(var/obj/item/clothing/iter_clothing in target.get_clothing_on_part(actual_limb))
-		if(iter_clothing.clothing_flags & THICKMATERIAL)
-			limb_armor += 25
-
-	if(limb_armor > limb_damage)
+	// Every scratch gets a chance to damage a bio suit. A worn MODsuit instead
+	// either blocks the scratch outright or is penetrated based on its wound armor.
+	var/modsuit_penetrated = zombie_claw_attempt_protection_breach(target, actual_limb)
+	if(!isnull(modsuit_penetrated) && !modsuit_penetrated)
 		return
+
+	if(isnull(modsuit_penetrated) && !prob(base_chance))
+		return
+
+	// spaceacillin has a 75% chance to block infection
+	if(HAS_TRAIT(target, TRAIT_VIRUS_RESISTANCE) && !HAS_TRAIT(target, TRAIT_IMMUNODEFICIENCY) && prob(75))
+		return
+
+	if(!modsuit_penetrated)
+		var/limb_damage = actual_limb.get_damage()
+		var/limb_armor = max(0, target.getarmor(actual_limb, BIO) - 25)
+
+		// This is a pretty jank way to do this, but in short:
+		// if they have thick material on that bodypart it will always need at least 25 previous limb damage to trigger an infection.
+		// and if their bio armor isn't thick it's a bit weaker.
+		for(var/obj/item/clothing/iter_clothing in target.get_clothing_on_part(actual_limb))
+			if(iter_clothing.clothing_flags & THICKMATERIAL)
+				limb_armor += 25
+
+		if(limb_armor > limb_damage)
+			return
 
 	var/obj/item/organ/zombie_infection/infection
 	infection = target.get_organ_slot(ORGAN_SLOT_ZOMBIE)

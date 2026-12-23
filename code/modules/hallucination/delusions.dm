@@ -13,6 +13,8 @@
 	var/affects_others = FALSE
 	/// If TRUE, people in view of our hallcuinator won't be affected (requires affects_others)
 	var/skip_nearby = FALSE
+	/// If TRUE, humans with an active zombie infection are left as they are (requires affects_others)
+	var/skip_infected = FALSE
 	/// If TRUE, we will play the wabbajack sound effect to the hallucinator
 	var/play_wabbajack = FALSE
 
@@ -90,6 +92,11 @@
 			if(nearby_human == hallucinator) // Already handled by affects_us
 				continue
 			funny_looking_mobs -= nearby_human
+
+	if(skip_infected)
+		for(var/mob/living/carbon/human/infected_human as anything in funny_looking_mobs)
+			if(zombie_infection_is_active(infected_human) || zombie_is_mob(infected_human))
+				funny_looking_mobs -= infected_human
 
 	for(var/mob/living/carbon/human/found_human as anything in funny_looking_mobs)
 		var/image/funny_image = make_delusion_image(found_human)

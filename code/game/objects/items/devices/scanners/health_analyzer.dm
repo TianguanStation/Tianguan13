@@ -176,6 +176,15 @@
 
 	SEND_SIGNAL(target, COMSIG_LIVING_HEALTHSCAN, render_list, scanpower, user, mode, tochat)
 
+	var/datum/status_effect/zombie_infection_stage/infection_stage = target.has_status_effect(/datum/status_effect/zombie_infection_stage)
+	if(infection_stage)
+		var/stage_label = "<span class='priorityannounce'><span class='alert'>[LANG("manual.zombie_infection_progress", list(infection_stage.stage))]</span></span>"
+		render_list += conditional_tooltip(stage_label, infection_stage.get_healthscan_tooltip(), tochat) + "<br>"
+		if(infection_stage.stage < 3)
+			var/blocker_active = target.has_reagent(/datum/reagent/medicine/zombie_blocker)
+			var/hint_key = blocker_active ? "manual.zombie_infection_blocker_active_hint" : "manual.zombie_infection_blocker_hint"
+			render_list += "<span class='info ml-2'>[LANG(hint_key, null)]</span><br>"
+
 	// Husk detection
 	if(HAS_TRAIT(target, TRAIT_HUSK))
 		// BUBBER EDIT BEGIN - Better unhusk info with rezadone and exact units mentioned

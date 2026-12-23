@@ -79,11 +79,21 @@
 	. = ..()
 	mutant_hands_component = human_who_gained_species.AddComponent(__IMPLIED_TYPE__, mutant_hand_path = hands_to_give)
 	RegisterSignal(human_who_gained_species, COMSIG_MOB_AFTER_APPLY_DAMAGE, PROC_REF(queue_regeneration))
+	RegisterSignal(human_who_gained_species, COMSIG_LIVING_ADJUST_STAMINA_DAMAGE, PROC_REF(on_stamina_damage))
+	human_who_gained_species.apply_status_effect(/datum/status_effect/zombie_instinct)
 
 /datum/species/mutant/infectious/on_species_loss(mob/living/carbon/human/human_who_lost_species, datum/species/new_species, pref_load)
 	. = ..()
 	QDEL_NULL(mutant_hands_component)
 	UnregisterSignal(human_who_lost_species, COMSIG_MOB_AFTER_APPLY_DAMAGE)
+	UnregisterSignal(human_who_lost_species, COMSIG_LIVING_ADJUST_STAMINA_DAMAGE)
+	human_who_lost_species.remove_status_effect(/datum/status_effect/zombie_instinct)
+
+/// Zombies do not suffer stamina damage.
+/datum/species/mutant/infectious/proc/on_stamina_damage(datum/source, damage_type, amount, forced)
+	SIGNAL_HANDLER
+	if(amount > 0)
+		return COMPONENT_IGNORE_CHANGE
 
 /obj/item/bodypart/leg/left/mutant_zombie/infectious
 	speed_modifier = 0.5
@@ -212,6 +222,14 @@ GLOBAL_VAR_INIT(mutant_infection_chance, 40)
 /proc/try_to_mutant_infect(mob/living/carbon/human/target, forced = FALSE, mob/user, def_zone = BODY_ZONE_CHEST)
 	CHECK_DNA_AND_SPECIES(target)
 
+	var/obj/item/bodypart/actual_limb = target.get_bodypart(def_zone)
+	if(!actual_limb)
+		return
+
+	// A claw hit can tear a blocker out of the body regardless of whether the
+	// scratch goes on to infect or damage the target.
+	zombie_claw_try_clear_blocker(target, actual_limb)
+
 	if(forced)
 		target.AddComponent(/datum/component/mutant_infection)
 		return TRUE
@@ -225,25 +243,27 @@ GLOBAL_VAR_INIT(mutant_infection_chance, 40)
 		return FALSE
 
 
+	// Every scratch gets a chance to damage a bio suit. A worn MODsuit instead
+	// either blocks the scratch outright or is penetrated based on its wound armor.
+	var/modsuit_penetrated = zombie_claw_attempt_protection_breach(target, actual_limb)
+	if(!isnull(modsuit_penetrated) && !modsuit_penetrated)
+		return FALSE
+
 	if(HAS_TRAIT(target, TRAIT_VIRUS_RESISTANCE) && !HAS_TRAIT(target, TRAIT_IMMUNODEFICIENCY) && prob(75))
 		return
 
-	var/obj/item/bodypart/actual_limb = target.get_bodypart(def_zone)
+	if(!modsuit_penetrated)
+		var/limb_damage = actual_limb.get_damage()
+		var/limb_armor = max(0, target.getarmor(actual_limb, BIO) - 25)
+		for(var/obj/item/clothing/iter_clothing in target.get_clothing_on_part(actual_limb))
+			if(iter_clothing.clothing_flags & THICKMATERIAL)
+				limb_armor += 25
 
-	if(!actual_limb)
-		return
+		if(limb_armor > limb_damage)
+			return FALSE
 
-	var/limb_damage = actual_limb.get_damage()
-	var/limb_armor = max(0, target.getarmor(actual_limb, BIO) - 25)
-	for(var/obj/item/clothing/iter_clothing in target.get_clothing_on_part(actual_limb))
-		if(iter_clothing.clothing_flags & THICKMATERIAL)
-			limb_armor += 25
-
-	if(limb_armor > limb_damage)
-		return FALSE
-
-	if(!prob(GLOB.mutant_infection_chance))
-		return FALSE
+		if(!prob(GLOB.mutant_infection_chance))
+			return FALSE
 
 	target.AddComponent(/datum/component/mutant_infection)
 	return TRUE
