@@ -55,7 +55,10 @@
 	RegisterSignal(parent, COMSIG_LIVING_DEATH, PROC_REF(on_host_death))
 
 	START_PROCESSING(SSobj, src)
-	refresh_zombie_infection_progression(host)
+
+/datum/component/mutant_infection/RegisterWithParent()
+	if(host && !QDELETED(host))
+		refresh_zombie_infection_progression(host)
 
 /datum/component/mutant_infection/Destroy(force, silent)
 	STOP_PROCESSING(SSobj, src)
@@ -65,8 +68,9 @@
 		deltimer(timer_id)
 		timer_id = null
 	if(host)
-		refresh_zombie_infection_progression(host)
-		remove_infection()
+		if(!QDELETED(host))
+			refresh_zombie_infection_progression(host)
+			remove_infection()
 		host = null
 	return ..()
 
@@ -122,9 +126,13 @@
 
 /datum/component/mutant_infection/proc/cure_host()
 	SIGNAL_HANDLER
-	if(!host.stat == DEAD)
+	if(host.stat != DEAD)
 		to_chat(host, span_notice(LANG("datum.cab1140ef7587fa5", null)))
 	cured = TRUE
+	fast_revive = FALSE
+	if(timer_id)
+		deltimer(timer_id)
+		timer_id = null
 	refresh_zombie_infection_progression(host)
 	host.remove_status_effect(/datum/status_effect/zombie_instinct)
 	STOP_PROCESSING(SSobj, src)
@@ -134,6 +142,8 @@
 	timer_id = null
 	var/was_fast = fast_revive
 	fast_revive = FALSE
+	if(QDELETED(src) || QDELETED(host) || cured || host.stat != DEAD)
+		return
 	host.remove_status_effect(/datum/status_effect/zombie_infection_stage)
 
 	selected_type = pick(mutant_species)
@@ -160,10 +170,13 @@
 	to_chat(host, span_alertalien(LANG("datum.05a7620c3adfedbd", null)))
 	host.mind?.add_antag_datum(/datum/antagonist/mutant)
 	create_glow()
+	UnregisterSignal(parent, COMSIG_LIVING_DEATH)
 	RegisterSignal(parent, COMSIG_LIVING_DEATH, PROC_REF(mutant_death))
 
 /datum/component/mutant_infection/proc/mutant_death()
 	SIGNAL_HANDLER
+	if(timer_id || cured)
+		return
 	var/revive_time = rand(REVIVE_TIME_LOWER, REVIVE_TIME_UPPER)
 	to_chat(host, span_cult_large(LANG("datum.d09933afdccea9c3", null)))
 	to_chat(host, span_redtext(LANG("datum.497013cdffad4671", list(revive_time/10))))

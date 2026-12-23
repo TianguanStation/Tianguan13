@@ -26,7 +26,7 @@
 /proc/refresh_zombie_infection_progression(mob/living/target)
 	if(!iscarbon(target))
 		return
-	if(zombie_infection_is_active(target))
+	if(zombie_infection_is_active(target) && !zombie_is_mob(target))
 		if(!target.has_status_effect(/datum/status_effect/zombie_infection_stage))
 			target.apply_status_effect(/datum/status_effect/zombie_infection_stage)
 	else
@@ -64,7 +64,7 @@
 	var/mob/living/carbon/human/human_owner = owner
 	if(human_owner.stat == DEAD)
 		return
-	if(human_owner.has_status_effect(/datum/status_effect/zombie))
+	if(zombie_is_mob(human_owner))
 		qdel(src)
 		return
 
@@ -168,25 +168,27 @@
 	to_chat(target, span_warning(LANG("manual.zombie_blocker_cleared", null)))
 
 /// Applies the target's protective suit interaction for one claw scratch.
-/// Returns null if no MODsuit is protecting the target, FALSE if the MODsuit
+/// Returns null if no MODsuit is protecting the hit limb, FALSE if the MODsuit
 /// stopped the scratch, or TRUE if the MODsuit was penetrated.
 /proc/zombie_claw_attempt_protection_breach(mob/living/carbon/human/target, obj/item/bodypart/limb)
+	var/list/obj/item/clothing/limb_clothing = target.get_clothing_on_part(limb)
 	var/obj/item/mod/control/mod_suit = locate(/obj/item/mod/control) in target.get_equipped_items()
 	if(mod_suit && mod_suit.wearer == target)
-		var/mod_suit_deployed = FALSE
+		var/mod_suit_covers_limb = FALSE
 		for(var/obj/item/part as anything in mod_suit.get_parts())
-			if(part.loc == target)
-				mod_suit_deployed = TRUE
+			if(part.loc == target && (part in limb_clothing))
+				mod_suit_covers_limb = TRUE
 				break
-		if(mod_suit_deployed)
-			var/datum/armor/suit_armor = get_armor_by_type(mod_suit.theme.armor_type)
-			var/wound_protection = suit_armor.get_rating(WOUND)
+		if(mod_suit_covers_limb)
+			var/armor_type = mod_suit.theme?.armor_type
+			var/datum/armor/suit_armor = armor_type ? get_armor_by_type(armor_type) : null
+			var/wound_protection = suit_armor ? suit_armor.get_rating(WOUND) : 0
 			var/puncture_chance = wound_protection < 5 ? 1 : 0.1
 			if(prob(puncture_chance))
 				return TRUE
 			return FALSE
 
-	for(var/obj/item/clothing/suit/bio_suit/bio_suit in target.get_clothing_on_part(limb))
+	for(var/obj/item/clothing/suit/bio_suit/bio_suit in limb_clothing)
 		var/shred_chance = istype(bio_suit, /obj/item/clothing/suit/bio_suit/security) ? 5 : 30
 		if(prob(shred_chance))
 			bio_suit.atom_destruction(MELEE)

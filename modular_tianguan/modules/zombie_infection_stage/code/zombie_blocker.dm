@@ -39,7 +39,7 @@
 /datum/reagent/medicine/zombie_blocker/on_mob_life(mob/living/carbon/affected_mob, seconds_per_tick, metabolization_ratio)
 	. = ..()
 	if(purge_pending)
-		holder.remove_reagent(type, volume)
+		holder?.remove_reagent(type, volume)
 		return .
 	clear_spaceacillin(affected_mob)
 	return .
@@ -49,7 +49,7 @@
 	purge_pending = TRUE
 	affected_mob.adjust_tox_loss(5)
 	to_chat(affected_mob, span_warning(LANG("manual.zombie_blocker_overdose", null)))
-	return .
+	return . | UPDATE_MOB_HEALTH
 
 /datum/reagent/medicine/zombie_blocker/proc/clear_spaceacillin(mob/living/carbon/affected_mob)
 	var/datum/reagents/blood_holder = affected_mob.reagents

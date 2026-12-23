@@ -44,6 +44,8 @@
 	STOP_PROCESSING(SSobj, src)
 	if(timer_id)
 		deltimer(timer_id)
+		timer_id = null
+	fast_revive = FALSE
 	QDEL_NULL(ghost_poll)
 	refresh_zombie_infection_progression(new_owner)
 
@@ -68,7 +70,7 @@
 	try_schedule_zombification()
 
 /obj/item/organ/zombie_infection/proc/try_schedule_zombification()
-	if(!owner || timer_id || owner.stat != DEAD)
+	if(!owner || timer_id || (owner.stat != DEAD && !converts_living))
 		return FALSE
 	if(HAS_TRAIT(owner, TRAIT_SUICIDED) || !owner.get_organ_by_type(/obj/item/organ/brain))
 		return FALSE
@@ -76,7 +78,7 @@
 		return FALSE
 
 	var/datum/status_effect/zombie_infection_stage/stage_effect = owner.has_status_effect(/datum/status_effect/zombie_infection_stage)
-	fast_revive = stage_effect && stage_effect.stage >= 3
+	fast_revive = owner.stat == DEAD && stage_effect && stage_effect.stage >= 3
 
 	to_chat(owner, span_cult_large(LANG("obj.35245f8e900fcd82", null)))
 	var/revive_time = fast_revive ? 5 SECONDS : rand(revive_time_min, revive_time_max)
@@ -89,7 +91,9 @@
 	var/was_fast = fast_revive
 	fast_revive = FALSE
 
-	if(!converts_living && owner.stat != DEAD)
+	if(QDELETED(src) || QDELETED(target) || owner != target)
+		return
+	if(!converts_living && target.stat != DEAD)
 		return
 
 	// mindless zombies are nerfed a bit to encourage infecting real players instead of random morgue bodies
@@ -103,11 +107,11 @@
 		return
 
 	zombie_welcome(target, was_fast)
+	if(was_fast)
+		target.apply_status_effect(/datum/status_effect/zombie_reanimation_haste)
+	if(stand_up && (target.mind || target.client || was_fast))
+		target.get_up()
 	if(target.mind || target.client)
-		if(was_fast)
-			target.apply_status_effect(/datum/status_effect/zombie_reanimation_haste)
-		if(stand_up)
-			target.get_up()
 		return
 
 	fast_revive = was_fast

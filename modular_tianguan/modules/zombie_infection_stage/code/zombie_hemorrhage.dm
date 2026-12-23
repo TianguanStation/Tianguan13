@@ -34,7 +34,8 @@
 		if(demotes_to)
 			replace_wound(new demotes_to)
 		else
-			to_chat(victim, span_green(LANG("datum.6021d62df756722c", list(limb.plaintext_zone, !limb.can_bleed() ? "healed up" : "stopped bleeding"))))
+			if(victim && limb)
+				to_chat(victim, span_green(LANG("datum.6021d62df756722c", list(limb.plaintext_zone, !limb.can_bleed() ? "healed up" : "stopped bleeding"))))
 			qdel(src)
 		return
 
@@ -60,7 +61,7 @@
 /mob/living/carbon/human/proc/trigger_zombie_eruptive_hemorrhage()
 	var/list/datum/wound/slash/flesh/severe/zombie_hemorrhage/wounds_to_convert = list()
 	for(var/obj/item/bodypart/limb as anything in get_bodyparts())
-		for(var/datum/wound/slash/flesh/severe/zombie_hemorrhage/zombie_wound as anything in limb.wounds)
+		for(var/datum/wound/slash/flesh/severe/zombie_hemorrhage/zombie_wound in limb.wounds)
 			if(!QDELETED(zombie_wound) && zombie_wound.triggers_eruption)
 				wounds_to_convert += zombie_wound
 

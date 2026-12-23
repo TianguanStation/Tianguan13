@@ -95,7 +95,7 @@
 
 	if(skip_infected)
 		for(var/mob/living/carbon/human/infected_human as anything in funny_looking_mobs)
-			if(zombie_infection_is_active(infected_human))
+			if(zombie_infection_is_active(infected_human) || zombie_is_mob(infected_human))
 				funny_looking_mobs -= infected_human
 
 	for(var/mob/living/carbon/human/found_human as anything in funny_looking_mobs)
