@@ -162,13 +162,13 @@
 	spreadFire(M)
 	return TRUE
 
-/// Adjusts mobswap strength dominance based on living mob visual scale ratios.
+/// Adjusts mobswap strength dominance based on explicit resize scale ratios (ignoring raw icon canvas size).
 /mob/living/proc/dmrun_mobswap_scale_too_strong(mob/other, too_strong)
 	if(!isliving(other))
 		return too_strong
 	var/mob/living/living_other = other
-	var/my_s = dmrun_mob_scale(src)
-	var/other_s = dmrun_mob_scale(living_other)
+	var/my_s = dmrun_mob_resize_scale(src)
+	var/other_s = dmrun_mob_resize_scale(living_other)
 	if(HAS_TRAIT(src, TRAIT_OVERSIZED))
 		my_s = max(my_s, 1.8)
 	if(HAS_TRAIT(living_other, TRAIT_OVERSIZED))
@@ -202,12 +202,12 @@
 		return TRUE
 	return FALSE
 
-/// Scales push force by relative mob/object size; returns null when AM is a much larger living mob that cannot be pushed.
+/// Scales push force by relative explicit resize scale; returns null when AM is a much larger resized/oversized living mob.
 /mob/living/proc/dmrun_scale_push_force(atom/movable/AM, force)
-	var/pusher_scale = dmrun_mob_scale(src)
+	var/pusher_scale = dmrun_mob_resize_scale(src)
 	if(HAS_TRAIT(src, TRAIT_OVERSIZED))
 		pusher_scale = max(pusher_scale, 1.8)
-	var/target_scale = isliving(AM) ? dmrun_mob_scale(AM) : dmrun_effective_scale(AM)
+	var/target_scale = isliving(AM) ? dmrun_mob_resize_scale(AM) : dmrun_effective_scale(AM)
 	if(HAS_TRAIT(AM, TRAIT_OVERSIZED))
 		target_scale = max(target_scale, 1.8)
 	if(isliving(AM) && target_scale > pusher_scale * 1.6)

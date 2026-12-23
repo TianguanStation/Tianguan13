@@ -425,6 +425,19 @@ var/global/list/dmrun_nondense_blocker_typecache
 	var/s = max(sx, sy)
 	return s > 0.01 ? s : 1
 
+/// Returns the explicit resize/transform scale of a living mob (ignoring natural multi-tile icon canvas dimensions).
+/proc/dmrun_mob_resize_scale(mob/living/L)
+	if(!L)
+		return 1
+	if(!isliving(L))
+		return dmrun_effective_scale(L)
+	var/xf_scale = dmrun_effective_scale(L)
+	var/logical_size = ishuman(L) ? L.current_size : (L.current_size != RESIZE_DEFAULT_SIZE ? L.current_size : L.size_multiplier)
+	if(!isnum(logical_size) || logical_size <= 0)
+		logical_size = 1
+	var/scale = (abs(xf_scale - 1) > 0.01) ? xf_scale : logical_size
+	return scale > 0.01 ? scale : 1
+
 /// Returns effective physical scale of a living mob, combining transform scale, logical resize size,
 /// and natural icon size for 64x64 / 96x96 non-human mobs (1.0 for normal humans, 0.5 for 0.5x micro, 4.0 for 4x giant).
 /proc/dmrun_mob_scale(mob/living/L)

@@ -1136,7 +1136,8 @@
 	// Never drop a pull via Bump() -> PushAM() when diagonally grazing our own pulled object.
 	if(M_blocker && M_blocker == pulling && dmrun_active_step_dx && dmrun_active_step_dy)
 		return
-	var/can_continuous_push = M_blocker && !M_blocker.anchored && !dmrun_pixel_push_guard && (!isliving(M_blocker) || (isliving(src) && resolve_intent_name(src) != "help"))
+	var/mob/living/L_blocker = isliving(M_blocker) ? M_blocker : null
+	var/can_continuous_push = M_blocker && !M_blocker.anchored && !dmrun_pixel_push_guard && (!L_blocker || (L_blocker.buckled && !L_blocker.buckled.anchored) || (isliving(src) && resolve_intent_name(src) != "help"))
 	if(can_continuous_push || blocker != prev_blocker || world.time >= dmrun_last_bump_time + 2)
 		var/saved_dx = dmrun_active_step_dx
 		var/saved_dy = dmrun_active_step_dy

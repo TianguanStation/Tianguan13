@@ -200,7 +200,8 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 		// as a result of player input and not because they were pulled or any other magic.
 #ifdef DMRUN
 		if(!pixel_step || mob.loc != old_loc)
-			SEND_SIGNAL(mob, COMSIG_MOB_CLIENT_MOVED, direct, old_dir, old_loc)
+			var/moved_dir = pixel_step ? (get_dir(old_loc, mob.loc) || direct) : direct
+			SEND_SIGNAL(mob, COMSIG_MOB_CLIENT_MOVED, moved_dir, old_dir, old_loc)
 #else
 		SEND_SIGNAL(mob, COMSIG_MOB_CLIENT_MOVED, direct, old_dir, old_loc)
 #endif

@@ -421,6 +421,7 @@
 #include "~zh\feedback_265_barrier_seams.dm"
 #include "~zh\feedback_258_260_261_fixes.dm"
 #include "~zh\feedback_269_272_fixes.dm"
+#include "~zh\feedback_271_pixel_push_mobs.dm"
 // ZH EDIT END
 // TIANGUAN EDIT START
 #include "~tianguan\admin_id_editor.dm"

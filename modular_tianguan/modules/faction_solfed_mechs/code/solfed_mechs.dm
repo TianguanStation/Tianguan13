@@ -20,4 +20,4 @@
 /datum/asset/spritesheet_batched/mecha_equipment/proc/insert_solfed_equipment()
 	insert_icon("projectile_dampener", uni_icon('icons/obj/clothing/modsuit/mod_modules.dmi', "projectile_dampener"))
 	insert_icon("rotary", uni_icon('modular_tianguan/modules/faction_solfed_mechs/icons/mecha_equipment.dmi', "rotary"))
-	insert_icon("autholathe", uni_icon('icons/obj/machines/lathes.dmi', "autolathe"))
+	insert_icon("autolathe", uni_icon('icons/obj/machines/lathes.dmi', "autolathe"))

@@ -451,8 +451,17 @@
 		stop_pulling()
 #ifdef DMRUN
 	// DMRUN HOOK
-	if(dmrun_cell_movement_enabled() && !dmrun_pixel_push_guard && AM.dmrun_can_pixel_move())
-		return dmrun_pixel_push_am(AM, dir_to_target)
+	if(dmrun_cell_movement_enabled() && !dmrun_pixel_push_guard)
+		var/atom/movable/pixel_push_target = AM
+		if(ismob(AM))
+			var/mob/push_mob = AM
+			if(push_mob.buckled)
+				if((push_mob.buckled.anchored && !push_anchored) || !push_mob.buckled.dmrun_can_pixel_move())
+					now_pushing = FALSE
+					return FALSE
+				pixel_push_target = push_mob.buckled
+		if(pixel_push_target.dmrun_can_pixel_move())
+			return dmrun_pixel_push_am(pixel_push_target, dir_to_target)
 #endif
 	var/current_dir
 	if(isliving(AM))
