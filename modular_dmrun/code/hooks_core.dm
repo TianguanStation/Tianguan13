@@ -2239,4 +2239,313 @@
 					dmrun_set_cell_step(actual_falling, saved_sx, saved_sy)
 					actual_falling.dmrun_sync_attachments()
 
+// ============================================================================
+// 7. Hot-Reload Lifecycle Hook (DMRun Engine Layer 1)
+// ============================================================================
+
+/// Extracts `<X>` from a `/datum/controller/global_vars/[proc/]InitGlobal<X>` path string,
+/// returning null for non-matching paths, subtypes, or empty suffixes.
+/proc/dmrun_extract_global_init_var_from_proc(proc_path)
+	if(!istext(proc_path))
+		return null
+	var/prefix = "/datum/controller/global_vars/"
+	var/prefix_len = length(prefix)
+	if(copytext(proc_path, 1, prefix_len + 1) != prefix)
+		return null
+	var/rest = copytext(proc_path, prefix_len + 1)
+	if(copytext(rest, 1, 6) == "proc/")
+		rest = copytext(rest, 6)
+	if(findtext(rest, "/"))
+		return null
+	if(copytext(rest, 1, 11) != "InitGlobal")
+		return null
+	var/var_name = copytext(rest, 11)
+	if(!length(var_name))
+		return null
+	return var_name
+
+/// Extracts `<X>` from a `/datum/controller/global_vars/var/[global/.../]<X>` path string,
+/// returning null for non-matching paths or empty suffixes.
+/proc/dmrun_extract_global_var_name(var_path)
+	if(!istext(var_path))
+		return null
+	var/prefix = "/datum/controller/global_vars/var/"
+	var/prefix_len = length(prefix)
+	if(copytext(var_path, 1, prefix_len + 1) != prefix)
+		return null
+	var/rest = copytext(var_path, prefix_len + 1)
+	var/last_slash = findlasttext(rest, "/")
+	if(last_slash)
+		rest = copytext(rest, last_slash + 1)
+	if(!length(rest))
+		return null
+	return rest
+
+/// Post-hot-reload lifecycle hook called by DMRun after a hot-reload batch commits.
+/// Runs `InitGlobal*()` initializers for newly added `/datum/controller/global_vars` (`GLOB`)
+/// variables without re-initializing existing globals, logs a concise summary, and returns
+/// the list of initialized global variable names.
+/world/proc/dmrun_on_hot_reload(list/info)
+	var/list/initialized = list()
+	if(!GLOB)
+		return initialized
+	if(!islist(GLOB.gvars_datum_init_order))
+		GLOB.gvars_datum_init_order = list()
+	if(!islist(GLOB.gvars_datum_protected_varlist))
+		GLOB.gvars_datum_protected_varlist = list()
+		GLOB.gvars_datum_protected_varlist[NAMEOF(GLOB, gvars_datum_protected_varlist)] = TRUE
+
+	var/list/new_procs = islist(info) ? info["new_procs"] : null
+	var/list/new_vars = islist(info) ? info["new_vars"] : null
+	var/list/reloaded_procs = islist(info) ? info["reloaded_procs"] : null
+	var/has_info_lists = islist(new_procs) || islist(new_vars) || islist(reloaded_procs)
+
+	// Map of var_name -> require_null_check.
+	// FALSE for newly added procs/vars; TRUE for reloaded procs or fallback GLOB.vars scans.
+	var/list/candidates = list()
+	if(has_info_lists)
+		if(islist(new_procs))
+			for(var/proc_path in new_procs)
+				var/var_name = dmrun_extract_global_init_var_from_proc(proc_path)
+				if(var_name)
+					candidates[var_name] = FALSE
+		if(islist(new_vars))
+			for(var/var_path in new_vars)
+				var/var_name = dmrun_extract_global_var_name(var_path)
+				if(var_name && isnull(candidates[var_name]))
+					candidates[var_name] = FALSE
+		if(islist(reloaded_procs))
+			for(var/proc_path in reloaded_procs)
+				var/var_name = dmrun_extract_global_init_var_from_proc(proc_path)
+				if(var_name && isnull(candidates[var_name]))
+					candidates[var_name] = TRUE
+		if(!length(candidates))
+			return initialized
+
+	var/list/already_initialized = list()
+	for(var/existing_name in GLOB.gvars_datum_init_order)
+		already_initialized[existing_name] = TRUE
+
+	var/list/in_built = list("vars" = TRUE)
+	in_built[NAMEOF(GLOB, gvars_datum_protected_varlist)] = TRUE
+	in_built[NAMEOF(GLOB, gvars_datum_in_built_vars)] = TRUE
+	in_built[NAMEOF(GLOB, gvars_datum_init_order)] = TRUE
+	if(islist(GLOB.gvars_datum_in_built_vars))
+		for(var/built_name in GLOB.gvars_datum_in_built_vars)
+			in_built[built_name] = TRUE
+
+	var/list/glob_vars = GLOB.vars
+	var/list/glob_var_lookup = null
+	if(!has_info_lists)
+		for(var/var_name in glob_vars)
+			if(in_built[var_name] || already_initialized[var_name])
+				continue
+			if(!isnull(glob_vars[var_name]))
+				continue
+			candidates[var_name] = TRUE
+	else if(length(candidates) > 8)
+		glob_var_lookup = list()
+		for(var/gv_name in glob_vars)
+			glob_var_lookup[gv_name] = TRUE
+
+	for(var/var_name in candidates)
+		if(!istext(var_name) || !length(var_name))
+			continue
+		if(in_built[var_name] || already_initialized[var_name])
+			continue
+		var/require_null = candidates[var_name]
+		var/has_var = !has_info_lists ? TRUE : (glob_var_lookup ? !!glob_var_lookup[var_name] : (var_name in glob_vars))
+		if(require_null)
+			if(!has_var || !isnull(glob_vars[var_name]))
+				continue
+		var/proc_name = "InitGlobal[var_name]"
+		if(!hascall(GLOB, proc_name))
+			continue
+		var/prev_init_len = length(GLOB.gvars_datum_init_order)
+		var/was_protected = GLOB.gvars_datum_protected_varlist[var_name]
+		var/prev_val = has_var ? glob_vars[var_name] : null
+		var/start_tick = world.time
+		call(GLOB, proc_name)()
+		var/end_tick = world.time
+		if(end_tick - start_tick)
+			warning("Hot-reloaded global [var_name] slept during initialization!")
+		var/new_init_len = length(GLOB.gvars_datum_init_order)
+		var/did_manage = (new_init_len > prev_init_len)
+		if(did_manage)
+			for(var/idx in (prev_init_len + 1) to new_init_len)
+				var/added_name = GLOB.gvars_datum_init_order[idx]
+				if(istext(added_name))
+					already_initialized[added_name] = TRUE
+		var/did_protect = (!was_protected && GLOB.gvars_datum_protected_varlist[var_name])
+		var/did_change_val = has_var && (glob_vars[var_name] != prev_val)
+		if(did_manage || did_protect || did_change_val)
+			initialized += var_name
+			already_initialized[var_name] = TRUE
+
+	if(length(initialized))
+		var/preview = length(initialized) <= 20 ? initialized.Join(", ") : "[initialized.Copy(1, 21).Join(", ")] (+[length(initialized) - 20] more)"
+		log_world("DMRUN hot-reload: initialized [length(initialized)] GLOB var(s): [preview]")
+	return initialized
+
+#if defined(UNIT_TESTS) || defined(SPACEMAN_DMM)
+GLOBAL_VAR_INIT(dmrun_hot_reload_test_var, "hot_reloaded_value")
+GLOBAL_PROTECT(dmrun_hot_reload_test_var)
+GLOBAL_LIST_INIT(dmrun_hot_reload_test_list, list("alpha" = 1, "beta" = 2))
+GLOBAL_VAR(dmrun_hot_reload_test_unmanaged)
+
+/datum/unit_test/dmrun_hot_reload_globals
+
+/datum/unit_test/dmrun_hot_reload_globals/proc/run_cases(list/orig_init_order)
+	// Case 1: Path extraction helpers handle valid, qualified, and invalid inputs.
+	if(dmrun_extract_global_init_var_from_proc("/datum/controller/global_vars/proc/InitGlobalfoo") != "foo")
+		return "Failed to extract var name from /proc/InitGlobalfoo"
+	if(dmrun_extract_global_init_var_from_proc("/datum/controller/global_vars/InitGlobalfoo_bar") != "foo_bar")
+		return "Failed to extract var name from /InitGlobalfoo_bar"
+	if(!isnull(dmrun_extract_global_init_var_from_proc("/datum/controller/global_vars/proc/Initialize")))
+		return "Should reject non-InitGlobal proc Initialize"
+	if(!isnull(dmrun_extract_global_init_var_from_proc("/datum/controller/global_vars/proc/InitGlobal")))
+		return "Should reject empty InitGlobal suffix"
+	if(!isnull(dmrun_extract_global_init_var_from_proc("/datum/controller/global_vars/sub/proc/InitGlobalfoo")))
+		return "Should reject global_vars subtype proc path"
+	if(!isnull(dmrun_extract_global_init_var_from_proc("/mob/living/proc/InitGlobalfoo")))
+		return "Should reject non-global_vars proc path"
+	if(dmrun_extract_global_var_name("/datum/controller/global_vars/var/foo") != "foo")
+		return "Failed to extract var name from /var/foo"
+	if(dmrun_extract_global_var_name("/datum/controller/global_vars/var/global/list/foo") != "foo")
+		return "Failed to extract var name from qualified /var/global/list/foo"
+	if(!isnull(dmrun_extract_global_var_name("/mob/living/var/foo")))
+		return "Should reject non-global_vars var path"
+
+	// Case 2: Newly hot-reloaded managed global (with GLOBAL_PROTECT) via new_procs + new_vars.
+	GLOB.gvars_datum_init_order -= "dmrun_hot_reload_test_var"
+	GLOB.dmrun_hot_reload_test_var = null
+	GLOB.gvars_datum_protected_varlist -= "dmrun_hot_reload_test_var"
+	var/list/res = world.dmrun_on_hot_reload(list(
+		"structural_reload" = TRUE,
+		"changed_files" = list("modular_dmrun/code/hooks_core.dm"),
+		"new_vars" = list("/datum/controller/global_vars/var/dmrun_hot_reload_test_var"),
+		"new_procs" = list("/datum/controller/global_vars/proc/InitGlobaldmrun_hot_reload_test_var"),
+		"reloaded_procs" = list("/datum/controller/global_vars/InitGlobaldmrun_hot_reload_test_var"),
+	))
+	if(length(res) != 1 || res[1] != "dmrun_hot_reload_test_var")
+		return "Case 2: expected list('dmrun_hot_reload_test_var'), got [json_encode(res)]"
+	if(GLOB.dmrun_hot_reload_test_var != "hot_reloaded_value")
+		return "Case 2: expected GLOB.dmrun_hot_reload_test_var to be initialized, got [GLOB.dmrun_hot_reload_test_var]"
+	if(!("dmrun_hot_reload_test_var" in GLOB.gvars_datum_init_order))
+		return "Case 2: expected dmrun_hot_reload_test_var to be appended to gvars_datum_init_order"
+#ifndef TESTING
+	if(!GLOB.gvars_datum_protected_varlist["dmrun_hot_reload_test_var"])
+		return "Case 2: expected GLOBAL_PROTECT override to mark dmrun_hot_reload_test_var protected"
+#endif
+
+	// Case 3: Idempotency — already-initialized globals must NOT be re-run (even when mutated or set to null).
+	GLOB.dmrun_hot_reload_test_var = "live_runtime_state"
+	res = world.dmrun_on_hot_reload(list(
+		"structural_reload" = TRUE,
+		"new_vars" = list("/datum/controller/global_vars/var/dmrun_hot_reload_test_var"),
+		"new_procs" = list("/datum/controller/global_vars/proc/InitGlobaldmrun_hot_reload_test_var"),
+		"reloaded_procs" = list("/datum/controller/global_vars/InitGlobaldmrun_hot_reload_test_var"),
+	))
+	if(length(res) != 0 || GLOB.dmrun_hot_reload_test_var != "live_runtime_state")
+		return "Case 3a: already-initialized global must not be overwritten"
+	GLOB.dmrun_hot_reload_test_var = null
+	res = world.dmrun_on_hot_reload(null)
+	if(length(res) != 0 || !isnull(GLOB.dmrun_hot_reload_test_var))
+		return "Case 3b: already-initialized global set to null at runtime must not be re-initialized by fallback scan"
+
+	// Case 4: reloaded_procs-only format initializes null uninitialized managed list global.
+	GLOB.gvars_datum_init_order -= "dmrun_hot_reload_test_list"
+	GLOB.dmrun_hot_reload_test_list = null
+	res = world.dmrun_on_hot_reload(list(
+		"structural_reload" = TRUE,
+		"new_vars" = list(),
+		"new_procs" = list(),
+		"reloaded_procs" = list("/datum/controller/global_vars/InitGlobaldmrun_hot_reload_test_list"),
+	))
+	if(length(res) != 1 || res[1] != "dmrun_hot_reload_test_list")
+		return "Case 4: expected dmrun_hot_reload_test_list to initialize via reloaded_procs, got [json_encode(res)]"
+	if(!islist(GLOB.dmrun_hot_reload_test_list) || GLOB.dmrun_hot_reload_test_list["alpha"] != 1 || GLOB.dmrun_hot_reload_test_list["beta"] != 2)
+		return "Case 4: GLOB.dmrun_hot_reload_test_list contents did not match initializer"
+
+	// Case 5: reloaded_procs must NOT overwrite a non-null global missing from gvars_datum_init_order.
+	GLOB.gvars_datum_init_order -= "dmrun_hot_reload_test_var"
+	GLOB.dmrun_hot_reload_test_var = "preexisting_non_null"
+	res = world.dmrun_on_hot_reload(list(
+		"structural_reload" = FALSE,
+		"new_vars" = list(),
+		"new_procs" = list(),
+		"reloaded_procs" = list("/datum/controller/global_vars/InitGlobaldmrun_hot_reload_test_var"),
+	))
+	if(length(res) != 0 || GLOB.dmrun_hot_reload_test_var != "preexisting_non_null")
+		return "Case 5: reloaded_procs must not clobber a non-null global"
+
+	// Case 6: new_vars-only format discovers InitGlobal* via hascall().
+	GLOB.dmrun_hot_reload_test_var = null
+	res = world.dmrun_on_hot_reload(list(
+		"structural_reload" = TRUE,
+		"new_vars" = list("/datum/controller/global_vars/var/global/dmrun_hot_reload_test_var"),
+		"new_procs" = list(),
+		"reloaded_procs" = list(),
+	))
+	if(length(res) != 1 || res[1] != "dmrun_hot_reload_test_var" || GLOB.dmrun_hot_reload_test_var != "hot_reloaded_value")
+		return "Case 6: expected new_vars-only info to initialize dmrun_hot_reload_test_var"
+
+	// Case 7: null info fallback scan discovers uninitialized managed global and skips unmanaged null globals.
+	GLOB.gvars_datum_init_order -= "dmrun_hot_reload_test_var"
+	GLOB.dmrun_hot_reload_test_var = null
+	GLOB.dmrun_hot_reload_test_unmanaged = null
+	res = world.dmrun_on_hot_reload(null)
+	if(!("dmrun_hot_reload_test_var" in res) || ("dmrun_hot_reload_test_unmanaged" in res))
+		return "Case 7: fallback scan should initialize managed global and ignore unmanaged no-op global, got [json_encode(res)]"
+	if(GLOB.dmrun_hot_reload_test_var != "hot_reloaded_value" || !isnull(GLOB.dmrun_hot_reload_test_unmanaged))
+		return "Case 7: unexpected values after fallback scan"
+	res = world.dmrun_on_hot_reload(null)
+	if(length(res) != 0)
+		return "Case 7b: second fallback scan should initialize 0 globals, got [json_encode(res)]"
+
+	// Case 8: Non-global reload and bogus/nonexistent proc/var paths are safely ignored.
+	res = world.dmrun_on_hot_reload(list(
+		"structural_reload" = FALSE,
+		"new_vars" = list("/datum/controller/global_vars/var/dmrun_nonexistent_global_xyz"),
+		"new_procs" = list("/datum/controller/global_vars/proc/InitGlobaldmrun_nonexistent_global_xyz", "/mob/living/proc/Life"),
+		"reloaded_procs" = list("/datum/controller/global_vars/InitGlobaldmrun_nonexistent_global_xyz", "/datum/controller/global_vars/Initialize"),
+	))
+	if(length(res) != 0)
+		return "Case 8: nonexistent/non-global paths should initialize 0 globals, got [json_encode(res)]"
+
+	// Case 9: Recovers cleanly if gvars_datum_init_order is null.
+	GLOB.gvars_datum_init_order = null
+	GLOB.dmrun_hot_reload_test_var = null
+	res = world.dmrun_on_hot_reload(list(
+		"new_procs" = list("/datum/controller/global_vars/proc/InitGlobaldmrun_hot_reload_test_var"),
+	))
+	if(!islist(GLOB.gvars_datum_init_order) || length(res) != 1 || res[1] != "dmrun_hot_reload_test_var" || GLOB.dmrun_hot_reload_test_var != "hot_reloaded_value")
+		return "Case 9: expected null gvars_datum_init_order guard to recover and initialize dmrun_hot_reload_test_var"
+	GLOB.gvars_datum_init_order = orig_init_order.Copy()
+
+	return null
+
+/datum/unit_test/dmrun_hot_reload_globals/Run()
+	var/orig_var = GLOB.dmrun_hot_reload_test_var
+	var/orig_list = GLOB.dmrun_hot_reload_test_list
+	var/orig_unmanaged = GLOB.dmrun_hot_reload_test_unmanaged
+	var/list/orig_init_order = islist(GLOB.gvars_datum_init_order) ? GLOB.gvars_datum_init_order.Copy() : list()
+	var/orig_protected = islist(GLOB.gvars_datum_protected_varlist) ? GLOB.gvars_datum_protected_varlist["dmrun_hot_reload_test_var"] : null
+
+	var/err = run_cases(orig_init_order)
+
+	GLOB.dmrun_hot_reload_test_var = orig_var
+	GLOB.dmrun_hot_reload_test_list = orig_list
+	GLOB.dmrun_hot_reload_test_unmanaged = orig_unmanaged
+	GLOB.gvars_datum_init_order = orig_init_order
+	if(islist(GLOB.gvars_datum_protected_varlist))
+		if(orig_protected)
+			GLOB.gvars_datum_protected_varlist["dmrun_hot_reload_test_var"] = orig_protected
+		else
+			GLOB.gvars_datum_protected_varlist -= "dmrun_hot_reload_test_var"
+
+	if(err)
+		Fail(err, __FILE__, __LINE__)
+#endif
+
 #endif
