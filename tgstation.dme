@@ -11459,4 +11459,8 @@
 #include "modular_tianguan\modules\lanhongqiu_pet\code\lanhongqiu_pet.dm"
 #include "modular_tianguan\modules\battle_music\code\battle_music.dm"
 #include "modular_tianguan\modules\radio_job_hud\code\radio_job_hud.dm"
+#include "modular_tianguan\modules\zombie_infection_stage\code\zombie_infection_stage.dm"
+#include "modular_tianguan\modules\zombie_infection_stage\code\zombie_ai.dm"
+#include "modular_tianguan\modules\zombie_infection_stage\code\zombie_hemorrhage.dm"
+#include "modular_tianguan\modules\zombie_infection_stage\code\zombie_blocker.dm"
 // END_INCLUDE

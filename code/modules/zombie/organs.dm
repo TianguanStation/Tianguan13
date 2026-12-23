@@ -9,9 +9,11 @@
 	var/living_transformation_time = 3 SECONDS
 	var/converts_living = FALSE
 
-	var/revive_time_min = 45 SECONDS
-	var/revive_time_max = 70 SECONDS
+	var/revive_time_min = 1 MINUTES
+	var/revive_time_max = 1 MINUTES
 	var/timer_id
+	/// Set when this infection kills its host in stage three.
+	var/fast_revive = FALSE
 
 	var/datum/weakref/ghost_poll
 
@@ -32,13 +34,18 @@
 /obj/item/organ/zombie_infection/on_mob_insert(mob/living/carbon/new_owner, special = FALSE, movement_flags)
 	. = ..()
 	START_PROCESSING(SSobj, src)
+	refresh_zombie_infection_progression(new_owner)
+	RegisterSignal(new_owner, COMSIG_LIVING_DEATH, PROC_REF(on_owner_death))
+	try_schedule_zombification()
 
 /obj/item/organ/zombie_infection/on_mob_remove(mob/living/carbon/new_owner, special = FALSE, movement_flags)
 	. = ..()
+	UnregisterSignal(new_owner, COMSIG_LIVING_DEATH)
 	STOP_PROCESSING(SSobj, src)
 	if(timer_id)
 		deltimer(timer_id)
 	QDEL_NULL(ghost_poll)
+	refresh_zombie_infection_progression(new_owner)
 
 /obj/item/organ/zombie_infection/on_find(mob/living/finder)
 	to_chat(finder, span_warning(LANG("obj.2a51c14529b60c65", null)))
@@ -50,28 +57,44 @@
 		Remove(owner)
 	if(!(owner.mob_biotypes & MOB_ORGANIC) || HAS_TRAIT(owner, TRAIT_UNHUSKABLE)) // does not process in inorganic things
 		return
-	if (causes_damage && !owner.has_status_effect(/datum/status_effect/zombie) && owner.stat != DEAD)
-		owner.adjust_tox_loss(0.5 * seconds_per_tick)
-		if (SPT_PROB(5, seconds_per_tick))
-			to_chat(owner, span_danger(LANG("obj.7220d46a9dd730c6", null)))
 	if(timer_id || HAS_TRAIT(owner, TRAIT_SUICIDED) || !owner.get_organ_by_type(/obj/item/organ/brain))
 		return
 	if(owner.stat != DEAD && !converts_living)
 		return
-	if(!owner.has_status_effect(/datum/status_effect/zombie))
-		to_chat(owner, span_cult_large(LANG("obj.35245f8e900fcd82", null)))
-	var/revive_time = rand(revive_time_min, revive_time_max)
+	try_schedule_zombification()
+
+/obj/item/organ/zombie_infection/proc/on_owner_death(datum/source)
+	SIGNAL_HANDLER
+	try_schedule_zombification()
+
+/obj/item/organ/zombie_infection/proc/try_schedule_zombification()
+	if(!owner || timer_id || owner.stat != DEAD)
+		return FALSE
+	if(HAS_TRAIT(owner, TRAIT_SUICIDED) || !owner.get_organ_by_type(/obj/item/organ/brain))
+		return FALSE
+	if(owner.has_status_effect(/datum/status_effect/zombie))
+		return FALSE
+
+	var/datum/status_effect/zombie_infection_stage/stage_effect = owner.has_status_effect(/datum/status_effect/zombie_infection_stage)
+	fast_revive = stage_effect && stage_effect.stage >= 3
+
+	to_chat(owner, span_cult_large(LANG("obj.35245f8e900fcd82", null)))
+	var/revive_time = fast_revive ? 5 SECONDS : rand(revive_time_min, revive_time_max)
 	var/flags = TIMER_STOPPABLE
 	timer_id = addtimer(CALLBACK(src, PROC_REF(zombify), owner), revive_time, flags)
+	return TRUE
 
 /obj/item/organ/zombie_infection/proc/zombify(mob/living/carbon/target)
 	timer_id = null
+	var/was_fast = fast_revive
+	fast_revive = FALSE
 
 	if(!converts_living && owner.stat != DEAD)
 		return
 
 	// mindless zombies are nerfed a bit to encourage infecting real players instead of random morgue bodies
 	target.apply_status_effect(isnull(target.mind) ? /datum/status_effect/zombie/mindless : /datum/status_effect/zombie)
+	target.remove_status_effect(/datum/status_effect/zombie_infection_stage)
 
 	var/stand_up = IS_UNCONSCIOUS(target)
 
@@ -79,12 +102,15 @@
 	if(!target.heal_and_revive(0, span_danger("[target] suddenly convulses, as [target.p_they()][stand_up ? " stagger to [target.p_their()] feet and" : ""] gain a ravenous hunger in [target.p_their()] eyes!")))
 		return
 
-	zombie_welcome(target)
+	zombie_welcome(target, was_fast)
 	if(target.mind || target.client)
+		if(was_fast)
+			target.apply_status_effect(/datum/status_effect/zombie_reanimation_haste)
 		if(stand_up)
 			target.get_up()
 		return
 
+	fast_revive = was_fast
 	ghost_poll = WEAKREF(target.AddComponent( \
 		/datum/component/ghost_direct_control, \
 		ban_type = NONE, \
@@ -105,18 +131,25 @@
 	return TRUE
 
 /obj/item/organ/zombie_infection/proc/after_ghost_control(mob/candidate)
-	owner.Knockdown(living_transformation_time)
-	zombie_welcome(owner)
+	if(fast_revive)
+		fast_revive = FALSE
+		zombie_welcome(owner, TRUE)
+		owner.apply_status_effect(/datum/status_effect/zombie_reanimation_haste)
+		owner.get_up()
+	else
+		owner.Knockdown(living_transformation_time)
+		zombie_welcome(owner)
 	ghost_poll = null
 
-/obj/item/organ/zombie_infection/proc/zombie_welcome(mob/living/carbon/new_zombie)
+/obj/item/organ/zombie_infection/proc/zombie_welcome(mob/living/carbon/new_zombie, instant = FALSE)
 	if(new_zombie.client)
 		to_chat(new_zombie, span_alien(LANG("obj.18944b9a2169fca5", null)))
 		to_chat(new_zombie, span_alertalien(LANG("obj.284d8817664a3a99", null)))
 		playsound(new_zombie, 'sound/effects/hallucinations/far_noise.ogg', 50, 1)
 
-	new_zombie.do_jitter_animation(living_transformation_time)
-	new_zombie.Stun(living_transformation_time)
+	if(!instant)
+		new_zombie.do_jitter_animation(living_transformation_time)
+		new_zombie.Stun(living_transformation_time)
 
 /obj/item/organ/zombie_infection/nodamage
 	causes_damage = FALSE
