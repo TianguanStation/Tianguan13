@@ -15,7 +15,7 @@ ADMIN_VERB_ONLY_CONTEXT_MENU(debug_variables, R_NONE, "查看变量", /datum)
 		var/list/vv_refs = islist(dmi_nullstate_checklist) ? dmi_nullstate_checklist["__dmrun_vv_refs__"] : null
 		if(!islist(vv_refs))
 			return null
-		var/cached = vv_refs[dmrun_vv_lookup_ref]
+		var/datum/cached = vv_refs[dmrun_vv_lookup_ref]
 		if(isdatum(cached) && QDELETED(cached))
 			vv_refs -= dmrun_vv_lookup_ref
 			return null
