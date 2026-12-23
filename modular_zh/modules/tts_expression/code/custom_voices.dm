@@ -77,6 +77,7 @@
 	savefile_key = "tts_custom_voice"
 	maximum_value_length = 64
 	can_randomize = FALSE
+	should_update_preview = FALSE
 	// After the regular voice, which this overrides.
 	priority = PREFERENCE_PRORITY_LATE_BODY_TYPE
 

@@ -372,7 +372,7 @@
 
 	// 1. Same-turf intra-tile probe (skip on turf crossing since Move() already fired COMSIG_ATOM_ENTERED on T).
 	// Localized hazards invoke their own handler directly to avoid broadcasting COMSIG_ATOM_ENTERED onto unrelated listeners on T.
-	if(!crossed_turf)
+	if(!crossed_turf && length(T.contents) > 1)
 		var/list/prev_box = dmrun_nav_box(src, old_cx, old_cy)
 		var/list/cur_box = dmrun_nav_box(src, cur_cx, cur_cy)
 		var/newly_touched_mob = FALSE
@@ -413,7 +413,7 @@
 		min(world.maxx, T.x + adj_rad), min(world.maxy, T.y + adj_rad), T.z,
 	)
 	for(var/turf/AT as anything in adj_turfs)
-		if(AT == T)
+		if(AT == T || !length(AT.contents))
 			continue
 		for(var/atom/movable/hazard as anything in AT.contents)
 			if(hazard == src)

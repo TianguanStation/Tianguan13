@@ -177,13 +177,38 @@
 	if(!tracker || tracker.stat == DEAD)
 		return
 
-	find_trackable_mobs() //this is in case the tracked mob is newly/no-longer in camera field of view.
-	var/datum/weakref/mob_ref = isnull(humans[tracked_mob_name]) ? others[tracked_mob_name] : humans[tracked_mob_name]
-	if(isnull(mob_ref))
+	var/mob/living/target_mob
+	var/datum/weakref/cached_ref = isnull(humans[tracked_mob_name]) ? others[tracked_mob_name] : humans[tracked_mob_name]
+	if(!isnull(cached_ref))
+		var/mob/living/resolved = cached_ref.resolve()
+		if(istype(resolved) && resolved.name == tracked_mob_name && resolved.can_track(usr))
+			target_mob = resolved
+
+	if(isnull(target_mob))
+		var/mob/living/other_match
+		for(var/mob/living/living_mob as anything in GLOB.mob_living_list)
+			if(living_mob.name != tracked_mob_name)
+				continue
+			if(!living_mob.can_track(usr))
+				continue
+			if(ishuman(living_mob))
+				target_mob = living_mob
+				break
+			if(isnull(other_match))
+				other_match = living_mob
+		if(isnull(target_mob))
+			target_mob = other_match
+
+	if(isnull(target_mob) && copytext(tracked_mob_name, -1) == ")")
+		find_trackable_mobs() // Fallback for disambiguated duplicate names like "Name (2)".
+		var/datum/weakref/mob_ref = isnull(humans[tracked_mob_name]) ? others[tracked_mob_name] : humans[tracked_mob_name]
+		target_mob = mob_ref?.resolve()
+
+	if(isnull(target_mob))
 		to_chat(tracker, span_notice(LANG("datum.cf66c0460910afcc", null)))
 		return
 	to_chat(tracker, span_notice(LANG("datum.9d0448f5768d3319", list(tracked_mob_name))))
-	set_tracked_mob(mob_ref.resolve())
+	set_tracked_mob(target_mob)
 
 /**
  * track_mob

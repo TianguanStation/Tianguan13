@@ -11,6 +11,7 @@
 	// A byte limit, and deserialization cuts on bytes; the menu enforces the real character limit.
 	maximum_value_length = 256
 	can_randomize = FALSE
+	should_update_preview = FALSE
 
 /datum/preference/text/tts_voice_instruction/is_accessible(datum/preferences/preferences)
 	if(!..(preferences))
@@ -37,6 +38,7 @@
 	maximum = 200
 	step = 5
 	can_randomize = FALSE
+	should_update_preview = FALSE
 
 /datum/preference/numeric/tts_voice_rate/is_accessible(datum/preferences/preferences)
 	if(!..(preferences))

@@ -799,9 +799,9 @@
 			dmrun_pending_scans = list()
 		if(!dmrun_pending_scans[thing])
 			dmrun_pending_scans[thing] = TRUE
-			RegisterSignal(thing, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_scan_pixel_step))
-			RegisterSignal(thing, COMSIG_MOVABLE_MOVED, PROC_REF(dmrun_unwatch_scan))
-			RegisterSignal(thing, COMSIG_QDELETING, PROC_REF(dmrun_unwatch_scan))
+			RegisterSignal(thing, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_scan_pixel_step), override = TRUE)
+			RegisterSignal(thing, COMSIG_MOVABLE_MOVED, PROC_REF(dmrun_unwatch_scan), override = TRUE)
+			RegisterSignal(thing, COMSIG_QDELETING, PROC_REF(dmrun_unwatch_scan), override = TRUE)
 		return TRUE
 	return FALSE
 

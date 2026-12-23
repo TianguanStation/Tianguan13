@@ -40,12 +40,19 @@
 	var/test_ignored = FALSE
 	/// Various properties for cargo order mostly used to determine which consoles can see it
 	var/order_flags = NONE
+	/// Cached result of get_contents_ui_data() for the current server locale and contains list.
+	var/tmp/list/cached_contents_ui_data
+	var/tmp/cached_contents_ui_locale
+	var/tmp/list/cached_contents_ui_source
 
 /datum/supply_pack/New()
 	id = type
 
 /// Returns data used for cargo purchasing UI
 /datum/supply_pack/proc/get_contents_ui_data()
+	var/locale = GLOB.i18n_server_locale
+	if(cached_contents_ui_data && cached_contents_ui_locale == locale && cached_contents_ui_source == contains)
+		return cached_contents_ui_data
 	var/list/data = list()
 	for(var/obj/item/item as anything in contains)
 		var/list/item_data = list(
@@ -56,6 +63,9 @@
 		)
 		UNTYPED_LIST_ADD(data, item_data)
 
+	cached_contents_ui_data = data
+	cached_contents_ui_locale = locale
+	cached_contents_ui_source = contains
 	return data
 
 /**

@@ -21,6 +21,8 @@ GLOBAL_VAR_INIT(i18n_log_misses, FALSE)
 
 /// 已记录串 -> 出现次数。运行期只增，round 结束随进程回收。
 GLOBAL_LIST_EMPTY(i18n_miss_counts)
+/// 累计漏翻计数事件总数（用于 HTML 落地缓存确认该 HTML 片段未触发任何 miss 记录）。
+GLOBAL_VAR_INIT(i18n_miss_total_events, 0)
 
 /// 按文本保存已记录的调用点。频次按文本计数，调用点独立去重。
 GLOBAL_LIST_EMPTY(i18n_miss_sites)
@@ -57,6 +59,7 @@ GLOBAL_LIST_EMPTY(i18n_miss_clean)
 		return
 	var/n = GLOB.i18n_miss_counts[text] + 1
 	GLOB.i18n_miss_counts[text] = n
+	GLOB.i18n_miss_total_events++
 	var/new_site = origin && lang_miss_register_site(text, source, origin, slot, field)
 	if(!new_site && n != 1 && n != 10 && n != 100 && n != 1000)
 		return

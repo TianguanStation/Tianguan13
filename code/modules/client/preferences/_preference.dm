@@ -65,6 +65,9 @@ GLOBAL_LIST_INIT(preference_entries_by_key, init_preference_entries_by_key())
 
 /// Returns a flat list of preferences in order of their priority
 /proc/get_preferences_in_priority_order()
+	var/static/list/cached_preferences
+	if(cached_preferences && length(cached_preferences) == length(GLOB.preference_entries))
+		return cached_preferences
 	var/list/preferences[MAX_PREFERENCE_PRIORITY]
 
 	for (var/preference_type in GLOB.preference_entries)
@@ -75,6 +78,8 @@ GLOBAL_LIST_INIT(preference_entries_by_key, init_preference_entries_by_key())
 	for (var/index in 1 to MAX_PREFERENCE_PRIORITY)
 		if(preferences[index])
 			flattened += preferences[index]
+	if(length(flattened))
+		cached_preferences = flattened
 	return flattened
 
 /// Represents an individual preference.

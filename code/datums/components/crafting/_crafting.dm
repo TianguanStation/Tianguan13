@@ -568,33 +568,42 @@
 		data["recipes"] += list(build_crafting_data(recipe))
 
 	var/list/atoms = mode ? GLOB.cooking_recipes_atoms : GLOB.crafting_recipes_atoms
+	var/list/atom_ids = get_atom_id_map()
 
-	// Prepare atom data
-
-	//load sprite sheets and select the correct one based on the mode
+	// Prepare atom data (static per mode; cached once atoms are populated)
 	var/static/list/sprite_sheets
 	if(isnull(sprite_sheets))
 		sprite_sheets = ui_assets()
-	var/datum/asset/spritesheet_batched/sheet = sprite_sheets[mode ? 2 : 1]
+	var/mode_index = mode ? 2 : 1
+	var/static/list/cached_atom_data = list(null, null)
+	var/static/list/cached_icon_data = list(null, null)
+	var/list/mode_atom_data = cached_atom_data[mode_index]
+	var/list/mode_icon_data = cached_icon_data[mode_index]
+	if(!islist(mode_atom_data) || length(mode_atom_data) != length(atoms))
+		var/datum/asset/spritesheet_batched/sheet = sprite_sheets[mode_index]
+		mode_atom_data = list()
+		mode_icon_data = list()
+		for(var/atom_id in 1 to length(atoms))
+			var/atom/atom = atoms[atom_id]
+			mode_atom_data += list(list(
+				"name" = initial(atom.name),
+				"is_reagent" = ispath(atom, /datum/reagent/),
+			))
 
-	data["icon_data"] = list()
-	for(var/atom/atom as anything in atoms)
-		var/atom_id = atoms.Find(atom)
+			var/icon_size = sheet.icon_size_id("a[atom_id]")
+			if(!endswith(icon_size, "32x32"))
+				mode_icon_data["[atom_id]"] = "[icon_size] a[atom_id]"
+		cached_atom_data[mode_index] = mode_atom_data
+		cached_icon_data[mode_index] = mode_icon_data
 
-		data["atom_data"] += list(list(
-			"name" = initial(atom.name),
-			"is_reagent" = ispath(atom, /datum/reagent/),
-		))
-
-		var/icon_size = sheet.icon_size_id("a[atom_id]")
-		if(!endswith(icon_size, "32x32"))
-			data["icon_data"]["[atom_id]"] = "[icon_size] a[atom_id]"
+	data["atom_data"] = mode_atom_data
+	data["icon_data"] = mode_icon_data
 
 	// Prepare materials data
 	for(var/atom/atom as anything in material_occurences)
 		if(material_occurences[atom] == 1)
 			continue // Don't include materials that appear only once
-		var/id = atoms.Find(atom)
+		var/id = atom_ids[atom]
 		data["material_occurences"] += list(list(
 				"atom_id" = "[id]",
 				"occurences" = material_occurences[atom]
@@ -667,14 +676,36 @@
 		get_asset_datum(/datum/asset/spritesheet_batched/crafting/cooking),
 	)
 
-/datum/component/personal_crafting/proc/build_crafting_data(datum/crafting_recipe/recipe)
-	var/list/data = list()
+/datum/component/personal_crafting/proc/get_atom_id_map()
 	var/list/atoms = mode ? GLOB.cooking_recipes_atoms : GLOB.crafting_recipes_atoms
+	var/mode_index = mode ? 2 : 1
+	var/static/list/cached_maps = list(null, null)
+	var/list/atom_ids = cached_maps[mode_index]
+	if(!islist(atom_ids) || length(atom_ids) != length(atoms))
+		atom_ids = list()
+		for(var/atom_id in 1 to length(atoms))
+			atom_ids[atoms[atom_id]] = atom_id
+		cached_maps[mode_index] = atom_ids
+	return atom_ids
+
+/datum/component/personal_crafting/proc/build_crafting_data(datum/crafting_recipe/recipe)
+	var/cache_bucket_key = "[mode]|[GLOB.i18n_server_locale]"
+	var/static/list/recipe_ui_cache = list()
+	var/list/mode_cache = recipe_ui_cache[cache_bucket_key]
+	if(!islist(mode_cache))
+		mode_cache = list()
+		recipe_ui_cache[cache_bucket_key] = mode_cache
+	var/list/cached = mode_cache[recipe]
+	if(islist(cached))
+		return cached.Copy()
+
+	var/list/data = list()
+	var/list/atom_ids = get_atom_id_map()
 
 	data["ref"] = "[REF(recipe)]"
 	var/atom/atom = recipe.result
 
-	data["id"] = atoms.Find(atom)
+	data["id"] = atom_ids[atom]
 
 	var/recipe_data = recipe.crafting_ui_data()
 	for(var/new_data in recipe_data)
@@ -713,7 +744,7 @@
 		data["non_craftable"] = recipe.non_craftable
 	data["mass_craftable"] = recipe.mass_craftable
 	if(recipe.steps)
-		data["steps"] = recipe.steps
+		data["steps"] = recipe.steps.Copy()
 
 	// Tools
 	if(recipe.tool_behaviors)
@@ -721,32 +752,32 @@
 	if(recipe.tool_paths)
 		data["tool_paths"] = list()
 		for(var/req_atom in recipe.tool_paths)
-			data["tool_paths"] += atoms.Find(req_atom)
+			data["tool_paths"] += atom_ids[req_atom]
 
 	// Machinery
 	if(recipe.machinery)
 		data["machinery"] = list()
 		for(var/req_atom in recipe.machinery)
-			data["machinery"] += atoms.Find(req_atom)
+			data["machinery"] += atom_ids[req_atom]
 
 	// Structures
 	if(recipe.structures)
 		data["structures"] = list()
 		for(var/req_atom in recipe.structures)
-			data["structures"] += atoms.Find(req_atom)
+			data["structures"] += atom_ids[req_atom]
 
 	// Ingredients / Materials
 	data["reqs"] = list()
 	if(recipe.reqs.len)
 		for(var/req_atom in recipe.reqs)
-			var/id = atoms.Find(req_atom)
+			var/id = atom_ids[req_atom]
 			data["reqs"]["[id]"] = recipe.reqs[req_atom]
 
 	// Catalysts
 	if(LAZYLEN(recipe.chem_catalysts))
 		data["chem_catalysts"] = list()
 		for(var/req_atom, chem_amount in recipe.chem_catalysts)
-			var/id = atoms.Find(req_atom)
+			var/id = atom_ids[req_atom]
 			data["chem_catalysts"]["[id]"] = chem_amount
 
 	// Reaction data
@@ -758,7 +789,7 @@
 			if(!data["steps"])
 				data["steps"] = list()
 			if(reaction.required_container)
-				var/id = atoms.Find(reaction.required_container)
+				var/id = atom_ids[reaction.required_container]
 				data["reqs"]["[id]"] = 1
 				// ZH EDIT CHANGE START - I18N - 步骤行运行期拼接绕过所有翻译层；locale≠en 走 LANG（保留 en 侧 \a 冠词行为） - ORIGINAL: data["steps"] += "Add all ingredients into \a [initial(reaction.required_container.name)]"
 				data["steps"] += (GLOB.i18n_server_locale != DEFAULT_UI_LOCALE) ? LANG("datum.96159b3b25f7369f", list(initial(reaction.required_container.name))) : "Add all ingredients into \a [initial(reaction.required_container.name)]"
@@ -772,7 +803,8 @@
 	else if(!isnull(recipe.reaction))
 		stack_trace("Invalid reaction found in recipe code! ([recipe.reaction])")
 
-	return data
+	mode_cache[recipe] = data
+	return data.Copy()
 
 #undef COOKING
 #undef CRAFTING

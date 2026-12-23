@@ -217,6 +217,7 @@
 		else
 			pack.contains += i
 			pack.contains[i] = new_contents[i]
+	pack.cached_contents_ui_data = null
 	pack.cost += cost_increase
 
 /// Custom type of order who's supply pack can be safely deleted

@@ -24,6 +24,10 @@
 	var/mod_menu_open = FALSE
 	/// artificial time padding when we start loading to give lighting a breather (admin starts will set this to 0)
 	var/start_time = 8 SECONDS
+	/// Guards against double-queuing start_game() across deferred ui_act ticks
+	var/start_queued = FALSE
+	/// Guards against re-entrant end_game() calls across CHECK_TICK yields
+	var/ending = FALSE
 
 /datum/deathmatch_lobby/New(mob/player)
 	. = ..()
@@ -57,8 +61,15 @@
 	loadouts = null
 	modifiers = null
 
+/datum/deathmatch_lobby/proc/queue_start_game()
+	if (QDELING(src) || playing || start_queued)
+		return
+	start_queued = TRUE
+	addtimer(CALLBACK(src, PROC_REF(start_game)), 0)
+
 /datum/deathmatch_lobby/proc/start_game()
-	if (playing)
+	start_queued = FALSE
+	if (QDELING(src) || playing)
 		return
 	if(map.template_in_use)
 		to_chat(get_mob_by_ckey(host), span_warning(LANG("datum.510622bc60fb3f0f", null)))
@@ -94,7 +105,12 @@
 	for(var/datum/deathmatch_modifier/modifier_path as anything in modifiers)
 		GLOB.deathmatch_game.modifiers[modifier_path].on_start_game(src)
 
-	for (var/key in players)
+	var/list/player_keys = players.Copy()
+	for (var/key in player_keys)
+		if (QDELING(src) || !location)
+			return FALSE
+		if (!islist(players[key]))
+			continue
 		var/mob/dead/observer/observer = players[key]["mob"]
 		if (isnull(observer) || !observer.client)
 			log_game("Removed player [key] from deathmatch lobby [host], as they couldn't be found.")
@@ -105,13 +121,18 @@
 		var/picked_spawn = pick_n_take(player_spawns)
 		spawn_observer_as_player(key, get_turf(picked_spawn))
 		qdel(picked_spawn)
+		CHECK_TICK
+
+	if (QDELING(src) || !location)
+		return FALSE
 
 	// Remove rest of spawns.
 	QDEL_LIST(player_spawns)
 
 	for (var/observer_key in observers)
 		var/mob/observer = observers[observer_key]["mob"]
-		observer.forceMove(pick(location.reserved_turfs))
+		if (!isnull(observer))
+			observer.forceMove(pick(location.reserved_turfs))
 
 	playing = DEATHMATCH_PLAYING
 	addtimer(CALLBACK(src, PROC_REF(game_took_too_long)), initial(map.automatic_gameend_time))
@@ -185,6 +206,9 @@
 	GLOB.deathmatch_game.remove_lobby(host)
 
 /datum/deathmatch_lobby/proc/end_game()
+	if (ending || QDELING(src))
+		return
+	ending = TRUE
 	if (!location)
 		CRASH("Reservation of deathmatch game [host] deleted during game.")
 	var/mob/winner
@@ -195,16 +219,28 @@
 
 	announce(span_reallybig(LANG("datum.af05b767e6926107", list(winner ? winner.real_name : LANG("datum.87aacbe78498a2a7", null))))) // ZH EDIT CHANGE - I18N - ORIGINAL: announce(span_reallybig("THE GAME HAS ENDED.<BR>THE WINNER IS: [winner ? winner.real_name : "no one"]."))
 
-	for(var/ckey in players)
-		var/mob/loser = players[ckey]["mob"]
-		unregister_player_signals(loser)
-		players[ckey]["mob"] = null
-		loser.ghostize(can_reenter_corpse = FALSE)
-		qdel(loser)
+	var/list/remaining_players = players.Copy()
+	for(var/ckey in remaining_players)
+		var/list/player_info = players[ckey]
+		if(!islist(player_info))
+			continue
+		var/mob/loser = player_info["mob"]
+		player_info["mob"] = null
+		if(!isnull(loser))
+			unregister_player_signals(loser)
+			// Leave ghostizing to temporary_body's COMSIG_QDELETING handler when present;
+			// ghostize(can_reenter_corpse = FALSE) beforehand prevents return_mind() from finding the ghost.
+			if(!loser.GetComponent(/datum/component/temporary_body))
+				loser.ghostize(can_reenter_corpse = FALSE)
+			qdel(loser)
 		//bubber edit - give them their death timer back
 		var/mob/player_mob = get_mob_by_ckey(ckey)
-		player_mob.persistent_client.time_of_death = player_previous_death_times[ckey]["previous_time_of_death"]
+		if(player_mob?.persistent_client && islist(player_previous_death_times[ckey]))
+			player_mob.persistent_client.time_of_death = player_previous_death_times[ckey]["previous_time_of_death"]
 		//bubber edit end
+		CHECK_TICK
+		if(QDELING(src))
+			return
 	for(var/datum/deathmatch_modifier/modifier_path as anything in modifiers)
 		GLOB.deathmatch_game.modifiers[modifier_path].on_end_game(src)
 
@@ -242,7 +278,8 @@
 
 	//Bubber Edit - retain respawn timer
 	var/mob/dead_player_mob = get_mob_by_ckey(ckey)
-	dead_player_mob.persistent_client.time_of_death = player_previous_death_times[ckey]["previous_time_of_death"]
+	if(dead_player_mob?.persistent_client && islist(player_previous_death_times[ckey]))
+		dead_player_mob.persistent_client.time_of_death = player_previous_death_times[ckey]["previous_time_of_death"]
 	//BUBBER EDIT END
 
 	if(!gibbed && !QDELING(player) && !isdead(player))
@@ -250,7 +287,7 @@
 			unregister_player_signals(player)
 			player.dust(just_ash = TRUE, drop_items = TRUE, force = TRUE)
 	if (players.len <= 1)
-		end_game()
+		INVOKE_ASYNC(src, PROC_REF(end_game))
 
 /datum/deathmatch_lobby/proc/add_observer(mob/mob, host = FALSE)
 	if (players[mob.ckey])
@@ -441,7 +478,7 @@
 			if (map.min_players > players.len)
 				to_chat(usr, span_warning(LANG("datum.b09ae9ec9a4b04cc", null)))
 				return FALSE
-			start_game()
+			queue_start_game()
 			return TRUE
 
 		if ("leave_game")
@@ -484,7 +521,7 @@
 			players[usr.ckey]["ready"] ^= 1 // Toggle.
 			ready_count += (players[usr.ckey]["ready"] * 2) - 1 // scared?
 			if (ready_count >= players.len && players.len >= map.min_players)
-				start_game()
+				queue_start_game()
 			return TRUE
 
 		if ("host") // Host functions
@@ -553,7 +590,7 @@
 				if ("Force start")
 					log_admin("[key_name(usr)] force started deathmatch lobby [host].")
 					start_time = 0
-					start_game()
+					queue_start_game()
 
 	return FALSE
 

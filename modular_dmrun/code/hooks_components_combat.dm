@@ -10,7 +10,7 @@
 	dmrun_last_px = null
 	dmrun_last_py = null
 	dmrun_last_z = null
-	RegisterSignal(new_user, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_pixel_step_react))
+	RegisterSignal(new_user, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_pixel_step_react), override = TRUE)
 
 /datum/component/jetpack/proc/dmrun_deactivate(mob/old_user)
 	dmrun_pixel_travel = 0
@@ -258,9 +258,9 @@
 // ============================================================================
 
 /datum/component/tether/proc/dmrun_register_signals()
-	RegisterSignal(parent, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_pixel_step))
-	if(ismovable(tether_target))
-		RegisterSignal(tether_target, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_pixel_step))
+	RegisterSignal(parent, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_pixel_step), override = TRUE)
+	if(ismovable(tether_target) && tether_target != parent)
+		RegisterSignal(tether_target, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_pixel_step), override = TRUE)
 
 /datum/component/tether/proc/dmrun_check_line_clear(atom/start, atom/end, turf/start_loc, turf/end_loc)
 	if(!dmrun_cell_movement_enabled() || !start_loc || !end_loc || start_loc.z != end_loc.z)

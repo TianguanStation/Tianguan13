@@ -139,6 +139,8 @@
 		total_amount += reagent.volume
 		weighted_purity += reagent.volume * reagent.purity
 
+	if(!total_amount)
+		return 0
 	return weighted_purity / total_amount
 
 /**

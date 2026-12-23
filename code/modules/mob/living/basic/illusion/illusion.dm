@@ -72,15 +72,15 @@
 	appearance = original.appearance
 	setDir(original.dir)
 
-	if (isnull(hp))
+	if (!isnull(hp))
 		maxHealth = hp
 		updatehealth() // re-cap health to new value
 
-	if (isnull(damage))
+	if (!isnull(damage))
 		melee_damage_lower = damage
 		melee_damage_upper = damage
 
-	if (isnull(replicate))
+	if (!isnull(replicate))
 		multiply_chance = replicate
 
 	remove_faction(FACTION_NEUTRAL)
@@ -88,6 +88,8 @@
 	pixel_x = base_pixel_x
 	pixel_y = base_pixel_y
 
+	if(QDELETED(src))
+		return
 	addtimer(CALLBACK(src, TYPE_PROC_REF(/mob/living, death)), life)
 
 /// See if we are able to replicate, and if so, do it.

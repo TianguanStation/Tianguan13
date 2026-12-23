@@ -580,39 +580,60 @@ var/global/list/dmrun_nondense_blocker_typecache
 					return TRUE
 	return FALSE
 
+/// Lazily builds and caches the associative type -> base hazard radius table for O(1) lookup on pixel steps.
+/// Special sentinel values: -1 = /obj/item/assembly/mousetrap (armed check), -2 = /obj/item/assembly_holder.
+/proc/dmrun_get_hazard_radius_typecache()
+	if(!dmrun_icon_cache)
+		dmrun_icon_cache = list()
+	var/list/radius_tc = dmrun_icon_cache["__dmrun_hazard_radius_tc"]
+	if(!islist(radius_tc))
+		radius_tc = list()
+		var/list/base_radii = list(
+			/obj/item/restraints/legcuffs/beartrap = 10,
+			/obj/structure/tripwire = 10,
+			/obj/effect/mine = 11,
+			/obj/structure/trap = 11,
+			/obj/item/assembly/mousetrap = -1,
+			/obj/item/assembly_holder = -2,
+			/obj/item/pressure_plate = 11,
+			/obj/machinery/power/supermatter_crystal = 12,
+			/obj/effect/anomaly/flux = 12,
+			/obj/effect/anomaly/grav = 12,
+			/obj/effect/portal = 10,
+			/obj/effect/decal/cleanable/fuel_pool = 10,
+		)
+		for(var/base_type in base_radii)
+			var/r = base_radii[base_type]
+			for(var/T in typesof(base_type))
+				radius_tc[T] = r
+		dmrun_icon_cache["__dmrun_hazard_radius_tc"] = radius_tc
+	return radius_tc
+
 /// Returns the base localized hazard radius in pixels (> 0 if atom is a floor hazard, else 0).
 /proc/dmrun_hazard_radius(atom/movable/hazard)
 	if(!hazard)
 		return 0
-	if(istype(hazard, /obj/item/restraints/legcuffs/beartrap) || istype(hazard, /obj/structure/tripwire))
-		return 10
-	if(istype(hazard, /obj/effect/mine) || istype(hazard, /obj/structure/trap))
-		return 11
-	if(istype(hazard, /obj/item/assembly/mousetrap))
-		var/obj/item/assembly/mousetrap/MT = hazard
-		return MT.armed ? 7 : 0
-	if(istype(hazard, /obj/item/assembly_holder))
+	var/list/radius_tc = dmrun_get_hazard_radius_typecache()
+	var/base_rad = radius_tc[hazard.type]
+	if(base_rad)
+		if(base_rad > 0)
+			return base_rad
+		if(base_rad == -1)
+			var/obj/item/assembly/mousetrap/MT = hazard
+			return MT.armed ? 7 : 0
 		var/obj/item/assembly_holder/AH = hazard
 		for(var/obj/item/assembly/mousetrap/MT in AH.assemblies)
 			if(MT.armed)
 				return 7
 		return 0
-	if(istype(hazard, /obj/item/pressure_plate))
-		return 11
-	if(istype(hazard, /obj/machinery/power/supermatter_crystal))
-		return 12
-	if(istype(hazard, /obj/effect/anomaly/flux) || istype(hazard, /obj/effect/anomaly/grav))
-		return 12
-	if(istype(hazard, /obj/effect/portal))
-		return 10
-	if(istype(hazard, /obj/effect/decal/cleanable/fuel_pool))
-		return 10
-	if(length(hazard._datum_components))
-		if(hazard.GetComponent(/datum/component/caltrop))
+	var/list/dc = hazard._datum_components
+	if(dc)
+		if(dc[/datum/component/caltrop])
 			return 12
-		if(hazard.GetComponent(/datum/component/slippery))
+		if(dc[/datum/component/slippery])
 			return 10
-	if(dmrun_is_generic_floor_trigger(hazard))
+	var/turf/T = hazard.loc
+	if(isturf(T) && LAZYACCESS(T._listen_lookup, COMSIG_ATOM_ENTERED) && dmrun_is_generic_floor_trigger(hazard))
 		var/rad = 10
 		if(hazard.icon && hazard.icon_state)
 			var/list/abox = dmrun_icon_alpha_box(hazard.icon, hazard.icon_state, hazard.dir)
@@ -906,7 +927,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 	var/cached = dmrun_alpha_bbox_cache[ckey]
 	if(!isnull(cached))
 		return islist(cached) ? cached : null
-	if(length(dmrun_alpha_bbox_cache) >= 2048)
+	if(length(dmrun_alpha_bbox_cache) >= 8192)
 		dmrun_alpha_bbox_cache.Cut()
 	if(dmrun_has_native_pixel_ops())
 		var/list/native_box = dmrun_native_icon_alpha_box(icon_file, state, use_dir, 1)

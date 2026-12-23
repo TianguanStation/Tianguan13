@@ -175,10 +175,13 @@
 
 #ifdef DMRUN
 	if(dmrun_cell_movement_enabled())
+		var/turf/origin_turf = get_turf(A)
+		if(!origin_turf)
+			num_pellets = pellet_delta
+			return
 		var/ring_count = max(8, 8 * radius)
 		num_pellets = ring_count + pellet_delta
 		var/base_angle = rand() * 360
-		var/turf/origin_turf = get_turf(A)
 		for(var/i in 1 to ring_count)
 			var/shot_angle = SIMPLIFY_DEGREES(base_angle + (360 * (i - 1) / ring_count))
 			INVOKE_ASYNC(src, PROC_REF(pew), origin_turf, FALSE, shot_angle)
@@ -295,7 +298,13 @@
 
 /// Minor convenience function for creating each shrapnel piece with circle explosions, mostly stolen from the MIRV component
 /datum/component/pellet_cloud/proc/pew(atom/target, landmine_victim, override_angle = null)
-	var/obj/projectile/pellet = new projectile_type(get_turf(parent))
+	var/turf/spawn_turf = get_turf(parent) || (isnum(override_angle) ? get_turf(target) : null)
+	if(!spawn_turf)
+		terminated++
+		if(terminated == num_pellets)
+			finalize()
+		return
+	var/obj/projectile/pellet = new projectile_type(spawn_turf)
 
 	//Shooting Code:
 	pellet.spread = 0

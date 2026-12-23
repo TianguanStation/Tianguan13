@@ -1952,27 +1952,32 @@ GLOBAL_LIST_INIT(i18n_appended_suffixes, list(
 		return .
 	// 追加点的分隔各式各样：手术 desc 是一个空格，赏金是 `"</br>\<换行><制表符>…"`（DM 续行把制表符
 	// 并进串里）。先把空白折叠成单空格再比（目录键本身就是折叠形态），分隔空格按原样还回拼接处。
+	var/static/list/collapsed_suffix_entries
+	if(isnull(collapsed_suffix_entries))
+		collapsed_suffix_entries = list()
+		for(var/suffix in GLOB.i18n_appended_suffixes)
+			// 目录键与运行期串的**接缝空白**不保证一致：手术那条源码里自带前导空格，赏金那条靠 DM 续行
+			// （`"</br>\` + 换行 + 制表符），抽取器把续行空白吃掉了、运行期不一定。所以两种形态都试。
+			var/base_needle = lang_collapse_ws(suffix)
+			var/spaced_needle = " [base_needle]"
+			collapsed_suffix_entries += list(
+				list(base_needle, length(base_needle), base_needle, ""),
+				list(spaced_needle, length(spaced_needle), base_needle, " "),
+			)
 	var/collapsed = lang_collapse_ws(text)
 	var/collapsed_length = length(collapsed)
-	for(var/suffix in GLOB.i18n_appended_suffixes)
-		// 目录键与运行期串的**接缝空白**不保证一致：手术那条源码里自带前导空格，赏金那条靠 DM 续行
-		// （`"</br>\` + 换行 + 制表符），抽取器把续行空白吃掉了、运行期不一定。所以两种形态都试。
-		var/list/needles = list(lang_collapse_ws(suffix), " [lang_collapse_ws(suffix)]")
-		for(var/needle in needles)
-			var/needle_length = length(needle)
-			if(collapsed_length <= needle_length)
-				continue
-			if(copytext(collapsed, collapsed_length - needle_length + 1) != needle)
-				continue
-			var/base = copytext(collapsed, 1, collapsed_length - needle_length + 1)
-			var/separator = ""
-			if(copytext(needle, 1, 2) == " ")
-				needle = copytext(needle, 2)
-				separator = " "
-			// Catalog keys may retain a leading space, and their translations may do so too.
-			// The join already supplies the separator, so strip only the translated suffix's edges.
-			var/translated_suffix = trim(lang_reverse_text(needle))
-			return "[lang_reverse_text(base)][separator][translated_suffix]"
+	for(var/list/entry as anything in collapsed_suffix_entries)
+		var/needle = entry[1]
+		var/needle_length = entry[2]
+		if(collapsed_length <= needle_length)
+			continue
+		if(copytext(collapsed, collapsed_length - needle_length + 1) != needle)
+			continue
+		var/base = copytext(collapsed, 1, collapsed_length - needle_length + 1)
+		// Catalog keys may retain a leading space, and their translations may do so too.
+		// The join already supplies the separator, so strip only the translated suffix's edges.
+		var/translated_suffix = trim(lang_reverse_text(entry[3]))
+		return "[lang_reverse_text(base)][entry[4]][translated_suffix]"
 	return .
 
 /// 完整句聊天行反查：用于「先 `list += span_*("整句")` 累加、再 jointext 进一个 boxed_message
@@ -2042,7 +2047,7 @@ GLOBAL_LIST_INIT(i18n_appended_suffixes, list(
 	return lang_reverse_text(text)
 
 
-#define I18N_TGUI_PHRASE_CACHE_MAX 4096
+#define I18N_TGUI_PHRASE_CACHE_MAX 16384
 /// 跨 payload 复用精确/模板反查结果；有界且满后不淘汰，避免动态值造成持续分配。
 GLOBAL_LIST_EMPTY(i18n_tgui_phrase_cache)
 
@@ -2058,6 +2063,10 @@ GLOBAL_LIST_EMPTY(i18n_tgui_phrase_cache)
 /// 单词值只走**整串精确反查**：模板逆匹配是给句子用的，单词过去只会徒增误伤。
 /proc/lang_reverse_phrase_tgui(text)
 	if(!istext(text) || length(text) < 2)
+		return text
+	// Already-localized Chinese, numeric values, and symbols cannot match English reverse keys.
+	var/static/regex/ascii_letter_regex = regex(@"[A-Za-z]")
+	if(!ascii_letter_regex.Find(text, 1))
 		return text
 	var/multiword = findtext(text, " ")
 	var/locale = GLOB.i18n_server_locale || DEFAULT_UI_LOCALE

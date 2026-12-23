@@ -8,6 +8,8 @@
 
 #define I18N_FALLBACK_CACHE_MAX 2048
 #define I18N_FALLBACK_CACHE_MAX_LENGTH 512
+#define I18N_FALLBACK_HTML_CACHE_MAX 1024
+#define I18N_FALLBACK_HTML_CACHE_MAX_LENGTH 1024
 /// 「跨内联标签整段查表」前置 pass 的输入上限：聊天行/检查行量级。浏览器整页不走这条路。
 #define I18N_INLINE_RUN_MAX_LENGTH 2048
 /// `span_tooltip()` 拼出来的提示属性前缀。切块器唯一会去翻的属性（见 lang_localize_tooltip_attrs）。
@@ -15,8 +17,26 @@
 
 /// locale -> (input -> translated)；有界、不淘汰，避免动态串在长局反复挤压缓存。
 GLOBAL_LIST_EMPTY(i18n_fallback_cache)
+/// locale -> list(reverse_table_ref, (html -> translated))；用于广播/无线电等同一 HTML 反复送达数十名听众的场景。
+GLOBAL_LIST_EMPTY(i18n_fallback_html_cache)
 /// 全中文输出不需要进模板引擎或 rust-g AC。
 GLOBAL_VAR_INIT(i18n_ascii_letter_regex, regex(@"[A-Za-z]"))
+
+/// 缓存无漏翻事件的短 HTML 片段输出，并绑定到当前 reverse 表引用以便测试/重载自动失效。
+/proc/lang_fallback_html_cache_store(locale, source_html, translated_html)
+	var/list/reverse_ref = GLOB.i18n_reverse[locale]
+	if(!islist(reverse_ref))
+		return
+	var/list/entry = GLOB.i18n_fallback_html_cache[locale]
+	var/list/html_cache
+	if(islist(entry) && entry[1] == reverse_ref)
+		html_cache = entry[2]
+	else
+		html_cache = list()
+		GLOB.i18n_fallback_html_cache[locale] = list(reverse_ref, html_cache)
+	if(length(html_cache) >= I18N_FALLBACK_HTML_CACHE_MAX)
+		html_cache.Cut()
+	html_cache[source_html] = translated_html
 
 /// 只缓存有界的完整输入。miss 采集开启时同样缓存：命中时按 i18n_miss_runs 补记次数。
 /proc/lang_fallback_cache_store(locale, source_text, translated_text)
@@ -849,6 +869,34 @@ GLOBAL_LIST_INIT(i18n_inline_tags, list(
 		return null
 	return output.Join()
 
+/// 仅本地化 HTML 中的 `data-content="..."` 属性（用于可见文本已全中文、仅携带 tooltip 属性的聊天/无线电行）。
+/proc/lang_localize_tooltip_attrs_only(html, locale)
+	var/cursor = 1
+	var/at = findtext(html, I18N_TOOLTIP_ATTR, cursor)
+	if(!at)
+		return html
+	var/attr_len = length(I18N_TOOLTIP_ATTR)
+	var/list/output
+	while(at)
+		var/value_start = at + attr_len
+		var/value_end = findtext(html, "\"", value_start)
+		if(!value_end)
+			break
+		if(value_end > value_start)
+			var/value = copytext(html, value_start, value_end)
+			var/localized = lang_fallback_apply(value, locale)
+			if(localized != value)
+				if(!output)
+					output = list()
+				output += copytext(html, cursor, value_start)
+				output += localized
+				cursor = value_end
+		at = findtext(html, I18N_TOOLTIP_ATTR, value_end + 1)
+	if(!output)
+		return html
+	output += copytext(html, cursor)
+	return output.Join()
+
 /// Localizes visible HTML text while preserving tags, attributes, scripts, styles, and form values.
 /proc/lang_fallback_apply_html(html, locale)
 	if(!istext(html) || !length(html))
@@ -857,11 +905,30 @@ GLOBAL_LIST_INIT(i18n_inline_tags, list(
 		locale = GLOB.i18n_server_locale || DEFAULT_UI_LOCALE
 	if(locale == DEFAULT_UI_LOCALE)
 		return html
+	var/source_html = html
+	var/can_cache = length(source_html) <= I18N_FALLBACK_HTML_CACHE_MAX_LENGTH
+	var/list/reverse_ref = GLOB.i18n_reverse[locale]
+	if(can_cache && islist(reverse_ref))
+		var/list/entry = GLOB.i18n_fallback_html_cache[locale]
+		if(islist(entry) && entry[1] == reverse_ref)
+			var/list/html_cache = entry[2]
+			var/cached = html_cache[source_html]
+			if(!isnull(cached))
+				return cached
 	// 可见文本无拉丁字母 → 零切块。必须在 inline-run / 整行模板 / 切块循环之前。
 	// 标签里的 class 名不算（否则带 span 的已译中文行永远走切块器）。
-	// 有 tooltip 属性时不能短路：data-content 在标签内部，strip 会把它丢掉，里面可能是英文。
-	if(!findtext(html, I18N_TOOLTIP_ATTR) && !lang_html_visible_has_latin(html))
-		return html
+	// 有 tooltip 属性时不能直接跳过，但只需本地化 data-content 属性，跳过 inline-run / 整行模板 / 逐块切分。
+	var/has_tooltip_attr = findtext(html, I18N_TOOLTIP_ATTR)
+	if(!lang_html_visible_has_latin(html))
+		if(!has_tooltip_attr)
+			return html
+		if(!findtext(html, "<script") && !findtext(html, "<style") && !findtext(html, "<textarea"))
+			var/miss_before_fast = GLOB.i18n_log_misses ? GLOB.i18n_miss_total_events : 0
+			var/fast_result = lang_localize_tooltip_attrs_only(html, locale)
+			if(can_cache && (!GLOB.i18n_log_misses || GLOB.i18n_miss_total_events == miss_before_fast))
+				lang_fallback_html_cache_store(locale, source_html, fast_result)
+			return fast_result
+	var/miss_before = GLOB.i18n_log_misses ? GLOB.i18n_miss_total_events : 0
 	// 「整句被内联标签切开」的前置 pass。只对聊天行大小的片段做，且**跳过含原文本元素的文档**
 	// （script/style/textarea 的内容绝不能碰）——浏览器整页走原来的切块路径。
 	if(locale != DEFAULT_UI_LOCALE && length(html) <= I18N_INLINE_RUN_MAX_LENGTH \
@@ -898,7 +965,7 @@ GLOBAL_LIST_INIT(i18n_inline_tags, list(
 	// 认这个形状：整块就是一个名字 → 走整串精确反查（含剥冠词），不经 AC。
 	var/in_name_span = FALSE
 	// 整行扫一次，而不是每个标签扫一次：这是每条 to_chat 的必经路径，而带 tooltip 的行是少数。
-	var/has_tooltip_attr = locale != DEFAULT_UI_LOCALE && findtext(html, I18N_TOOLTIP_ATTR)
+	has_tooltip_attr = locale != DEFAULT_UI_LOCALE && (has_tooltip_attr || findtext(html, I18N_TOOLTIP_ATTR))
 	while(cursor <= html_length)
 		var/tag_start = findtext(html, "<", cursor)
 		if(!tag_start)
@@ -930,10 +997,15 @@ GLOBAL_LIST_INIT(i18n_inline_tags, list(
 			break
 		output += copytext(html, closing_tag_start, closing_tag_end + 1)
 		cursor = closing_tag_end + 1
-	return output.Join()
+	var/result = output.Join()
+	if(can_cache && (!GLOB.i18n_log_misses || GLOB.i18n_miss_total_events == miss_before))
+		lang_fallback_html_cache_store(locale, source_html, result)
+	return result
 
 #undef I18N_FALLBACK_CACHE_MAX
 #undef I18N_FALLBACK_CACHE_MAX_LENGTH
+#undef I18N_FALLBACK_HTML_CACHE_MAX
+#undef I18N_FALLBACK_HTML_CACHE_MAX_LENGTH
 #undef I18N_INLINE_RUN_MAX_LENGTH
 #undef I18N_TOOLTIP_ATTR
 #undef I18N_TAG_NAME_CHARS

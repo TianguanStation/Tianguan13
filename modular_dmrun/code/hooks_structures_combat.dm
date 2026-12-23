@@ -402,14 +402,14 @@
 
 /datum/beam/proc/dmrun_register_pixel_steps()
 	if(ismovable(origin))
-		RegisterSignal(origin, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_pixel_step))
-	if(ismovable(target))
-		RegisterSignal(target, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_pixel_step))
+		RegisterSignal(origin, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_pixel_step), override = TRUE)
+	if(ismovable(target) && target != origin)
+		RegisterSignal(target, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_pixel_step), override = TRUE)
 
 /datum/beam/proc/dmrun_unregister_pixel_steps()
 	if(ismovable(origin))
 		UnregisterSignal(origin, COMSIG_DMRUN_PIXEL_STEP)
-	if(ismovable(target))
+	if(ismovable(target) && target != origin)
 		UnregisterSignal(target, COMSIG_DMRUN_PIXEL_STEP)
 
 /datum/beam/proc/dmrun_on_pixel_step(atom/movable/mover, old_step_x, old_step_y, new_step_x, new_step_y)
