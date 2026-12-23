@@ -79,7 +79,8 @@
 		strict_mode = TRUE,
 		assets = list(
 			get_asset_datum(/datum/asset/simple/tgui_panel),
-		))
+		),
+		inline_js = @"(function(){var B=window.Byond;if(B&&typeof B.sendMessage==='function'){var origSend=B.sendMessage.bind(B);var logCount=0;B.sendMessage=function(a,b){var isLog=(a==='log')||(a&&typeof a==='object'&&a.type==='log');if(isLog){var msg=(a&&typeof a==='object'&&typeof a.message==='string')?a.message:'';if(msg.indexOf('message is missing text payload')!==-1)return;if(++logCount>16)return;}return origSend(a,b);};}var S=window.hubStorage;if(S&&typeof S.getItem==='function'){var origGet=S.getItem.bind(S);function cleanRaw(k,raw){if(typeof raw!=='string'||!raw)return raw;try{var arr=JSON.parse(raw);if(!Array.isArray(arr))return raw;var clean=arr.filter(function(m){return m&&(m.text||m.html||m.type==='internal/reconnected');});if(clean.length!==arr.length){var out=JSON.stringify(clean);if(typeof S.setItem==='function')try{S.setItem(k,out);}catch(_){}return out;}}catch(_){}return raw;}S.getItem=function(k){var p=origGet(k);if(k!=='chat-messages')return p;if(p&&typeof p.then==='function')return p.then(function(raw){return cleanRaw(k,raw);});return cleanRaw(k,p);};}})();")
 	window.send_asset(get_asset_datum(/datum/asset/simple/namespaced/fontawesome))
 	window.send_asset(get_asset_datum(/datum/asset/simple/namespaced/tgfont))
 	window.send_asset(get_asset_datum(/datum/asset/spritesheet_batched/chat))
