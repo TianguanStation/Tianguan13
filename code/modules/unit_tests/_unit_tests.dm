@@ -419,6 +419,7 @@
 #include "~zh\tts_controls.dm"
 #include "~zh\feedback_263_core_fixes.dm"
 #include "~zh\feedback_265_barrier_seams.dm"
+#include "~zh\feedback_258_260_261_fixes.dm"
 // ZH EDIT END
 // TIANGUAN EDIT START
 #include "~tianguan\admin_id_editor.dm"

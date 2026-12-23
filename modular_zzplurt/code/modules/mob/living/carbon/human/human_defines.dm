@@ -10,6 +10,11 @@
 
 /// Called when preferences are applied to the character at spawn or character creation
 /mob/living/carbon/human/proc/on_preference_applied()
+	if(HAS_TRAIT(src, TRAIT_PRESERVE_WORN_UNDERWEAR))
+		// Mid-round form swaps (e.g. Cursekin <-> Lycan) must not drop worn underwear or spawn new sets from prefs.
+		update_underwear_on_bodytype_change()
+		return
+
 	// Turn preference underwear strings into Extra Inventory worn items
 	update_underwear()
 

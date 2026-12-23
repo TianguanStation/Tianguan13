@@ -260,6 +260,7 @@
 	if(ai_assistant)
 		to_chat(ai_assistant, span_notice(LANG("obj.5a8b54f9e9011c79", list(active ? "ACTIVATED. WELCOME" : "DEACTIVATED. GOODBYE", ai_assistant))))
 	activating = FALSE
+	wearer?.update_body_parts()
 	SEND_SIGNAL(src, COMSIG_MOD_TOGGLED, user)
 	return TRUE
 
@@ -306,6 +307,8 @@
 	update_speed()
 	wearer.update_clothing(part.slot_flags | slot_flags)
 	wearer.refresh_obscured()
+	if(part.slot_flags & ITEM_SLOT_OCLOTHING)
+		wearer.update_body_parts()
 	if((part.clothing_flags & (MASKINTERNALS|HEADINTERNALS)) && wearer.invalid_internals())
 		wearer.cutoff_internals()
 	SEND_SIGNAL(src, COMSIG_MOD_PART_SEALED, part_datum)
@@ -349,6 +352,7 @@
 	for (var/slot_key in mod_parts)
 		updated_slots |= text2num(slot_key)
 	wearer.update_clothing(updated_slots)
+	wearer.update_body_parts()
 
 /// Quickly deploys all the suit parts and if successful, seals them and turns on the suit. Intended mostly for outfits.
 /obj/item/mod/control/proc/quick_activation()

@@ -46,7 +46,7 @@
 		if(preferences.load_character(slot) && ispath(preferences.read_preference(/datum/preference/choiced/species), current_wolf.lycanthropy_species))
 			preference_owner = WEAKREF(target_client)
 			initial_character_slot = lycan_brain.last_slot_owner == target_client.ckey ? lycan_brain.last_slot : previous_slot
-			preferences.safe_transfer_prefs_to_with_damage(human_owner)
+			transfer_form_prefs(preferences, human_owner)
 			human_owner.real_name = name
 			human_owner.name = name
 			SSquirks.OverrideQuirks(human_owner, target_client, spawn_items = FALSE)
@@ -87,7 +87,7 @@
 	if(preferences && initial_character_slot)
 		var/previous_slot = preferences.default_slot
 		if(preferences.load_character(initial_character_slot) && preferences.read_preference(/datum/preference/choiced/species) == initial_dna.species.type)
-			preferences.safe_transfer_prefs_to_with_damage(human_owner)
+			transfer_form_prefs(preferences, human_owner)
 			SSquirks.OverrideQuirks(human_owner, target_client, spawn_items = FALSE)
 			restored_profile = TRUE
 		if(preferences.default_slot != previous_slot)
@@ -110,6 +110,30 @@
 /datum/status_effect/beast_form/Destroy()
 	. = ..()
 	QDEL_NULL(initial_dna)
+
+/// Transfers character slot preferences for beast-form swaps without dropping or duplicating worn Extra Inventory underwear.
+/datum/status_effect/beast_form/proc/transfer_form_prefs(datum/preferences/preferences, mob/living/carbon/human/human_owner)
+	var/saved_underwear = human_owner.underwear
+	var/saved_underwear_color = human_owner.underwear_color
+	var/saved_undershirt = human_owner.undershirt
+	var/saved_undershirt_color = human_owner.undershirt_color
+	var/saved_socks = human_owner.socks
+	var/saved_socks_color = human_owner.socks_color
+	var/saved_bra = human_owner.bra
+	var/saved_bra_color = human_owner.bra_color
+
+	ADD_TRAIT(human_owner, TRAIT_PRESERVE_WORN_UNDERWEAR, REF(src))
+	preferences.safe_transfer_prefs_to_with_damage(human_owner)
+	REMOVE_TRAIT(human_owner, TRAIT_PRESERVE_WORN_UNDERWEAR, REF(src))
+
+	human_owner.underwear = saved_underwear
+	human_owner.underwear_color = saved_underwear_color
+	human_owner.undershirt = saved_undershirt
+	human_owner.undershirt_color = saved_undershirt_color
+	human_owner.socks = saved_socks
+	human_owner.socks_color = saved_socks_color
+	human_owner.bra = saved_bra
+	human_owner.bra_color = saved_bra_color
 
 /datum/status_effect/beast_form/tick(seconds_between_ticks)
 	. = ..()

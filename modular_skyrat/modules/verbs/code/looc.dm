@@ -49,10 +49,16 @@ GAME_VERB_DESC(/client, looc_wallpierce, "LOOC（穿墙）", "Local OOC, seen by
 	mob.log_talk(msg,LOG_OOC, tag="LOOC")
 	var/list/heard
 	var/list/looc_mods
+	var/atom/looc_source = mob.get_top_level_mob()
+	if(isdullahan(mob))
+		var/mob/living/carbon/human/dullahan_mob = mob
+		var/datum/species/dullahan/dullahan_species = dullahan_mob.dna?.species
+		if(istype(dullahan_species) && dullahan_species.my_head && !QDELETED(dullahan_species.my_head))
+			looc_source = dullahan_species.my_head
 	if(wall_pierce)
-		heard = get_hearers_in_looc_range(mob.get_top_level_mob())
+		heard = get_hearers_in_looc_range(looc_source)
 	else
-		heard = get_hearers_in_view(LOOC_RANGE, mob.get_top_level_mob())
+		heard = get_hearers_in_view(LOOC_RANGE, looc_source)
 
 	//so the ai can post looc text
 	if(istype(mob, /mob/living/silicon/ai))
@@ -64,10 +70,19 @@ GAME_VERB_DESC(/client, looc_wallpierce, "LOOC（穿墙）", "Local OOC, seen by
 			heard = get_hearers_in_looc_range(ai.eyeobj)
 		else
 			heard = get_hearers_in_view(LOOC_RANGE, ai.eyeobj)
+	// Resolve relay hearers (such as dullahan heads and holopad projections) back to their owning mobs.
+	heard = mob_only_listeners(heard)
+	var/list/unique_heard = list()
+	for(var/mob/listener in heard)
+		unique_heard |= listener
+	heard = unique_heard
 	//so the ai can see looc text
 	for(var/mob/living/silicon/ai/ai as anything in GLOB.ai_list)
 		if(ai.client && !(ai in heard) && (ai.eyeobj in heard))
 			heard += ai
+	// Ensure living senders without direct body hearing sensitivity (such as dullahans) always see their own LOOC.
+	if(mob.client && !isobserver(mob))
+		heard |= mob
 
 	var/list/admin_seen = list()
 	for(var/mob/hearing in heard)

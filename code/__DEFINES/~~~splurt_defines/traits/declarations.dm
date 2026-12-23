@@ -53,6 +53,8 @@
 #define TRAIT_NO_BLOOD_REGEN 		"no_blood_regen"
 /// Caused by bloodfledge craving effect
 #define TRAIT_BLOODFLEDGE_DESPERATE "bloodfledge_desperate"
+/// Skip preference-driven Extra Inventory underwear drop/spawn during mid-round form swaps (e.g. Lycan transformation)
+#define TRAIT_PRESERVE_WORN_UNDERWEAR "preserve_worn_underwear"
 
 ///
 // Element traits

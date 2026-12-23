@@ -102,9 +102,10 @@
 	if(!istype(wearer?.wear_suit, /obj/item/clothing/suit/mod))
 		return FALSE
 	var/obj/item/mod/control/modsuit_control = wearer.back
-	if(!istype(modsuit_control))
+	if(!istype(modsuit_control) || !modsuit_control.theme?.hardlight)
 		return FALSE
-	return (modsuit_control.active || modsuit_control.activating) && modsuit_control.theme?.hardlight
+	var/datum/mod_part/suit_part = modsuit_control.get_part_datum(wearer.wear_suit)
+	return !!suit_part?.sealed
 
 /// The hardlight color, for use in the render cache key so we don't get any color collisions
 /datum/sprite_accessory/proc/get_hardlight_theme_key(mob/living/carbon/human/wearer)

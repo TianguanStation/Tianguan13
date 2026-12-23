@@ -27,9 +27,14 @@
 
 		holder_mind.transfer_to(human_holder, TRUE)
 	else
+		var/obj/item/organ/existing_organ = human_holder.get_organ_slot(initial(organ_path.slot))
+		if(existing_organ && (existing_organ.organ_flags & ORGAN_UNREMOVABLE))
+			return
+		if(!human_holder.get_bodypart(deprecise_zone(initial(organ_path.zone))))
+			return
 		var/obj/item/organ/new_organ = new path()
 
-		new_organ.copy_traits_from(human_holder.get_organ_slot(initial(organ_path.slot)))
+		new_organ.copy_traits_from(existing_organ)
 		new_organ.Insert(human_holder, special = TRUE, movement_flags = DELETE_IF_REPLACED)
 
 //BUBBER EDIT - New brain

@@ -48,6 +48,12 @@
 
 	var/obj/item/bodypart/head/head = human.get_bodypart(BODY_ZONE_HEAD)
 	head.speech_span = null
+	// Ensure chest-mounted dullahan ears are installed before detaching the head so a
+	// head-zoned custom ear organ cannot be dropped with the head and leave the dullahan deaf.
+	var/obj/item/organ/ears/current_ears = human.get_organ_slot(ORGAN_SLOT_EARS)
+	if(!istype(current_ears, /obj/item/organ/ears/dullahan))
+		var/obj/item/organ/ears/dullahan/dullahan_ears = new()
+		dullahan_ears.Insert(human, special = TRUE, movement_flags = DELETE_IF_REPLACED)
 	if(isnull(human.drop_location()))
 		return
 	head?.drop_limb()
