@@ -97,10 +97,13 @@
 	if(prob(33))
 		cone_type = /obj/item/food/icecream/chocolate
 	var/static/list/possible_flavors = list()
-	for(var/flavour in GLOB.ice_cream_flavours)
-		//only request standard flavors that are available from the ice cream vat
-		if(!GLOB.ice_cream_flavours[flavour].hidden && flavour != ICE_CREAM_CUSTOM)
-			possible_flavors += flavour
+	if(!islist(possible_flavors))
+		possible_flavors = list()
+	if(!length(possible_flavors))
+		for(var/flavour in GLOB.ice_cream_flavours)
+			//only request standard flavors that are available from the ice cream vat
+			if(!GLOB.ice_cream_flavours[flavour].hidden && flavour != ICE_CREAM_CUSTOM)
+				possible_flavors += flavour
 
 	for(var/iteration in 1 to rand(1, DEFAULT_MAX_ICE_CREAM_SCOOPS))
 		var/chosen_flavor = pick(possible_flavors)

@@ -29,7 +29,7 @@
 /obj/item/clothing/suit/armor/Initialize(mapload)
 	. = ..()
 	if(!allowed)
-		allowed = GLOB.security_vest_allowed
+		allowed = GLOB.security_vest_allowed.Copy()
 
 /obj/item/clothing/suit/armor/apply_fantasy_bonuses(bonus)
 	. = ..()
@@ -411,7 +411,7 @@
 
 /obj/item/clothing/suit/armor/vest/det_suit/Initialize(mapload)
 	. = ..()
-	allowed = GLOB.detective_vest_allowed
+	allowed = GLOB.detective_vest_allowed.Copy()
 
 /obj/item/clothing/suit/armor/swat
 	name = "MK.I SWAT Suit"

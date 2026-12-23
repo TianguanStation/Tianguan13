@@ -39,9 +39,7 @@
 
 	var/extra_item = extra_options()
 
-	options = altar_items
-	if(!isnull(extra_item))
-		options += extra_item
+	options = isnull(extra_item) ? altar_items : (altar_items + extra_item)
 
 /obj/structure/destructible/cult/item_dispenser/altar/extra_options()
 	if(!cult_team?.unlocked_heretic_items[PROTEON_ORB_UNLOCKED])

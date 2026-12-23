@@ -56,7 +56,7 @@
 /datum/sm_delam/proc/effect_anomaly(obj/machinery/power/supermatter_crystal/sm)
 	var/anomalies = 10
 	var/list/anomaly_types = list(GRAVITATIONAL_ANOMALY = 55, HALLUCINATION_ANOMALY = 45, DIMENSIONAL_ANOMALY = 35, BIOSCRAMBLER_ANOMALY = 35, FLUX_ANOMALY = 25, PYRO_ANOMALY = 5, VORTEX_ANOMALY = 1)
-	var/list/anomaly_places = GLOB.generic_event_spawns
+	var/list/anomaly_places = GLOB.generic_event_spawns.Copy()
 
 	// Spawns this many anomalies instantly. Spawns the rest with callbacks.
 	var/cutoff_point = round(anomalies * 0.5, 1)

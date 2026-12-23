@@ -41,9 +41,7 @@
 
 	var/extra_item = extra_options()
 
-	options = archive_items
-	if(!isnull(extra_item))
-		options += extra_item
+	options = isnull(extra_item) ? archive_items : (archive_items + extra_item)
 
 /obj/structure/destructible/cult/item_dispenser/archives/extra_options()
 	if(!cult_team?.unlocked_heretic_items[CRIMSON_MEDALLION_UNLOCKED])

@@ -425,6 +425,7 @@
 #include "~zh\feedback_273_pve_reach_and_ai_turn.dm"
 #include "~zh\feedback_railing_corridor_pass.dm"
 #include "~zh\feedback_275_276_fixes.dm"
+#include "~zh\global_list_immutability.dm"
 // ZH EDIT END
 // TIANGUAN EDIT START
 #include "~tianguan\admin_id_editor.dm"

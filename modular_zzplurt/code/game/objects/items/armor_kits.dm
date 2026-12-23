@@ -57,7 +57,7 @@
 
 	if(used)
 		if(change_allowed)
-			C.allowed = target_allowed
+			C.allowed = LAZYCOPY(target_allowed)
 		C.body_parts_covered = target_body_parts_covered
 		C.set_armor(actual_armor)
 		C.cold_protection = target_armor::cold_protection

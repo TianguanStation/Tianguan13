@@ -288,7 +288,8 @@
 	var/list/somethings = strings(MEMORY_FILE, story_type + "_somethings")
 	var/list/styles
 	if(!(story_flags & STORY_FLAG_NO_STYLE))
-		styles = strings(MEMORY_FILE, "styles")
+		var/list/base_styles = strings(MEMORY_FILE, "styles")
+		styles = LAZYCOPY(base_styles)
 		if("[story_type]_styles" in GLOB.string_cache[MEMORY_FILE])
 			styles += strings(MEMORY_FILE, story_type + "_styles")
 

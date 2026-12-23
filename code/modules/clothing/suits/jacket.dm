@@ -18,7 +18,7 @@
 
 /obj/item/clothing/suit/jacket/Initialize(mapload)
 	. = ..()
-	allowed += GLOB.personal_carry_allowed
+	LAZYADD(allowed, GLOB.personal_carry_allowed)
 
 /obj/item/clothing/suit/toggle/jacket
 	icon = 'icons/obj/clothing/suits/jacket.dmi'
@@ -41,7 +41,7 @@
 
 /obj/item/clothing/suit/toggle/jacket/Initialize(mapload)
 	. = ..()
-	allowed += GLOB.personal_carry_allowed
+	LAZYADD(allowed, GLOB.personal_carry_allowed)
 
 /obj/item/clothing/suit/toggle/jacket/sweater
 	name = "sweater jacket"

@@ -53,11 +53,11 @@
 	slot_flags = ITEM_SLOT_OCLOTHING
 	armor_type = /datum/armor/colonist_clothing
 	resistance_flags = NONE
-	allowed = null
+	allowed = list()
 
 /obj/item/clothing/suit/jacket/frontier_colonist/Initialize(mapload)
 	. = ..()
-	allowed += GLOB.colonist_suit_allowed
+	LAZYADD(allowed, GLOB.colonist_suit_allowed)
 	AddElement(/datum/element/manufacturer_examine, COMPANY_KAHRAMAN)
 
 /obj/item/clothing/suit/jacket/frontier_colonist/short
@@ -97,11 +97,11 @@
 	max_heat_protection_temperature = ARMOR_MAX_TEMP_PROTECT
 	armor_type = /datum/armor/colonist_armor
 	resistance_flags = NONE
-	allowed = null
+	allowed = list()
 
 /obj/item/clothing/suit/frontier_colonist_flak/Initialize(mapload)
 	. = ..()
-	allowed += GLOB.colonist_suit_allowed
+	LAZYADD(allowed, GLOB.colonist_suit_allowed)
 	AddElement(/datum/element/manufacturer_examine, COMPANY_KAHRAMAN)
 
 // Various softcaps

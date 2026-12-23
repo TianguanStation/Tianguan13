@@ -12,7 +12,7 @@
 
 /obj/item/clothing/glasses/hud/health/prescription/Initialize(mapload)
 	. = ..()
-	clothing_traits += list(TRAIT_NEARSIGHTED_CORRECTED)
+	attach_clothing_traits(TRAIT_NEARSIGHTED_CORRECTED)
 
 /obj/item/clothing/glasses/hud/diagnostic/prescription
 	name = "prescription diagnostic HUD"
@@ -28,7 +28,7 @@
 
 /obj/item/clothing/glasses/hud/diagnostic/prescription/Initialize(mapload)
 	. = ..()
-	clothing_traits += list(TRAIT_NEARSIGHTED_CORRECTED)
+	attach_clothing_traits(TRAIT_NEARSIGHTED_CORRECTED)
 
 /obj/item/clothing/glasses/hud/security/prescription
 	name = "prescription security HUD"
@@ -44,7 +44,7 @@
 
 /obj/item/clothing/glasses/hud/security/prescription/Initialize(mapload)
 	. = ..()
-	clothing_traits += list(TRAIT_NEARSIGHTED_CORRECTED)
+	attach_clothing_traits(TRAIT_NEARSIGHTED_CORRECTED)
 
 /obj/item/clothing/glasses/science/prescription
 	name = "prescription science glasses"
@@ -62,7 +62,7 @@
 
 /obj/item/clothing/glasses/science/prescription/Initialize(mapload)
 	. = ..()
-	clothing_traits += list(TRAIT_NEARSIGHTED_CORRECTED)
+	attach_clothing_traits(TRAIT_NEARSIGHTED_CORRECTED)
 
 /datum/armor/prescription_science
 	fire = 80
@@ -79,7 +79,7 @@
 
 /obj/item/clothing/glasses/meson/prescription/Initialize(mapload)
 	. = ..()
-	clothing_traits += list(TRAIT_NEARSIGHTED_CORRECTED)
+	attach_clothing_traits(TRAIT_NEARSIGHTED_CORRECTED)
 
 /obj/item/clothing/glasses/meson/engine/prescription
 	name = "prescription engineering scanner goggles"
@@ -93,7 +93,7 @@
 
 /obj/item/clothing/glasses/meson/engine/prescription/Initialize(mapload)
 	. = ..()
-	clothing_traits += list(TRAIT_NEARSIGHTED_CORRECTED)
+	attach_clothing_traits(TRAIT_NEARSIGHTED_CORRECTED)
 
 /obj/item/clothing/glasses/meson/engine/tray/prescription
 	name = "prescription optical t-ray scanner"
@@ -106,4 +106,4 @@
 
 /obj/item/clothing/glasses/meson/engine/tray/prescription/Initialize(mapload)
 	. = ..()
-	clothing_traits += list(TRAIT_NEARSIGHTED_CORRECTED)
+	attach_clothing_traits(TRAIT_NEARSIGHTED_CORRECTED)

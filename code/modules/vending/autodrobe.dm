@@ -375,41 +375,41 @@ GLOBAL_VAR_INIT(all_autodrobe_items, (autodrobe_costumes_items +\
 		list(
 			"name" = "Costumes",
 			"icon" = "mask",
-			"products" = GLOB.autodrobe_costumes_items
+			"products" = GLOB.autodrobe_costumes_items.Copy()
 		),
 		list(
 			"name" = "Supernatural",
 			"icon" = "hand-sparkles",
-			"products" = GLOB.autodrobe_supernatural_items
+			"products" = GLOB.autodrobe_supernatural_items.Copy()
 		),
 		list(
 			"name" = "Entertainers",
 			"icon" = "masks-theater",
-			"products" = GLOB.autodrobe_entretainers_items
+			"products" = GLOB.autodrobe_entretainers_items.Copy()
 		),
 		list(
 			"name" = "Fancy",
 			"icon" = "user-tie",
-			"products" = GLOB.autodrobe_fancy_items
+			"products" = GLOB.autodrobe_fancy_items.Copy()
 		),
 		list(
 			"name" = "Animals",
 			"icon" = "paw",
-			"products" = GLOB.autodrobe_animal_items
+			"products" = GLOB.autodrobe_animal_items.Copy()
 		),
 		list(
 			"name" = "Service",
 			"icon" = "kitchen-set",
-			"products" = GLOB.autodrobe_service_items
+			"products" = GLOB.autodrobe_service_items.Copy()
 		),
 		list(
 			"name" = "Other",
 			"icon" = "star",
-			"products" = GLOB.autodrobe_other_items
+			"products" = GLOB.autodrobe_other_items.Copy()
 		),
 	)
-	premium = GLOB.autodrobe_premium_items
-	contraband = GLOB.autodrobe_contraband_items
+	premium = GLOB.autodrobe_premium_items.Copy()
+	contraband = GLOB.autodrobe_contraband_items.Copy()
 
 	. = ..()
 
