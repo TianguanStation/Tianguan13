@@ -98,9 +98,7 @@
 		M.forceMove(exit_location(M))
 #ifdef DMRUN
 		if(dmrun_cell_movement_enabled() && isturf(M.loc))
-			if(M.loc == loc && (step_x || step_y))
-				dmrun_set_cell_step(M, step_x, step_y)
-			dmrun_resolve_growth_overlap(M, FALSE, FALSE)
+			dmrun_place_exited_occupant(M)
 #endif
 	else
 		return TRUE

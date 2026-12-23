@@ -904,10 +904,11 @@
 								if(!allow_escape)
 									limit_t = cx
 							else
+								var/inside_same_turf = !is_border && M.loc == origin && bcx >= ox1 && bcx <= ox2 && bcy >= oy1 && bcy <= oy2
 								var/cur_pen_x = min(cur_box[3], ox2) - max(cur_box[1], ox1)
 								var/probe_pen_x = max(0, min(cur_box[3] + eps_axis, ox2) - max(cur_box[1] + eps_axis, ox1))
 								var/cur_pen_y = min(cur_box[4], oy2) - max(cur_box[2], oy1)
-								if(probe_pen_x < cur_pen_x)
+								if(inside_same_turf || probe_pen_x < cur_pen_x)
 									allow_escape = TRUE
 								else if(probe_pen_x <= cur_pen_x && (cur_pen_y < cur_pen_x || (!is_border && (M.loc == origin || (bcx - ocx) * axis_dx >= 0))))
 									allow_escape = TRUE
@@ -925,10 +926,11 @@
 								if(!allow_escape)
 									limit_t = cy
 							else
+								var/inside_same_turf_y = !is_border && M.loc == origin && bcx >= ox1 && bcx <= ox2 && bcy >= oy1 && bcy <= oy2
 								var/cur_pen_y = min(cur_box[4], oy2) - max(cur_box[2], oy1)
 								var/probe_pen_y = max(0, min(cur_box[4] + eps_axis, oy2) - max(cur_box[2] + eps_axis, oy1))
 								var/cur_pen_x = min(cur_box[3], ox2) - max(cur_box[1], ox1)
-								if(probe_pen_y < cur_pen_y)
+								if(inside_same_turf_y || probe_pen_y < cur_pen_y)
 									allow_escape = TRUE
 								else if(probe_pen_y <= cur_pen_y && (cur_pen_x < cur_pen_y || (!is_border && (M.loc == origin || (bcy - ocy) * axis_dy >= 0))))
 									allow_escape = TRUE
@@ -1021,10 +1023,11 @@
 								if(!allow_escape)
 									limit_t = cx
 							else
+								var/om_inside_same_turf = !om_is_border && OM.loc == origin && bcx >= ox1 && bcx <= ox2 && bcy >= oy1 && bcy <= oy2
 								var/cur_pen_x = min(cur_box[3], ox2) - max(cur_box[1], ox1)
 								var/probe_pen_x = max(0, min(cur_box[3] + eps_axis, ox2) - max(cur_box[1] + eps_axis, ox1))
 								var/cur_pen_y = min(cur_box[4], oy2) - max(cur_box[2], oy1)
-								if(probe_pen_x < cur_pen_x)
+								if(om_inside_same_turf || probe_pen_x < cur_pen_x)
 									allow_escape = TRUE
 								else if(probe_pen_x <= cur_pen_x && (cur_pen_y < cur_pen_x || (!om_is_border && (OM.loc == origin || (bcx - ocx) * axis_dx >= 0))))
 									allow_escape = TRUE
@@ -1042,10 +1045,11 @@
 								if(!allow_escape)
 									limit_t = cy
 							else
+								var/om_inside_same_turf_y = !om_is_border && OM.loc == origin && bcx >= ox1 && bcx <= ox2 && bcy >= oy1 && bcy <= oy2
 								var/cur_pen_y = min(cur_box[4], oy2) - max(cur_box[2], oy1)
 								var/probe_pen_y = max(0, min(cur_box[4] + eps_axis, oy2) - max(cur_box[2] + eps_axis, oy1))
 								var/cur_pen_x = min(cur_box[3], ox2) - max(cur_box[1], ox1)
-								if(probe_pen_y < cur_pen_y)
+								if(om_inside_same_turf_y || probe_pen_y < cur_pen_y)
 									allow_escape = TRUE
 								else if(probe_pen_y <= cur_pen_y && (cur_pen_x < cur_pen_y || (!om_is_border && (OM.loc == origin || (bcy - ocy) * axis_dy >= 0))))
 									allow_escape = TRUE

@@ -497,7 +497,7 @@ GLOBAL_LIST_INIT(pp_limbs, list(
 		if ("transform")
 			var/choice = params["newType"]
 			if (choice == "/mob/living")
-				choice = tgui_input_list(admin_client, LANG("datum.b5711cc59b118438", null), LANG("datum.a70f2f38f597a26a", null), subtypesof(choice))
+				choice = tgui_input_list(admin_client, LANG("datum.b5711cc59b118438", null), LANG("datum.a70f2f38f597a26a", null), subtypesof(/mob/living))
 				if (!choice)
 					return FALSE
 

@@ -349,6 +349,149 @@
 
 
 // ============================================================================
+// code/modules/vehicles/sealed.dm
+// ============================================================================
+
+/// Returns TRUE if turf T is an environmental drop/burn hazard (space, chasm, lava, or groundless turf)
+/// that a sealed vehicle occupant should not be automatically stepped onto when exiting on solid ground.
+/proc/dmrun_exit_turf_is_hazard(turf/T)
+	if(!istype(T))
+		return TRUE
+	if(isspaceturf(T) || ischasm(T) || islava(T) || isgroundlessturf(T))
+		return TRUE
+	return FALSE
+
+/// Places an occupant M cleanly outside a dense sealed vehicle on exit so hugging a wall or adjacent
+/// machinery (e.g. a mech bay recharge port) never wedges M into overlapping blockers.
+/obj/vehicle/sealed/proc/dmrun_place_exited_occupant(mob/M)
+	if(!dmrun_cell_movement_enabled() || !istype(M) || QDELETED(M) || !isturf(M.loc))
+		return
+	if(M.loc != loc)
+		dmrun_resolve_growth_overlap(M, FALSE, FALSE)
+		return
+	if(step_x || step_y)
+		dmrun_set_cell_step(M, step_x, step_y)
+	if(!density || CanPass(M, NONE))
+		dmrun_resolve_growth_overlap(M, FALSE, FALSE)
+		return
+	var/turf/veh_turf = loc
+	var/vx = dmrun_pixel_x(src)
+	var/vy = dmrun_pixel_y(src)
+	var/vz = z
+	var/list/vbox = dmrun_pixel_box(src)
+	var/list/mbox0 = dmrun_composite_nav_box(M, 0, 0)
+	if(isnull(vx) || isnull(vy) || !vz || !vbox || !mbox0)
+		dmrun_resolve_growth_overlap(M, FALSE, FALSE)
+		return
+	var/mx_left = max(0, -mbox0[1])
+	var/my_bot = max(0, -mbox0[2])
+	var/mx_right = max(0, mbox0[3])
+	var/my_top = max(0, mbox0[4])
+	var/max_x_px = (world.maxx - 1) * ICON_SIZE_X + 15
+	var/max_y_px = (world.maxy - 1) * ICON_SIZE_Y + 15
+	var/veh_is_hazard = dmrun_exit_turf_is_hazard(veh_turf)
+
+	// Ordered exit candidates around the vehicle: flush cardinal positions first, then adjacent
+	// cardinal turf centers, then flush diagonal positions. Each candidate allows up to 2 small
+	// cross-axis nudges (<= 8px) so exiting sideways next to a wall clears any 1px foot overhang.
+	var/list/candidates = list(
+		list(vx, floor(vbox[2] - my_top), FALSE),
+		list(vx, ceil(vbox[4] + my_bot), FALSE),
+		list(ceil(vbox[3] + mx_left), vy, FALSE),
+		list(floor(vbox[1] - mx_right), vy, FALSE),
+	)
+	for(var/card_dir in list(SOUTH, NORTH, EAST, WEST))
+		var/turf/nt = get_step(veh_turf, card_dir)
+		if(nt)
+			candidates += list(list((nt.x - 1) * ICON_SIZE_X, (nt.y - 1) * ICON_SIZE_Y, FALSE))
+	candidates += list(
+		list(ceil(vbox[3] + mx_left), floor(vbox[2] - my_top), TRUE),
+		list(floor(vbox[1] - mx_right), floor(vbox[2] - my_top), TRUE),
+		list(ceil(vbox[3] + mx_left), ceil(vbox[4] + my_bot), TRUE),
+		list(floor(vbox[1] - mx_right), ceil(vbox[4] + my_bot), TRUE),
+	)
+
+	var/chosen_cx = null
+	var/chosen_cy = null
+	var/turf/chosen_turf = null
+	for(var/list/cand as anything in candidates)
+		var/cx = clamp(cand[1], -16, max_x_px)
+		var/cy = clamp(cand[2], -16, max_y_px)
+		var/is_diag = cand[3]
+		for(var/nudge in 1 to 2)
+			var/list/probe = dmrun_growth_probe_overlaps(M, cx, cy, vz)
+			if(!probe[1])
+				break
+			var/pdx = probe[2] > 0 ? ceil(probe[2]) : (probe[2] < 0 ? -ceil(-probe[2]) : 0)
+			var/pdy = probe[3] > 0 ? ceil(probe[3]) : (probe[3] < 0 ? -ceil(-probe[3]) : 0)
+			if(!pdx && !pdy)
+				break
+			if(abs(pdx) > 8 || abs(pdy) > 8)
+				break
+			cx = clamp(cx + pdx, -16, max_x_px)
+			cy = clamp(cy + pdy, -16, max_y_px)
+		var/ntx = clamp(floor((cx + 16) / ICON_SIZE_X) + 1, 1, world.maxx)
+		var/nty = clamp(floor((cy + 16) / ICON_SIZE_Y) + 1, 1, world.maxy)
+		var/turf/dest_turf = locate(ntx, nty, vz)
+		if(!dest_turf || dest_turf.density || !dest_turf.CanPass(M, get_dir(dest_turf, veh_turf)))
+			continue
+		if(!veh_is_hazard && dest_turf != veh_turf && dmrun_exit_turf_is_hazard(dest_turf))
+			continue
+		if(is_diag && dest_turf.x != veh_turf.x && dest_turf.y != veh_turf.y)
+			var/turf/orth1 = locate(dest_turf.x, veh_turf.y, vz)
+			var/turf/orth2 = locate(veh_turf.x, dest_turf.y, vz)
+			var/orth1_ok = orth1 && !orth1.density && orth1.CanPass(M, get_dir(orth1, veh_turf)) && dmrun_growth_path_clear(M, vx, vy, (orth1.x - 1) * ICON_SIZE_X, (orth1.y - 1) * ICON_SIZE_Y, vz)
+			var/orth2_ok = orth2 && !orth2.density && orth2.CanPass(M, get_dir(orth2, veh_turf)) && dmrun_growth_path_clear(M, vx, vy, (orth2.x - 1) * ICON_SIZE_X, (orth2.y - 1) * ICON_SIZE_Y, vz)
+			if(!orth1_ok && !orth2_ok)
+				continue
+		if(!dmrun_growth_path_clear(M, vx, vy, cx, cy, vz))
+			continue
+		var/list/final_probe = dmrun_growth_probe_overlaps(M, cx, cy, vz)
+		if(final_probe[1])
+			continue
+		chosen_cx = cx
+		chosen_cy = cy
+		chosen_turf = dest_turf
+		break
+
+	if(chosen_turf && !isnull(chosen_cx) && !isnull(chosen_cy))
+		var/nsx = clamp(round(chosen_cx - (chosen_turf.x - 1) * ICON_SIZE_X, 1), -16, 15)
+		var/nsy = clamp(round(chosen_cy - (chosen_turf.y - 1) * ICON_SIZE_Y, 1), -16, 15)
+		if(chosen_turf != M.loc)
+			var/atom/movable/saved_puller = M.pulledby
+			var/saved_tether = M.dmrun_pixel_tether_handled
+			if(saved_puller && isturf(saved_puller.loc) && saved_puller.z == vz)
+				M.dmrun_pixel_tether_handled = TRUE
+			M.forceMove(chosen_turf)
+			if(!QDELETED(M))
+				M.dmrun_pixel_tether_handled = saved_tether
+		if(!QDELETED(M) && M.loc == chosen_turf)
+			dmrun_set_cell_step(M, nsx, nsy)
+			M.dmrun_sync_attachments()
+		if(!QDELETED(M) && (M.pulledby || M.pulling))
+			M.check_pulling()
+		return
+
+	// Fallback when surrounded on all sides (or on a 1-tile bridge over hazards): keep M on veh_turf,
+	// clamped flush off adjacent walls so M never clips into a wall and can walk off via dmrun_sweep_axis.
+	var/safe_sx = step_x
+	var/safe_sy = step_y
+	var/turf/t_south = get_step(veh_turf, SOUTH)
+	if(t_south && (t_south.density || !t_south.CanPass(M, NORTH)))
+		safe_sy = max(safe_sy, my_bot - 16)
+	var/turf/t_north = get_step(veh_turf, NORTH)
+	if(t_north && (t_north.density || !t_north.CanPass(M, SOUTH)))
+		safe_sy = min(safe_sy, 16 - my_top)
+	var/turf/t_west = get_step(veh_turf, WEST)
+	if(t_west && (t_west.density || !t_west.CanPass(M, EAST)))
+		safe_sx = max(safe_sx, mx_left - 16)
+	var/turf/t_east = get_step(veh_turf, EAST)
+	if(t_east && (t_east.density || !t_east.CanPass(M, WEST)))
+		safe_sx = min(safe_sx, 16 - mx_right)
+	dmrun_set_cell_step(M, clamp(round(safe_sx, 1), -16, 15), clamp(round(safe_sy, 1), -16, 15))
+
+
+// ============================================================================
 // code/modules/vehicles/mecha/mecha_movement.dm
 // ============================================================================
 
