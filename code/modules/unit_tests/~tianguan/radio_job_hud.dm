@@ -18,6 +18,7 @@
 	TEST_ASSERT_NOTNULL(sheet.icon_tag(no_id_sprite), "聊天图集应包含无 ID 职业 HUD 图标")
 	TEST_ASSERT_NOTNULL(sheet.icon_tag(ai_sprite), "聊天图集应包含 AI 职业 HUD 图标")
 	TEST_ASSERT_NOTNULL(sheet.icon_tag(captain_sprite), "聊天图集应包含舰长职业 HUD 图标")
+	TEST_ASSERT(findtext(sheet.icon_tag(ai_sprite), "chat20x20"), "无线电职业 HUD 图标应缩为 20×20")
 	TEST_ASSERT_NOTNULL(sheet.icon_tag(trainer_sprite), "聊天图集应补全纳米传讯船员训练师 HUD 图标")
 	TEST_ASSERT_NOTNULL(sheet.icon_tag(uar_sprite), "聊天图集应收录团结联盟审查官自定义图集 HUD 图标")
 	TEST_ASSERT_NULL(sheet.icon_tag(radio_job_hud_sprite_name(DEFAULT_HUDS_DMI, "hudhealthy")), "聊天图集不应混入医疗状态等无关 hud.dmi 图标")
@@ -43,6 +44,7 @@
 	var/atom/movable/virtualspeaker/vs_cap = allocate(/atom/movable/virtualspeaker, null, speaker, radio)
 	var/hud_cap = vs_cap.compose_radio_job_hud(list())
 	TEST_ASSERT(findtext(hud_cap, captain_sprite), "佩戴舰长卡后应显示舰长图标：[hud_cap]")
+	TEST_ASSERT(findtext(hud_cap, "radio_job_hud_icon"), "无线电职业 HUD 应带垂直居中对齐用的样式类：[hud_cap]")
 	TEST_ASSERT(findtext(hud_cap, html_encode("Acting \"Captain\" <script>")), "悬停职称应反映卡片自定义 assignment 并经 HTML 转义：[hud_cap]")
 	TEST_ASSERT(!findtext(hud_cap, "<script>"), "悬停职称不得保留未转义的 HTML 标签：[hud_cap]")
 

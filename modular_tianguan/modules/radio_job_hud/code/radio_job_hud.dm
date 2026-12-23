@@ -14,7 +14,7 @@
 	'modular_skyrat/master_files/icons/mob/huds/hud.dmi', \
 )
 
-/// 把一份 HUD 图标（32x32 的 trim 图集）缩成 24x24 聊天图标。
+/// 把一份 HUD 图标（32x32 的 trim 图集）缩成 20x20 聊天图标。
 /// 精灵名由文件与状态共同哈希并做静态缓存，避免不同图集里的同名状态互相覆盖及重复哈希。
 /proc/radio_job_hud_sprite_name(hud_file, hud_state)
 	if(!hud_file || !hud_state)
@@ -92,7 +92,7 @@
 			// sechud 图集是 32x32 画布，但职业徽记实际只占画布左侧中部的 8x8 像素。
 			// 直接整张缩小会把徽记压成 4x4；先裁出徽记再放大，悬停时也能看清。
 			hud_icon.crop(1, 17, 8, 24)
-			hud_icon.scale(24, 24)
+			hud_icon.scale(20, 20)
 			insert_icon(radio_job_hud_sprite_name(hud_file, hud_state), hud_icon)
 
 /atom/movable/virtualspeaker/compose_radio_job_hud(list/message_mods)
@@ -147,14 +147,16 @@
 		job_title = lang_localize_job_title(hud_state == SECHUD_NO_ID ? "No ID" : "Unknown")
 
 	var/datum/asset/spritesheet_batched/chat/sheet = get_asset_datum(/datum/asset/spritesheet_batched/chat)
-	var/icon_tag = sheet.icon_tag(radio_job_hud_sprite_name(hud_file, hud_state))
-	if(!icon_tag)
+	var/icon_class = sheet.icon_class_name(radio_job_hud_sprite_name(hud_file, hud_state))
+	if(!icon_class)
 		// 图集里没有这张图标（例如运行时被 VV 改成了未收录的文件）时退回无 ID 标记。
 		job_title = lang_localize_job_title("No ID")
-		icon_tag = sheet.icon_tag(radio_job_hud_sprite_name(DEFAULT_HUDS_DMI, SECHUD_NO_ID))
-	if(!icon_tag)
+		icon_class = sheet.icon_class_name(radio_job_hud_sprite_name(DEFAULT_HUDS_DMI, SECHUD_NO_ID))
+	if(!icon_class)
 		return ""
 
+	// 单独加一个稳定类名，供聊天样式把徽标与文字行垂直居中对齐。
+	var/icon_tag = "<span class='[icon_class] radio_job_hud_icon'></span>"
 	// 职业名来自可被伪造/自定义的 ID 卡，放进 data-content 属性前必须转义。
 	return "[span_tooltip_subtle(html_encode(job_title), icon_tag)] "
 
