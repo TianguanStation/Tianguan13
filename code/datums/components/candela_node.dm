@@ -421,8 +421,10 @@ GLOBAL_LIST_EMPTY(mining_beacon_networks)
 
 	var/turf/new_loc = source.loc
 	var/list/all_handlers = linked_mobs[source]
-	// Check if this was a valid step with no teleportation involved
-	if (!isturf(new_loc) || !isturf(old_loc) || get_step(old_loc, direction) != new_loc)
+	// Check if this was a valid single-tile step with no teleportation involved.
+	// Use coordinate deltas rather than get_step(old_loc, direction) because pixel-step
+	// diagonal input can cross a single cardinal turf edge before the other axis.
+	if (!isturf(new_loc) || !isturf(old_loc) || old_loc.z != new_loc.z || abs(old_loc.x - new_loc.x) > 1 || abs(old_loc.y - new_loc.y) > 1)
 		for (var/datum/candela_item_handler/handler as anything in all_handlers)
 			handler.set_network(null)
 		return

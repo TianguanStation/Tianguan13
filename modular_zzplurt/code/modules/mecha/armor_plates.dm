@@ -74,6 +74,10 @@
 	move_slowdown = 1.15
 	max_armor_integrity = 200
 
+/datum/asset/spritesheet_batched/mecha_equipment/create_spritesheets()
+	..()
+	insert_all_icons("", 'modular_zzplurt/icons/obj/devices/mecha_equipment.dmi')
+
 #define MECHA_SNOWFLAKE_ID_ARMOR "armor_snowflake"
 
 /obj/item/mecha_parts/mecha_equipment/armor/get_snowflake_data()

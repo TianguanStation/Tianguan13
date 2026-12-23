@@ -22,6 +22,10 @@
 	var/datum/component/candela_node/closest_node
 	/// Beam visual connecting our user to their closest node
 	var/datum/beam/beam_visual = null
+	/// Set when the owner explicitly disconnects manually so we do not immediately auto-relink
+	var/manual_disconnect = FALSE
+	/// Whether we are listening for owner movement to auto-link when approaching a network
+	var/watching_unlinked_owner = FALSE
 
 /datum/candela_item_handler/New(obj/item/parent, active_slots = NONE, storage_active_slots = NONE, datum/callback/on_network_cut_callback = null)
 	. = ..()
@@ -45,7 +49,10 @@
 /datum/candela_item_handler/proc/on_parent_equipped(obj/item/source, mob/living/user, slot)
 	SIGNAL_HANDLER
 	if (slot & active_slots)
+		manual_disconnect = FALSE
 		set_owner(user)
+	else
+		set_owner(null)
 
 /datum/candela_item_handler/proc/on_parent_dropped(obj/item/source, mob/living/user)
 	SIGNAL_HANDLER
@@ -75,17 +82,39 @@
 	SIGNAL_HANDLER
 
 	if (slot & storage_active_slots)
+		manual_disconnect = FALSE
 		set_owner(equipper)
+	else
+		set_owner(null)
 
 /datum/candela_item_handler/proc/on_storage_dropped(obj/item/source, mob/user)
 	SIGNAL_HANDLER
 	set_owner(null)
+
+/datum/candela_item_handler/proc/update_unlinked_watch()
+	var/should_watch = !!(owner && !network && !manual_disconnect)
+	if (should_watch == watching_unlinked_owner)
+		return
+	watching_unlinked_owner = should_watch
+	if (should_watch)
+		RegisterSignal(owner, COMSIG_MOB_CLIENT_MOVED, PROC_REF(on_unlinked_owner_moved))
+	else if (owner)
+		UnregisterSignal(owner, COMSIG_MOB_CLIENT_MOVED)
+
+/datum/candela_item_handler/proc/on_unlinked_owner_moved(mob/living/source, direction, old_dir, atom/old_loc)
+	SIGNAL_HANDLER
+	if (network || manual_disconnect || !length(GLOB.mining_beacon_networks))
+		return
+	locate_closest_network()
 
 /datum/candela_item_handler/proc/set_owner(mob/living/new_owner)
 	if (owner == new_owner)
 		return
 
 	if (owner)
+		if (watching_unlinked_owner)
+			UnregisterSignal(owner, COMSIG_MOB_CLIENT_MOVED)
+			watching_unlinked_owner = FALSE
 		network?.unlink_mob(src, owner)
 
 	owner = new_owner
@@ -97,11 +126,20 @@
 	if (network)
 		network.link_mob(src, owner)
 		locate_closest_node(silent = TRUE)
+	else if (!manual_disconnect)
+		locate_closest_network()
+	update_unlinked_watch()
 
-/datum/candela_item_handler/proc/set_network(datum/mining_beacon_network/new_network, datum/component/candela_node/new_closest_node = null, merging = FALSE)
+/datum/candela_item_handler/proc/set_network(datum/mining_beacon_network/new_network, datum/component/candela_node/new_closest_node = null, merging = FALSE, manual = FALSE)
+	if (new_network)
+		manual_disconnect = FALSE
+	else if (manual)
+		manual_disconnect = TRUE
+
 	if (network == new_network)
 		if (new_closest_node)
 			set_closest_node(new_closest_node)
+		update_unlinked_watch()
 		return
 
 	if (network)
@@ -113,10 +151,12 @@
 
 	if (!network)
 		set_closest_node(null)
+		update_unlinked_watch()
 		return
 
 	if (owner)
 		network.link_mob(src, owner)
+	update_unlinked_watch()
 
 	if (merging)
 		return

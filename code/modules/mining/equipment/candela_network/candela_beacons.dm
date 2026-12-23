@@ -52,6 +52,7 @@
 		return FALSE
 
 	var/datum/candela_item_handler/used_handler = handler_override || handler
+	used_handler.manual_disconnect = FALSE
 	// In case use() deletes ourselves
 	var/datum/mining_beacon_network/our_network = used_handler.network
 	if (!use(1))
@@ -76,7 +77,7 @@
 	. = ..()
 	if (.)
 		return
-	handler.set_network(null)
+	handler.set_network(null, manual = TRUE)
 	balloon_alert(user, LANG("obj.fbcafd25f1bc9350", null))
 	return SECONDARY_ATTACK_CANCEL_ATTACK_CHAIN
 

@@ -279,9 +279,11 @@ GLOBAL_LIST_INIT(meta_gas_info, meta_gas_list()) //see ATMOSPHERICS/gas_types.dm
 		. = TRUE
 		var/self_heat_cap = heat_capacity()
 		var/other_heat_cap = other.heat_capacity()
-		var/new_temp = (temperature * self_heat_cap + other.temperature * other_heat_cap) / (self_heat_cap + other_heat_cap)
-		temperature = new_temp
-		other.temperature = new_temp
+		var/total_heat_cap = self_heat_cap + other_heat_cap
+		if(total_heat_cap > 0)
+			var/new_temp = (temperature * self_heat_cap + other.temperature * other_heat_cap) / total_heat_cap
+			temperature = new_temp
+			other.temperature = new_temp
 
 	var/min_p_delta = 0.1
 	var/total_volume = volume + other.volume
