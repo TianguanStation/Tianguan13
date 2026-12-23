@@ -316,7 +316,11 @@
 
 /mob/living/simple_animal/hostile/proc/CheckAndAttack()
 	var/atom/target_from = GET_TARGETS_FROM(src)
+#ifdef DMRUN
+	if(target && isturf(target_from.loc) && (dmrun_cell_movement_enabled() ? target_from.Adjacent(target) : target.Adjacent(target_from)) && !incapacitated)
+#else
 	if(target && isturf(target_from.loc) && target.Adjacent(target_from) && !incapacitated)
+#endif
 		AttackingTarget(target)
 
 /mob/living/simple_animal/hostile/proc/MoveToTarget(list/possible_targets)//Step 5, handle movement between us and our target
@@ -332,7 +336,12 @@
 			return 0
 		var/target_distance = get_dist(target_from,target)
 		if(ranged) //We ranged? Shoot at em
+#ifdef DMRUN
+			var/target_in_melee = dmrun_cell_movement_enabled() ? target_from.Adjacent(target) : target.Adjacent(target_from)
+			if(!target_in_melee && ranged_cooldown <= world.time) //But make sure they're not in range for a melee attack and our range attack is off cooldown
+#else
 			if(!target.Adjacent(target_from) && ranged_cooldown <= world.time) //But make sure they're not in range for a melee attack and our range attack is off cooldown
+#endif
 				OpenFire(target)
 		if(!Process_Spacemove(0)) //Drifting
 			GLOB.move_manager.stop_looping(src)
@@ -349,7 +358,12 @@
 		else
 			Goto(target,move_to_delay,minimum_distance)
 		if(target)
+#ifdef DMRUN
+			var/melee_in_reach = dmrun_cell_movement_enabled() ? target_from.Adjacent(target) : target.Adjacent(target_from)
+			if(isturf(target_from.loc) && melee_in_reach) //If they're next to us, attack
+#else
 			if(isturf(target_from.loc) && target.Adjacent(target_from)) //If they're next to us, attack
+#endif
 				MeleeAction()
 			else
 				if(rapid_melee > 1 && target_distance <= melee_queue_distance)

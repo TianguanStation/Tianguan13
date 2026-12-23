@@ -1239,6 +1239,48 @@
 // 3. Movement Loops (`code/controllers/subsystem/movement/movement_types.dm`)
 // ============================================================================
 
+/// Enforces speed-proportional turn inertia for non-player AI mobs in pixel movement loops so slow beasts
+/// (e.g. speed-12 goliaths) cannot 0-frame pivot 180 degrees on every 0.15s pixel substep.
+/// Returns 0 when ready to step immediately, or the next poll interval (> 0) while winding up the turn.
+/proc/dmrun_ai_turn_check(atom/movable/moving, desired_dir, eff_delay)
+	if(!desired_dir || !dmrun_is_ai_mob(moving))
+		return 0
+	var/desired_facing = desired_dir
+	if(desired_facing & EAST)
+		desired_facing = EAST
+	else if(desired_facing & WEST)
+		desired_facing = WEST
+	var/cur_facing = moving.dir
+	if(cur_facing & EAST)
+		cur_facing = EAST
+	else if(cur_facing & WEST)
+		cur_facing = WEST
+	if(!dmrun_icon_cache)
+		dmrun_icon_cache = list()
+	var/list/turn_map = dmrun_icon_cache["__dmrun_ai_turn"]
+	if(!islist(turn_map))
+		turn_map = list()
+		dmrun_icon_cache["__dmrun_ai_turn"] = turn_map
+	var/tkey = REF(moving)
+	if(!cur_facing || cur_facing == desired_facing)
+		turn_map -= tkey
+		return 0
+	var/is_reverse = (desired_facing == REVERSE_DIR(cur_facing))
+	var/turn_dur = is_reverse ? clamp(eff_delay * 0.75, 0.25 SECONDS, 1.1 SECONDS) : clamp(eff_delay * 0.40, 0.15 SECONDS, 0.55 SECONDS)
+	var/list/entry = turn_map[tkey]
+	if(!islist(entry) || (world.time - entry[2]) > 2.5 SECONDS)
+		if(length(turn_map) >= 1024)
+			turn_map.Cut()
+		turn_map[tkey] = list(world.time + turn_dur, world.time)
+		return max(world.tick_lag, min(turn_dur, 0.15 SECONDS))
+	var/target_ready = entry[2] + turn_dur
+	if(target_ready > entry[1])
+		entry[1] = target_ready
+	if(world.time < entry[1])
+		return max(world.tick_lag, min(entry[1] - world.time, 0.15 SECONDS))
+	turn_map -= tkey
+	return 0
+
 /datum/move_loop/proc/dmrun_directional_move(turf/destination, direction)
 	// Homing/throwing/forced loops choose their own path and do not call this.
 	if(!moving || !destination || !direction || (direction & (UP|DOWN)) || priority > MOVEMENT_DEFAULT_PRIORITY || (flags & MOVEMENT_LOOP_OUTSIDE_CONTROL) || istype(moving, /obj/effect) || istype(moving, /obj/projectile) || !dmrun_cell_movement_enabled() || !moving.dmrun_can_pixel_move())
@@ -1246,6 +1288,12 @@
 	var/atom/origin = moving.loc
 	var/mob/moving_mob = ismob(moving) ? moving : null
 	var/eff_delay = (ISDIAGONALDIR(direction) && !istype(src, /datum/move_loop/smooth_move)) ? (max(delay, 0.2) * sqrt(2)) : max(delay, 0.2)
+	if(!(flags & MOVEMENT_LOOP_NO_DIR_UPDATE))
+		var/turn_wait = dmrun_ai_turn_check(moving, direction, eff_delay)
+		if(turn_wait > 0)
+			dmrun_interval = turn_wait
+			dmrun_partial = TRUE
+			return MOVELOOP_NOT_READY
 	var/base_dt = (moving_mob && moving_mob.client) ? world.tick_lag : max(world.tick_lag * 3, min(eff_delay, 0.15 SECONDS))
 	var/exact_stride = ICON_SIZE_ALL * base_dt / eff_delay
 	var/stride
@@ -1290,7 +1338,7 @@
 			if(get_dist(moving, target) == 0 && dmrun_pixel_dist(moving, target) > 8)
 				needs_close = TRUE
 		else if(minimum_distance == 1)
-			if(get_dist(moving, target) <= 1 && !target.Adjacent(moving) && dmrun_pixel_dist(moving, target) > DMRUN_MELEE_REACH_PX)
+			if(get_dist(moving, target) <= 1 && !moving.Adjacent(target) && dmrun_pixel_dist(moving, target) > dmrun_reach_px(moving))
 				needs_close = TRUE
 		else if(get_dist(moving, target) <= minimum_distance && dmrun_pixel_dist_tiles(moving, target) > minimum_distance)
 			needs_close = TRUE
@@ -1298,8 +1346,8 @@
 			var/pdir = dmrun_pixel_dir(moving, target)
 			if(pdir)
 				var/close_result = dmrun_close_subtile(pdir)
-				if(close_result == MOVELOOP_SUCCESS)
-					return MOVELOOP_SUCCESS
+				if(close_result == MOVELOOP_SUCCESS || close_result == MOVELOOP_NOT_READY)
+					return close_result
 				if(QDELETED(src) || QDELETED(moving))
 					return MOVELOOP_FAILURE
 	return null
@@ -1371,10 +1419,13 @@
 							&& dmrun_pixel_ray_clear(bcx + off_x, bcy + off_y, sx + shift_bx + off_x, sy + shift_by + off_y, moving.z, second_step, moving, pflags) \
 							&& dmrun_pixel_ray_clear(bcx - off_x, bcy - off_y, sx + shift_bx - off_x, sy + shift_by - off_y, moving.z, second_step, moving, pflags)
 						if(rays_clear)
-							var/exact_stride = ICON_SIZE_ALL * world.tick_lag / max(delay, 0.2)
+							var/mob/jps_mob = ismob(moving) ? moving : null
+							var/eff_jps_delay = max(delay, 0.2)
+							var/jps_base_dt = (jps_mob && jps_mob.client) ? world.tick_lag : max(world.tick_lag * 3, min(eff_jps_delay, 0.15 SECONDS))
+							var/exact_stride = ICON_SIZE_ALL * jps_base_dt / eff_jps_delay
 							var/next_accum = exact_stride >= 2 ? (dmrun_pixel_accum + exact_stride) : 0
 							var/stride = exact_stride >= 2 ? clamp(round(next_accum, 1), 2, ICON_SIZE_ALL) : 2
-							var/step_dt = exact_stride >= 2 ? world.tick_lag : max(world.tick_lag, delay * stride / ICON_SIZE_ALL)
+							var/step_dt = exact_stride >= 2 ? jps_base_dt : max(jps_base_dt, eff_jps_delay * stride / ICON_SIZE_ALL)
 							var/step_dx = round(vx / vlen * stride, 1)
 							var/step_dy = round(vy / vlen * stride, 1)
 							if(!step_dx && !step_dy)
@@ -1382,6 +1433,13 @@
 									step_dx = sign(vx)
 								else
 									step_dy = sign(vy)
+							if(!(flags & MOVEMENT_LOOP_NO_DIR_UPDATE))
+								var/jps_dir = (step_dx > 0 ? EAST : (step_dx < 0 ? WEST : NONE)) | (step_dy > 0 ? NORTH : (step_dy < 0 ? SOUTH : NONE))
+								var/jps_turn_wait = dmrun_ai_turn_check(moving, jps_dir, eff_jps_delay)
+								if(jps_turn_wait > 0)
+									dmrun_interval = jps_turn_wait
+									dmrun_partial = TRUE
+									return MOVELOOP_NOT_READY
 							if(!(flags & MOVEMENT_LOOP_IGNORE_GLIDE) || moving.glide_size <= 0)
 								moving.set_glide_size(DELAY_TO_GLIDE_SIZE(delay))
 							var/prev_second_dist = vlen
@@ -1456,7 +1514,7 @@
 			return get_dist(moving, target) > 0
 		return get_dist(moving, target) > 0 || dmrun_pixel_dist(moving, target) > 8
 	if(distance == 1 && !isarea(target))
-		return !target.Adjacent(moving)
+		return !moving.Adjacent(target)
 	return dmrun_pixel_dist(moving, target) > distance * ICON_SIZE_ALL + 12
 
 /// Executes one move_to step with sub-tile closing and pixel directional movement.
@@ -1464,13 +1522,13 @@
 	var/atom/old_loc = moving.loc
 	var/tried_pdir = NONE
 	if(moving && target && !QDELETED(target) && get_dist(moving, target) <= 1)
-		var/needs_pixel_close = (distance <= 0) || (distance == 1 && dmrun_pixel_dist(moving, target) > DMRUN_MELEE_REACH_PX) || (distance > 1 && dmrun_pixel_dist(moving, target) > distance * ICON_SIZE_ALL + 12)
+		var/needs_pixel_close = (distance <= 0) || (distance == 1 && dmrun_pixel_dist(moving, target) > dmrun_reach_px(moving)) || (distance > 1 && dmrun_pixel_dist(moving, target) > distance * ICON_SIZE_ALL + 12)
 		if(needs_pixel_close)
 			var/pdir = dmrun_pixel_dir(moving, target)
 			if(pdir)
 				var/close_result = dmrun_close_subtile(pdir)
-				if(close_result == MOVELOOP_SUCCESS)
-					return MOVELOOP_SUCCESS
+				if(close_result == MOVELOOP_SUCCESS || close_result == MOVELOOP_NOT_READY)
+					return close_result
 				if(QDELETED(src) || QDELETED(moving))
 					return MOVELOOP_FAILURE
 				if(close_result == MOVELOOP_FAILURE)
@@ -1522,8 +1580,8 @@
 			if(!isnull(pending_result))
 				if(QDELETED(src))
 					return MOVELOOP_FAILURE
-				if(pending_result == MOVELOOP_SUCCESS && dmrun_partial)
-					return MOVELOOP_SUCCESS
+				if((pending_result == MOVELOOP_SUCCESS || pending_result == MOVELOOP_NOT_READY) && dmrun_partial)
+					return pending_result
 				dmrun_pending_turf = null
 				if(home && target && get_turf(moving) == get_turf(target))
 					x_rate = 0
@@ -1559,9 +1617,9 @@
 		if(!isnull(pixel_result))
 			if(QDELETED(src))
 				return MOVELOOP_FAILURE
-			if(pixel_result == MOVELOOP_SUCCESS && dmrun_partial)
+			if((pixel_result == MOVELOOP_SUCCESS || pixel_result == MOVELOOP_NOT_READY) && dmrun_partial)
 				dmrun_pending_turf = moving_towards
-				return MOVELOOP_SUCCESS
+				return pixel_result
 			if(home && target && get_turf(moving) == get_turf(target))
 				x_rate = 0
 				y_rate = 0
@@ -1584,6 +1642,8 @@
 		if(!isnull(active_result))
 			if(QDELETED(src))
 				return MOVELOOP_FAILURE
+			if(active_result == MOVELOOP_NOT_READY)
+				return MOVELOOP_NOT_READY
 			if(active_result == MOVELOOP_SUCCESS)
 				if(!dmrun_partial)
 					dmrun_active_dir = NONE
@@ -1603,6 +1663,9 @@
 		if(!isnull(pixel_result))
 			if(QDELETED(src))
 				return MOVELOOP_FAILURE
+			if(pixel_result == MOVELOOP_NOT_READY)
+				dmrun_active_dir = testdir
+				return MOVELOOP_NOT_READY
 			if(pixel_result == MOVELOOP_SUCCESS)
 				dmrun_active_dir = dmrun_partial ? testdir : NONE
 				return MOVELOOP_SUCCESS
@@ -1624,6 +1687,8 @@
 		if(!isnull(active_result))
 			if(QDELETED(src))
 				return MOVELOOP_FAILURE
+			if(active_result == MOVELOOP_NOT_READY)
+				return MOVELOOP_NOT_READY
 			if(active_result == MOVELOOP_SUCCESS)
 				if(!dmrun_partial)
 					dmrun_active_dir = NONE
@@ -1640,6 +1705,9 @@
 	if(!isnull(pixel_result))
 		if(QDELETED(src))
 			return MOVELOOP_FAILURE
+		if(pixel_result == MOVELOOP_NOT_READY)
+			dmrun_active_dir = testdir
+			return MOVELOOP_NOT_READY
 		if(pixel_result == MOVELOOP_SUCCESS)
 			dmrun_active_dir = dmrun_partial ? testdir : NONE
 			return MOVELOOP_SUCCESS

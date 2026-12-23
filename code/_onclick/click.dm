@@ -234,6 +234,10 @@
 	if(isturf(loc) || isturf(src))
 		if(CheckReachableAdjacency(user, reacher_range))
 			return TRUE
+#ifdef DMRUN
+		if(dmrun_cell_movement_enabled())
+			return FALSE
+#endif
 
 	depth--
 

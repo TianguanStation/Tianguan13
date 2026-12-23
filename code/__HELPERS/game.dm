@@ -303,6 +303,10 @@
 			return TRUE
 
 	// Exceptions aside, let's actually check if they're, yknow, behind
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		return dmrun_check_behind(source, target)
+#endif
 	var/dir_target_to_source = get_dir(target, source)
 	if(target.dir & REVERSE_DIR(dir_target_to_source))
 		return TRUE

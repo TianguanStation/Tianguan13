@@ -425,6 +425,12 @@ var/global/list/dmrun_nondense_blocker_typecache
 	var/s = max(sx, sy)
 	return s > 0.01 ? s : 1
 
+/// Returns TRUE when L is an active NPC/AI-controlled mob (not player-controlled).
+/proc/dmrun_is_ai_mob(mob/living/L)
+	if(!isliving(L) || L.client)
+		return FALSE
+	return !!(L.ai_controller || isbasicmob(L) || isanimal(L))
+
 /// Returns the explicit resize/transform scale of a living mob (ignoring natural multi-tile icon canvas dimensions).
 /proc/dmrun_mob_resize_scale(mob/living/L)
 	if(!L)
@@ -847,6 +853,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 			var/saved_hazard_tc = dmrun_icon_cache["__dmrun_hazard_ignore_tc"]
 			var/saved_fulltile_tc = dmrun_icon_cache["__dmrun_fulltile_tc"]
 			var/saved_hazard_guard = dmrun_icon_cache["__dmrun_hazard_guard"]
+			var/saved_ai_turn = dmrun_icon_cache["__dmrun_ai_turn"]
 			dmrun_icon_cache.Cut()
 			if(saved_ov_cache)
 				dmrun_icon_cache["__dmrun_ov_cache"] = saved_ov_cache
@@ -864,6 +871,8 @@ var/global/list/dmrun_nondense_blocker_typecache
 				dmrun_icon_cache["__dmrun_fulltile_tc"] = saved_fulltile_tc
 			if(saved_hazard_guard)
 				dmrun_icon_cache["__dmrun_hazard_guard"] = saved_hazard_guard
+			if(saved_ai_turn)
+				dmrun_icon_cache["__dmrun_ai_turn"] = saved_ai_turn
 		dmrun_icon_cache[icon_key] = I
 	return I
 
@@ -1452,16 +1461,45 @@ var/global/list/dmrun_nondense_blocker_typecache
 		return dmrun_transform_aabb(cx, cy, -half, ly1, half, half, LM, 256)
 	return dmrun_nav_box(A, cx, cy)
 
-/// Returns user's melee/interaction reach in pixels, scaled by living mob size (clamped to [38, 112]).
+/// Returns user's melee/interaction reach in pixels, scaled by explicit living mob resize/transform size.
+/// Non-player AI mobs use a tighter 46px base reach (1.44 tiles, covering 32px cardinal and 45.25px diagonal
+/// 1-tile centers) without inflating for natural multi-tile/wide sprites (54x32 goliaths, 64x64/96x96 megafauna),
+/// while players keep 56px ergonomic reach and explicit macro/micro resize scaling.
 /proc/dmrun_reach_px(atom/user)
 	if(!isliving(user))
 		return DMRUN_MELEE_REACH_PX
-	var/size = dmrun_mob_scale(user)
+	var/base_reach = dmrun_is_ai_mob(user) ? 46 : DMRUN_MELEE_REACH_PX
+	var/size = dmrun_mob_resize_scale(user)
 	if(!isnum(size) || size <= 0)
-		return DMRUN_MELEE_REACH_PX
+		return base_reach
 	if(size < 1)
-		return clamp(round(DMRUN_MELEE_REACH_PX * (0.5 + 0.5 * clamp(size, 0.25, 1)), 1), 38, DMRUN_MELEE_REACH_PX)
-	return clamp(round(DMRUN_MELEE_REACH_PX * min(size, 2.5), 1), DMRUN_MELEE_REACH_PX, 112)
+		return clamp(round(base_reach * (0.5 + 0.5 * clamp(size, 0.25, 1)), 1), 36, base_reach)
+	return clamp(round(base_reach * min(size, 2.5), 1), base_reach, 112)
+
+/// Pixel-aware backstab / behind check generalizing vanilla's 3-tile rear cone across sub-tile seams.
+/proc/dmrun_check_behind(atom/source, atom/target)
+	if(!source || !target)
+		return FALSE
+	var/turf/source_turf = get_turf(source)
+	var/turf/target_turf = get_turf(target)
+	if(!source_turf || !target_turf || source_turf.z != target_turf.z)
+		return FALSE
+	var/dx = dmrun_pixel_dx(target, source)
+	var/dy = dmrun_pixel_dy(target, source)
+	if(isnull(dx) || isnull(dy))
+		return FALSE
+	if(abs(dx) <= 4 && abs(dy) <= 4)
+		return TRUE
+	var/tdir = target.dir
+	if((tdir & EAST) && dx <= -4)
+		return TRUE
+	if((tdir & WEST) && dx >= 4)
+		return TRUE
+	if((tdir & NORTH) && dy <= -4)
+		return TRUE
+	if((tdir & SOUTH) && dy >= 4)
+		return TRUE
+	return FALSE
 
 /// Returns a list of 1 AABB (or 2 cardinal edge slabs for diagonal ON_BORDER_1 objects) for true L-shape checks.
 /proc/dmrun_pixel_boxes(atom/A, cx_override = null, cy_override = null)

@@ -31,7 +31,7 @@
 		if(moving_turf && moving_turf == goal_turf)
 			var/pdir = dmrun_pixel_dir(source.moving, source.target)
 			target_turf = (pdir ? get_step(moving_turf, pdir) : null) || moving_turf
-		else if(moving_turf && get_dist(source.moving, source.target) == 1 && target_turf == goal_turf && !isarea(source.target) && !source.target.Adjacent(source.moving))
+		else if(moving_turf && get_dist(source.moving, source.target) == 1 && target_turf == goal_turf && !isarea(source.target) && !source.moving.Adjacent(source.target))
 			if(moving_turf.can_cross_safely(source.moving))
 				return ..()
 #endif
