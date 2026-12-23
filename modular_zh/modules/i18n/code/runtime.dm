@@ -2066,6 +2066,8 @@ GLOBAL_LIST_EMPTY(i18n_tgui_phrase_cache)
 		return text
 	// Already-localized Chinese, numeric values, and symbols cannot match English reverse keys.
 	var/static/regex/ascii_letter_regex = regex(@"[A-Za-z]")
+	if(!ascii_letter_regex)
+		ascii_letter_regex = regex(@"[A-Za-z]")
 	if(!ascii_letter_regex.Find(text, 1))
 		return text
 	var/multiword = findtext(text, " ")

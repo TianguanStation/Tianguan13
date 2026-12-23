@@ -27,6 +27,8 @@ GLOBAL_VAR_INIT(i18n_ascii_letter_regex, regex(@"[A-Za-z]"))
 	var/list/reverse_ref = GLOB.i18n_reverse[locale]
 	if(!islist(reverse_ref))
 		return
+	if(!islist(GLOB.i18n_fallback_html_cache))
+		GLOB.i18n_fallback_html_cache = list()
 	var/list/entry = GLOB.i18n_fallback_html_cache[locale]
 	var/list/html_cache
 	if(islist(entry) && entry[1] == reverse_ref)
@@ -908,7 +910,7 @@ GLOBAL_LIST_INIT(i18n_inline_tags, list(
 	var/source_html = html
 	var/can_cache = length(source_html) <= I18N_FALLBACK_HTML_CACHE_MAX_LENGTH
 	var/list/reverse_ref = GLOB.i18n_reverse[locale]
-	if(can_cache && islist(reverse_ref))
+	if(can_cache && islist(reverse_ref) && islist(GLOB.i18n_fallback_html_cache))
 		var/list/entry = GLOB.i18n_fallback_html_cache[locale]
 		if(islist(entry) && entry[1] == reverse_ref)
 			var/list/html_cache = entry[2]

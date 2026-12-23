@@ -59,7 +59,7 @@ GLOBAL_LIST_EMPTY(i18n_miss_clean)
 		return
 	var/n = GLOB.i18n_miss_counts[text] + 1
 	GLOB.i18n_miss_counts[text] = n
-	GLOB.i18n_miss_total_events++
+	GLOB.i18n_miss_total_events = (GLOB.i18n_miss_total_events || 0) + 1
 	var/new_site = origin && lang_miss_register_site(text, source, origin, slot, field)
 	if(!new_site && n != 1 && n != 10 && n != 100 && n != 1000)
 		return

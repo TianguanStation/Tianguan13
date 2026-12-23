@@ -577,6 +577,10 @@
 	var/mode_index = mode ? 2 : 1
 	var/static/list/cached_atom_data = list(null, null)
 	var/static/list/cached_icon_data = list(null, null)
+	if(!islist(cached_atom_data))
+		cached_atom_data = list(null, null)
+	if(!islist(cached_icon_data))
+		cached_icon_data = list(null, null)
 	var/list/mode_atom_data = cached_atom_data[mode_index]
 	var/list/mode_icon_data = cached_icon_data[mode_index]
 	if(!islist(mode_atom_data) || length(mode_atom_data) != length(atoms))
@@ -680,6 +684,8 @@
 	var/list/atoms = mode ? GLOB.cooking_recipes_atoms : GLOB.crafting_recipes_atoms
 	var/mode_index = mode ? 2 : 1
 	var/static/list/cached_maps = list(null, null)
+	if(!islist(cached_maps))
+		cached_maps = list(null, null)
 	var/list/atom_ids = cached_maps[mode_index]
 	if(!islist(atom_ids) || length(atom_ids) != length(atoms))
 		atom_ids = list()
@@ -691,6 +697,8 @@
 /datum/component/personal_crafting/proc/build_crafting_data(datum/crafting_recipe/recipe)
 	var/cache_bucket_key = "[mode]|[GLOB.i18n_server_locale]"
 	var/static/list/recipe_ui_cache = list()
+	if(!islist(recipe_ui_cache))
+		recipe_ui_cache = list()
 	var/list/mode_cache = recipe_ui_cache[cache_bucket_key]
 	if(!islist(mode_cache))
 		mode_cache = list()
