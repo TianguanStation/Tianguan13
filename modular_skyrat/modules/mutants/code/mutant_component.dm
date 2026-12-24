@@ -145,12 +145,14 @@
 	if(QDELETED(src) || QDELETED(host) || cured || host.stat != DEAD)
 		return
 	host.remove_status_effect(/datum/status_effect/zombie_infection_stage)
+	host.fully_heal(HEAL_WOUNDS)
 
 	selected_type = pick(mutant_species)
 
 	if(!ismutant(host))
 		old_species = host.dna.species
 		host.set_species(selected_type)
+	zombie_refresh_bleed_state(host)
 
 	var/stand_up = (host.stat == DEAD) || (IS_UNCONSCIOUS_OR_CRIT(host))
 

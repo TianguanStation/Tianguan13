@@ -96,9 +96,12 @@
 	if(!converts_living && target.stat != DEAD)
 		return
 
+	target.remove_status_effect(/datum/status_effect/zombie_infection_stage)
+	// The stage-three lacerations are part of the living infection, not the risen zombie.
+	// Clear them before applying the zombie status, which may husk the body.
+	target.fully_heal(HEAL_WOUNDS)
 	// mindless zombies are nerfed a bit to encourage infecting real players instead of random morgue bodies
 	target.apply_status_effect(isnull(target.mind) ? /datum/status_effect/zombie/mindless : /datum/status_effect/zombie)
-	target.remove_status_effect(/datum/status_effect/zombie_infection_stage)
 
 	var/stand_up = IS_UNCONSCIOUS(target)
 

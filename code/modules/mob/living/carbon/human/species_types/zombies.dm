@@ -104,7 +104,24 @@
 	. = ..()
 	if(. && new_owner && !QDELETED(src))
 		new_owner.apply_status_effect(/datum/status_effect/zombie_instinct)
+		if(ishuman(new_owner))
+			var/mob/living/carbon/human/human_owner = new_owner
+			zombie_refresh_bleed_state(human_owner)
 	return .
+
+/// Re-evaluates each limb's cached bleed rate after a body becomes a zombie.
+/proc/zombie_refresh_bleed_state(mob/living/carbon/human/zombie)
+	if(QDELETED(zombie))
+		return
+	for(var/obj/item/bodypart/limb as anything in zombie.get_bodyparts())
+		limb.refresh_bleed_rate()
+
+/// The undead do not bleed. This also keeps stage-three lacerations from
+/// flooding the floor with blood decals after reanimation.
+/mob/living/carbon/human/can_bleed(bleed_flag = NONE)
+	if(zombie_is_mob(src))
+		return BLEED_NONE
+	return ..(bleed_flag)
 
 /datum/status_effect/zombie/on_apply()
 	if(!ishuman(owner) || HAS_TRAIT(owner, TRAIT_UNHUSKABLE))
@@ -208,6 +225,8 @@
 	if(!QDELETED(infection))
 		UnregisterSignal(infection, COMSIG_ORGAN_REMOVED)
 		qdel(infection)
+
+	zombie_refresh_bleed_state(was_zombie)
 
 	UnregisterSignal(was_zombie, COMSIG_SPECIES_GAIN)
 	UnregisterSignal(was_zombie, COMSIG_LIVING_DEATH)
