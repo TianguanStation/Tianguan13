@@ -426,6 +426,7 @@
 #include "~zh\feedback_railing_corridor_pass.dm"
 #include "~zh\feedback_275_276_fixes.dm"
 #include "~zh\feedback_285_hazard_boundaries.dm"
+#include "~zh\dmrun_throw_bump_semantics.dm"
 #include "~zh\global_list_immutability.dm"
 // ZH EDIT END
 // TIANGUAN EDIT START

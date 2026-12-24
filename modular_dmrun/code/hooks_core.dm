@@ -1075,6 +1075,38 @@
 			dmrun_py = resync_py
 	return TRUE
 
+/// Resolves a pixel-throw hit using vanilla BYOND Bump()/Bumped() semantics for blocking obstacles,
+/// and direct finalize() for non-blocking targets (e.g. lying mobs or floor items aimed at directly).
+/datum/thrownthing/proc/dmrun_resolve_hit(atom/movable/AM, atom/hit_obs)
+	if(QDELETED(AM) || QDELETED(hit_obs))
+		finalize(TRUE, hit_obs)
+		return
+	var/is_blocking = FALSE
+	if(hit_obs.density)
+		var/check_dir = dmrun_is_directional_border(hit_obs) ? hit_obs.dir : (get_dir(hit_obs, AM) || REVERSE_DIR(init_dir))
+		if(!hit_obs.CanPass(AM, check_dir))
+			is_blocking = TRUE
+	if(!is_blocking)
+		finalize(TRUE, hit_obs)
+		return
+	var/saved_dx = AM.dmrun_active_step_dx
+	var/saved_dy = AM.dmrun_active_step_dy
+	var/bump_dx = round(dmrun_vx * 8, 1)
+	var/bump_dy = round(dmrun_vy * 8, 1)
+	if(!bump_dx && !bump_dy)
+		var/raw_dx = dmrun_pixel_dx(AM, hit_obs)
+		var/raw_dy = dmrun_pixel_dy(AM, hit_obs)
+		bump_dx = isnum(raw_dx) && raw_dx ? sign(raw_dx) * 8 : 0
+		bump_dy = isnum(raw_dy) && raw_dy ? sign(raw_dy) * 8 : 0
+	AM.dmrun_active_step_dx = bump_dx
+	AM.dmrun_active_step_dy = bump_dy
+	AM.Bump(hit_obs)
+	if(!QDELETED(AM))
+		AM.dmrun_active_step_dx = saved_dx
+		AM.dmrun_active_step_dy = saved_dy
+	if(!QDELETED(AM) && !QDELETED(src) && AM.throwing == src)
+		finalize(TRUE, hit_obs)
+
 /// Smooth continuous pixel-space tick for thrown atoms.
 /datum/thrownthing/proc/dmrun_pixel_tick(atom/movable/AM, atom/movable/actual_target, atom/thrower, max_throwing_dist = 1280, max_ticks_to_make_up = 3)
 	// Sync continuous coordinates if something externally teleported/moved AM between ticks.
@@ -1091,7 +1123,7 @@
 	if(dmrun_px_travelled > 0)
 		var/list/idle_hit = dmrun_find_segment_hit(AM, dmrun_px, dmrun_py, dmrun_px, dmrun_py, actual_target, thrower)
 		if(idle_hit)
-			finalize(TRUE, idle_hit[1])
+			dmrun_resolve_hit(AM, idle_hit[1])
 			return
 
 	if(last_move && world.time <= last_move)
@@ -1107,7 +1139,7 @@
 	if(has_grav)
 		if(dmrun_px_travelled >= stop_px)
 			if(actual_target && !(actual_target.pass_flags_self & LETPASSTHROW) && dmrun_ray_hits_atom(dmrun_px, dmrun_py, dmrun_px, dmrun_py, actual_target, 4))
-				finalize(TRUE, actual_target)
+				dmrun_resolve_hit(AM, actual_target)
 				return
 			finalize()
 			return
@@ -1163,7 +1195,7 @@
 					dmrun_set_cell_step(AM, AM.step_x + to_hit_dx, AM.step_y + to_hit_dy)
 			dmrun_px_travelled += step_len * hit_t
 			dist_travelled = round(dmrun_px_travelled / ICON_SIZE_ALL)
-			finalize(TRUE, hit_obs)
+			dmrun_resolve_hit(AM, hit_obs)
 			return
 
 		var/cur_ix = dmrun_pixel_x(AM)
@@ -1189,7 +1221,7 @@
 		has_grav = AM.has_gravity(AM.loc)
 		if(has_grav && dmrun_px_travelled >= stop_px)
 			if(actual_target && !(actual_target.pass_flags_self & LETPASSTHROW) && dmrun_ray_hits_atom(dmrun_px, dmrun_py, dmrun_px, dmrun_py, actual_target, 4))
-				finalize(TRUE, actual_target)
+				dmrun_resolve_hit(AM, actual_target)
 				return
 			finalize()
 			return
