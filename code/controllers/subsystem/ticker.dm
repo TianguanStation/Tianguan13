@@ -167,6 +167,8 @@ SUBSYSTEM_DEF(ticker)
 
 			//countdown
 			if(timeLeft < 0)
+				if(SStitle?.initialized)
+					SStitle.update_round_timer_display()
 				return
 			timeLeft -= wait
 
@@ -178,6 +180,8 @@ SUBSYSTEM_DEF(ticker)
 			if(timeLeft <= 0 && !SSmapping.offstation_ready())
 				timeLeft = 0
 				SSmapping.announce_offstation_wait()
+				if(SStitle?.initialized)
+					SStitle.update_round_timer_display()
 				return
 			// ZH EDIT ADDITION END
 			if(timeLeft <= 0)
@@ -212,6 +216,9 @@ SUBSYSTEM_DEF(ticker)
 					reboot_hud.maptext = MAPTEXT_PIXELLARI("<center>Server reboot \n\ DELAYED</center>")
 				else
 					reboot_hud.maptext = MAPTEXT_PIXELLARI("<center>Server rebooting in:\n\ [DisplayTimeText(timeleft(SSticker.reboot_timer), 1)]</center>")
+
+	if(SStitle?.initialized)
+		SStitle.update_round_timer_display()
 
 /datum/controller/subsystem/ticker/vv_edit_var(var_name, var_value)
 	if(var_name == NAMEOF(src, login_music))
@@ -863,6 +870,8 @@ SUBSYSTEM_DEF(ticker)
 /datum/controller/subsystem/ticker/proc/SetTimeLeft(newtime)
 	start_at = newtime
 	timeLeft = newtime
+	if(SStitle?.initialized)
+		SStitle.update_round_timer_display()
 
 /datum/controller/subsystem/ticker/proc/SetRoundEndSound(the_sound)
 	set waitfor = FALSE
