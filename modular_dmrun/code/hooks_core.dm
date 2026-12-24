@@ -873,6 +873,7 @@
 	var/seg_dy = y1 - y0
 	var/has_vel = (dmrun_vx || dmrun_vy)
 	var/inc_angle = has_vel ? delta_to_angle(-dmrun_vx, -dmrun_vy) : null
+	var/list/fulltile_tc = dmrun_get_fulltile_typecache()
 	for(var/turf/T as anything in scan_turfs)
 		if(T.density && T != T0 && thrown_half > 16)
 			if(!T.CanPass(AM, get_dir(T, T0) || REVERSE_DIR(init_dir)))
@@ -913,19 +914,20 @@
 					continue
 			else
 				var/is_oversized = dmrun_is_oversized_transform(obstacle)
-				if(is_extra && thrown_half <= 16 && !is_oversized && !obstacle.step_x && !obstacle.step_y && !obstacle.pixel_x && !obstacle.pixel_y && !obstacle.pixel_w && !obstacle.pixel_z && obstacle.bound_width <= ICON_SIZE_X && obstacle.bound_height <= ICON_SIZE_Y)
+				var/is_fulltile = obstacle.density && fulltile_tc[obstacle.type]
+				if(is_extra && thrown_half <= 16 && !is_oversized && !is_fulltile && !obstacle.step_x && !obstacle.step_y && !obstacle.pixel_x && !obstacle.pixel_y && !obstacle.pixel_w && !obstacle.pixel_z && obstacle.bound_width <= ICON_SIZE_X && obstacle.bound_height <= ICON_SIZE_Y)
 					continue
 				if(obstacle != actual_target)
 					if(!obstacle.density)
 						continue
 					if(obstacle.CanPass(AM, get_dir(obstacle, AM) || REVERSE_DIR(init_dir)))
 						continue
-				var/obs_pad = pad
+				var/obs_pad = is_fulltile ? max(pad, 6) : pad
 				if(iscarbon(obstacle) && isnum(inc_angle))
 					var/mob/living/carbon/catch_carbon = obstacle
 					if(catch_carbon.throw_mode && abs(closer_angle_difference(dir2angle(catch_carbon.dir), inc_angle)) <= 75)
 						obs_pad += 6
-				hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, obstacle, obs_pad, TRUE)
+				hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, obstacle, obs_pad, !is_fulltile)
 				if(!hit)
 					continue
 			if(hit[1] < best_t || (hit[1] == best_t && obstacle == actual_target))

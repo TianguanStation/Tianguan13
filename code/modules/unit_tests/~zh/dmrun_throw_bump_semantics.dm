@@ -94,4 +94,19 @@
 	qdel(nd_target)
 	if(!QDELETED(nd_item))
 		qdel(nd_item)
+
+	// 4. Throwing a small item without access at a closed airlock must stay outside the door turf.
+	var/obj/machinery/door/airlock/closed_door = new(door_turf)
+	closed_door.req_access = list()
+	closed_door.req_one_access = list()
+	closed_door.unres_sides = NORTH | SOUTH | EAST | WEST
+	var/obj/item/crowbar/small_item = new(door_start)
+	TEST_ASSERT(closed_door.density, "closed_door should start closed and dense")
+	small_item.throw_at(closed_door, 5, 2)
+	TEST_ASSERT(advance_throw(small_item), "small item throw at closed door must terminate within max ticks")
+	TEST_ASSERT(closed_door.density, "small item without access must not open closed door")
+	TEST_ASSERT(small_item.loc != door_turf, "small item thrown at closed door must not enter the door turf")
+	qdel(closed_door)
+	if(!QDELETED(small_item))
+		qdel(small_item)
 #endif
