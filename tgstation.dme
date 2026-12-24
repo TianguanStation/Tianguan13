@@ -11350,6 +11350,7 @@
 #include "modular_tianguan\modules\admin_vv_editor\code\_vv_auto_docs.dm"
 #include "modular_tianguan\modules\admin_vv_editor\code\admin_vv_editor.dm"
 #include "modular_tianguan\modules\admin_sound_board\code\admin_sound_board.dm"
+#include "modular_tianguan\modules\guard_hudsunglasses_blacklist\code\guard_hudsunglasses_blacklist.dm"
 #include "modular_tianguan\modules\guide_browser\code\guide_config.dm"
 #include "modular_tianguan\modules\guide_browser\code\guide_browser.dm"
 #include "modular_tianguan\modules\guide_browser\code\guide_admin.dm"
