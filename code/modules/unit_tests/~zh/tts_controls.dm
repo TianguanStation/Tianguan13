@@ -1,6 +1,12 @@
 /datum/unit_test/tts_controls
 	var/original_admin_enabled
 	var/original_tts_enabled
+	var/original_can_fire
+	var/original_initialized
+	var/original_ss_flags
+	var/original_standby_reconnect_pending
+	var/original_next_standby_reconnect_time
+	var/original_standby_reconnecting
 	var/state_saved = FALSE
 
 /datum/unit_test/tts_controls/Run()
@@ -65,14 +71,42 @@
 
 	original_admin_enabled = SStts.admin_enabled
 	original_tts_enabled = SStts.tts_enabled
+	original_can_fire = SStts.can_fire
+	original_initialized = SStts.initialized
+	original_ss_flags = SStts.ss_flags
+	original_standby_reconnect_pending = SStts.standby_reconnect_pending
+	original_next_standby_reconnect_time = SStts.next_standby_reconnect_time
+	original_standby_reconnecting = SStts.standby_reconnecting
 	state_saved = TRUE
 	SStts.tts_enabled = TRUE
 	SStts.admin_enabled = TRUE
 	TEST_ASSERT(SStts.is_runtime_enabled(), "Connected TTS should initially accept requests.")
 	TEST_ASSERT(SStts.set_admin_enabled(FALSE), "Disabling TTS should succeed without contacting the backend.")
 	TEST_ASSERT(!SStts.is_runtime_enabled(), "The admin gate should stop new TTS requests.")
+	// Simulate an SStts subsystem disabled by failed init or standby before admin re-enable.
+	SStts.can_fire = FALSE
+	SStts.initialized = FALSE
+	SStts.ss_flags |= SS_NO_FIRE
 	TEST_ASSERT(SStts.set_admin_enabled(TRUE), "Re-enabling a connected TTS backend should succeed.")
 	TEST_ASSERT(SStts.is_runtime_enabled(), "The admin gate should resume new TTS requests.")
+	TEST_ASSERT(SStts.can_fire, "Enabling TTS must restore subsystem firing.")
+	TEST_ASSERT(SStts.initialized, "Enabling TTS must mark the subsystem initialized.")
+	TEST_ASSERT(!(SStts.ss_flags & SS_NO_FIRE), "Enabling TTS must clear SS_NO_FIRE.")
+	TEST_ASSERT_NOTNULL(SStts.queued_http_messages, "Enabling TTS must ensure the HTTP message heap exists.")
+
+	TEST_ASSERT(SStts.is_standby_http_deferred("standby: outbound http deferred"), "Warm-standby deferred HTTP errors should be recognized.")
+	TEST_ASSERT(!SStts.is_standby_http_deferred("connection refused"), "Ordinary HTTP errors must not be treated as standby deferrals.")
+	TEST_ASSERT(!SStts.is_standby_http_deferred(null), "Null HTTP errors must not be treated as standby deferrals.")
+
+	// Firing while disconnected without a pending standby reconnect should pause can_fire without permanently detaching via SS_NO_FIRE.
+	SStts.tts_enabled = FALSE
+	SStts.standby_reconnect_pending = FALSE
+	SStts.standby_reconnecting = FALSE
+	SStts.can_fire = TRUE
+	SStts.ss_flags &= ~SS_NO_FIRE
+	SStts.fire()
+	TEST_ASSERT(!SStts.can_fire, "Disconnected SStts without standby retry should pause can_fire.")
+	TEST_ASSERT(!(SStts.ss_flags & SS_NO_FIRE), "Disconnected SStts must not set SS_NO_FIRE so later reconnects can resume firing.")
 
 /// Expressive TTS: emotion tags, voice instructions and voice metadata from the TTS server.
 /datum/unit_test/tts_expression
@@ -206,6 +240,12 @@
 	if(state_saved && SStts)
 		SStts.admin_enabled = original_admin_enabled
 		SStts.tts_enabled = original_tts_enabled
+		SStts.can_fire = original_can_fire
+		SStts.initialized = original_initialized
+		SStts.ss_flags = original_ss_flags
+		SStts.standby_reconnect_pending = original_standby_reconnect_pending
+		SStts.next_standby_reconnect_time = original_next_standby_reconnect_time
+		SStts.standby_reconnecting = original_standby_reconnecting
 	return ..()
 
 /// stars() keeps each letter with 75% chance, so a short phrase sometimes comes through unstarred
