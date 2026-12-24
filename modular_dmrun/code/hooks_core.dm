@@ -867,7 +867,10 @@
 	var/best_t = INFINITY
 	var/best_hx = x1
 	var/best_hy = y1
+	var/best_nx = 0
+	var/best_ny = 0
 	var/pad = max((x0 == x1 && y0 == y1) ? 3 : 2, thrown_half)
+	var/best_pad = pad
 	var/thrower_grace = max(16, thrown_half + 12)
 	var/seg_dx = x1 - x0
 	var/seg_dy = y1 - y0
@@ -884,6 +887,9 @@
 						best_obstacle = T
 						best_hx = wall_hit[2]
 						best_hy = wall_hit[3]
+						best_nx = wall_hit[4]
+						best_ny = wall_hit[5]
+						best_pad = max(0, thrown_half - 2)
 			continue
 		var/is_extra = (T != T0 && T != T1)
 		for(var/atom/movable/obstacle as anything in T)
@@ -899,13 +905,15 @@
 				continue
 			var/is_border = dmrun_is_directional_border(obstacle)
 			var/list/hit
+			var/hit_pad = pad
 			if(is_border)
 				if(obstacle != actual_target)
 					if(!obstacle.density)
 						continue
 					if(obstacle.CanPass(AM, obstacle.dir))
 						continue
-				hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, obstacle, thrown_half > 16 ? thrown_half : 0, FALSE)
+				hit_pad = thrown_half > 16 ? thrown_half : 0
+				hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, obstacle, hit_pad, FALSE)
 				if(!hit)
 					continue
 				if(is_extra && (hit[1] <= 0 || (seg_dx * hit[4] + seg_dy * hit[5] >= 0)))
@@ -922,11 +930,12 @@
 						continue
 					if(obstacle.CanPass(AM, get_dir(obstacle, AM) || REVERSE_DIR(init_dir)))
 						continue
-				var/obs_pad = is_fulltile ? max(pad, 6) : pad
+				var/obs_pad = pad
 				if(iscarbon(obstacle) && isnum(inc_angle))
 					var/mob/living/carbon/catch_carbon = obstacle
 					if(catch_carbon.throw_mode && abs(closer_angle_difference(dir2angle(catch_carbon.dir), inc_angle)) <= 75)
 						obs_pad += 6
+				hit_pad = obs_pad
 				hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, obstacle, obs_pad, !is_fulltile)
 				if(!hit)
 					continue
@@ -935,6 +944,9 @@
 				best_obstacle = obstacle
 				best_hx = hit[2]
 				best_hy = hit[3]
+				best_nx = hit[4]
+				best_ny = hit[5]
+				best_pad = hit_pad
 
 	var/ov_pad = pad + 6
 	var/ov_min_tx = min(T0.x, t1x, clamp(floor((min(x0, x1) - ov_pad + ICON_SIZE_X / 2) / ICON_SIZE_X) + 1, 1, world.maxx))
@@ -974,9 +986,12 @@
 				best_obstacle = obstacle
 				best_hx = hit[2]
 				best_hy = hit[3]
+				best_nx = hit[4]
+				best_ny = hit[5]
+				best_pad = obs_pad
 
 	if(best_obstacle)
-		return list(best_obstacle, best_t, best_hx, best_hy)
+		return list(best_obstacle, best_t, best_hx, best_hy, best_nx, best_ny, best_pad)
 	return null
 
 /// Applies a single <=15px sub-step for a thrown atom, keeping AM.throwing set across tile crossings.
@@ -1188,6 +1203,15 @@
 			var/hit_t = seg_hit[2]
 			var/hit_hx = seg_hit[3]
 			var/hit_hy = seg_hit[4]
+			var/hit_nx = seg_hit[5]
+			var/hit_ny = seg_hit[6]
+			var/hit_pad = seg_hit[7]
+			if(hit_obs.density && (hit_nx || hit_ny))
+				var/list/fulltile_tc = dmrun_get_fulltile_typecache()
+				if(fulltile_tc[hit_obs.type])
+					var/backoff = max(0, dmrun_base_half(AM) - hit_pad)
+					hit_hx += hit_nx * backoff
+					hit_hy += hit_ny * backoff
 			var/cur_ix = dmrun_pixel_x(AM)
 			var/cur_iy = dmrun_pixel_y(AM)
 			if(isnum(cur_ix) && isnum(cur_iy))

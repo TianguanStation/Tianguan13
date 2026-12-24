@@ -109,4 +109,20 @@
 	qdel(closed_door)
 	if(!QDELETED(small_item))
 		qdel(small_item)
+
+	// 5. Throwing an extinguisher at a closed locked airlock must stay outside and unobscured.
+	var/obj/machinery/door/airlock/ext_door = new(door_turf)
+	ext_door.req_access = list(ACCESS_CAPTAIN)
+	ext_door.req_one_access = list()
+	ext_door.unres_sides = NONE
+	var/obj/item/extinguisher/ext = new(door_start)
+	TEST_ASSERT(ext_door.density, "ext_door should start closed and dense")
+	ext.throw_at(ext_door, 5, 2)
+	TEST_ASSERT(advance_throw(ext), "extinguisher throw at closed locked door must terminate within max ticks")
+	TEST_ASSERT(ext_door.density, "extinguisher without access must not open closed locked door")
+	TEST_ASSERT(ext.loc != door_turf, "extinguisher thrown at closed locked door must not enter the door turf")
+	TEST_ASSERT(!ext.IsObscured(), "extinguisher stopped outside closed locked door must not be obscured by the door")
+	qdel(ext_door)
+	if(!QDELETED(ext))
+		qdel(ext)
 #endif
