@@ -88,12 +88,24 @@
 #else
 		UnregisterSignal(movable, list(COMSIG_MOVETYPE_FLAG_DISABLED, COMSIG_LIVING_SET_BUCKLED, COMSIG_MOVABLE_THROW_LANDED))
 #endif
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && ischasm(parent))
+		var/turf/open/chasm/chasm_turf = parent
+		chasm_turf.update_appearance(UPDATE_OVERLAYS)
+		chasm_turf.dmrun_notify_chasm_neighbors()
+#endif
 
 /datum/component/chasm/proc/on_chasm_no_longer_stopped(datum/source)
 	SIGNAL_HANDLER
 	RegisterSignal(parent, COMSIG_ATOM_ENTERED, PROC_REF(entered))
 	RegisterSignal(parent, COMSIG_ATOM_EXITED, PROC_REF(exited))
 	RegisterSignal(parent, COMSIG_ATOM_AFTER_SUCCESSFUL_INITIALIZED_ON, PROC_REF(initialized_on))
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && ischasm(parent))
+		var/turf/open/chasm/chasm_turf = parent
+		chasm_turf.update_appearance(UPDATE_OVERLAYS)
+		chasm_turf.dmrun_notify_chasm_neighbors()
+#endif
 	drop_stuff()
 
 #define CHASM_NOT_DROPPING 0

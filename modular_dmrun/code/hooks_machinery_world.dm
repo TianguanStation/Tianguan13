@@ -10,7 +10,9 @@
 /obj/effect/anomaly/grav/proc/dmrun_anomaly_effect()
 	if(!dmrun_cell_movement_enabled())
 		return FALSE
-	var/scan_r = dmrun_is_oversized_transform(src) ? 2 : 1
+	var/is_oversized = dmrun_is_oversized_transform(src)
+	var/shock_r = is_oversized ? 1 : 0
+	var/scan_r = is_oversized ? 2 : 0
 	var/sx = dmrun_pixel_x(src)
 	var/sy = dmrun_pixel_y(src)
 	for(var/obj/O in orange(4, src))
@@ -27,7 +29,7 @@
 						O.dmrun_step_pixels(round(dx / dist * pull_px, 1), round(dy / dist * pull_px, 1), FALSE)
 					continue
 			step_towards(O, src)
-	for(var/mob/living/M in range(scan_r, src))
+	for(var/mob/living/M in range(shock_r, src))
 		if(!M.mob_negates_gravity())
 			var/list/hbox = dmrun_mover_hazard_box(M)
 			if(hbox && dmrun_box_hits_hazard(hbox, src, 12))
@@ -1005,5 +1007,319 @@
 	new /obj/effect/decal/cleanable/food/egg_smudge(hit_turf)
 	reagents?.expose(hit_turf, TOUCH)
 	qdel(src)
+
+// ============================================================================
+// Hazard Boundary Overlays, Neighbor Sync, and Fire/Acid Seam Deferral
+// ============================================================================
+
+/// Returns cardinal edge mask for a contiguous fire perimeter (omits closed walls and adjacent hotspots).
+/obj/effect/hotspot/proc/dmrun_fire_boundary_mask()
+	var/turf/T = loc
+	if(!isturf(T))
+		return 0
+	var/mask = 0
+	for(var/d in list(NORTH, SOUTH, EAST, WEST))
+		var/turf/N = get_step(T, d)
+		if(!N || N == T || isclosedturf(N))
+			continue
+		if(isopenturf(N))
+			var/turf/open/NO = N
+			if(NO.active_hotspot && !QDELETED(NO.active_hotspot))
+				continue
+		mask |= d
+	return mask
+
+/// Applies cached fire boundary + emissive overlays and tracks them in dmrun_icon_cache["__dmrun_hotspot_ov"].
+/obj/effect/hotspot/proc/dmrun_apply_fire_boundary_overlay()
+	if(!dmrun_icon_cache)
+		dmrun_icon_cache = list()
+	var/list/ov_map = dmrun_icon_cache["__dmrun_hotspot_ov"]
+	var/key = REF(src)
+	if(!dmrun_cell_movement_enabled() || QDELETED(src) || !isturf(loc))
+		if(islist(ov_map))
+			var/list/prev_off = ov_map[key]
+			if(islist(prev_off))
+				var/list/to_cut_off = list()
+				if(prev_off[2])
+					to_cut_off += prev_off[2]
+				if(length(prev_off) >= 3 && prev_off[3])
+					to_cut_off += prev_off[3]
+				if(length(to_cut_off))
+					cut_overlay(to_cut_off)
+			ov_map -= key
+		return
+	if(!islist(ov_map))
+		ov_map = list()
+		dmrun_icon_cache["__dmrun_hotspot_ov"] = ov_map
+	var/list/prev = ov_map[key]
+	if(islist(prev))
+		var/list/to_cut = list()
+		if(prev[2])
+			to_cut += prev[2]
+		if(length(prev) >= 3 && prev[3])
+			to_cut += prev[3]
+		if(length(to_cut))
+			cut_overlay(to_cut)
+	if(length(ov_map) >= 4096)
+		var/list/dead_keys
+		for(var/hk in ov_map)
+			var/obj/effect/hotspot/H_ref = locate(hk)
+			if(!istype(H_ref) || QDELETED(H_ref))
+				LAZYADD(dead_keys, hk)
+		if(dead_keys)
+			ov_map -= dead_keys
+		if(length(ov_map) >= 4096)
+			ov_map.Cut()
+	var/mask = dmrun_fire_boundary_mask()
+	if(!mask)
+		ov_map[key] = list(0, null, null)
+		return
+	var/style = cold_fire ? "fire_cold" : "fire_hot"
+	var/list/new_ov = dmrun_get_danger_border_overlays(style, mask, src)
+	if(!length(new_ov))
+		ov_map[key] = list(0, null, null)
+		return
+	add_overlay(new_ov)
+	ov_map[key] = list(mask, new_ov[1], length(new_ov) >= 2 ? new_ov[2] : null)
+
+/// Recomputes fire perimeter mask and swaps only old boundary overlays (without cut_overlays()) if changed.
+/obj/effect/hotspot/proc/dmrun_sync_fire_boundary()
+	if(!dmrun_cell_movement_enabled() || QDELETED(src) || !isturf(loc))
+		return
+	var/list/ov_map = dmrun_icon_cache?["__dmrun_hotspot_ov"]
+	var/list/prev = islist(ov_map) ? ov_map[REF(src)] : null
+	var/mask = dmrun_fire_boundary_mask()
+	if(islist(prev) && prev[1] == mask)
+		return
+	dmrun_apply_fire_boundary_overlay()
+
+/// Syncs fire perimeter overlays on cardinal neighbor hotspots around origin_turf.
+/obj/effect/hotspot/proc/dmrun_notify_fire_neighbors(turf/origin_turf)
+	if(!dmrun_cell_movement_enabled())
+		return
+	var/turf/T = isturf(origin_turf) ? origin_turf : get_turf(src)
+	if(!T)
+		return
+	for(var/d in list(NORTH, SOUTH, EAST, WEST))
+		var/turf/N = get_step(T, d)
+		if(!N || N == T || !isopenturf(N))
+			continue
+		var/turf/open/NO = N
+		if(NO.active_hotspot && !QDELETED(NO.active_hotspot) && NO.active_hotspot != src)
+			NO.active_hotspot.dmrun_sync_fire_boundary()
+
+/// Removes this hotspot's tracked boundary entry and notifies cardinal neighbor hotspots.
+/obj/effect/hotspot/proc/dmrun_cleanup_fire_boundary(turf/origin_turf)
+	var/list/ov_map = dmrun_icon_cache?["__dmrun_hotspot_ov"]
+	if(islist(ov_map))
+		ov_map -= REF(src)
+	dmrun_notify_fire_neighbors(origin_turf)
+
+/// Defers fire ignition when a pixel-moving living mob enters a hotspot turf with <= 0.55 foot overlap.
+/obj/effect/hotspot/proc/dmrun_should_defer_fire(atom/movable/arrived)
+	if(dmrun_cell_movement_enabled() && isliving(arrived) && arrived.dmrun_can_pixel_move() && !cold_fire && isturf(loc) && dmrun_turf_overlap_fraction(arrived, loc) <= 0.55)
+		RegisterSignal(arrived, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_fire_pixel_step), override = TRUE)
+		return TRUE
+	return FALSE
+
+/obj/effect/hotspot/proc/dmrun_on_fire_pixel_step(atom/movable/mover, old_sx, old_sy, new_sx, new_sy)
+	SIGNAL_HANDLER
+	if(QDELETED(src) || QDELETED(mover) || !isturf(loc) || mover.loc != loc)
+		if(mover)
+			UnregisterSignal(mover, COMSIG_DMRUN_PIXEL_STEP)
+		return
+	if(cold_fire)
+		UnregisterSignal(mover, COMSIG_DMRUN_PIXEL_STEP)
+		return
+	if(dmrun_turf_overlap_fraction(mover, loc) > 0.55)
+		UnregisterSignal(mover, COMSIG_DMRUN_PIXEL_STEP)
+		if(isliving(mover))
+			var/mob/living/immolated = mover
+			immolated.fire_act(temperature, volume)
+
+/// Returns TRUE if turf T contains a live atmos holobarrier or atmos shield.
+/proc/dmrun_turf_has_live_atmos_barrier(turf/T)
+	if(!isturf(T))
+		return FALSE
+	for(var/atom/movable/AM as anything in T.contents)
+		if(!QDELETED(AM) && (istype(AM, /obj/structure/holosign/barrier/atmos) || istype(AM, /obj/effect/atmos_shield)))
+			return TRUE
+	return FALSE
+
+/// Triggers UPDATE_OVERLAYS on cardinal neighbor atmos holobarriers and atmos shields.
+/proc/dmrun_notify_atmos_barrier_neighbors(turf/origin_turf, atom/exclude = null)
+	if(!dmrun_cell_movement_enabled() || !isturf(origin_turf))
+		return
+	for(var/d in list(NORTH, SOUTH, EAST, WEST))
+		var/turf/N = get_step(origin_turf, d)
+		if(!N || N == origin_turf)
+			continue
+		for(var/obj/structure/holosign/barrier/atmos/B in N.contents)
+			if(B != exclude && !QDELETED(B))
+				B.update_appearance(UPDATE_OVERLAYS)
+		for(var/obj/effect/atmos_shield/S in N.contents)
+			if(S != exclude && !QDELETED(S))
+				S.update_appearance(UPDATE_OVERLAYS)
+
+/// Returns perimeter boundary overlays for an atmos holofirelock (omitting walls and adjacent atmos barriers/shields).
+/obj/structure/holosign/barrier/atmos/proc/dmrun_atmos_boundary_overlays()
+	if(!dmrun_cell_movement_enabled() || QDELETED(src) || !isturf(loc))
+		return list()
+	var/turf/T = loc
+	var/mask = 0
+	for(var/d in list(NORTH, SOUTH, EAST, WEST))
+		var/turf/N = get_step(T, d)
+		if(!N || N == T || isclosedturf(N) || dmrun_turf_has_live_atmos_barrier(N))
+			continue
+		mask |= d
+	if(!mask)
+		return list()
+	return dmrun_get_danger_border_overlays("holobarrier", mask, src) || list()
+
+/obj/structure/holosign/barrier/atmos/proc/dmrun_notify_atmos_neighbors(turf/origin_turf)
+	dmrun_notify_atmos_barrier_neighbors(isturf(origin_turf) ? origin_turf : get_turf(src), src)
+
+/// Returns perimeter boundary overlays for an atmospheric shield field (omitting walls and adjacent atmos barriers/shields).
+/obj/effect/atmos_shield/proc/dmrun_atmos_shield_boundary_overlays()
+	if(!dmrun_cell_movement_enabled() || QDELETED(src) || !isturf(loc))
+		return list()
+	var/turf/T = loc
+	var/mask = 0
+	for(var/d in list(NORTH, SOUTH, EAST, WEST))
+		var/turf/N = get_step(T, d)
+		if(!N || N == T || isclosedturf(N) || dmrun_turf_has_live_atmos_barrier(N))
+			continue
+		mask |= d
+	if(!mask)
+		return list()
+	return dmrun_get_danger_border_overlays("holobarrier", mask, src) || list()
+
+/obj/effect/atmos_shield/proc/dmrun_notify_atmos_shield_neighbors(turf/origin_turf)
+	dmrun_notify_atmos_barrier_neighbors(isturf(origin_turf) ? origin_turf : get_turf(src), src)
+
+/// Returns perimeter boundary overlays for a supermatter crystal (omitting closed walls).
+/obj/machinery/power/supermatter_crystal/proc/dmrun_supermatter_boundary_overlays()
+	if(!dmrun_cell_movement_enabled() || QDELETED(src) || !isturf(loc))
+		return list()
+	var/turf/T = loc
+	var/mask = 0
+	for(var/d in list(NORTH, SOUTH, EAST, WEST))
+		var/turf/N = get_step(T, d)
+		if(!N || N == T || isclosedturf(N))
+			continue
+		mask |= d
+	if(!mask)
+		return list()
+	return dmrun_get_danger_border_overlays("supermatter", mask, src) || list()
+
+/// Returns perimeter boundary overlays for an unprotected lava turf (omitting walls and adjacent unprotected lava).
+/turf/open/lava/proc/dmrun_lava_boundary_overlays()
+	if(!dmrun_cell_movement_enabled() || is_safe())
+		return list()
+	var/mask = 0
+	for(var/d in list(NORTH, SOUTH, EAST, WEST))
+		var/turf/N = get_step(src, d)
+		if(!N || N == src || isclosedturf(N))
+			continue
+		if(islava(N))
+			var/turf/open/lava/NL = N
+			if(!NL.is_safe())
+				continue
+		mask |= d
+	if(!mask)
+		return list()
+	return dmrun_get_danger_border_overlays("lava", mask, src) || list()
+
+/turf/open/lava/proc/dmrun_notify_lava_neighbors()
+	if(!dmrun_cell_movement_enabled())
+		return
+	for(var/d in list(NORTH, SOUTH, EAST, WEST))
+		var/turf/N = get_step(src, d)
+		if(N && N != src && islava(N))
+			N.update_appearance(UPDATE_OVERLAYS)
+
+/// Returns TRUE if chasm turf T is stopped via TRAIT_CHASM_STOPPED or a live TRAIT_CHASM_STOPPER atom.
+/proc/dmrun_chasm_is_stopped(turf/T)
+	if(!isturf(T))
+		return TRUE
+	if(HAS_TRAIT(T, TRAIT_CHASM_STOPPED))
+		return TRUE
+	for(var/atom/thing as anything in T.contents)
+		if(!QDELETED(thing) && HAS_TRAIT(thing, TRAIT_CHASM_STOPPER))
+			return TRUE
+	return FALSE
+
+/// Returns perimeter boundary overlays for an unprotected chasm turf (omitting walls and adjacent unprotected chasms).
+/turf/open/chasm/proc/dmrun_chasm_boundary_overlays()
+	if(!dmrun_cell_movement_enabled() || dmrun_chasm_is_stopped(src))
+		return list()
+	var/mask = 0
+	for(var/d in list(NORTH, SOUTH, EAST, WEST))
+		var/turf/N = get_step(src, d)
+		if(!N || N == src || isclosedturf(N))
+			continue
+		if(ischasm(N) && !dmrun_chasm_is_stopped(N))
+			continue
+		mask |= d
+	if(!mask)
+		return list()
+	return dmrun_get_danger_border_overlays("chasm", mask, src) || list()
+
+/turf/open/chasm/proc/dmrun_notify_chasm_neighbors()
+	if(!dmrun_cell_movement_enabled())
+		return
+	for(var/d in list(NORTH, SOUTH, EAST, WEST))
+		var/turf/N = get_step(src, d)
+		if(N && N != src && ischasm(N))
+			N.update_appearance(UPDATE_OVERLAYS)
+
+/// Returns perimeter boundary overlays for an acid-coated open turf (omitting walls and adjacent acid turfs).
+/datum/component/acid/proc/dmrun_acid_boundary_overlays(turf/T)
+	var/turf/target_turf = isturf(T) ? T : (isturf(parent) ? parent : null)
+	if(!dmrun_cell_movement_enabled() || QDELETED(src) || !isopenturf(target_turf))
+		return list()
+	var/mask = 0
+	for(var/d in list(NORTH, SOUTH, EAST, WEST))
+		var/turf/N = get_step(target_turf, d)
+		if(!N || N == target_turf || isclosedturf(N))
+			continue
+		var/datum/component/acid/neighbor_acid = N.GetComponent(/datum/component/acid)
+		if(neighbor_acid && !QDELETED(neighbor_acid) && neighbor_acid != src)
+			continue
+		mask |= d
+	if(!mask)
+		return list()
+	return dmrun_get_danger_border_overlays("acid", mask, target_turf) || list()
+
+/datum/component/acid/proc/dmrun_notify_acid_neighbors(turf/T)
+	if(!dmrun_cell_movement_enabled())
+		return
+	var/turf/origin = isturf(T) ? T : (isturf(parent) ? parent : null)
+	if(!origin)
+		return
+	for(var/d in list(NORTH, SOUTH, EAST, WEST))
+		var/turf/N = get_step(origin, d)
+		if(!N || N == origin)
+			continue
+		var/datum/component/acid/neighbor_acid = N.GetComponent(/datum/component/acid)
+		if(neighbor_acid && !QDELETED(neighbor_acid) && neighbor_acid != src)
+			N.update_appearance(UPDATE_OVERLAYS)
+
+/// Defers acid foot-sear when a pixel-moving living mob enters an acid turf with <= 0.55 foot overlap.
+/datum/component/acid/proc/dmrun_should_defer_acid(atom/movable/arrived)
+	if(dmrun_cell_movement_enabled() && isturf(parent) && !turf_acid_ignores_mobs && isliving(arrived) && arrived.dmrun_can_pixel_move() && dmrun_turf_overlap_fraction(arrived, parent) <= 0.55)
+		RegisterSignal(arrived, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_acid_pixel_step), override = TRUE)
+		return TRUE
+	return FALSE
+
+/datum/component/acid/proc/dmrun_on_acid_pixel_step(atom/movable/mover, old_sx, old_sy, new_sx, new_sy)
+	SIGNAL_HANDLER
+	if(QDELETED(src) || QDELETED(mover) || !isturf(parent) || mover.loc != parent)
+		if(mover)
+			UnregisterSignal(mover, COMSIG_DMRUN_PIXEL_STEP)
+		return
+	if(dmrun_turf_overlap_fraction(mover, parent) > 0.55)
+		UnregisterSignal(mover, COMSIG_DMRUN_PIXEL_STEP)
+		on_entered(parent, mover, null, null)
 
 #endif

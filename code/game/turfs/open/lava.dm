@@ -59,6 +59,11 @@
 		update_appearance()
 	RegisterSignal(src, COMSIG_ATOM_AFTER_SUCCESSFUL_INITIALIZED_ON, PROC_REF(on_atom_inited))
 	RegisterSignal(src, SIGNAL_REMOVETRAIT(TRAIT_LAVA_STOPPED), PROC_REF(drop_contents_into_lava))
+#ifdef DMRUN
+	RegisterSignal(src, SIGNAL_ADDTRAIT(TRAIT_LAVA_STOPPED), PROC_REF(dmrun_on_lava_stopped))
+	if(!mapload && dmrun_cell_movement_enabled())
+		dmrun_notify_lava_neighbors()
+#endif
 
 /turf/open/lava/Destroy()
 	checked_atoms = null
@@ -67,6 +72,7 @@
 		leaving_mob.RemoveElement(/datum/element/perma_fire_overlay)
 		REMOVE_TRAIT(leaving_mob, TRAIT_NO_EXTINGUISH, TURF_TRAIT)
 #ifdef DMRUN
+	UnregisterSignal(src, SIGNAL_ADDTRAIT(TRAIT_LAVA_STOPPED))
 	for(var/atom/movable/AM in contents)
 		UnregisterSignal(AM, COMSIG_DMRUN_PIXEL_STEP)
 #endif
@@ -129,6 +135,10 @@
 	light_mask.blend_mode = BLEND_MULTIPLY
 	light_mask.color = COLOR_MATRIX_INVERT
 	. += light_mask
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		. += dmrun_lava_boundary_overlays()
+#endif
 
 /// Refreshes this lava turf's lighting
 /turf/open/lava/proc/refresh_light()
@@ -172,6 +182,10 @@
 				turfs_to_check += RANGE_TURFS(1, below)
 		for(var/turf/open/lava/inform in turfs_to_check)
 			inform.set_light(l_on = TRUE)
+#ifdef DMRUN
+			if(dmrun_cell_movement_enabled() && inform.z == result.z && (inform.x == result.x || inform.y == result.y))
+				inform.update_appearance(UPDATE_OVERLAYS)
+#endif
 
 	return result
 
@@ -394,7 +408,21 @@
 	playsound(src, 'sound/items/match_strike.ogg', 15, TRUE)
 	for(var/atom/movable/each_content as anything in contents)
 		on_atom_inited(src, each_content)
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		update_appearance(UPDATE_OVERLAYS)
+		dmrun_notify_lava_neighbors()
+#endif
 	return TRUE
+
+#ifdef DMRUN
+/turf/open/lava/proc/dmrun_on_lava_stopped(datum/source)
+	SIGNAL_HANDLER
+	if(!dmrun_cell_movement_enabled())
+		return
+	update_appearance(UPDATE_OVERLAYS)
+	dmrun_notify_lava_neighbors()
+#endif
 
 /turf/open/lava/can_cross_safely(atom/movable/crossing)
 	return HAS_TRAIT(src, TRAIT_LAVA_STOPPED) || HAS_TRAIT(crossing, immunity_trait ) || HAS_TRAIT(crossing, TRAIT_MOVE_FLYING)

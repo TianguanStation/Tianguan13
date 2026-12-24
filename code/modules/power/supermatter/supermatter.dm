@@ -254,6 +254,10 @@ GLOBAL_DATUM(main_supermatter_engine, /obj/machinery/power/supermatter_crystal)
 	// Damn math nerds
 	powerloss_linear_threshold = sqrt(POWERLOSS_LINEAR_RATE / 3 * POWERLOSS_CUBIC_DIVISOR ** 3)
 	powerloss_linear_offset = -1 * powerloss_linear_threshold * POWERLOSS_LINEAR_RATE + (powerloss_linear_threshold / POWERLOSS_CUBIC_DIVISOR) ** 3
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		update_appearance(UPDATE_OVERLAYS)
+#endif
 
 /obj/machinery/power/supermatter_crystal/Destroy()
 	if(warp)
@@ -547,6 +551,10 @@ GLOBAL_DATUM(main_supermatter_engine, /obj/machinery/power/supermatter_crystal)
 			. += emissive_appearance(icon, "holiday_lights_e", src, alpha = src.alpha)
 	if(light_mask_icon)
 		. += emissive_appearance(icon, light_mask_icon, src, alpha = src.alpha)
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		. += dmrun_supermatter_boundary_overlays()
+#endif
 	return .
 
 /obj/machinery/power/supermatter_crystal/update_icon(updates)

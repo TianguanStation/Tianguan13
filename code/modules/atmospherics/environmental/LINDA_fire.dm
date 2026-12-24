@@ -152,6 +152,10 @@
 	// Remove just_spawned protection if no longer processing the parent cell
 	just_spawned = (our_turf.current_cycle < SSair.times_fired)
 	update_color()
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		dmrun_notify_fire_neighbors(loc)
+#endif
 
 /obj/effect/hotspot/set_smoothed_icon_state(new_junction)
 
@@ -216,6 +220,10 @@
 	for(var/A in location)
 		var/atom/AT = A
 		if(!QDELETED(AT) && AT != src)
+#ifdef DMRUN
+			if(isliving(AT) && dmrun_should_defer_fire(AT))
+				continue
+#endif
 			AT.fire_act(temperature, volume)
 	return TRUE
 
@@ -282,6 +290,10 @@
 
 	color = list(LERP(0.3, 1, 1-greyscale_fire) * heat_r,0.3 * heat_g * greyscale_fire,0.3 * heat_b * greyscale_fire, 0.59 * heat_r * greyscale_fire,LERP(0.59, 1, 1-greyscale_fire) * heat_g,0.59 * heat_b * greyscale_fire, 0.11 * heat_r * greyscale_fire,0.11 * heat_g * greyscale_fire,LERP(0.11, 1, 1-greyscale_fire) * heat_b, 0,0,0)
 	alpha = heat_a
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled())
+		dmrun_apply_fire_boundary_overlay()
+#endif
 
 #define INSUFFICIENT(path) (!location.air.moles[path] || location.air.moles[path] < 0.5)
 
@@ -357,16 +369,26 @@
 /obj/effect/hotspot/Destroy()
 	SSair.hotspots -= src
 	var/turf/open/cur_turf = loc
+#ifdef DMRUN
+	var/turf/old_fire_loc = loc
+#endif
 	if(our_hot_group)
 		our_hot_group.remove_from_group(src)
 		our_hot_group = null
 	if(istype(cur_turf) && cur_turf.active_hotspot == src)
 		cur_turf.active_hotspot = null
-	return ..()
+	. = ..()
+#ifdef DMRUN
+	dmrun_cleanup_fire_boundary(old_fire_loc)
+#endif
 
 /obj/effect/hotspot/proc/on_entered(datum/source, atom/movable/arrived, atom/old_loc, list/atom/old_locs)
 	SIGNAL_HANDLER
 	if(isliving(arrived) && !cold_fire)
+#ifdef DMRUN
+		if(dmrun_should_defer_fire(arrived))
+			return
+#endif
 		var/mob/living/immolated = arrived
 		immolated.fire_act(temperature, volume)
 

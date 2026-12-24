@@ -267,8 +267,6 @@
 	else if(istype(hazard, /obj/item/pressure_plate))
 		var/obj/item/pressure_plate/pp_obj = hazard
 		pp_obj.on_entered(hazard_turf, src)
-	else if(istype(hazard, /obj/machinery/power/supermatter_crystal))
-		hazard.Bumped(src)
 	else if(istype(hazard, /obj/effect/anomaly/flux))
 		var/obj/effect/anomaly/flux/flux_obj = hazard
 		flux_obj.on_entered(hazard_turf, src)
@@ -402,7 +400,7 @@
 			if(QDELETED(src) || loc != T)
 				return
 
-	// 2. Adjacent cross-turf hazards (covers tile-seam pixel offsets, <=3x scaled hazards, and oversized movers).
+	// 2. Adjacent cross-turf hazards (oversized/shifted hazards and oversized movers; 1x floor hazards never leak across turf boundaries).
 	var/list/checked_refs
 	var/adj_rad = 1
 	var/mover_span = max(cur_hbox[3] - cur_hbox[1], cur_hbox[4] - cur_hbox[2]) * 0.5
@@ -424,6 +422,15 @@
 			var/oversized = dmrun_is_oversized_transform(hazard)
 			if(oversized && !dmrun_has_native_pixel_ops() && (!dmrun_scaled_atoms || !dmrun_scaled_atoms[REF(hazard)]))
 				dmrun_register_scaled_atom(hazard)
+			var/hazard_extends = oversized || dmrun_is_truly_oversized(hazard) || hazard.step_x || hazard.step_y
+			if(!hazard_extends && mover_span <= 16 && !dmrun_is_oversized_transform(src))
+				if(istype(hazard, /obj/effect/mine))
+					var/obj/effect/mine/mine_exit_skip = hazard
+					if(mine_exit_skip.foot_on_mine && IS_WEAKREF_OF(src, mine_exit_skip.foot_on_mine))
+						mine_exit_skip.on_exited(AT, src, dir)
+						if(QDELETED(src) || loc != T)
+							return
+				continue
 			var/cur_hit = dmrun_box_hits_hazard(cur_hbox, hazard, hazard_radius)
 			if(!cur_hit)
 				if(istype(hazard, /obj/effect/mine))
@@ -694,8 +701,140 @@
 	if(!QDELETED(src))
 		check_pulling()
 
+/// Returns TRUE if atom A is a stationary lethal/shocking bumper (Supermatter crystal, containment field,
+/// or anchored unbroken grille) that must never fire accidental diagonal-graze Bump() callbacks.
+/proc/dmrun_is_lethal_bump_hazard(atom/A)
+	if(!A || QDELETED(A))
+		return FALSE
+	if(istype(A, /obj/machinery/power/supermatter_crystal) || A.GetComponent(/datum/component/supermatter_crystal))
+		return TRUE
+	if(istype(A, /obj/machinery/field/containment))
+		return TRUE
+	if(istype(A, /obj/structure/grille))
+		var/obj/structure/grille/G = A
+		return G.anchored && !G.broken
+	return FALSE
+
+/// Returns TRUE if corner-nudging mover into turf T (from origin) would introduce a new environmental
+/// hazard (fire, lava, chasm, acid, extreme atmos, holobarrier, uncatwalked openspace) or, when
+/// check_floor_hazards is TRUE, step onto floor hazards / slippery turfs.
+/proc/dmrun_turf_unsafe_for_nudge(turf/T, turf/origin, atom/movable/mover, check_floor_hazards = TRUE)
+	if(!T || !mover)
+		return FALSE
+	var/orig_mask = origin ? dmrun_turf_hazard_mask(origin, mover) : 0
+	if(dmrun_turf_hazard_mask(T, mover) & ~orig_mask)
+		return TRUE
+	if(!isliving(mover) && !(mover.movement_type & FLYING))
+		var/orig_drop = origin && (ischasm(origin) || islava(origin) || (isopenspaceturf(origin) && origin.zPassOut(DOWN))) && !(locate(/obj/structure/lattice/catwalk) in origin)
+		if(!orig_drop && (ischasm(T) || islava(T) || (isopenspaceturf(T) && T.zPassOut(DOWN))) && !(locate(/obj/structure/lattice/catwalk) in T))
+			return TRUE
+	if(check_floor_hazards)
+		for(var/atom/movable/AM as anything in T.contents)
+			if(AM == mover || QDELETED(AM))
+				continue
+			if(dmrun_hazard_radius(AM) > 0)
+				return TRUE
+		if(isliving(mover) && !(mover.movement_type & MOVETYPES_NOT_TOUCHING_GROUND))
+			var/mob/living/L_mover = mover
+			if(L_mover.move_intent != MOVE_INTENT_WALK && !HAS_TRAIT(L_mover, TRAIT_NO_SLIP_WATER) && T.GetComponent(/datum/component/slippery))
+				return TRUE
+	return FALSE
+
+/// Computes a soft-stop delta along sweep_dir when voluntarily approaching a turf with new environmental
+/// hazards (fire, lava, chasm, acid, extreme atmos, holobarrier) so accidental edge steps or diagonal
+/// corridor slides never cross into the hazard while deliberate sustained pushes smoothly pass through.
+/// Returns null when unobstructed (safe turf, escaping/matching hazards, closed door, or breakthrough active),
+/// or a clamped signed delta stopping at the safe foot-edge cushion line.
+/atom/movable/proc/dmrun_hazard_edge_guard_limit(turf/origin, sweep_dir, cur_coord, desired_delta, hazard_guard_mode)
+	if(!origin || !sweep_dir || !desired_delta || !hazard_guard_mode)
+		return null
+	var/turf/dest = get_step(origin, sweep_dir)
+	if(!dest)
+		return null
+	var/orig_mask = dmrun_turf_hazard_mask(origin, src)
+	var/dest_mask = dmrun_turf_hazard_mask(dest, src)
+	// Hazard dominance: escaping hazards or moving between matching hazard tiles has zero resistance.
+	if(!(dest_mask & ~orig_mask))
+		return null
+	// Closed door priority: bumping closed firedoors/airlocks/mineral doors must always open them normally.
+	for(var/atom/movable/DM as anything in dest.contents)
+		if(DM.density && (istype(DM, /obj/machinery/door) || istype(DM, /obj/structure/mineral_door)))
+			return null
+
+	var/horizontal = (sweep_dir == EAST || sweep_dir == WEST)
+	var/positive = (sweep_dir == EAST || sweep_dir == NORTH)
+	var/tile_center = horizontal ? ((origin.x - 1) * ICON_SIZE_X) : ((origin.y - 1) * ICON_SIZE_Y)
+	var/list/fbox = dmrun_foot_box(src)
+	var/foot_half = fbox ? ((horizontal ? (fbox[3] - fbox[1]) : (fbox[4] - fbox[2])) * 0.5) : 8
+	var/cushion_half = clamp(round(foot_half, 1), 4, 10)
+	var/stop_coord = positive ? (tile_center + (16 - cushion_half)) : (tile_center - (16 - cushion_half))
+
+	if(positive)
+		if(cur_coord + desired_delta <= stop_coord)
+			return null
+	else
+		if(cur_coord + desired_delta >= stop_coord)
+			return null
+
+	// Already past stop_coord (e.g. step=+12): hold at cur_coord without snapping backwards or crossing +-16.
+	var/allowed_delta = positive ? max(0, stop_coord - cur_coord) : min(0, stop_coord - cur_coord)
+
+	// Diagonal corridor-hugging slide: if the perpendicular lane is safe and open, glide smoothly
+	// along the safe corridor rail without charging breakthrough. If both cardinal neighbors are
+	// hazardous (deliberately walking diagonally into a hazard corner), allow breakthrough charging.
+	var/guard_dir = sweep_dir
+	if(hazard_guard_mode == 2)
+		var/perp_dir = horizontal ? (dmrun_active_step_dy > 0 ? NORTH : (dmrun_active_step_dy < 0 ? SOUTH : NONE)) : (dmrun_active_step_dx > 0 ? EAST : (dmrun_active_step_dx < 0 ? WEST : NONE))
+		if(perp_dir)
+			var/turf/perp_dest = get_step(origin, perp_dir)
+			if(perp_dest && !perp_dest.density && !(dmrun_turf_hazard_mask(perp_dest, src) & ~orig_mask))
+				return allowed_delta
+			guard_dir = sweep_dir | perp_dir
+
+	if(!dmrun_icon_cache)
+		dmrun_icon_cache = list()
+	var/list/guard_map = dmrun_icon_cache["__dmrun_edge_guard"]
+	if(!islist(guard_map))
+		guard_map = list()
+		dmrun_icon_cache["__dmrun_edge_guard"] = guard_map
+
+	var/mob/living/L_self = isliving(src) ? src : null
+	var/step_cadence = (L_self && isnum(L_self.cached_multiplicative_slowdown)) ? clamp(L_self.cached_multiplicative_slowdown, world.tick_lag, 15) : world.tick_lag
+	var/reset_window = max(2.5, 3 * world.tick_lag, step_cadence + 2 * world.tick_lag)
+
+	var/mover_key = REF(src)
+	var/origin_ref = REF(origin)
+	var/list/state = guard_map[mover_key]
+	if(islist(state) && length(state) >= 7)
+		if(state[1] == origin_ref && state[6] >= world.time && (state[7] & sweep_dir))
+			return null
+		if(state[1] != origin_ref || state[2] != guard_dir || world.time > state[4] + reset_window)
+			state = null
+
+	var/blocked_add = abs(desired_delta - allowed_delta)
+	if(!blocked_add)
+		blocked_add = abs(desired_delta)
+	if(!islist(state))
+		if(length(guard_map) >= 256)
+			guard_map.Cut()
+		state = list(origin_ref, guard_dir, world.time, world.time, blocked_add, 0, NONE)
+		guard_map[mover_key] = state
+	else
+		state[4] = world.time
+		state[5] += blocked_add
+
+	var/elapsed = world.time - state[3]
+	var/is_walking = (L_self && L_self.move_intent == MOVE_INTENT_WALK)
+	var/time_threshold = is_walking ? 3.5 : 2.0
+	var/px_threshold = is_walking ? 32 : 24
+	if(elapsed >= time_threshold || state[5] >= px_threshold)
+		state[6] = world.time + max(6, step_cadence + 2)
+		state[7] = guard_dir
+		return null
+	return allowed_delta
+
 /// Sweeps src along a single cardinal axis (axis_dx or axis_dy, |delta| <= 16) against the dynamically sized swept AABB neighborhood.
-/atom/movable/proc/dmrun_sweep_axis(axis_dx, axis_dy, update_direction = TRUE, ignore_mobswap = FALSE, suppress_bump = FALSE, atom/prev_blocker = null)
+/atom/movable/proc/dmrun_sweep_axis(axis_dx, axis_dy, update_direction = TRUE, ignore_mobswap = FALSE, suppress_bump = FALSE, atom/prev_blocker = null, hazard_guard_mode = 0)
 	if((!axis_dx && !axis_dy) || !isturf(loc) || QDELETED(src))
 		return NONE
 	var/turf/origin = loc
@@ -1083,6 +1222,20 @@
 						blocker_is_border = om_is_border
 						blocker_overlap = om_overlap
 
+		// 4. Safe-lane environmental hazard edge cushion (voluntary player steps only).
+		// Applies strictly closer than physical blockers and never sets blocker/dmrun_last_pixel_blocker
+		// so closed doors, walls, and corner-nudge never misfire off a soft hazard cushion.
+		if(hazard_guard_mode && !(orig_term_stair && orig_term_stair.dir == sweep_dir))
+			var/cur_axis_coord = horizontal ? cx : cy
+			var/cur_best_delta = best_t - cur_axis_coord
+			if(cur_best_delta)
+				var/guard_delta = dmrun_hazard_edge_guard_limit(origin, sweep_dir, cur_axis_coord, cur_best_delta, hazard_guard_mode)
+				if(!isnull(guard_delta) && abs(guard_delta) < abs(cur_best_delta))
+					best_t = cur_axis_coord + guard_delta
+					blocker = null
+					blocker_is_border = FALSE
+					blocker_overlap = -1
+
 	// Directional safe integer rounding: floor when moving + (never cross past limit_t into east/north wall),
 	// ceil when moving - (never cross past limit_t into west/south wall — in DM round(x,1) is floor()!).
 	var/final_x = horizontal ? (positive ? floor(best_t) : ceil(best_t)) : cx
@@ -1137,12 +1290,12 @@
 	if(blocker && !QDELETED(src))
 		dmrun_last_pixel_blocker = blocker
 		if(!suppress_bump)
-			dmrun_emit_pixel_bump(blocker, horizontal, axis_dx - moved_dx, axis_dy - moved_dy, prev_blocker)
+			dmrun_emit_pixel_bump(blocker, horizontal, axis_dx - moved_dx, axis_dy - moved_dy, prev_blocker, !!hazard_guard_mode)
 
 	return moved_dir
 
 /// Emits a rate-limited or continuous-push Bump() against a pixel sweep blocker while preserving active step displacement.
-/atom/movable/proc/dmrun_emit_pixel_bump(atom/blocker, horizontal, rem_dx, rem_dy, atom/prev_blocker = null)
+/atom/movable/proc/dmrun_emit_pixel_bump(atom/blocker, horizontal, rem_dx, rem_dy, atom/prev_blocker = null, voluntary_guard = FALSE)
 	if(!blocker || QDELETED(src))
 		return
 	var/atom/movable/M_blocker = ismovable(blocker) ? blocker : null
@@ -1151,9 +1304,53 @@
 	// Never drop a pull via Bump() -> PushAM() when diagonally grazing our own pulled object.
 	if(M_blocker && M_blocker == pulling && dmrun_active_step_dx && dmrun_active_step_dy)
 		return
+	// Voluntary supermatter Bump() protection: require an intentional sustained push (>=2.5ds or >=24px)
+	// so a single careless tap next to a supermatter crystal never permadeath-dusts, while forced shoves,
+	// throws, drift, spacewind, and pulls still dust immediately.
+	var/force_bump = FALSE
+	if(voluntary_guard && isliving(src) && !dmrun_is_ai_mob(src) && !throwing && !inertia_moving && !moving_from_pull \
+		&& (istype(blocker, /obj/machinery/power/supermatter_crystal) || blocker.GetComponent(/datum/component/supermatter_crystal)))
+		if(!dmrun_icon_cache)
+			dmrun_icon_cache = list()
+		var/list/guard_map = dmrun_icon_cache["__dmrun_edge_guard"]
+		if(!islist(guard_map))
+			guard_map = list()
+			dmrun_icon_cache["__dmrun_edge_guard"] = guard_map
+		var/mob/living/L_sm = src
+		var/sm_cadence = isnum(L_sm.cached_multiplicative_slowdown) ? clamp(L_sm.cached_multiplicative_slowdown, world.tick_lag, 15) : world.tick_lag
+		var/sm_reset_window = max(2.5, 3 * world.tick_lag, sm_cadence + 2 * world.tick_lag)
+		var/bump_dir = horizontal ? (rem_dx > 0 ? EAST : (rem_dx < 0 ? WEST : get_dir(src, blocker))) : (rem_dy > 0 ? NORTH : (rem_dy < 0 ? SOUTH : get_dir(src, blocker)))
+		var/push_px = max(1, horizontal ? abs(rem_dx) : abs(rem_dy))
+		var/sm_key = "sm|[REF(src)]"
+		var/blocker_ref = REF(blocker)
+		var/list/sm_state = guard_map[sm_key]
+		var/sm_bypassed = FALSE
+		if(islist(sm_state) && length(sm_state) >= 7)
+			if(sm_state[1] == blocker_ref && sm_state[6] >= world.time && sm_state[7] == bump_dir)
+				sm_bypassed = TRUE
+			else if(sm_state[1] != blocker_ref || sm_state[2] != bump_dir || world.time > sm_state[4] + sm_reset_window)
+				sm_state = null
+		if(!sm_bypassed)
+			if(!islist(sm_state))
+				if(length(guard_map) >= 256)
+					guard_map.Cut()
+				sm_state = list(blocker_ref, bump_dir, world.time, world.time, push_px, 0, NONE)
+				guard_map[sm_key] = sm_state
+			else
+				sm_state[4] = world.time
+				sm_state[5] += push_px
+			var/sm_elapsed = world.time - sm_state[3]
+			if(sm_elapsed >= 2.5 || sm_state[5] >= 24)
+				sm_state[6] = world.time + max(6, sm_cadence + 2)
+				sm_state[7] = bump_dir
+				force_bump = TRUE
+			else
+				return
+		else
+			force_bump = TRUE
 	var/mob/living/L_blocker = isliving(M_blocker) ? M_blocker : null
 	var/can_continuous_push = M_blocker && !M_blocker.anchored && !dmrun_pixel_push_guard && (!L_blocker || (L_blocker.buckled && !L_blocker.buckled.anchored) || (isliving(src) && resolve_intent_name(src) != "help"))
-	if(can_continuous_push || blocker != prev_blocker || world.time >= dmrun_last_bump_time + 2)
+	if(force_bump || can_continuous_push || blocker != prev_blocker || world.time >= dmrun_last_bump_time + 2)
 		var/saved_dx = dmrun_active_step_dx
 		var/saved_dy = dmrun_active_step_dy
 		dmrun_active_step_dx = horizontal ? rem_dx : 0
@@ -1313,12 +1510,13 @@
 				lane_is_stair = TRUE
 		if(!lane_is_stair && T_goal.density)
 			continue
-		// Avoid sliding sideways off a ledge into lava, chasms, or uncatwalked openspace.
-		if(lane_off && !(movement_type & FLYING))
-			if(!lane_is_stair && (ischasm(T_goal) || islava(T_goal) || isopenspaceturf(T_goal)) && !(locate(/obj/structure/lattice/catwalk) in T_goal))
+		// Avoid corner-nudging into environmental hazards (fire, lava, chasm, acid, extreme atmos, holobarrier,
+		// uncatwalked openspace) or sidestepping sideways into floor hazards / wet tiles.
+		if(lane_off)
+			if((!lane_is_stair && dmrun_turf_unsafe_for_nudge(T_goal, origin, src, TRUE)) || (T_from != origin && dmrun_turf_unsafe_for_nudge(T_from, origin, src, TRUE)))
 				continue
-			if((ischasm(T_from) || islava(T_from) || isopenspaceturf(T_from)) && !(locate(/obj/structure/lattice/catwalk) in T_from))
-				continue
+		else if(!lane_is_stair && dmrun_turf_unsafe_for_nudge(T_goal, origin, src, FALSE))
+			continue
 
 		var/t_center = horizontal ? ((goal_y - 1) * ICON_SIZE_Y) : ((goal_x - 1) * ICON_SIZE_X)
 		var/tile_min = t_center - 16
@@ -1513,6 +1711,7 @@
 	else
 		allow_corner_nudge = allow_corner_assist && !suppress_bump && !anchored && !isobserver(src) && !(movement_type & PHASING)
 	var/allow_movable_corner = (allow_corner_assist == TRUE)
+	var/voluntary_hazard_guard = (isliving(src) && !dmrun_is_ai_mob(src) && update_direction && !suppress_bump && !ignore_mobswap && !moving_from_pull && !inertia_moving && !throwing && !(movement_type & PHASING))
 	var/cardinal = (delta_x != 0) != (delta_y != 0)
 	var/corner_nudged = FALSE
 
@@ -1527,15 +1726,16 @@
 		var/sub_dy = target_dy - done_y
 		done_x = target_dx
 		done_y = target_dy
+		var/step_hazard_guard = voluntary_hazard_guard ? ((delta_x && delta_y) ? 2 : 1) : 0
 
 		if(allow_corner_nudge && cardinal)
 			var/pre_x = dmrun_pixel_x(src)
 			var/pre_y = dmrun_pixel_y(src)
 			dmrun_last_pixel_blocker = null
 			if(sub_dx)
-				dmrun_sweep_axis(sub_dx, 0, FALSE, ignore_mobswap, TRUE, prev_blocker)
+				dmrun_sweep_axis(sub_dx, 0, FALSE, ignore_mobswap, TRUE, prev_blocker, step_hazard_guard)
 			else
-				dmrun_sweep_axis(0, sub_dy, FALSE, ignore_mobswap, TRUE, prev_blocker)
+				dmrun_sweep_axis(0, sub_dy, FALSE, ignore_mobswap, TRUE, prev_blocker, step_hazard_guard)
 			if(QDELETED(src) || !isturf(loc) || z != start_z)
 				break
 			var/atom/hit_blocker = dmrun_last_pixel_blocker
@@ -1549,9 +1749,9 @@
 					var/perp_before = sub_dx ? dmrun_pixel_y(src) : dmrun_pixel_x(src)
 					dmrun_last_pixel_blocker = null
 					if(sub_dx)
-						dmrun_sweep_axis(0, nudge_step, FALSE, ignore_mobswap, TRUE, prev_blocker)
+						dmrun_sweep_axis(0, nudge_step, FALSE, ignore_mobswap, TRUE, prev_blocker, 0)
 					else
-						dmrun_sweep_axis(nudge_step, 0, FALSE, ignore_mobswap, TRUE, prev_blocker)
+						dmrun_sweep_axis(nudge_step, 0, FALSE, ignore_mobswap, TRUE, prev_blocker, 0)
 					if(QDELETED(src) || !isturf(loc) || z != start_z)
 						break
 					var/perp_moved = (sub_dx ? dmrun_pixel_y(src) : dmrun_pixel_x(src)) - perp_before
@@ -1561,18 +1761,18 @@
 						var/retry_suppress = (abs(perp_moved) < abs(nudge) && abs(perp_moved) >= abs(nudge_step))
 						dmrun_last_pixel_blocker = null
 						if(sub_dx)
-							dmrun_sweep_axis(rem_dx, 0, FALSE, ignore_mobswap, retry_suppress, prev_blocker)
+							dmrun_sweep_axis(rem_dx, 0, FALSE, ignore_mobswap, retry_suppress, prev_blocker, step_hazard_guard)
 						else
-							dmrun_sweep_axis(0, rem_dy, FALSE, ignore_mobswap, retry_suppress, prev_blocker)
+							dmrun_sweep_axis(0, rem_dy, FALSE, ignore_mobswap, retry_suppress, prev_blocker, step_hazard_guard)
 						if(QDELETED(src) || !isturf(loc) || z != start_z)
 							break
 					else
 						dmrun_last_pixel_blocker = hit_blocker
-						dmrun_emit_pixel_bump(hit_blocker, !!sub_dx, rem_dx, rem_dy, prev_blocker)
+						dmrun_emit_pixel_bump(hit_blocker, !!sub_dx, rem_dx, rem_dy, prev_blocker, voluntary_hazard_guard)
 						if(QDELETED(src) || !isturf(loc) || z != start_z)
 							break
 				else
-					dmrun_emit_pixel_bump(hit_blocker, !!sub_dx, rem_dx, rem_dy, prev_blocker)
+					dmrun_emit_pixel_bump(hit_blocker, !!sub_dx, rem_dx, rem_dy, prev_blocker, voluntary_hazard_guard)
 					if(QDELETED(src) || !isturf(loc) || z != start_z)
 						break
 			continue
@@ -1581,7 +1781,7 @@
 			var/pre_x = dmrun_pixel_x(src)
 			var/pre_y = dmrun_pixel_y(src)
 			dmrun_last_pixel_blocker = null
-			dmrun_sweep_axis(sub_dx, 0, FALSE, ignore_mobswap, TRUE, prev_blocker)
+			dmrun_sweep_axis(sub_dx, 0, FALSE, ignore_mobswap, TRUE, prev_blocker, step_hazard_guard)
 			if(QDELETED(src) || !isturf(loc) || z != start_z)
 				break
 			var/atom/x_blocker = dmrun_last_pixel_blocker
@@ -1590,7 +1790,7 @@
 
 			var/x_moved = (post_x != pre_x)
 			dmrun_last_pixel_blocker = null
-			dmrun_sweep_axis(0, sub_dy, FALSE, ignore_mobswap, x_moved, prev_blocker)
+			dmrun_sweep_axis(0, sub_dy, FALSE, ignore_mobswap, x_moved, prev_blocker, step_hazard_guard)
 			if(QDELETED(src) || !isturf(loc) || z != start_z)
 				break
 			var/atom/y_blocker = dmrun_last_pixel_blocker
@@ -1603,7 +1803,7 @@
 				if(y_moved)
 					var/retry_x_before = dmrun_pixel_x(src)
 					dmrun_last_pixel_blocker = null
-					dmrun_sweep_axis(rem_dx, 0, FALSE, ignore_mobswap, TRUE, prev_blocker)
+					dmrun_sweep_axis(rem_dx, 0, FALSE, ignore_mobswap, TRUE, prev_blocker, step_hazard_guard)
 					if(QDELETED(src) || !isturf(loc) || z != start_z)
 						break
 					var/atom/x_blocker2 = dmrun_last_pixel_blocker
@@ -1612,17 +1812,22 @@
 						var/overshoot_y = dmrun_corner_nudge_delta(rem_dx2, 0, x_blocker2, ignore_mobswap, allow_movable_corner)
 						if(overshoot_y && overshoot_y * (post_y - pre_y) < 0 && abs(overshoot_y) < abs(post_y - pre_y))
 							dmrun_last_pixel_blocker = null
-							dmrun_sweep_axis(0, overshoot_y, FALSE, ignore_mobswap, TRUE, prev_blocker)
+							dmrun_sweep_axis(0, overshoot_y, FALSE, ignore_mobswap, TRUE, prev_blocker, 0)
 							if(QDELETED(src) || !isturf(loc) || z != start_z)
 								break
+							var/ox_before = dmrun_pixel_x(src)
 							dmrun_last_pixel_blocker = null
-							dmrun_sweep_axis(rem_dx2, 0, FALSE, ignore_mobswap, FALSE, prev_blocker)
+							dmrun_sweep_axis(rem_dx2, 0, FALSE, ignore_mobswap, TRUE, prev_blocker, step_hazard_guard)
 							if(QDELETED(src) || !isturf(loc) || z != start_z)
 								break
+							if(dmrun_last_pixel_blocker && !(voluntary_hazard_guard && dmrun_is_lethal_bump_hazard(dmrun_last_pixel_blocker)))
+								dmrun_emit_pixel_bump(dmrun_last_pixel_blocker, TRUE, rem_dx2 - (dmrun_pixel_x(src) - ox_before), 0, prev_blocker, voluntary_hazard_guard)
+								if(QDELETED(src) || !isturf(loc) || z != start_z)
+									break
 							corner_nudged = TRUE
 						else
-							var/skip_diag_x_graze = FALSE
-							if(ismovable(x_blocker2) && !istype(x_blocker2, /obj/machinery/door) && !istype(x_blocker2, /obj/structure/mineral_door))
+							var/skip_diag_x_graze = (voluntary_hazard_guard && dmrun_is_lethal_bump_hazard(x_blocker2))
+							if(!skip_diag_x_graze && ismovable(x_blocker2) && !istype(x_blocker2, /obj/machinery/door) && !istype(x_blocker2, /obj/structure/mineral_door))
 								var/atom/movable/XM_blk = x_blocker2
 								if(!XM_blk.anchored && !isliving(XM_blk) && !dmrun_is_directional_border(XM_blk))
 									var/list/xb_self = dmrun_composite_nav_box(src)
@@ -1630,38 +1835,48 @@
 									if(xb_self && xb_obj && (min(xb_self[4], xb_obj[4]) - max(xb_self[2], xb_obj[2])) <= 6)
 										skip_diag_x_graze = TRUE
 							if(!skip_diag_x_graze)
-								dmrun_emit_pixel_bump(x_blocker2, TRUE, rem_dx2, 0, prev_blocker)
+								dmrun_emit_pixel_bump(x_blocker2, TRUE, rem_dx2, 0, prev_blocker, voluntary_hazard_guard)
 								if(QDELETED(src) || !isturf(loc) || z != start_z)
 									break
 				else
 					dmrun_last_pixel_blocker = x_blocker
-					dmrun_emit_pixel_bump(x_blocker, TRUE, rem_dx, 0, prev_blocker)
+					dmrun_emit_pixel_bump(x_blocker, TRUE, rem_dx, 0, prev_blocker, voluntary_hazard_guard)
 					if(QDELETED(src) || !isturf(loc) || z != start_z)
 						break
 
 			// If X moved and then Y was blocked, catch any North/South doorway X's stride skipped over.
 			if(x_moved && y_blocker && !QDELETED(y_blocker) && rem_dy)
 				if(dmrun_pixel_x(src) != post_x || dmrun_pixel_y(src) != post_y)
+					var/ry_before = dmrun_pixel_y(src)
 					dmrun_last_pixel_blocker = null
-					dmrun_sweep_axis(0, rem_dy, FALSE, ignore_mobswap, FALSE, prev_blocker)
+					dmrun_sweep_axis(0, rem_dy, FALSE, ignore_mobswap, TRUE, prev_blocker, step_hazard_guard)
 					if(QDELETED(src) || !isturf(loc) || z != start_z)
 						break
+					if(dmrun_last_pixel_blocker && !(voluntary_hazard_guard && dmrun_is_lethal_bump_hazard(dmrun_last_pixel_blocker)))
+						dmrun_emit_pixel_bump(dmrun_last_pixel_blocker, FALSE, 0, rem_dy - (dmrun_pixel_y(src) - ry_before), prev_blocker, voluntary_hazard_guard)
+						if(QDELETED(src) || !isturf(loc) || z != start_z)
+							break
 				else
 					var/overshoot_x = dmrun_corner_nudge_delta(0, rem_dy, y_blocker, ignore_mobswap, allow_movable_corner)
 					if(overshoot_x && overshoot_x * (post_x - pre_x) < 0 && abs(overshoot_x) < abs(post_x - pre_x))
 						dmrun_last_pixel_blocker = null
-						dmrun_sweep_axis(overshoot_x, 0, FALSE, ignore_mobswap, TRUE, prev_blocker)
+						dmrun_sweep_axis(overshoot_x, 0, FALSE, ignore_mobswap, TRUE, prev_blocker, 0)
 						if(QDELETED(src) || !isturf(loc) || z != start_z)
 							break
+						var/oy_before = dmrun_pixel_y(src)
 						dmrun_last_pixel_blocker = null
-						dmrun_sweep_axis(0, rem_dy, FALSE, ignore_mobswap, FALSE, prev_blocker)
+						dmrun_sweep_axis(0, rem_dy, FALSE, ignore_mobswap, TRUE, prev_blocker, step_hazard_guard)
 						if(QDELETED(src) || !isturf(loc) || z != start_z)
 							break
+						if(dmrun_last_pixel_blocker && !(voluntary_hazard_guard && dmrun_is_lethal_bump_hazard(dmrun_last_pixel_blocker)))
+							dmrun_emit_pixel_bump(dmrun_last_pixel_blocker, FALSE, 0, rem_dy - (dmrun_pixel_y(src) - oy_before), prev_blocker, voluntary_hazard_guard)
+							if(QDELETED(src) || !isturf(loc) || z != start_z)
+								break
 						corner_nudged = TRUE
 					else
 						dmrun_last_pixel_blocker = y_blocker
-						var/skip_diag_y_graze = FALSE
-						if(ismovable(y_blocker) && !istype(y_blocker, /obj/machinery/door) && !istype(y_blocker, /obj/structure/mineral_door))
+						var/skip_diag_y_graze = (voluntary_hazard_guard && dmrun_is_lethal_bump_hazard(y_blocker))
+						if(!skip_diag_y_graze && ismovable(y_blocker) && !istype(y_blocker, /obj/machinery/door) && !istype(y_blocker, /obj/structure/mineral_door))
 							var/atom/movable/YM_blk = y_blocker
 							if(!YM_blk.anchored && !isliving(YM_blk) && !dmrun_is_directional_border(YM_blk))
 								var/list/yb_self = dmrun_composite_nav_box(src)
@@ -1669,17 +1884,17 @@
 								if(yb_self && yb_obj && (min(yb_self[3], yb_obj[3]) - max(yb_self[1], yb_obj[1])) <= 6)
 									skip_diag_y_graze = TRUE
 						if(!skip_diag_y_graze)
-							dmrun_emit_pixel_bump(y_blocker, FALSE, 0, rem_dy, prev_blocker)
+							dmrun_emit_pixel_bump(y_blocker, FALSE, 0, rem_dy, prev_blocker, voluntary_hazard_guard)
 							if(QDELETED(src) || !isturf(loc) || z != start_z)
 								break
 			continue
 
 		if(sub_dx)
-			dmrun_sweep_axis(sub_dx, 0, FALSE, ignore_mobswap, suppress_bump, prev_blocker)
+			dmrun_sweep_axis(sub_dx, 0, FALSE, ignore_mobswap, suppress_bump, prev_blocker, step_hazard_guard)
 			if(QDELETED(src) || !isturf(loc) || z != start_z)
 				break
 		if(sub_dy)
-			dmrun_sweep_axis(0, sub_dy, FALSE, ignore_mobswap, suppress_bump, prev_blocker)
+			dmrun_sweep_axis(0, sub_dy, FALSE, ignore_mobswap, suppress_bump, prev_blocker, step_hazard_guard)
 			if(QDELETED(src) || !isturf(loc) || z != start_z)
 				break
 		if(suppress_bump && dmrun_last_pixel_blocker)
@@ -1706,6 +1921,11 @@
 	return moved_dir
 
 /atom/movable/proc/dmrun_commit_cell_step(atom/newloc)
+	var/list/guard_map = dmrun_icon_cache?["__dmrun_edge_guard"]
+	if(islist(guard_map) && length(guard_map))
+		var/mover_key = REF(src)
+		guard_map -= mover_key
+		guard_map -= "sm|[mover_key]"
 	var/turf/destination = dmrun_step_destination
 	if(!destination)
 		// Keep buckled riders synchronized with their buckled movable across tile crossings.
