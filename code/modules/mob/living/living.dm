@@ -187,9 +187,10 @@
 	if(SEND_SIGNAL(M, COMSIG_LIVING_PRE_MOB_BUMP, src) & COMPONENT_LIVING_BLOCK_PRE_MOB_BUMP)
 		return TRUE
 
+	var/emit_bump_signals = TRUE
 #ifdef DMRUN
 	// DMRUN HOOK
-	var/emit_bump_signals = dmrun_emit_mob_bump_contact(M)
+	emit_bump_signals = dmrun_emit_mob_bump_contact(M)
 #else
 	SEND_SIGNAL(src, COMSIG_LIVING_MOB_BUMP, M)
 	SEND_SIGNAL(M, COMSIG_LIVING_MOB_BUMPED, src)
@@ -203,9 +204,7 @@
 	if(isliving(M))
 		var/mob/living/L = M
 		//Also spread diseases
-#ifdef DMRUN
 		if(emit_bump_signals)
-#endif
 			for(var/thing in diseases)
 				var/datum/disease/D = thing
 				if(D.spread_flags & DISEASE_SPREAD_CONTACT_SKIN)
