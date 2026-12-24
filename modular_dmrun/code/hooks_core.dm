@@ -155,7 +155,7 @@
 				if(is_border)
 					if(!M.density && !is_direct)
 						continue
-					var/border_blocked = !M.CanAllowThrough(src, M.dir)
+					var/border_blocked = !M.CanPass(src, M.dir)
 					if(!border_blocked && !is_direct)
 						continue
 					if(!can_hit_target(M, is_direct, TRUE, border_blocked))
