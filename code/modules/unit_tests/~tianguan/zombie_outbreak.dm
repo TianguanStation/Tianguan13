@@ -92,10 +92,15 @@
 	living_tumor.converts_living = TRUE
 	living_tumor.Insert(romero_host)
 	TEST_ASSERT_NOTNULL(living_tumor.timer_id, "converts_living = TRUE 的僵尸肿瘤在宿主存活时仍应能排期转化")
+	var/obj/item/bodypart/romero_chest = romero_host.get_bodypart(BODY_ZONE_CHEST)
+	romero_chest.force_wound_upwards(/datum/wound/slash/flesh/severe/zombie_hemorrhage, wound_source = "unit test")
+	TEST_ASSERT(length(romero_host.all_wounds) > 0, "转化前宿主应带有出血伤口")
 	living_tumor.zombify(romero_host)
 	TEST_ASSERT(zombie_is_mob(romero_host), "zombify 后宿主应成为僵尸")
 	TEST_ASSERT_NULL(romero_host.has_status_effect(/datum/status_effect/zombie_infection_stage), "转化为僵尸后应清除感染阶段效果")
 	TEST_ASSERT_NOTNULL(romero_host.has_status_effect(/datum/status_effect/zombie_instinct), "Romero 僵尸应自动挂载 zombie_instinct")
+	TEST_ASSERT_EQUAL(length(romero_host.all_wounds), 0, "转化为僵尸后应清除原有出血伤口")
+	TEST_ASSERT(!romero_host.can_bleed(), "Romero 僵尸不应流血")
 
 	romero_host.set_stamina_loss(0, forced = TRUE)
 	romero_host.adjust_stamina_loss(50)
@@ -127,6 +132,7 @@
 	hnz_comp.transform_host()
 	TEST_ASSERT(zombie_is_mob(hnz_host), "HNZ1 转化后应被识别为僵尸")
 	TEST_ASSERT_NOTNULL(hnz_host.has_status_effect(/datum/status_effect/zombie_reanimation_haste), "HNZ1 阶段三快速复活应获得 4 秒加速")
+	TEST_ASSERT(!hnz_host.can_bleed(), "HNZ1 僵尸不应流血")
 	hnz_host.set_stamina_loss(0, forced = TRUE)
 	hnz_host.adjust_stamina_loss(50)
 	TEST_ASSERT_EQUAL(hnz_host.get_stamina_loss(), 0, "HNZ1 僵尸应免疫耐力伤害")

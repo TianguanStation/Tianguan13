@@ -151,6 +151,7 @@
 	if(!ismutant(host))
 		old_species = host.dna.species
 		host.set_species(selected_type)
+	zombie_refresh_bleed_state(host)
 
 	var/stand_up = (host.stat == DEAD) || (IS_UNCONSCIOUS_OR_CRIT(host))
 
