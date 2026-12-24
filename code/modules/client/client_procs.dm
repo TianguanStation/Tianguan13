@@ -640,7 +640,7 @@ GLOBAL_LIST_INIT(unrecommended_builds, list(
 
 	apply_clickcatcher()
 
-	if(prefs.lastchangelog != GLOB.changelog_hash) //bolds the changelog button on the interface so we know there are updates.
+	if(GLOB.changelog_hash && GLOB.changelog_hash != "0" && prefs.lastchangelog != GLOB.changelog_hash) //bolds the changelog button on the interface so we know there are updates.
 		to_chat(src, span_info(LANG("client.b1b23f962e339966", null)))
 		if(CONFIG_GET(flag/aggressive_changelog))
 			changelog()

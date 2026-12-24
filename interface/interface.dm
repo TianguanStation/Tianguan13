@@ -99,7 +99,7 @@ GAME_VERB(/client, changelog, "更新日志", "OOC")
 		GLOB.changelog_tgui = new /datum/changelog()
 
 	GLOB.changelog_tgui.ui_interact(mob)
-	if(prefs.lastchangelog != GLOB.changelog_hash)
+	if(GLOB.changelog_hash && GLOB.changelog_hash != "0" && prefs.lastchangelog != GLOB.changelog_hash)
 		prefs.lastchangelog = GLOB.changelog_hash
 		prefs.save_preferences()
 
