@@ -213,6 +213,8 @@ SUBSYSTEM_DEF(ticker)
 				else
 					reboot_hud.maptext = MAPTEXT_PIXELLARI("<center>Server rebooting in:\n\ [DisplayTimeText(timeleft(SSticker.reboot_timer), 1)]</center>")
 
+	SStitle.update_round_timer_display()
+
 /datum/controller/subsystem/ticker/vv_edit_var(var_name, var_value)
 	if(var_name == NAMEOF(src, login_music))
 		set_lobby_music(var_value, override = TRUE)

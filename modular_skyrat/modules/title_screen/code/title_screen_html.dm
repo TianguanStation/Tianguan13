@@ -256,17 +256,25 @@ body.tg_collapsed .tg_handle:after { content: "▶"; }
 	box-shadow: none;
 }
 
-/* ===================== 右上通知栏 ===================== */
-.container_notice {
-	left: auto;
+/* ===================== 右上通知栏与回合倒计时 ===================== */
+.tg_topright {
+	position: absolute;
 	right: 1.4vmin;
 	top: 1.4vmin;
+	z-index: 3;
+	text-align: right;
+}
+.tg_topright .container_notice {
+	position: relative;
+	left: auto;
+	right: auto;
+	top: auto;
 	transform: none;
 	text-align: right;
 	max-width: 44vmin;
-	z-index: 3;
 	padding: 0.8vmin 1.1vmin;
 	box-sizing: border-box;
+	display: inline-block;
 }
 .tg_nhd {
 	font-family: "Fixedsys", sans-serif;
@@ -282,6 +290,32 @@ body.tg_collapsed .tg_handle:after { content: "▶"; }
 	color: #ff8a80;
 	text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.85);
 }
+.tg_countdown {
+	display: block;
+	width: 17vmin;
+	margin: 0.8vmin 0 0 auto;
+	padding: 0.65vmin 0.8vmin 0.9vmin;
+	box-sizing: border-box;
+	text-align: center;
+}
+.tg_countdown .tg_nhd {
+	font-size: 1.75vmin;
+	line-height: 2.15vmin;
+	white-space: nowrap;
+}
+.tg_countdown_value {
+	margin-top: 0.1vmin;
+	font-family: "Fixedsys", sans-serif;
+	font-size: 4.4vmin;
+	line-height: 5vmin;
+	letter-spacing: 1px;
+	color: #f0f0f0;
+	text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.9);
+}
+.tg_countdown_value.tg_urgent {
+	color: #ff3b30;
+	text-shadow: 0 0 8px rgba(255, 59, 48, 0.55), 1px 1px 2px rgba(0, 0, 0, 0.95);
+}
 </style>
 "}
 
@@ -295,6 +329,9 @@ body.tg_collapsed .tg_handle:after { content: "▶"; }
 /mob/dead/new_player/proc/get_title_html()
 	var/dat = SStitle.title_html
 	dat += TG_LOBBY_CSS
+	var/show_round_timer = FALSE
+	var/round_timer_elapsed = FALSE
+	var/round_timer_seconds = 0
 
 	if(SSticker.current_state == GAME_STATE_STARTUP)
 		dat += {"<img src="loading_screen.gif" class="bg" alt="">"}
@@ -358,12 +395,33 @@ body.tg_collapsed .tg_handle:after { content: "▶"; }
 	else
 		dat += {"<img src="loading_screen.gif" class="bg" alt="">"}
 
+		if(SSticker && SSticker.current_state == GAME_STATE_PREGAME)
+			var/time_left = SSticker.GetTimeLeft()
+			if(isnum(time_left))
+				show_round_timer = TRUE
+				round_timer_seconds = max(0, ceil(time_left / 10))
+		else if(SSticker && SSticker.current_state == GAME_STATE_SETTING_UP)
+			show_round_timer = TRUE
+		else if(SSticker && SSticker.round_start_time)
+			show_round_timer = TRUE
+			round_timer_elapsed = TRUE
+			round_timer_seconds = max(0, floor((world.time - SSticker.round_start_time) / 10))
+
+		dat += {"<div class="tg_topright">"}
 		dat += {"<div class="container_notice tg_glass">"}
 		dat += {"<div class="tg_nhd">◆ 通知</div>"}
 		if(SStitle.current_notice)
 			dat += {"<p class="menu_notice">[SStitle.current_notice]</p>"}
 		else
 			dat += {"<p class="menu_notice" style="color:#7d93a8;font-size:1.9vmin">暂无新通知</p>"}
+		dat += "</div>"
+		if(show_round_timer)
+			var/timer_class = !round_timer_elapsed && round_timer_seconds <= 10 ? "tg_countdown_value tg_urgent" : "tg_countdown_value"
+			var/timer_label = round_timer_elapsed ? "◆ 本回合已进行" : "◆ 回合开始倒计时"
+			dat += {"<div class="tg_countdown tg_glass" id="tg_round_countdown">"}
+			dat += {"<div class="tg_nhd" id="tg_round_timer_label">[timer_label]</div>"}
+			dat += {"<div class="[timer_class]" id="tg_round_countdown_value">[tg_format_round_timer(round_timer_seconds, round_timer_elapsed)]</div>"}
+			dat += "</div>"
 		dat += "</div>"
 
 		dat += {"<div class="tg_dock">"}
@@ -424,6 +482,54 @@ body.tg_collapsed .tg_handle:after { content: "▶"; }
 				if(slot && name) slot.textContent = tg_restore_amp(name).toUpperCase();
 			}
 
+			var tg_round_timer_elapsed = false;
+			var tg_round_timer_reference = 0;
+			var tg_round_timer_interval = null;
+			function tg_format_round_timer(total_seconds, elapsed) {
+				var value = Math.max(0, Math.floor(total_seconds));
+				var hours = Math.floor(value / 3600);
+				var minutes = Math.floor((value % 3600) / 60);
+				var seconds = value % 60;
+				if(elapsed && hours > 0)
+					return hours + ":" + (minutes < 10 ? "0" : "") + minutes + ":" + (seconds < 10 ? "0" : "") + seconds;
+				return (minutes < 10 ? "0" : "") + minutes + ":" + (seconds < 10 ? "0" : "") + seconds;
+			}
+			function tg_render_round_timer() {
+				var el = document.getElementById("tg_round_countdown_value");
+				if(!el) return;
+				var now = (new Date()).getTime();
+				if(tg_round_timer_elapsed) {
+					var elapsed = Math.max(0, Math.floor((now - tg_round_timer_reference) / 1000));
+					el.textContent = tg_format_round_timer(elapsed, true);
+					el.className = "tg_countdown_value";
+					return;
+				}
+				var remaining = Math.max(0, Math.ceil((tg_round_timer_reference - now) / 1000));
+				el.textContent = tg_format_round_timer(remaining, false);
+				el.className = remaining <= 10 ? "tg_countdown_value tg_urgent" : "tg_countdown_value";
+			}
+			function tg_start_round_timer(elapsed, seconds) {
+				var el = document.getElementById("tg_round_countdown_value");
+				if(!el) return;
+				var count = parseInt(seconds, 10);
+				if(isNaN(count) || count < 0) count = 0;
+				tg_round_timer_elapsed = (elapsed === 1 || elapsed === "1" || elapsed === true);
+				var label = document.getElementById("tg_round_timer_label");
+				if(label)
+					label.textContent = tg_round_timer_elapsed ? "◆ 本回合已进行" : "◆ 回合开始倒计时";
+				var now = (new Date()).getTime();
+				tg_round_timer_reference = tg_round_timer_elapsed ? now - count * 1000 : now + count * 1000;
+				tg_render_round_timer();
+				if(!tg_round_timer_interval)
+					tg_round_timer_interval = setInterval(tg_render_round_timer, 200);
+			}
+			function tg_set_round_countdown(seconds) {
+				tg_start_round_timer(false, seconds);
+			}
+			function tg_set_round_elapsed(seconds) {
+				tg_start_round_timer(true, seconds);
+			}
+
 			function append_terminal_text() {}
 			function update_loading_progress() {}
 
@@ -465,6 +571,7 @@ body.tg_collapsed .tg_handle:after { content: "▶"; }
 					b.className = out;
 				}
 			}
+			tg_start_round_timer([round_timer_elapsed ? 1 : 0], [round_timer_seconds]);
 			tg_set_collapsed("[tg_sidebar_collapsed ? 1 : 0]");
 		</script>
 		"}
@@ -522,6 +629,16 @@ body.tg_collapsed .tg_handle:after { content: "▶"; }
 		dat = lang_localize_title_html(dat)
 
 	return dat
+
+/// Formats the lobby countdown / elapsed round time for the initial HTML render.
+/proc/tg_format_round_timer(total_seconds, elapsed = FALSE)
+	var/value = max(0, floor(total_seconds))
+	var/hours = floor(value / 3600)
+	var/minutes = floor((value % 3600) / 60)
+	var/seconds = value % 60
+	if(elapsed && hours > 0)
+		return "[hours]:[minutes < 10 ? "0" : ""][minutes]:[seconds < 10 ? "0" : ""][seconds]"
+	return "[minutes < 10 ? "0" : ""][minutes]:[seconds < 10 ? "0" : ""][seconds]"
 
 /// 侧边栏顶部展示图：按 TG_LOBBY_ART_CANDIDATES 顺序取第一个存在的文件并投递到客户端资源缓存。
 /mob/dead/new_player/proc/tg_lobby_art_html()

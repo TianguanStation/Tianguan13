@@ -160,6 +160,30 @@ SUBSYSTEM_DEF(title)
 	for(var/mob/dead/new_player/new_player in GLOB.new_player_list)
 		INVOKE_ASYNC(new_player, TYPE_PROC_REF(/mob/dead/new_player, show_title_screen))
 
+/// Pushes the pre-game countdown or current round's elapsed time to every open lobby screen.
+/datum/controller/subsystem/title/proc/update_round_timer_display()
+	if(!SSticker || SSticker.current_state == GAME_STATE_STARTUP)
+		return
+	var/elapsed = FALSE
+	var/seconds
+	if(SSticker.current_state == GAME_STATE_PREGAME)
+		var/time_left = SSticker.GetTimeLeft()
+		seconds = isnum(time_left) ? max(0, ceil(time_left / 10)) : 0
+	else if(SSticker.current_state == GAME_STATE_SETTING_UP)
+		seconds = 0
+	else if(SSticker.round_start_time)
+		elapsed = TRUE
+		seconds = max(0, floor((world.time - SSticker.round_start_time) / 10))
+	else
+		return
+	for(var/mob/dead/new_player/new_player as anything in GLOB.new_player_list)
+		if(!new_player.client || !new_player.title_screen_is_ready)
+			continue
+		if(elapsed)
+			new_player.client << output(seconds, "title_browser:tg_set_round_elapsed")
+		else
+			new_player.client << output(seconds, "title_browser:tg_set_round_countdown")
+
 /**
  * Adds a notice to the main title screen in the form of big red text!
  */
