@@ -220,10 +220,6 @@
 	for(var/A in location)
 		var/atom/AT = A
 		if(!QDELETED(AT) && AT != src)
-#ifdef DMRUN
-			if(isliving(AT) && dmrun_should_defer_fire(AT))
-				continue
-#endif
 			AT.fire_act(temperature, volume)
 	return TRUE
 
@@ -385,10 +381,6 @@
 /obj/effect/hotspot/proc/on_entered(datum/source, atom/movable/arrived, atom/old_loc, list/atom/old_locs)
 	SIGNAL_HANDLER
 	if(isliving(arrived) && !cold_fire)
-#ifdef DMRUN
-		if(dmrun_should_defer_fire(arrived))
-			return
-#endif
 		var/mob/living/immolated = arrived
 		immolated.fire_act(temperature, volume)
 

@@ -21,7 +21,7 @@
 	canshock = TRUE
 #ifdef DMRUN
 	if(dmrun_cell_movement_enabled())
-		var/scan_r = dmrun_is_oversized_transform(src) ? 2 : 0
+		var/scan_r = dmrun_is_oversized_transform(src) ? 2 : 1
 		for(var/mob/living/M in range(scan_r, src))
 			var/list/hbox = dmrun_mover_hazard_box(M)
 			if(hbox && dmrun_box_hits_hazard(hbox, src, 12))

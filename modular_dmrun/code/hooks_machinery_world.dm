@@ -10,9 +10,7 @@
 /obj/effect/anomaly/grav/proc/dmrun_anomaly_effect()
 	if(!dmrun_cell_movement_enabled())
 		return FALSE
-	var/is_oversized = dmrun_is_oversized_transform(src)
-	var/shock_r = is_oversized ? 1 : 0
-	var/scan_r = is_oversized ? 2 : 0
+	var/scan_r = dmrun_is_oversized_transform(src) ? 2 : 1
 	var/sx = dmrun_pixel_x(src)
 	var/sy = dmrun_pixel_y(src)
 	for(var/obj/O in orange(4, src))
@@ -29,7 +27,7 @@
 						O.dmrun_step_pixels(round(dx / dist * pull_px, 1), round(dy / dist * pull_px, 1), FALSE)
 					continue
 			step_towards(O, src)
-	for(var/mob/living/M in range(shock_r, src))
+	for(var/mob/living/M in range(scan_r, src))
 		if(!M.mob_negates_gravity())
 			var/list/hbox = dmrun_mover_hazard_box(M)
 			if(hbox && dmrun_box_hits_hazard(hbox, src, 12))
@@ -1115,28 +1113,6 @@
 		ov_map -= REF(src)
 	dmrun_notify_fire_neighbors(origin_turf)
 
-/// Defers fire ignition when a pixel-moving living mob enters a hotspot turf with <= 0.55 foot overlap.
-/obj/effect/hotspot/proc/dmrun_should_defer_fire(atom/movable/arrived)
-	if(dmrun_cell_movement_enabled() && isliving(arrived) && arrived.dmrun_can_pixel_move() && !cold_fire && isturf(loc) && dmrun_turf_overlap_fraction(arrived, loc) <= 0.55)
-		RegisterSignal(arrived, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_fire_pixel_step), override = TRUE)
-		return TRUE
-	return FALSE
-
-/obj/effect/hotspot/proc/dmrun_on_fire_pixel_step(atom/movable/mover, old_sx, old_sy, new_sx, new_sy)
-	SIGNAL_HANDLER
-	if(QDELETED(src) || QDELETED(mover) || !isturf(loc) || mover.loc != loc)
-		if(mover)
-			UnregisterSignal(mover, COMSIG_DMRUN_PIXEL_STEP)
-		return
-	if(cold_fire)
-		UnregisterSignal(mover, COMSIG_DMRUN_PIXEL_STEP)
-		return
-	if(dmrun_turf_overlap_fraction(mover, loc) > 0.55)
-		UnregisterSignal(mover, COMSIG_DMRUN_PIXEL_STEP)
-		if(isliving(mover))
-			var/mob/living/immolated = mover
-			immolated.fire_act(temperature, volume)
-
 /// Returns TRUE if turf T contains a live atmos holobarrier or atmos shield.
 /proc/dmrun_turf_has_live_atmos_barrier(turf/T)
 	if(!isturf(T))
@@ -1304,22 +1280,5 @@
 		var/datum/component/acid/neighbor_acid = N.GetComponent(/datum/component/acid)
 		if(neighbor_acid && !QDELETED(neighbor_acid) && neighbor_acid != src)
 			N.update_appearance(UPDATE_OVERLAYS)
-
-/// Defers acid foot-sear when a pixel-moving living mob enters an acid turf with <= 0.55 foot overlap.
-/datum/component/acid/proc/dmrun_should_defer_acid(atom/movable/arrived)
-	if(dmrun_cell_movement_enabled() && isturf(parent) && !turf_acid_ignores_mobs && isliving(arrived) && arrived.dmrun_can_pixel_move() && dmrun_turf_overlap_fraction(arrived, parent) <= 0.55)
-		RegisterSignal(arrived, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_acid_pixel_step), override = TRUE)
-		return TRUE
-	return FALSE
-
-/datum/component/acid/proc/dmrun_on_acid_pixel_step(atom/movable/mover, old_sx, old_sy, new_sx, new_sy)
-	SIGNAL_HANDLER
-	if(QDELETED(src) || QDELETED(mover) || !isturf(parent) || mover.loc != parent)
-		if(mover)
-			UnregisterSignal(mover, COMSIG_DMRUN_PIXEL_STEP)
-		return
-	if(dmrun_turf_overlap_fraction(mover, parent) > 0.55)
-		UnregisterSignal(mover, COMSIG_DMRUN_PIXEL_STEP)
-		on_entered(parent, mover, null, null)
 
 #endif

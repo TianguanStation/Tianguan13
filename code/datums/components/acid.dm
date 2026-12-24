@@ -173,10 +173,6 @@ GLOBAL_DATUM_INIT(acid_overlay, /mutable_appearance, mutable_appearance('icons/e
 		// Ignore mobs if turf_acid_ignores_mobs is TRUE
 		if(turf_acid_ignores_mobs && ismob(target_movable))
 			continue
-#ifdef DMRUN
-		if(isliving(target_movable) && dmrun_should_defer_acid(target_movable))
-			continue
-#endif
 		// Apply the acid
 		if(target_movable.acid_act(acid_power, acid_used))
 			applied_targets++
@@ -279,10 +275,6 @@ GLOBAL_DATUM_INIT(acid_overlay, /mutable_appearance, mutable_appearance('icons/e
 		return
 	if(crosser.move_intent == MOVE_INTENT_WALK)
 		return
-#ifdef DMRUN
-	if(dmrun_should_defer_acid(arrived))
-		return
-#endif
 	if(prob(60))
 		return
 

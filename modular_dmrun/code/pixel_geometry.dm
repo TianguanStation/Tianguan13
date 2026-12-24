@@ -2114,10 +2114,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 		var/mob/living/L = mover
 		if(L.body_position == LYING_DOWN || L.lying_angle)
 			return dmrun_body_box(L, cx_override, cy_override)
-		var/list/fbox = dmrun_foot_box(L, cx_override, cy_override)
-		if(fbox && !dmrun_transform_is_non_identity(L.transform) && (fbox[3] - fbox[1]) >= 14 && (fbox[4] - fbox[2]) >= 14)
-			return list(fbox[1] + 2, fbox[2] + 2, fbox[3] - 2, fbox[4] - 2)
-		return fbox
+		return dmrun_foot_box(L, cx_override, cy_override)
 	var/cx = isnum(cx_override) ? cx_override : dmrun_pixel_x(mover)
 	var/cy = isnum(cy_override) ? cy_override : dmrun_pixel_y(mover)
 	if(isnull(cx) || isnull(cy))
@@ -2251,34 +2248,6 @@ var/global/list/dmrun_nondense_blocker_typecache
 	if(!mover_box)
 		return FALSE
 	return dmrun_box_hits_hazard(mover_box, hazard, radius_px)
-
-/// Computes the fraction [0..1] of AM's foot box (or nav box for non-living) overlapping turf T's 32x32 tile box.
-/// Returns 1 on null/invalid input.
-/proc/dmrun_turf_overlap_fraction(atom/movable/AM, turf/T)
-	if(!AM || QDELETED(AM) || !isturf(T))
-		return 1
-	var/turf/T0 = get_turf(AM)
-	if(!T0)
-		return 1
-	if(T0.z != T.z)
-		return 0
-	var/list/fbox = isliving(AM) ? dmrun_foot_box(AM) : dmrun_nav_box(AM)
-	if(!fbox)
-		return 1
-	var/x1 = fbox[1]
-	var/y1 = fbox[2]
-	var/x2 = fbox[3]
-	var/y2 = fbox[4]
-	var/total_area = (x2 - x1) * (y2 - y1)
-	if(total_area <= 0)
-		return 1
-	var/tx1 = (T.x - 1) * ICON_SIZE_X - ICON_SIZE_X * 0.5
-	var/ty1 = (T.y - 1) * ICON_SIZE_Y - ICON_SIZE_Y * 0.5
-	var/ox = min(x2, tx1 + ICON_SIZE_X) - max(x1, tx1)
-	var/oy = min(y2, ty1 + ICON_SIZE_Y) - max(y1, ty1)
-	if(ox <= 0 || oy <= 0)
-		return 0
-	return clamp((ox * oy) / total_area, 0, 1)
 
 /// Computes a bitmask of DMRUN_HAZ_* hazards on turf T relevant to living mover (0 if safe, non-living, or phasing).
 /proc/dmrun_turf_hazard_mask(turf/T, atom/movable/mover)
