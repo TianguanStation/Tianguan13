@@ -331,6 +331,7 @@ body.tg_collapsed .tg_handle:after { content: "▶"; }
 	dat += TG_LOBBY_CSS
 	var/show_round_timer = FALSE
 	var/round_timer_elapsed = FALSE
+	var/round_timer_delayed = FALSE
 	var/round_timer_seconds = 0
 
 	if(SSticker.current_state == GAME_STATE_STARTUP)
@@ -399,7 +400,10 @@ body.tg_collapsed .tg_handle:after { content: "▶"; }
 			var/time_left = SSticker.GetTimeLeft()
 			if(isnum(time_left))
 				show_round_timer = TRUE
-				round_timer_seconds = max(0, ceil(time_left / 10))
+				if(time_left < 0)
+					round_timer_delayed = TRUE
+				else
+					round_timer_seconds = max(0, ceil(time_left / 10))
 		else if(SSticker && SSticker.current_state == GAME_STATE_SETTING_UP)
 			show_round_timer = TRUE
 		else if(SSticker && SSticker.round_start_time)
@@ -416,11 +420,12 @@ body.tg_collapsed .tg_handle:after { content: "▶"; }
 			dat += {"<p class="menu_notice" style="color:#7d93a8;font-size:1.9vmin">暂无新通知</p>"}
 		dat += "</div>"
 		if(show_round_timer)
-			var/timer_class = !round_timer_elapsed && round_timer_seconds <= 10 ? "tg_countdown_value tg_urgent" : "tg_countdown_value"
-			var/timer_label = round_timer_elapsed ? "◆ 本回合已进行" : "◆ 回合开始倒计时"
+			var/timer_class = !round_timer_delayed && !round_timer_elapsed && round_timer_seconds <= 10 ? "tg_countdown_value tg_urgent" : "tg_countdown_value"
+			var/timer_label = round_timer_delayed ? "◆ 开局已延迟" : (round_timer_elapsed ? "◆ 本回合已进行" : "◆ 回合开始倒计时")
+			var/timer_value = round_timer_delayed ? "已延迟" : tg_format_round_timer(round_timer_seconds, round_timer_elapsed)
 			dat += {"<div class="tg_countdown tg_glass" id="tg_round_countdown">"}
 			dat += {"<div class="tg_nhd" id="tg_round_timer_label">[timer_label]</div>"}
-			dat += {"<div class="[timer_class]" id="tg_round_countdown_value">[tg_format_round_timer(round_timer_seconds, round_timer_elapsed)]</div>"}
+			dat += {"<div class="[timer_class]" id="tg_round_countdown_value">[timer_value]</div>"}
 			dat += "</div>"
 		dat += "</div>"
 
@@ -490,7 +495,7 @@ body.tg_collapsed .tg_handle:after { content: "▶"; }
 				var hours = Math.floor(value / 3600);
 				var minutes = Math.floor((value % 3600) / 60);
 				var seconds = value % 60;
-				if(elapsed && hours > 0)
+				if(hours > 0)
 					return hours + ":" + (minutes < 10 ? "0" : "") + minutes + ":" + (seconds < 10 ? "0" : "") + seconds;
 				return (minutes < 10 ? "0" : "") + minutes + ":" + (seconds < 10 ? "0" : "") + seconds;
 			}
@@ -522,6 +527,20 @@ body.tg_collapsed .tg_handle:after { content: "▶"; }
 				tg_render_round_timer();
 				if(!tg_round_timer_interval)
 					tg_round_timer_interval = setInterval(tg_render_round_timer, 200);
+			}
+			function tg_set_round_delayed() {
+				if(tg_round_timer_interval) {
+					clearInterval(tg_round_timer_interval);
+					tg_round_timer_interval = null;
+				}
+				var label = document.getElementById("tg_round_timer_label");
+				if(label)
+					label.textContent = "◆ 开局已延迟";
+				var el = document.getElementById("tg_round_countdown_value");
+				if(el) {
+					el.textContent = "已延迟";
+					el.className = "tg_countdown_value";
+				}
 			}
 			function tg_set_round_countdown(seconds) {
 				tg_start_round_timer(false, seconds);
@@ -571,7 +590,7 @@ body.tg_collapsed .tg_handle:after { content: "▶"; }
 					b.className = out;
 				}
 			}
-			tg_start_round_timer([round_timer_elapsed ? 1 : 0], [round_timer_seconds]);
+			[show_round_timer ? (round_timer_delayed ? "tg_set_round_delayed();" : "tg_start_round_timer([round_timer_elapsed ? 1 : 0], [round_timer_seconds]);") : ""]
 			tg_set_collapsed("[tg_sidebar_collapsed ? 1 : 0]");
 		</script>
 		"}
@@ -636,7 +655,7 @@ body.tg_collapsed .tg_handle:after { content: "▶"; }
 	var/hours = floor(value / 3600)
 	var/minutes = floor((value % 3600) / 60)
 	var/seconds = value % 60
-	if(elapsed && hours > 0)
+	if(hours > 0)
 		return "[hours]:[minutes < 10 ? "0" : ""][minutes]:[seconds < 10 ? "0" : ""][seconds]"
 	return "[minutes < 10 ? "0" : ""][minutes]:[seconds < 10 ? "0" : ""][seconds]"
 

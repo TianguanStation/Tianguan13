@@ -165,10 +165,14 @@ SUBSYSTEM_DEF(title)
 	if(!SSticker || SSticker.current_state == GAME_STATE_STARTUP)
 		return
 	var/elapsed = FALSE
-	var/seconds
+	var/delayed = FALSE
+	var/seconds = 0
 	if(SSticker.current_state == GAME_STATE_PREGAME)
 		var/time_left = SSticker.GetTimeLeft()
-		seconds = isnum(time_left) ? max(0, ceil(time_left / 10)) : 0
+		if(isnum(time_left) && time_left < 0)
+			delayed = TRUE
+		else
+			seconds = isnum(time_left) ? max(0, ceil(time_left / 10)) : 0
 	else if(SSticker.current_state == GAME_STATE_SETTING_UP)
 		seconds = 0
 	else if(SSticker.round_start_time)
@@ -177,9 +181,11 @@ SUBSYSTEM_DEF(title)
 	else
 		return
 	for(var/mob/dead/new_player/new_player as anything in GLOB.new_player_list)
-		if(!new_player.client || !new_player.title_screen_is_ready)
+		if(!new_player.client)
 			continue
-		if(elapsed)
+		if(delayed)
+			new_player.client << output("", "title_browser:tg_set_round_delayed")
+		else if(elapsed)
 			new_player.client << output(seconds, "title_browser:tg_set_round_elapsed")
 		else
 			new_player.client << output(seconds, "title_browser:tg_set_round_countdown")
