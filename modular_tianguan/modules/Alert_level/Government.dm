@@ -7,7 +7,7 @@
 	fire_alarm_light_color = "#000000"
 	elevating_to_configuration_key = /datum/config_entry/string/alert_government
 	shuttle_call_time_mod = ALERT_COEFF_DELTA
-	sound = 'modular_tianguan/sound/security_levels/Government.mp3'
+	sound = 'modular_tianguan/sound/security_levels/Government.ogg'
 	disables_mail = TRUE
 
 /datum/config_entry/string/alert_government
