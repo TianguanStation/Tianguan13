@@ -734,6 +734,7 @@
 	var/best_t = horizontal ? raw_tx : raw_ty
 	var/atom/blocker = null
 	var/blocker_is_border = FALSE
+	var/blocker_overlap = -1
 
 	// Observers and PHASING movables do not stop on physical obstacles.
 	if(!isobserver(src) && !(movement_type & PHASING))
@@ -826,11 +827,13 @@
 								limit_t = positive ? (ty1 - y_top) : (ty2 + y_bot)
 						if(!allow_escape)
 							limit_t = positive ? max(horizontal ? cx : cy, limit_t) : min(horizontal ? cx : cy, limit_t)
+							var/t_overlap = horizontal ? (min(cur_box[4], ty2) - max(cur_box[2], ty1)) : (min(cur_box[3], tx2) - max(cur_box[1], tx1))
 							var/strictly_closer = positive ? (limit_t < best_t) : (limit_t > best_t)
-							if(strictly_closer || (limit_t == best_t && !blocker))
+							if(strictly_closer || (limit_t == best_t && (!blocker || (isturf(blocker) && t_overlap > blocker_overlap))))
 								best_t = limit_t
 								blocker = T
 								blocker_is_border = FALSE
+								blocker_overlap = t_overlap
 
 			// 2. Check blocking movables in T.contents (including origin for same-turf objects & border slabs).
 			for(var/atom/movable/M as anything in T.contents)
@@ -941,17 +944,21 @@
 					if(allow_escape)
 						continue
 					limit_t = positive ? max(horizontal ? cx : cy, limit_t) : min(horizontal ? cx : cy, limit_t)
+					var/cross_overlap = horizontal ? (min(cur_box[4], oy2) - max(cur_box[2], oy1)) : (min(cur_box[3], ox2) - max(cur_box[1], ox1))
 					var/strictly_closer = positive ? (limit_t < best_t) : (limit_t > best_t)
 					var/better_tie = FALSE
 					if(limit_t == best_t)
 						if(!blocker || isturf(blocker))
 							better_tie = TRUE
-						else if((is_border || M.layer > blocker.layer) && !blocker_is_border)
+						else if(cross_overlap > blocker_overlap + 1)
+							better_tie = TRUE
+						else if(abs(cross_overlap - blocker_overlap) <= 1 && (is_border || M.layer > blocker.layer) && !blocker_is_border)
 							better_tie = TRUE
 					if(strictly_closer || better_tie)
 						best_t = limit_t
 						blocker = M
 						blocker_is_border = is_border
+						blocker_overlap = cross_overlap
 
 		// 3. Check oversized transformed dense/blocking movables located outside the scanned turf block.
 		var/list/oversized_blockers = dmrun_get_oversized_atoms(origin.z, min_tx, min_ty, max_tx, max_ty, 1)
@@ -1060,17 +1067,21 @@
 					if(allow_escape)
 						continue
 					limit_t = positive ? max(horizontal ? cx : cy, limit_t) : min(horizontal ? cx : cy, limit_t)
+					var/om_overlap = horizontal ? (min(cur_box[4], oy2) - max(cur_box[2], oy1)) : (min(cur_box[3], ox2) - max(cur_box[1], ox1))
 					var/strictly_closer = positive ? (limit_t < best_t) : (limit_t > best_t)
 					var/better_tie = FALSE
 					if(limit_t == best_t)
 						if(!blocker || isturf(blocker))
 							better_tie = TRUE
-						else if((om_is_border || OM.layer > blocker.layer) && !blocker_is_border)
+						else if(om_overlap > blocker_overlap + 1)
+							better_tie = TRUE
+						else if(abs(om_overlap - blocker_overlap) <= 1 && (om_is_border || OM.layer > blocker.layer) && !blocker_is_border)
 							better_tie = TRUE
 					if(strictly_closer || better_tie)
 						best_t = limit_t
 						blocker = OM
 						blocker_is_border = om_is_border
+						blocker_overlap = om_overlap
 
 	// Directional safe integer rounding: floor when moving + (never cross past limit_t into east/north wall),
 	// ceil when moving - (never cross past limit_t into west/south wall — in DM round(x,1) is floor()!).
@@ -1165,14 +1176,21 @@
 		return 0
 	if(!allow_movable && (moving_from_pull || (!isliving(src) && !istype(src, /obj/vehicle))))
 		return 0
+	var/blocker_is_door = FALSE
+	var/unanchored_graze = FALSE
 	if(!isturf(blocker))
 		if(!ismovable(blocker))
 			return 0
 		if(istype(blocker, /obj/machinery/door) || istype(blocker, /obj/structure/mineral_door))
-			return 0
-		var/atom/movable/MB = blocker
-		if(!MB.anchored && !dmrun_is_directional_border(MB))
-			return 0
+			// Allow corner-nudging off a closed neighboring door ONLY into an adjacent already-open lane (FB-283).
+			blocker_is_door = TRUE
+		else
+			var/atom/movable/MB = blocker
+			if(!MB.anchored && !dmrun_is_directional_border(MB))
+				if(allow_movable || isliving(MB))
+					return 0
+				// Allow gentle corner-sliding past an unanchored object when only grazing its edge (FB-282).
+				unanchored_graze = TRUE
 
 	var/turf/origin = loc
 	var/turf/b_turf = get_turf(blocker)
@@ -1234,6 +1252,10 @@
 				ob_max = omax
 	if(isnull(ob_min))
 		return 0
+	if(unanchored_graze)
+		var/graze_overlap = min(horizontal ? cur_box[4] : cur_box[3], ob_max) - max(horizontal ? cur_box[2] : cur_box[1], ob_min)
+		if(graze_overlap > 6)
+			return 0
 
 	var/ahead_coord
 	if(horizontal)
@@ -1424,6 +1446,10 @@
 						open_min = max(open_min, t_center - 14)
 					continue
 				if(istype(GM, /obj/machinery/door) || istype(GM, /obj/structure/mineral_door))
+					// When nudging around a closed door, only redirect into lanes that are already passable (not another closed door).
+					if(blocker_is_door && GM.density)
+						goal_blocked = TRUE
+						break
 					continue
 				if(!ignore_mobswap && is_living_src && isliving(GM))
 					var/mob/living/L_other = GM
@@ -1454,7 +1480,7 @@
 			if(!cand_nudge || abs(pos_nudge) < abs(cand_nudge))
 				cand_nudge = pos_nudge
 
-		if(!cand_nudge || abs(cand_nudge) > 18)
+		if(!cand_nudge || abs(cand_nudge) > (unanchored_graze ? 8 : 18))
 			continue
 		if(!best_nudge || (lane_off == 0 && !best_lane_zero) || (abs(cand_nudge) < abs(best_nudge) && (lane_off == 0 || !best_lane_zero)))
 			best_nudge = cand_nudge
@@ -1595,9 +1621,18 @@
 								break
 							corner_nudged = TRUE
 						else
-							dmrun_emit_pixel_bump(x_blocker2, TRUE, rem_dx2, 0, prev_blocker)
-							if(QDELETED(src) || !isturf(loc) || z != start_z)
-								break
+							var/skip_diag_x_graze = FALSE
+							if(ismovable(x_blocker2) && !istype(x_blocker2, /obj/machinery/door) && !istype(x_blocker2, /obj/structure/mineral_door))
+								var/atom/movable/XM_blk = x_blocker2
+								if(!XM_blk.anchored && !isliving(XM_blk) && !dmrun_is_directional_border(XM_blk))
+									var/list/xb_self = dmrun_composite_nav_box(src)
+									var/list/xb_obj = dmrun_pixel_box(XM_blk)
+									if(xb_self && xb_obj && (min(xb_self[4], xb_obj[4]) - max(xb_self[2], xb_obj[2])) <= 6)
+										skip_diag_x_graze = TRUE
+							if(!skip_diag_x_graze)
+								dmrun_emit_pixel_bump(x_blocker2, TRUE, rem_dx2, 0, prev_blocker)
+								if(QDELETED(src) || !isturf(loc) || z != start_z)
+									break
 				else
 					dmrun_last_pixel_blocker = x_blocker
 					dmrun_emit_pixel_bump(x_blocker, TRUE, rem_dx, 0, prev_blocker)
@@ -1625,9 +1660,18 @@
 						corner_nudged = TRUE
 					else
 						dmrun_last_pixel_blocker = y_blocker
-						dmrun_emit_pixel_bump(y_blocker, FALSE, 0, rem_dy, prev_blocker)
-						if(QDELETED(src) || !isturf(loc) || z != start_z)
-							break
+						var/skip_diag_y_graze = FALSE
+						if(ismovable(y_blocker) && !istype(y_blocker, /obj/machinery/door) && !istype(y_blocker, /obj/structure/mineral_door))
+							var/atom/movable/YM_blk = y_blocker
+							if(!YM_blk.anchored && !isliving(YM_blk) && !dmrun_is_directional_border(YM_blk))
+								var/list/yb_self = dmrun_composite_nav_box(src)
+								var/list/yb_obj = dmrun_pixel_box(YM_blk)
+								if(yb_self && yb_obj && (min(yb_self[3], yb_obj[3]) - max(yb_self[1], yb_obj[1])) <= 6)
+									skip_diag_y_graze = TRUE
+						if(!skip_diag_y_graze)
+							dmrun_emit_pixel_bump(y_blocker, FALSE, 0, rem_dy, prev_blocker)
+							if(QDELETED(src) || !isturf(loc) || z != start_z)
+								break
 			continue
 
 		if(sub_dx)

@@ -228,6 +228,29 @@
 	var/p_dy = dmrun_active_step_dy
 	return (p_dx && p_dy) || (p_dx && !p_dy && (g_dx * p_dx <= 0 || abs(g_dy) > abs(g_dx))) || (p_dy && !p_dx && (g_dy * p_dy <= 0 || abs(g_dx) > abs(g_dy)))
 
+/// Returns TRUE if stepping AM across edge_dir from T immediately meets a solid wall, border, or anchored fulltile blocker.
+/proc/dmrun_turf_edge_solid_for_push(turf/T, edge_dir, atom/movable/AM)
+	if(!T || !edge_dir)
+		return FALSE
+	var/turf/N = get_step(T, edge_dir)
+	if(!N || N.density)
+		return TRUE
+	var/rev_dir = REVERSE_DIR(edge_dir)
+	var/list/fulltile_tc = dmrun_get_fulltile_typecache()
+	for(var/atom/movable/M as anything in T.contents)
+		if(M == AM)
+			continue
+		if(dmrun_is_directional_border(M) && (M.dir & edge_dir) && !M.CanPass(AM, edge_dir))
+			return TRUE
+	for(var/atom/movable/M as anything in N.contents)
+		if(M == AM)
+			continue
+		if(dmrun_is_directional_border(M) && (M.dir & rev_dir) && !M.CanPass(AM, rev_dir))
+			return TRUE
+		if(M.density && M.anchored && fulltile_tc[M.type] && !M.CanPass(AM, rev_dir))
+			return TRUE
+	return FALSE
+
 /// Performs continuous pixel pushing of AM and advances the pusher by the actual distance AM moved.
 /mob/living/proc/dmrun_pixel_push_am(atom/movable/AM, dir_to_target)
 	var/push_dx = dmrun_active_step_dx
@@ -242,6 +265,38 @@
 		else
 			push_dx = 8 * (!!(dir_to_target & EAST) - !!(dir_to_target & WEST))
 			push_dy = 8 * (!!(dir_to_target & NORTH) - !!(dir_to_target & SOUTH))
+	// Keep wall-backed unanchored objects (e.g. closets/crates) flush at tile center instead of
+	// sliding 3-4px into the wall gap or corner-assisting sideways off their tile (FB-284).
+	var/wall_backed = FALSE
+	var/turf/am_turf = isturf(AM.loc) ? AM.loc : null
+	if(am_turf && !isliving(AM))
+		if(push_dx > 0 && dmrun_turf_edge_solid_for_push(am_turf, EAST, AM))
+			wall_backed = TRUE
+			if(AM.step_x <= 0)
+				push_dx = min(push_dx, -AM.step_x)
+			else
+				push_dx = 0
+		else if(push_dx < 0 && dmrun_turf_edge_solid_for_push(am_turf, WEST, AM))
+			wall_backed = TRUE
+			if(AM.step_x >= 0)
+				push_dx = max(push_dx, -AM.step_x)
+			else
+				push_dx = 0
+		if(push_dy > 0 && dmrun_turf_edge_solid_for_push(am_turf, NORTH, AM))
+			wall_backed = TRUE
+			if(AM.step_y <= 0)
+				push_dy = min(push_dy, -AM.step_y)
+			else
+				push_dy = 0
+		else if(push_dy < 0 && dmrun_turf_edge_solid_for_push(am_turf, SOUTH, AM))
+			wall_backed = TRUE
+			if(AM.step_y >= 0)
+				push_dy = max(push_dy, -AM.step_y)
+			else
+				push_dy = 0
+		if(!push_dx && !push_dy)
+			now_pushing = FALSE
+			return FALSE
 	var/old_px = dmrun_pixel_x(AM)
 	var/old_py = dmrun_pixel_y(AM)
 	var/old_z = AM.z
@@ -249,7 +304,7 @@
 	if(isliving(AM))
 		saved_dir = AM.dir
 	AM.set_glide_size(glide_size)
-	AM.dmrun_step_pixels(push_dx, push_dy, update_direction = FALSE, allow_corner_assist = TRUE)
+	AM.dmrun_step_pixels(push_dx, push_dy, update_direction = FALSE, allow_corner_assist = !wall_backed)
 	if(saved_dir && !QDELETED(AM))
 		AM.setDir(saved_dir)
 	var/moved_x = 0

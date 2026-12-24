@@ -203,8 +203,8 @@
 	if(LAZYLEN(signs))
 		for(var/obj/structure/holosign/barrier/atmos/hologram as anything in signs)
 			hologram.reset_transparency()
-		clearview = FALSE
-		deltimer(clearview_timer)
+	clearview = FALSE
+	deltimer(clearview_timer)
 
 /obj/item/holosign_creator/medical
 	name = "\improper PENLITE barrier projector"

@@ -146,6 +146,7 @@
 	if(tool != projector)
 		return
 	qdel(src)
+	return ITEM_INTERACT_SUCCESS
 
 /obj/structure/holosign/barrier/update_icon_state()
 	if(!opened)

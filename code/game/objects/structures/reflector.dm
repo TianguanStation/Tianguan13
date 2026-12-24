@@ -209,8 +209,8 @@
 		return FALSE
 	var/new_angle = SIMPLIFY_DEGREES(rotation_angle + incidence)
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && proj.dmrun_has_ray_hit && isturf(loc))
-		proj.set_angle(new_angle)
+	if(dmrun_cell_movement_enabled() && isturf(loc))
+		proj.set_angle_centered(loc, new_angle, step_x, step_y)
 	else
 		proj.set_angle_centered(loc, new_angle)
 #else
@@ -241,8 +241,8 @@
 	var/incidence = GET_ANGLE_OF_INCIDENCE(rotation_angle, (proj.angle + 180))
 	var/new_angle = SIMPLIFY_DEGREES(rotation_angle + incidence)
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && proj.dmrun_has_ray_hit && isturf(loc))
-		proj.set_angle(new_angle)
+	if(dmrun_cell_movement_enabled() && isturf(loc))
+		proj.set_angle_centered(loc, new_angle, step_x, step_y)
 	else
 		proj.forceMove(loc)
 		proj.set_angle_centered(loc, new_angle)
@@ -273,8 +273,8 @@
 
 /obj/structure/reflector/box/auto_reflect(obj/projectile/proj)
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && proj.dmrun_has_ray_hit && isturf(loc))
-		proj.set_angle(rotation_angle)
+	if(dmrun_cell_movement_enabled() && isturf(loc))
+		proj.set_angle_centered(loc, rotation_angle, step_x, step_y)
 	else
 		proj.set_angle_centered(loc, rotation_angle)
 #else

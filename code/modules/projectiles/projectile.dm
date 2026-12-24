@@ -548,6 +548,11 @@
 		return
 
 	last_impact_turf = get_turf(target)
+#ifdef DMRUN
+	// DMRUN HOOK: stamp exact ray impact coords before process_hit_loop so early-qdel
+	// COMSIG_ATOM_PRE_BULLET_ACT handlers (e.g. supermatter/eat_bullets) draw straight end-segments.
+	dmrun_apply_ray_impact_coords(last_impact_turf)
+#endif
 
 	// If our target has TRAIT_DESIGNATED_TARGET, treat accuracy_falloff as 0
 	var/effective_accuracy = HAS_TRAIT(target, TRAIT_DESIGNATED_TARGET) ? 0 : accuracy_falloff
@@ -932,20 +937,32 @@
 		create_hitscan_point()
 
 /// Same as set_angle, but the reflection continues from the center of the object that reflects it instead of the side
-/obj/projectile/proc/set_angle_centered(center_turf, new_angle)
+/obj/projectile/proc/set_angle_centered(center_turf, new_angle, offset_x = 0, offset_y = 0)
 	if (angle == new_angle)
 		return
 	if(!nondirectional_sprite)
 		transform = transform.TurnTo(angle, new_angle + projectile_angle)
-	free_hitscan_forceMove = TRUE
-	forceMove(center_turf)
-	entry_x = 0
-	entry_y = 0
+	if(loc != center_turf)
+		free_hitscan_forceMove = TRUE
+		forceMove(center_turf)
+		free_hitscan_forceMove = FALSE
+	entry_x = offset_x
+	entry_y = offset_y
+	pixel_x = offset_x
+	pixel_y = offset_y
+#ifdef DMRUN
+	if(isturf(center_turf))
+		var/turf/ct = center_turf
+		dmrun_ray_hit_x = (ct.x - 1) * ICON_SIZE_X + offset_x
+		dmrun_ray_hit_y = (ct.y - 1) * ICON_SIZE_Y + offset_y
+		dmrun_ray_hit_nx = 0
+		dmrun_ray_hit_ny = 0
+#endif
 	angle = new_angle
 	if(movement_vector)
 		movement_vector.set_angle(new_angle)
 	if(fired && hitscan && isturf(loc))
-		create_hitscan_point(tile_center = TRUE)
+		create_hitscan_point(tile_center = !offset_x && !offset_y)
 
 /obj/projectile/vv_edit_var(var_name, var_value)
 	if(var_name == NAMEOF(src, angle))
@@ -1236,11 +1253,14 @@
 /obj/projectile/forceMove(atom/target)
 	if (!hitscan || isnull(beam_points))
 		return ..()
-	create_hitscan_point()
+	if (!free_hitscan_forceMove)
+		create_hitscan_point()
 	. = ..()
 	if(!isturf(loc) || !isturf(target) || !z || QDELETED(src) || deletion_queued)
+		free_hitscan_forceMove = FALSE
 		return
 	if (isnull(movement_vector) || free_hitscan_forceMove)
+		free_hitscan_forceMove = FALSE
 		return
 	// Create firing VFX and start a new chain because we most likely got teleported
 	generate_hitscan_tracers(impact_point = FALSE)
