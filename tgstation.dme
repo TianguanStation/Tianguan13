@@ -11342,6 +11342,7 @@
 #include "modular_tianguan\modules\_shared\code\client_ui.dm"
 #include "modular_tianguan\modules\Alert_level\security_alerts_define_override.dm"
 #include "modular_tianguan\modules\Alert_level\Zeta.dm"
+#include "modular_tianguan\modules\Alert_level\Government.dm"
 #include "modular_tianguan\modules\admin\loud_meow.dm"
 #include "modular_tianguan\modules\admin_countdown\code\admin_countdown.dm"
 #include "modular_tianguan\modules\admin_countdown\code\countdown_music.dm"

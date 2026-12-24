@@ -1162,6 +1162,7 @@ $alert-stripe-colors: (
   'red': hsl(0, 100%, 85.1%),
   'purple': hsl(295.1, 100%, 88%),
   'grey': hsl(0, 0%, 89%),
+  'black': hsl(0, 0%, 10%),
 );
 
 $alert-stripe-alternate-colors: (
@@ -1174,6 +1175,7 @@ $alert-stripe-alternate-colors: (
   'red': hsl(0, 100%, 88%),
   'purple': hsl(294.8, 100%, 91%),
   'grey': hsl(0, 0%, 92.2%),
+  'black': hsl(0, 0%, 16%),
 );
 
 $alert-major-header-colors: (
@@ -1186,6 +1188,7 @@ $alert-major-header-colors: (
   'red': hsl(340.8, 100%, 25.1%),
   'purple': hsl(266.5, 83%, 30%),
   'grey': hsl(336.1, 100%, 25.1%),
+  'black': hsl(0, 0%, 96%),
 );
 
 $alert-subheader-header-colors: (
@@ -1198,6 +1201,7 @@ $alert-subheader-header-colors: (
   'red': hsl(220.2, 100%, 26.1%),
   'purple': hsl(220.2, 100%, 26.1%),
   'grey': hsl(220.2, 100%, 26.1%),
+  'black': hsl(0, 0%, 84%),
 );
 
 $border-width: 4;
@@ -1329,6 +1333,11 @@ $border-width-px: $border-width * 1px;
       $space: hsl
     );
   }
+}
+
+.chat_alert_black .major_announcement_text,
+.chat_alert_black .minor_announcement_text {
+  color: hsl(0, 0%, 95%);
 }
 
 /* BUBBER EDIT ADDITION START - LIGHT MODE CLASSES */

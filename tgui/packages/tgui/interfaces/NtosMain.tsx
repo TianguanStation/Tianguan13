@@ -30,6 +30,12 @@ export const NtosMain = (props) => {
   const filtered_programs = programs.filter(
     (program) => program.header_program,
   );
+  const alertTextColor =
+    alert_style === alert_relevancies.ALERT_RELEVANCY_SAFE
+      ? alert_color
+      : alert_color === 'black'
+        ? '#ffffff'
+        : '#000000';
 
   return (
     <NtosWindow
@@ -68,11 +74,7 @@ export const NtosMain = (props) => {
                       ? 'alertIndicator alertBlink'
                       : 'alertIndicator'
                   }
-                  textColor={
-                    alert_style === alert_relevancies.ALERT_RELEVANCY_SAFE
-                      ? alert_color
-                      : '#000000'
-                  }
+                  textColor={alertTextColor}
                   backgroundColor={
                     alert_style === alert_relevancies.ALERT_RELEVANCY_SAFE
                       ? '#0000000'
