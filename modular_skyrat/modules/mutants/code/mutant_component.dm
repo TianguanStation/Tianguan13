@@ -145,6 +145,7 @@
 	if(QDELETED(src) || QDELETED(host) || cured || host.stat != DEAD)
 		return
 	host.remove_status_effect(/datum/status_effect/zombie_infection_stage)
+	host.fully_heal(HEAL_WOUNDS)
 
 	selected_type = pick(mutant_species)
 

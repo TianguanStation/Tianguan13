@@ -226,6 +226,8 @@
 		UnregisterSignal(infection, COMSIG_ORGAN_REMOVED)
 		qdel(infection)
 
+	zombie_refresh_bleed_state(was_zombie)
+
 	UnregisterSignal(was_zombie, COMSIG_SPECIES_GAIN)
 	UnregisterSignal(was_zombie, COMSIG_LIVING_DEATH)
 	UnregisterSignal(was_zombie, COMSIG_CARBON_POST_ATTACH_LIMB)

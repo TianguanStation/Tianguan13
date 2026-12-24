@@ -89,6 +89,7 @@
 	UnregisterSignal(human_who_lost_species, COMSIG_MOB_AFTER_APPLY_DAMAGE)
 	UnregisterSignal(human_who_lost_species, COMSIG_LIVING_ADJUST_STAMINA_DAMAGE)
 	human_who_lost_species.remove_status_effect(/datum/status_effect/zombie_instinct)
+	zombie_refresh_bleed_state(human_who_lost_species)
 
 /// Zombies do not suffer stamina damage.
 /datum/species/mutant/infectious/proc/on_stamina_damage(datum/source, damage_type, amount, forced)

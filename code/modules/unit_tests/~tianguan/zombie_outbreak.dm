@@ -109,6 +109,8 @@
 	TEST_ASSERT_NOTNULL(romero_fx, "Romero 僵尸应持有 zombie 状态效果")
 	romero_fx.max_stun_length = 5
 	TEST_ASSERT_EQUAL(romero_host.spec_stun(100), 5, "僵尸眩晕信号应正确接收 amount 并截断上限")
+	romero_host.remove_status_effect(/datum/status_effect/zombie)
+	TEST_ASSERT(romero_host.can_bleed(), "解除 Romero 僵尸状态后应恢复正常流血判定")
 
 	// 2. HNZ1 治愈取消待转化计时器；死亡转化后不报重复信号且免疫耐力伤害
 	var/mob/living/carbon/human/consistent/cured_host = allocate(/mob/living/carbon/human/consistent)
@@ -125,6 +127,8 @@
 	var/datum/status_effect/zombie_infection_stage/hnz_stage = hnz_host.has_status_effect(/datum/status_effect/zombie_infection_stage)
 	TEST_ASSERT_NOTNULL(hnz_stage, "HNZ1 感染应挂载阶段状态")
 	hnz_stage.stage = 3
+	var/obj/item/bodypart/hnz_chest = hnz_host.get_bodypart(BODY_ZONE_CHEST)
+	hnz_chest.force_wound_upwards(/datum/wound/slash/flesh/severe/zombie_hemorrhage, wound_source = "unit test")
 	hnz_host.death()
 	TEST_ASSERT(hnz_comp.fast_revive, "HNZ1 阶段三死亡应标记快速转化")
 	if(hnz_comp.timer_id)
@@ -132,6 +136,7 @@
 	hnz_comp.transform_host()
 	TEST_ASSERT(zombie_is_mob(hnz_host), "HNZ1 转化后应被识别为僵尸")
 	TEST_ASSERT_NOTNULL(hnz_host.has_status_effect(/datum/status_effect/zombie_reanimation_haste), "HNZ1 阶段三快速复活应获得 4 秒加速")
+	TEST_ASSERT_EQUAL(length(hnz_host.all_wounds), 0, "HNZ1 转化为僵尸后应清除原有出血伤口")
 	TEST_ASSERT(!hnz_host.can_bleed(), "HNZ1 僵尸不应流血")
 	hnz_host.set_stamina_loss(0, forced = TRUE)
 	hnz_host.adjust_stamina_loss(50)
