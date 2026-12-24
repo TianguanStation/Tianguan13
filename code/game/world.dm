@@ -265,8 +265,24 @@ GLOBAL_VAR(restart_counter)
 
 	if(!fexists(GLOB.master_public_log_file)) // BUBBER EDIT ADDITION
 		rustg_file_write("Starting up round ID [GLOB.round_id].\n --------------------------\n", GLOB.master_public_log_file) // BUBBER EDIT ADDITION
-	var/latest_changelog = file("[global.config.directory]/../html/changelogs/archive/" + time2text(world.timeofday, "YYYY-MM", TIMEZONE_UTC) + ".yml")
-	GLOB.changelog_hash = fexists(latest_changelog) ? md5(latest_changelog) : 0 //for telling if the changelog has changed recently
+	// The changelog window includes TianGuan and localization archives as well as
+	// the upstream archives. Hash every monthly file a player can see so any
+	// changelog update can mark the latest notes as unread.
+	var/list/changelog_sources = list(
+		"html/changelogs/archive/",
+		"html/changelogs/bubber_archive/",
+		"html/changelogs/splurt_archive/",
+		"html/changelogs/localization/archive/",
+		"html/changelogs/tianguan/archive/",
+	)
+	var/changelog_month = time2text(world.timeofday, "YYYY-MM", TIMEZONE_UTC)
+	var/list/changelog_hashes = list()
+	for(var/changelog_source in changelog_sources)
+		var/changelog_path = "[global.config.directory]/../[changelog_source][changelog_month].yml"
+		if(!fexists(changelog_path))
+			continue
+		changelog_hashes += md5(file(changelog_path))
+	GLOB.changelog_hash = length(changelog_hashes) ? md5(jointext(changelog_hashes, "|")) : "0" //for telling if the changelog has changed recently
 
 	if(GLOB.round_id)
 		log_game("Round ID: [GLOB.round_id]")
