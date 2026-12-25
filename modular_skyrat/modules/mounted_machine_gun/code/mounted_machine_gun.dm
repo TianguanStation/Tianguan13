@@ -65,10 +65,16 @@
 	COOLDOWN_DECLARE(trigger_cooldown)
 
 /obj/machinery/mounted_machine_gun/Destroy()
+	if(nextshot_timer_id)
+		deltimer(nextshot_timer_id)
+		nextshot_timer_id = null
 	QDEL_NULL(ammo_box)
 	QDEL_NULL(particles)
-	QDEL_NULL(last_target_atom)
+	last_target_atom = null
 	if(current_user)
+		if(current_user.client)
+			current_user.client.mouse_override_icon = null
+			current_user.client.mouse_pointer_icon = null
 		unregister_mob(current_user)
 		current_user = null
 	return ..()
@@ -255,10 +261,13 @@
 	last_target_atom = WEAKREF(over_object)
 
 /obj/machinery/mounted_machine_gun/proc/unregister_mob(mob/living/user)
+	if(!user)
+		return
 	UnregisterSignal(user, COMSIG_MOB_LOGIN)
-	UnregisterSignal(user.client, COMSIG_CLIENT_MOUSEDOWN)
-	UnregisterSignal(user.client, COMSIG_CLIENT_MOUSEUP)
-	UnregisterSignal(user.client, COMSIG_CLIENT_MOUSEDRAG)
+	if(user.client)
+		UnregisterSignal(user.client, COMSIG_CLIENT_MOUSEDOWN)
+		UnregisterSignal(user.client, COMSIG_CLIENT_MOUSEUP)
+		UnregisterSignal(user.client, COMSIG_CLIENT_MOUSEDRAG)
 
 /obj/machinery/mounted_machine_gun/proc/trigger_pulled(client/shooting_client, atom/_target, turf/location, control, params)
 	SIGNAL_HANDLER

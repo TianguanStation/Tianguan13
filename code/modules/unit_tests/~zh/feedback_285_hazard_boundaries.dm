@@ -1,8 +1,7 @@
 #ifdef DMRUN
-/// Regression tests for FB-285: clear 32x32 hazard boundaries, safe-lane edge
-/// cushion & push-through hysteresis, corner-nudge hazard avoidance, zero 1x
-/// cross-turf floor hazard leakage, supermatter footprint/graze safety, and
-/// contiguous perimeter boundary overlays.
+/// Regression tests for FB-285 (kept fixes), FB-290 (open airlocks with tiny fans/holobarriers &
+/// diagonal doorway snag), FB-291 / FB-289 #1 (jungle tree footprint), FB-289 #3 (crate into
+/// delivery chute), and FB-289 #5 (mounted machine gun Destroy weakref leak).
 /datum/unit_test/feedback_285_hazard_boundaries
 	normal_floor_required = TRUE
 
@@ -23,120 +22,159 @@
 	var/mob/living/carbon/human/consistent/H = EASY_ALLOCATE()
 	H.move_intent = MOVE_INTENT_RUN
 
-	// === 1. 2-tile burning corridor: diagonal slide stays safely on safe lane; cardinal push breaks through ===
+	// === 1. Fire seam-overlap grace (<= 0.55 defers ignition; stepping deeper ignites) ===
 	var/turf/open/t_safe = locate(bx + 1, by + 1, bz)
-	var/turf/open/t_safe_n = locate(bx + 1, by + 2, bz)
 	var/turf/open/t_fire = locate(bx + 2, by + 1, bz)
-	var/turf/open/t_fire_n = locate(bx + 2, by + 2, bz)
-	var/obj/effect/hotspot/HS1 = new(t_fire, 1000, 100)
+	var/obj/effect/hotspot/HS1 = new(t_fire, 100, 1000)
 	t_fire.active_hotspot = HS1
 	HS1.update_color()
-	var/obj/effect/hotspot/HS2 = new(t_fire_n, 1000, 100)
-	t_fire_n.active_hotspot = HS2
-	HS2.update_color()
-	HS1.dmrun_notify_fire_neighbors(t_fire)
-
-	// Verify contiguous fire boundary masks: HS1 & HS2 must drop their shared NORTH/SOUTH interior seam!
-	var/m_hs1 = HS1.dmrun_fire_boundary_mask()
-	var/m_hs2 = HS2.dmrun_fire_boundary_mask()
-	TEST_ASSERT(!(m_hs1 & NORTH), "FB-285: adjacent hotspots must drop shared interior NORTH seam (mask=[m_hs1])")
-	TEST_ASSERT(!(m_hs2 & SOUTH), "FB-285: adjacent hotspots must drop shared interior SOUTH seam (mask=[m_hs2])")
-	TEST_ASSERT((m_hs1 & WEST), "FB-285: burning tile bordering open safe lane must draw WEST boundary (mask=[m_hs1])")
 
 	H.forceMove(t_safe)
-	H.step_x = 0
+	H.step_x = 12
 	H.step_y = 0
-	// Diagonal NE steps along burning corridor must slide North cleanly without crossing into t_fire or t_fire_n
-	for(var/i in 1 to 4)
-		H.dmrun_step_pixels(8, 8, update_direction = TRUE)
-	TEST_ASSERT(H.loc == t_safe || H.loc == t_safe_n, "FB-285: diagonal corridor slide beside fire must stay on safe lane, got loc=[H.x],[H.y]")
-	TEST_ASSERT(H.step_x <= 8, "FB-285: diagonal corridor slide must clamp at foot-edge stop (step_x<=8), got [H.step_x]")
-	TEST_ASSERT(!H.on_fire, "FB-285: diagonal corridor slide beside fire must not ignite player")
-
-	// Intentional sustained cardinal push East into fire must break through
-	H.forceMove(t_safe)
-	H.step_x = 8
-	H.step_y = 0
-	for(var/i in 1 to 6)
-		H.dmrun_step_pixels(8, 0, update_direction = TRUE)
-	TEST_ASSERT_EQUAL(H.loc, t_fire, "FB-285: sustained intentional cardinal push must enter burning tile")
-
-	// Escaping fire -> fire (matching hazard) or fire -> safe must have zero cushion resistance
-	H.forceMove(t_fire)
-	H.step_x = 0
-	H.step_y = 6
-	H.dmrun_step_pixels(0, 12, update_direction = TRUE)
-	TEST_ASSERT_EQUAL(H.loc, t_fire_n, "FB-285: moving fire -> fire must have zero cushion resistance")
-	H.forceMove(t_fire)
-	H.step_x = -6
-	H.step_y = 0
-	H.dmrun_step_pixels(-12, 0, update_direction = TRUE)
-	TEST_ASSERT_EQUAL(H.loc, t_safe, "FB-285: escaping fire -> safe must have zero cushion resistance")
+	H.dmrun_step_pixels(4, 0, update_direction = TRUE) // crosses onto t_fire with step_x=-16 (0.50 overlap <= 0.55)
+	TEST_ASSERT_EQUAL(H.loc, t_fire, "FB-285: expected crossing onto t_fire at seam edge")
+	TEST_ASSERT(!H.on_fire, "FB-285: fire seam grace must defer ignition at <= 0.55 foot overlap")
+	H.dmrun_step_pixels(6, 0, update_direction = TRUE) // deeper into t_fire (> 0.55 overlap)
+	TEST_ASSERT(H.on_fire, "FB-285: stepping deeper into fire (> 0.55 overlap) must ignite player")
 	H.extinguish_mob()
-
-	// === 2. Forced movement (shove/suppress_bump) bypasses edge cushion ===
-	H.forceMove(t_safe)
-	H.step_x = 8
-	H.step_y = 0
-	H.dmrun_step_pixels(12, 0, update_direction = FALSE, suppress_bump = TRUE)
-	TEST_ASSERT_EQUAL(H.loc, t_fire, "FB-285: forced shove/movement must bypass edge cushion")
-	H.extinguish_mob()
-
-	// Cleanup hotspots & check neighbor mask restoration
-	qdel(HS2)
-	TEST_ASSERT((HS1.dmrun_fire_boundary_mask() & NORTH), "FB-285: deleting neighbor hotspot must restore NORTH boundary")
 	qdel(HS1)
 
-	// === 3. Corner-nudge must NEVER shove player into fire, holofirelock, or floor trap ===
-	var/turf/open/t_wall_blk = locate(bx + 2, by + 4, bz)
+	// === 2. Sideways corner-nudge safety: avoid lethal hazards ONLY (never block fans, holobarriers, or wet floors) ===
+	var/turf/t_wall_blk = locate(bx + 2, by + 4, bz)
 	t_wall_blk.ChangeTurf(/turf/closed/wall)
 	var/turf/open/t_cn_origin = locate(bx + 1, by + 4, bz)
-	var/turf/open/t_cn_fire = locate(bx + 2, by + 5, bz)
-	var/obj/effect/hotspot/HS_cn = new(t_cn_fire, 1000, 100)
-	t_cn_fire.active_hotspot = HS_cn
+	var/turf/open/t_cn_adj = locate(bx + 2, by + 5, bz)
 	H.forceMove(t_cn_origin)
 	H.step_x = 8
-	H.step_y = 10
+	H.step_y = 15
+
+	var/nudge_clear = H.dmrun_corner_nudge_delta(12, 0, locate(bx + 2, by + 4, bz), FALSE, FALSE)
+	TEST_ASSERT(nudge_clear > 0, "FB-285: baseline sideways corner-nudge onto clear turf must be > 0 (got [nudge_clear])")
+
+	var/obj/effect/hotspot/HS_cn = new(t_cn_adj, 100, 1000)
+	t_cn_adj.active_hotspot = HS_cn
 	var/nudge_fire = H.dmrun_corner_nudge_delta(12, 0, locate(bx + 2, by + 4, bz), FALSE, FALSE)
-	TEST_ASSERT_EQUAL(nudge_fire, 0, "FB-285: corner-nudge must not sidestep player into burning turf")
+	TEST_ASSERT_EQUAL(nudge_fire, 0, "FB-285: sideways corner-nudge must not sidestep player into burning turf")
 	qdel(HS_cn)
 
-	// Same check with a mine on the adjacent lane
-	var/obj/effect/mine/M_cn = new(t_cn_fire)
+	var/obj/effect/mine/M_cn = new(t_cn_adj)
 	var/nudge_mine = H.dmrun_corner_nudge_delta(12, 0, locate(bx + 2, by + 4, bz), FALSE, FALSE)
-	TEST_ASSERT_EQUAL(nudge_mine, 0, "FB-285: corner-nudge must not sidestep player into a floor mine")
+	TEST_ASSERT_EQUAL(nudge_mine, 0, "FB-285: sideways corner-nudge must not sidestep player into an armed floor mine")
 	qdel(M_cn)
 
-	// Same check with an atmos holofirelock on the adjacent lane
-	var/obj/structure/holosign/barrier/atmos/HF_cn = new(t_cn_fire)
+	var/obj/structure/fans/tiny/FAN_cn = new(t_cn_adj)
+	var/nudge_fan = H.dmrun_corner_nudge_delta(12, 0, locate(bx + 2, by + 4, bz), FALSE, FALSE)
+	TEST_ASSERT(nudge_fan > 0, "FB-290: sideways corner-nudge must NOT be blocked by /obj/structure/fans/tiny (got [nudge_fan])")
+	qdel(FAN_cn)
+
+	var/obj/structure/holosign/barrier/atmos/HF_cn = new(t_cn_adj)
 	var/nudge_holo = H.dmrun_corner_nudge_delta(12, 0, locate(bx + 2, by + 4, bz), FALSE, FALSE)
-	TEST_ASSERT_EQUAL(nudge_holo, 0, "FB-285: corner-nudge must not sidestep player into a holofirelock")
-	TEST_ASSERT(length(HF_cn.dmrun_atmos_boundary_overlays()) > 0, "FB-285: holofirelock must emit crisp boundary overlay")
-	HF_cn.clearview_transparency()
-	TEST_ASSERT(length(HF_cn.dmrun_atmos_boundary_overlays()) > 0, "FB-285: holofirelock boundary overlay must persist in clearview mode")
+	TEST_ASSERT(nudge_holo > 0, "FB-290: sideways corner-nudge must NOT be blocked by atmos holobarrier (got [nudge_holo])")
 	qdel(HF_cn)
+
+	t_cn_adj.MakeSlippery(TURF_WET_WATER, 10 SECONDS)
+	var/nudge_wet = H.dmrun_corner_nudge_delta(12, 0, locate(bx + 2, by + 4, bz), FALSE, FALSE)
+	TEST_ASSERT(nudge_wet > 0, "FB-290: sideways corner-nudge must NOT be blocked by wet/slippery turf (got [nudge_wet])")
+	t_cn_adj.MakeDry(TURF_WET_WATER)
+
 	var/turf/t_unwall = locate(bx + 2, by + 4, bz)
 	t_unwall.ChangeTurf(/turf/open/floor/iron)
+
+	// === 3. FB-290: Open airlocks with tiny fans / atmos holobarriers pass freely (cardinal & diagonal) ===
+	var/turf/t_w_bot = locate(bx + 3, by + 3, bz)
+	var/turf/open/t_door = locate(bx + 3, by + 4, bz)
+	var/turf/t_w_top = locate(bx + 3, by + 5, bz)
+	var/turf/open/t_door_w = locate(bx + 2, by + 4, bz)
+	var/turf/open/t_door_e = locate(bx + 4, by + 4, bz)
+	var/turf/open/t_door_sw = locate(bx + 2, by + 3, bz)
+	t_w_bot.ChangeTurf(/turf/closed/wall)
+	t_w_top.ChangeTurf(/turf/closed/wall)
+
+	var/obj/machinery/door/airlock/AL = new(t_door)
+	AL.set_density(FALSE)
+
+	// 3a. Open airlock + /obj/structure/fans/tiny (cardinal & diagonal)
+	var/obj/structure/fans/tiny/FAN_door = new(t_door)
+	H.forceMove(t_door_w)
+	H.step_x = 8
+	H.step_y = 6
+	for(var/i in 1 to 6)
+		H.dmrun_step_pixels(8, 0, update_direction = TRUE)
+	TEST_ASSERT_EQUAL(H.loc, t_door_e, "FB-290: cardinal walk through open airlock with tiny fan must pass cleanly (got [H.x],[H.y])")
+
+	H.forceMove(t_door_sw)
+	H.step_x = 4
+	H.step_y = 10
+	for(var/i in 1 to 6)
+		H.dmrun_step_pixels(6, 6, update_direction = TRUE)
+	TEST_ASSERT(H.x >= bx + 3, "FB-290: diagonal NE walk through open airlock with tiny fan must enter doorway cleanly (got [H.x],[H.y])")
+	qdel(FAN_door)
+
+	// 3b. Open airlock + /obj/structure/holosign/barrier/atmos (cardinal & diagonal)
+	var/obj/structure/holosign/barrier/atmos/HF_door = new(t_door)
+	H.forceMove(t_door_w)
+	H.step_x = 8
+	H.step_y = 6
+	for(var/i in 1 to 6)
+		H.dmrun_step_pixels(8, 0, update_direction = TRUE)
+	TEST_ASSERT_EQUAL(H.loc, t_door_e, "FB-290: cardinal walk through open airlock with atmos holobarrier must pass cleanly (got [H.x],[H.y])")
+
+	H.forceMove(t_door_sw)
+	H.step_x = 4
+	H.step_y = 10
+	for(var/i in 1 to 6)
+		H.dmrun_step_pixels(6, 6, update_direction = TRUE)
+	TEST_ASSERT(H.x >= bx + 3, "FB-290: diagonal NE walk through open airlock with atmos holobarrier must enter doorway cleanly (got [H.x],[H.y])")
+	qdel(HF_door)
+
+	// 3c. Diagonal slide along wall-side table/closet into normal open doorway must nudge smoothly instead of dead-stopping
+	var/turf/open/t_furn = locate(bx + 2, by + 5, bz)
+	var/obj/structure/table/TB_snag = new(t_furn)
+	H.forceMove(t_door_w)
+	H.step_x = 8
+	H.step_y = 6
+	for(var/i in 1 to 4)
+		H.dmrun_step_pixels(6, 6, update_direction = TRUE)
+	TEST_ASSERT(H.x >= bx + 3, "FB-290: diagonal NE slide hitting doorframe + wall-side table must nudge into open doorway (got [H.x],[H.y] step=[H.step_x],[H.step_y])")
+	qdel(TB_snag)
+
+	var/obj/structure/closet/CL_snag = new(t_furn)
+	CL_snag.anchored = TRUE
+	H.forceMove(t_door_w)
+	H.step_x = 8
+	H.step_y = 7
+	for(var/i in 1 to 4)
+		H.dmrun_step_pixels(6, 6, update_direction = TRUE)
+	TEST_ASSERT(H.x >= bx + 3, "FB-290: diagonal NE slide hitting doorframe + wall-side closet must nudge into open doorway (got [H.x],[H.y] step=[H.step_x],[H.step_y])")
+	qdel(CL_snag)
+
+	qdel(AL)
+	var/turf/t_unwall_b = locate(bx + 3, by + 3, bz)
+	var/turf/t_unwall_t = locate(bx + 3, by + 5, bz)
+	t_unwall_b.ChangeTurf(/turf/open/floor/iron)
+	t_unwall_t.ChangeTurf(/turf/open/floor/iron)
 
 	// === 4. Zero 1x cross-turf floor hazard leakage ===
 	var/turf/open/t_hz_safe = locate(bx + 4, by + 2, bz)
 	var/turf/open/t_hz_trap = locate(bx + 5, by + 2, bz)
 	var/obj/item/restraints/legcuffs/beartrap/BT = new(t_hz_trap)
 	BT.armed = TRUE
+	BT.pixel_x = 0
+	BT.pixel_y = 0
 	H.forceMove(t_hz_safe)
 	H.step_x = 10
 	H.step_y = 0
 	H.dmrun_step_pixels(4, 0, update_direction = TRUE) // step_x = 14 on SAFE tile A!
 	TEST_ASSERT_EQUAL(H.loc, t_hz_safe, "FB-285: stayed on safe tile A")
-	TEST_ASSERT(BT.armed, "FB-285: 1x beartrap on adjacent tile B must NOT snap player standing on safe tile A")
+	TEST_ASSERT(BT.armed, "FB-285: unshifted 1x beartrap on adjacent tile B must NOT snap player standing on safe tile A")
 	qdel(BT)
 
-	// === 5. Supermatter North-tile safe clearance + diagonal graze protection + visual boundary ===
+	// === 5. Supermatter North-tile safe clearance + diagonal graze protection ===
 	var/turf/open/t_sm = locate(bx + 5, by + 5, bz)
 	var/turf/open/t_sm_n = locate(bx + 5, by + 6, bz)
 	var/turf/open/t_sm_w = locate(bx + 4, by + 5, bz)
 	var/obj/machinery/power/supermatter_crystal/SM = new(t_sm)
-	TEST_ASSERT(length(SM.dmrun_supermatter_boundary_overlays()) > 0, "FB-285: supermatter must emit 32x32 boundary overlay")
 	// Standing on North safe tile and tapping South 1 tick must NOT instantly dust from 32x48 sprite alpha leak
 	H.forceMove(t_sm_n)
 	H.step_x = 0
@@ -151,23 +189,92 @@
 	TEST_ASSERT(!QDELETED(H), "FB-285: diagonal corridor slide beside SM must not dust player")
 	qdel(SM)
 
-	// === 6. Lava & Chasm boundary overlays ===
-	var/turf/t_lava1 = locate(bx + 6, by + 1, bz)
-	var/turf/t_chasm1 = locate(bx + 6, by + 2, bz)
-	t_lava1.ChangeTurf(/turf/open/lava, flags = CHANGETURF_IGNORE_AIR)
-	t_chasm1.ChangeTurf(/turf/open/chasm, flags = CHANGETURF_IGNORE_AIR)
-	var/turf/open/lava/L1 = locate(bx + 6, by + 1, bz)
-	var/turf/open/chasm/CH1 = locate(bx + 6, by + 2, bz)
-	TEST_ASSERT(length(L1.dmrun_lava_boundary_overlays()) > 0, "FB-285: unprotected lava shore tile must emit boundary overlay")
-	TEST_ASSERT(length(CH1.dmrun_chasm_boundary_overlays()) > 0, "FB-285: unprotected chasm edge tile must emit boundary overlay")
-	L1.ChangeTurf(/turf/open/floor/iron, flags = CHANGETURF_IGNORE_AIR)
-	CH1.ChangeTurf(/turf/open/floor/iron, flags = CHANGETURF_IGNORE_AIR)
+	// === 6. FB-291 / FB-289 #1: Oversized jungle trees stay within 1x1 tile; 1-tile gap is freely passable ===
+	var/turf/open/t_tree_w = locate(bx + 1, by + 5, bz)
+	var/turf/open/t_tree_e = locate(bx + 3, by + 5, bz)
+	var/turf/open/t_tree_start = locate(bx + 2, by + 4, bz)
+	var/turf/open/t_tree_end = locate(bx + 2, by + 6, bz)
+	var/obj/structure/flora/tree/jungle/TR1 = new(t_tree_w)
+	var/obj/structure/flora/tree/jungle/TR2 = new(t_tree_e)
+	var/tree_half = dmrun_base_half(TR1)
+	TEST_ASSERT(tree_half <= 13, "FB-291: /obj/structure/flora/tree/jungle base_half must be <= 13 (got [tree_half])")
+	H.forceMove(t_tree_start)
+	H.step_x = 0
+	H.step_y = 0
+	for(var/i in 1 to 8)
+		H.dmrun_step_pixels(0, 8, update_direction = TRUE)
+	TEST_ASSERT_EQUAL(H.loc, t_tree_end, "FB-291: 1-tile gap between two jungle trees must be freely passable (got [H.x],[H.y])")
+	qdel(TR1)
+	qdel(TR2)
 
-	// === 7. Acid turf boundary overlay ===
-	var/turf/open/t_acid = locate(bx + 6, by + 4, bz)
-	var/datum/component/acid/AC = t_acid.AddComponent(/datum/component/acid, 10, 50)
-	TEST_ASSERT(length(AC.dmrun_acid_boundary_overlays(t_acid)) > 0, "FB-285: acid turf must emit boundary overlay")
-	qdel(AC)
+	// === 7. FB-289 #3: Pushing unanchored crate into delivery_chute intake succeeds even with open floor beside it ===
+	var/mob/living/carbon/human/consistent/H_chute = EASY_ALLOCATE()
+	H_chute.move_intent = MOVE_INTENT_RUN
+	var/turf/open/t_pusher = locate(bx + 3, by + 1, bz)
+	var/turf/open/t_crate = locate(bx + 4, by + 1, bz)
+	var/turf/open/t_chute = locate(bx + 5, by + 1, bz)
+	var/obj/machinery/disposal/delivery_chute/DC = new(t_chute)
+	DC.setDir(WEST)
+	var/obj/structure/closet/crate/CR = new(t_crate)
+	CR.anchored = FALSE
+	H_chute.forceMove(t_pusher)
+	H_chute.step_x = 0
+	H_chute.step_y = 0
+	for(var/i in 1 to 10)
+		INVOKE_ASYNC(H_chute, TYPE_PROC_REF(/atom/movable, dmrun_step_pixels), 8, 0, TRUE)
+		if(CR.loc == DC)
+			break
+	TEST_ASSERT_EQUAL(CR.loc, DC, "FB-289 #3: pushing unanchored crate into delivery_chute intake must succeed (loc=[CR.loc])")
+	qdel(CR)
+	qdel(DC)
+
+	// === 8. FB-289 #5: Destroying mounted_machine_gun must NOT qdel last_target_atom target ===
+	var/mob/living/carbon/human/consistent/target_mob = EASY_ALLOCATE()
+	target_mob.forceMove(locate(bx + 6, by + 6, bz))
+	var/obj/machinery/mounted_machine_gun/MMG = new(locate(bx + 6, by + 5, bz))
+	MMG.last_target_atom = WEAKREF(target_mob)
+	qdel(MMG)
+	TEST_ASSERT(!QDELETED(target_mob), "FB-289 #5: destroying mounted_machine_gun must NOT qdel its weakref target")
+
+	// === 9. FB-277: Upgraded sunglasses / HUDs (e.g. Captain's sunglasses) must NOT be consumed by HUD crafting ===
+	var/datum/crafting_recipe/medsec_recipe = GLOB.crafting_recipes_by_typepath[/datum/crafting_recipe/hudsunguardmed]
+	TEST_ASSERT_NOTNULL(medsec_recipe, "FB-277: /datum/crafting_recipe/hudsunguardmed must remain registered under its original path")
+	var/datum/crafting_recipe/hudsunsec_recipe = GLOB.crafting_recipes_by_typepath[/datum/crafting_recipe/hudsunsec]
+	var/datum/crafting_recipe/secpatch_recipe = GLOB.crafting_recipes_by_typepath[/datum/crafting_recipe/secpatch]
+	var/datum/crafting_recipe/engi_recipe = GLOB.crafting_recipes_by_typepath[/datum/crafting_recipe/hudsunguardengi]
+	TEST_ASSERT(/obj/item/clothing/glasses/hud/security/sunglasses/guard/command in medsec_recipe.blacklist, "FB-277: medsec recipe must blacklist Captain's sunglasses")
+	TEST_ASSERT(/obj/item/clothing/glasses/hud/security/sunglasses/guard/command in hudsunsec_recipe.blacklist, "FB-277: hudsunsec recipe must blacklist Captain's sunglasses")
+	TEST_ASSERT(/obj/item/clothing/glasses/hud/security/sunglasses/guard/command in secpatch_recipe.blacklist, "FB-277: secpatch recipe must blacklist Captain's sunglasses")
+	TEST_ASSERT(/obj/item/clothing/glasses/meson/engine in engi_recipe.blacklist, "FB-277: hudsunguardengi recipe must blacklist engineering meson goggles")
+	var/mob/living/carbon/human/consistent/H_craft = EASY_ALLOCATE()
+	var/turf/open/t_craft = locate(bx + 6, by + 2, bz)
+	H_craft.forceMove(t_craft)
+	var/obj/item/clothing/glasses/hud/security/sunglasses/guard/command/cap_shades = new(t_craft)
+	H_craft.equip_to_slot_or_del(cap_shades, ITEM_SLOT_EYES)
+	var/obj/item/clothing/glasses/hud/health/med_hud = new(t_craft)
+	var/obj/item/clothing/glasses/sunglasses/plain_shades = new(t_craft)
+	var/obj/item/stack/cable_coil/cables = new(t_craft, 5)
+	var/obj/item/screwdriver/driver = new(t_craft)
+	var/obj/item/wirecutters/cutters = new(t_craft)
+	var/datum/component/personal_crafting/crafting = H_craft.GetComponent(/datum/component/personal_crafting)
+	TEST_ASSERT_NOTNULL(crafting, "FB-277: human must have personal_crafting component")
+	var/list/surr_no_sec = crafting.get_surroundings(H_craft, medsec_recipe.blacklist)
+	var/fail_no_sec = crafting.perform_all_checks(H_craft, medsec_recipe, surr_no_sec, check_tools_last = TRUE)
+	TEST_ASSERT(fail_no_sec, "FB-277: crafting Medsec HUDsunglasses with only Captain's sunglasses must fail")
+	var/obj/item/clothing/glasses/hud/security/plain_sec_hud = new(t_craft)
+	var/list/surr_with_sec = crafting.get_surroundings(H_craft, medsec_recipe.blacklist)
+	var/fail_with_sec = crafting.perform_all_checks(H_craft, medsec_recipe, surr_with_sec, check_tools_last = TRUE)
+	TEST_ASSERT(!fail_with_sec, "FB-277: crafting Medsec HUDsunglasses with plain Security HUD must succeed (got [fail_with_sec])")
+	var/list/env_with_sec = crafting.get_environment(H_craft, medsec_recipe.blacklist)
+	TEST_ASSERT(!(cap_shades in env_with_sec), "FB-277: Captain's sunglasses must be excluded from crafting environment")
+	TEST_ASSERT(plain_sec_hud in env_with_sec, "FB-277: plain Security HUD must be collected in crafting environment")
+	qdel(plain_sec_hud)
+	qdel(med_hud)
+	qdel(plain_shades)
+	qdel(cables)
+	qdel(driver)
+	qdel(cutters)
+	qdel(cap_shades)
 
 	log_world("VERIFY_285_ALL_OK")
 #endif

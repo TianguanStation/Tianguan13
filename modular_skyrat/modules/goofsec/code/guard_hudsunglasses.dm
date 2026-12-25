@@ -750,87 +750,104 @@ GLOBAL_LIST_EMPTY(executive_valuables)
 	if(firearm_inside)
 		to_chat(parent, span_warning(LANG("datum.9d1d86b41c544858", list(examined_obj))))
 
-/datum/crafting_recipe/hudsunguardmed
-	name = "Medsec HUDsunglasses"
-	result = /obj/item/clothing/glasses/hud/security/sunglasses/guard/medical
+/datum/crafting_recipe/hudsunguard
+	abstract_type = /datum/crafting_recipe/hudsunguard
 	time = 2 SECONDS
 	tool_behaviors = list(TOOL_SCREWDRIVER, TOOL_WIRECUTTER)
+	category = CAT_EQUIPMENT
+	crafting_flags = parent_type::crafting_flags | CRAFT_SKIP_MATERIALS_PARITY
+
+/datum/crafting_recipe/hudsunguard/New()
+	LAZYADD(blacklist, typecacheof(list(
+		/obj/item/clothing/glasses/hud/security/sunglasses,
+		/obj/item/clothing/glasses/hud/security/night,
+		/obj/item/clothing/glasses/hud/security/chameleon,
+	)))
+	if(/obj/item/clothing/glasses/hud/health in reqs)
+		LAZYADD(blacklist, typecacheof(list(
+			/obj/item/clothing/glasses/hud/health/sunglasses,
+			/obj/item/clothing/glasses/hud/health/night,
+		)))
+	if(/obj/item/clothing/glasses/meson in reqs)
+		LAZYADD(blacklist, typecacheof(list(
+			/obj/item/clothing/glasses/meson/engine,
+			/obj/item/clothing/glasses/meson/night,
+			/obj/item/clothing/glasses/meson/gar,
+		)))
+	if(/obj/item/clothing/glasses/sunglasses in reqs)
+		LAZYADD(blacklist, typecacheof(list(
+			/obj/item/clothing/glasses/sunglasses/chemical,
+			/obj/item/clothing/glasses/sunglasses/reagent,
+			/obj/item/clothing/glasses/sunglasses/spy,
+			/obj/item/clothing/glasses/sunglasses/gar,
+			/obj/item/clothing/glasses/sunglasses/noir,
+			/obj/item/clothing/glasses/sunglasses/robohand,
+		)))
+	return ..()
+
+/datum/crafting_recipe/hudsunguardmed
+	parent_type = /datum/crafting_recipe/hudsunguard
+	name = "Medsec HUDsunglasses"
+	result = /obj/item/clothing/glasses/hud/security/sunglasses/guard/medical
 	reqs = list(
 		/obj/item/clothing/glasses/hud/security = 1,
 		/obj/item/clothing/glasses/hud/health = 1,
 		/obj/item/clothing/glasses/sunglasses = 1,
 		/obj/item/stack/cable_coil = 5,
 	)
-	category = CAT_EQUIPMENT
-	crafting_flags = parent_type::crafting_flags | CRAFT_SKIP_MATERIALS_PARITY
 
 /datum/crafting_recipe/hudsunguardsci
+	parent_type = /datum/crafting_recipe/hudsunguard
 	name = "Scisec HUDsunglasses"
 	result = /obj/item/clothing/glasses/hud/security/sunglasses/guard/science
-	time = 2 SECONDS
-	tool_behaviors = list(TOOL_SCREWDRIVER, TOOL_WIRECUTTER)
 	reqs = list(
 		/obj/item/clothing/glasses/hud/security = 1,
 		/obj/item/clothing/glasses/sunglasses/chemical = 1,
 		/obj/item/stack/cable_coil = 5,
 	)
-	category = CAT_EQUIPMENT
-	crafting_flags = parent_type::crafting_flags | CRAFT_SKIP_MATERIALS_PARITY
 
 /datum/crafting_recipe/hudsunguardengi
+	parent_type = /datum/crafting_recipe/hudsunguard
 	name = "Meson HUDsunglasses"
 	result = /obj/item/clothing/glasses/hud/security/sunglasses/guard/engineering
-	time = 2 SECONDS
-	tool_behaviors = list(TOOL_SCREWDRIVER, TOOL_WIRECUTTER)
 	reqs = list(
 		/obj/item/clothing/glasses/hud/security = 1,
 		/obj/item/clothing/glasses/meson = 1,
 		/obj/item/clothing/glasses/sunglasses = 1,
 		/obj/item/stack/cable_coil = 5,
 	)
-	category = CAT_EQUIPMENT
-	crafting_flags = parent_type::crafting_flags | CRAFT_SKIP_MATERIALS_PARITY
 
 /datum/crafting_recipe/hudsunguardsrv
+	parent_type = /datum/crafting_recipe/hudsunguard
 	name = "Service HUDsunglasses"
 	result = /obj/item/clothing/glasses/hud/security/sunglasses/guard/service
-	time = 2 SECONDS
-	tool_behaviors = list(TOOL_SCREWDRIVER, TOOL_WIRECUTTER)
 	reqs = list(
 		/obj/item/clothing/glasses/hud/security = 1,
 		/obj/item/clothing/glasses/sunglasses/reagent = 1,
 		/obj/item/stack/cable_coil = 5,
 	)
-	category = CAT_EQUIPMENT
-	crafting_flags = parent_type::crafting_flags | CRAFT_SKIP_MATERIALS_PARITY
 
 /datum/crafting_recipe/hudsunguardcargo
+	parent_type = /datum/crafting_recipe/hudsunguard
 	name = "Customs HUDsunglasses"
 	result = /obj/item/clothing/glasses/hud/security/sunglasses/guard/customs
-	time = 2 SECONDS
-	tool_behaviors = list(TOOL_SCREWDRIVER, TOOL_WIRECUTTER)
 	reqs = list(
 		/obj/item/clothing/glasses/hud/security = 1,
 		/obj/item/universal_scanner = 1,
 		/obj/item/clothing/glasses/sunglasses = 1,
 		/obj/item/stack/cable_coil = 5,
 	)
-	category = CAT_EQUIPMENT
-	crafting_flags = parent_type::crafting_flags | CRAFT_SKIP_MATERIALS_PARITY
 
 /datum/crafting_recipe/hudsunguardsilly
+	parent_type = /datum/crafting_recipe/hudsunguard
 	name = "Silly HUDsunglasses"
 	result = /obj/item/clothing/glasses/hud/security/sunglasses/guard/silly
-	time = 2 SECONDS
-	tool_behaviors = list(TOOL_SCREWDRIVER, TOOL_WIRECUTTER)
 	reqs = list(
 		/obj/item/clothing/glasses/hud/security = 1,
 		/obj/item/clothing/glasses/sunglasses = 1,
 		/obj/item/stack/sheet/mineral/bananium = 5,
 		/obj/item/stack/cable_coil = 5,
 	)
-	category = CAT_EQUIPMENT
-	crafting_flags = parent_type::crafting_flags | CRAFT_SKIP_MATERIALS_PARITY
 
 
 // Removal recipes. Breaking a guard pair back down returns the security HUD plus every donor component

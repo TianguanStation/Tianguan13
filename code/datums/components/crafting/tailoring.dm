@@ -169,6 +169,20 @@
 				  /obj/item/stack/cable_coil = 5)
 	category = CAT_EQUIPMENT
 
+/datum/crafting_recipe/hudsunsec/New()
+	LAZYADD(blacklist, typecacheof(list(
+		/obj/item/clothing/glasses/hud/security/sunglasses,
+		/obj/item/clothing/glasses/hud/security/night,
+		/obj/item/clothing/glasses/hud/security/chameleon,
+		/obj/item/clothing/glasses/sunglasses/chemical,
+		/obj/item/clothing/glasses/sunglasses/reagent,
+		/obj/item/clothing/glasses/sunglasses/spy,
+		/obj/item/clothing/glasses/sunglasses/gar,
+		/obj/item/clothing/glasses/sunglasses/noir,
+		/obj/item/clothing/glasses/sunglasses/robohand,
+	)))
+	return ..()
+
 /datum/crafting_recipe/hudsunsecremoval
 	name = "Security HUD removal"
 	result = /obj/item/clothing/glasses/sunglasses
@@ -187,6 +201,19 @@
 				  /obj/item/clothing/glasses/sunglasses = 1,
 				  /obj/item/stack/cable_coil = 5)
 	category = CAT_EQUIPMENT
+
+/datum/crafting_recipe/hudsunmed/New()
+	LAZYADD(blacklist, typecacheof(list(
+		/obj/item/clothing/glasses/hud/health/sunglasses,
+		/obj/item/clothing/glasses/hud/health/night,
+		/obj/item/clothing/glasses/sunglasses/chemical,
+		/obj/item/clothing/glasses/sunglasses/reagent,
+		/obj/item/clothing/glasses/sunglasses/spy,
+		/obj/item/clothing/glasses/sunglasses/gar,
+		/obj/item/clothing/glasses/sunglasses/noir,
+		/obj/item/clothing/glasses/sunglasses/robohand,
+	)))
+	return ..()
 
 /datum/crafting_recipe/hudsunmedremoval
 	name = "Medical HUD removal"

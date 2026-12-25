@@ -296,10 +296,6 @@
 	air_update_turf(TRUE, TRUE)
 	RegisterSignal(loc, COMSIG_TURF_CHANGE, PROC_REF(turf_changed)) // Wont ever be spawned inside something hopefully
 	AddElement(/datum/element/give_turf_traits, string_list(list(TRAIT_FIREDOOR_STOP)))
-#ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		dmrun_notify_atmos_shield_neighbors(get_turf(src))
-#endif
 
 /obj/effect/atmos_shield/block_superconductivity()
 	return TRUE
@@ -307,20 +303,10 @@
 /obj/effect/atmos_shield/update_overlays()
 	. = ..()
 	. += emissive_appearance(icon, icon_state, src, alpha = src.alpha)
-#ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		. += dmrun_atmos_shield_boundary_overlays()
-#endif
 
 /obj/effect/atmos_shield/Destroy(force)
-#ifdef DMRUN
-	var/turf/old_shield_loc = get_turf(src)
-#endif
 	owner = null
-	. = ..()
-#ifdef DMRUN
-	dmrun_notify_atmos_shield_neighbors(old_shield_loc)
-#endif
+	return ..()
 
 /obj/effect/atmos_shield/atom_destruction(damage_flag)
 	owner?.turn_off()

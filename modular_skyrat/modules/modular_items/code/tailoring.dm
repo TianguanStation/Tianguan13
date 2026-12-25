@@ -32,6 +32,14 @@
 	crafting_flags = CRAFT_SKIP_MATERIALS_PARITY
 	requirements_mats_blacklist = list(/obj/item/stack/cable_coil)
 
+/datum/crafting_recipe/secpatch/New()
+	LAZYADD(blacklist, typecacheof(list(
+		/obj/item/clothing/glasses/hud/security/sunglasses,
+		/obj/item/clothing/glasses/hud/security/night,
+		/obj/item/clothing/glasses/hud/security/chameleon,
+	)))
+	return ..()
+
 /datum/crafting_recipe/secpatchremoval
 	name = "Security Eyepatch HUD removal"
 	result = /obj/item/clothing/glasses/eyepatch
@@ -48,6 +56,13 @@
 	tool_behaviors = list(TOOL_SCREWDRIVER, TOOL_WIRECUTTER)
 	category = CAT_CLOTHING
 	requirements_mats_blacklist = list(/obj/item/stack/cable_coil)
+
+/datum/crafting_recipe/medpatch/New()
+	LAZYADD(blacklist, typecacheof(list(
+		/obj/item/clothing/glasses/hud/health/sunglasses,
+		/obj/item/clothing/glasses/hud/health/night,
+	)))
+	return ..()
 
 /datum/crafting_recipe/medpatchremoval
 	name = "Medical Eyepatch HUD removal"
