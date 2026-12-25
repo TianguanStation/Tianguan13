@@ -867,12 +867,16 @@
 	var/best_t = INFINITY
 	var/best_hx = x1
 	var/best_hy = y1
+	var/best_nx = 0
+	var/best_ny = 0
 	var/pad = max((x0 == x1 && y0 == y1) ? 3 : 2, thrown_half)
+	var/best_pad = pad
 	var/thrower_grace = max(16, thrown_half + 12)
 	var/seg_dx = x1 - x0
 	var/seg_dy = y1 - y0
 	var/has_vel = (dmrun_vx || dmrun_vy)
 	var/inc_angle = has_vel ? delta_to_angle(-dmrun_vx, -dmrun_vy) : null
+	var/list/fulltile_tc = dmrun_get_fulltile_typecache()
 	for(var/turf/T as anything in scan_turfs)
 		if(T.density && T != T0 && thrown_half > 16)
 			if(!T.CanPass(AM, get_dir(T, T0) || REVERSE_DIR(init_dir)))
@@ -883,6 +887,9 @@
 						best_obstacle = T
 						best_hx = wall_hit[2]
 						best_hy = wall_hit[3]
+						best_nx = wall_hit[4]
+						best_ny = wall_hit[5]
+						best_pad = max(0, thrown_half - 2)
 			continue
 		var/is_extra = (T != T0 && T != T1)
 		for(var/atom/movable/obstacle as anything in T)
@@ -898,13 +905,15 @@
 				continue
 			var/is_border = dmrun_is_directional_border(obstacle)
 			var/list/hit
+			var/hit_pad = pad
 			if(is_border)
 				if(obstacle != actual_target)
 					if(!obstacle.density)
 						continue
 					if(obstacle.CanPass(AM, obstacle.dir))
 						continue
-				hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, obstacle, thrown_half > 16 ? thrown_half : 0, FALSE)
+				hit_pad = thrown_half > 16 ? thrown_half : 0
+				hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, obstacle, hit_pad, FALSE)
 				if(!hit)
 					continue
 				if(is_extra && (hit[1] <= 0 || (seg_dx * hit[4] + seg_dy * hit[5] >= 0)))
@@ -913,7 +922,8 @@
 					continue
 			else
 				var/is_oversized = dmrun_is_oversized_transform(obstacle)
-				if(is_extra && thrown_half <= 16 && !is_oversized && !obstacle.step_x && !obstacle.step_y && !obstacle.pixel_x && !obstacle.pixel_y && !obstacle.pixel_w && !obstacle.pixel_z && obstacle.bound_width <= ICON_SIZE_X && obstacle.bound_height <= ICON_SIZE_Y)
+				var/is_fulltile = obstacle.density && fulltile_tc[obstacle.type]
+				if(is_extra && thrown_half <= 16 && !is_oversized && !is_fulltile && !obstacle.step_x && !obstacle.step_y && !obstacle.pixel_x && !obstacle.pixel_y && !obstacle.pixel_w && !obstacle.pixel_z && obstacle.bound_width <= ICON_SIZE_X && obstacle.bound_height <= ICON_SIZE_Y)
 					continue
 				if(obstacle != actual_target)
 					if(!obstacle.density)
@@ -925,7 +935,8 @@
 					var/mob/living/carbon/catch_carbon = obstacle
 					if(catch_carbon.throw_mode && abs(closer_angle_difference(dir2angle(catch_carbon.dir), inc_angle)) <= 75)
 						obs_pad += 6
-				hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, obstacle, obs_pad, TRUE)
+				hit_pad = obs_pad
+				hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, obstacle, obs_pad, !is_fulltile)
 				if(!hit)
 					continue
 			if(hit[1] < best_t || (hit[1] == best_t && obstacle == actual_target))
@@ -933,6 +944,9 @@
 				best_obstacle = obstacle
 				best_hx = hit[2]
 				best_hy = hit[3]
+				best_nx = hit[4]
+				best_ny = hit[5]
+				best_pad = hit_pad
 
 	var/ov_pad = pad + 6
 	var/ov_min_tx = min(T0.x, t1x, clamp(floor((min(x0, x1) - ov_pad + ICON_SIZE_X / 2) / ICON_SIZE_X) + 1, 1, world.maxx))
@@ -972,9 +986,12 @@
 				best_obstacle = obstacle
 				best_hx = hit[2]
 				best_hy = hit[3]
+				best_nx = hit[4]
+				best_ny = hit[5]
+				best_pad = obs_pad
 
 	if(best_obstacle)
-		return list(best_obstacle, best_t, best_hx, best_hy)
+		return list(best_obstacle, best_t, best_hx, best_hy, best_nx, best_ny, best_pad)
 	return null
 
 /// Applies a single <=15px sub-step for a thrown atom, keeping AM.throwing set across tile crossings.
@@ -1075,6 +1092,38 @@
 			dmrun_py = resync_py
 	return TRUE
 
+/// Resolves a pixel-throw hit using vanilla BYOND Bump()/Bumped() semantics for blocking obstacles,
+/// and direct finalize() for non-blocking targets (e.g. lying mobs or floor items aimed at directly).
+/datum/thrownthing/proc/dmrun_resolve_hit(atom/movable/AM, atom/hit_obs)
+	if(QDELETED(AM) || QDELETED(hit_obs))
+		finalize(TRUE, hit_obs)
+		return
+	var/is_blocking = FALSE
+	if(hit_obs.density)
+		var/check_dir = dmrun_is_directional_border(hit_obs) ? hit_obs.dir : (get_dir(hit_obs, AM) || REVERSE_DIR(init_dir))
+		if(!hit_obs.CanPass(AM, check_dir))
+			is_blocking = TRUE
+	if(!is_blocking)
+		finalize(TRUE, hit_obs)
+		return
+	var/saved_dx = AM.dmrun_active_step_dx
+	var/saved_dy = AM.dmrun_active_step_dy
+	var/bump_dx = round(dmrun_vx * 8, 1)
+	var/bump_dy = round(dmrun_vy * 8, 1)
+	if(!bump_dx && !bump_dy)
+		var/raw_dx = dmrun_pixel_dx(AM, hit_obs)
+		var/raw_dy = dmrun_pixel_dy(AM, hit_obs)
+		bump_dx = isnum(raw_dx) && raw_dx ? sign(raw_dx) * 8 : 0
+		bump_dy = isnum(raw_dy) && raw_dy ? sign(raw_dy) * 8 : 0
+	AM.dmrun_active_step_dx = bump_dx
+	AM.dmrun_active_step_dy = bump_dy
+	AM.Bump(hit_obs)
+	if(!QDELETED(AM))
+		AM.dmrun_active_step_dx = saved_dx
+		AM.dmrun_active_step_dy = saved_dy
+	if(!QDELETED(AM) && !QDELETED(src) && AM.throwing == src)
+		finalize(TRUE, hit_obs)
+
 /// Smooth continuous pixel-space tick for thrown atoms.
 /datum/thrownthing/proc/dmrun_pixel_tick(atom/movable/AM, atom/movable/actual_target, atom/thrower, max_throwing_dist = 1280, max_ticks_to_make_up = 3)
 	// Sync continuous coordinates if something externally teleported/moved AM between ticks.
@@ -1091,7 +1140,7 @@
 	if(dmrun_px_travelled > 0)
 		var/list/idle_hit = dmrun_find_segment_hit(AM, dmrun_px, dmrun_py, dmrun_px, dmrun_py, actual_target, thrower)
 		if(idle_hit)
-			finalize(TRUE, idle_hit[1])
+			dmrun_resolve_hit(AM, idle_hit[1])
 			return
 
 	if(last_move && world.time <= last_move)
@@ -1107,7 +1156,7 @@
 	if(has_grav)
 		if(dmrun_px_travelled >= stop_px)
 			if(actual_target && !(actual_target.pass_flags_self & LETPASSTHROW) && dmrun_ray_hits_atom(dmrun_px, dmrun_py, dmrun_px, dmrun_py, actual_target, 4))
-				finalize(TRUE, actual_target)
+				dmrun_resolve_hit(AM, actual_target)
 				return
 			finalize()
 			return
@@ -1154,6 +1203,15 @@
 			var/hit_t = seg_hit[2]
 			var/hit_hx = seg_hit[3]
 			var/hit_hy = seg_hit[4]
+			var/hit_nx = seg_hit[5]
+			var/hit_ny = seg_hit[6]
+			var/hit_pad = seg_hit[7]
+			if(hit_obs.density && (hit_nx || hit_ny))
+				var/list/fulltile_tc = dmrun_get_fulltile_typecache()
+				if(fulltile_tc[hit_obs.type])
+					var/backoff = max(0, dmrun_base_half(AM) - hit_pad)
+					hit_hx += hit_nx * backoff
+					hit_hy += hit_ny * backoff
 			var/cur_ix = dmrun_pixel_x(AM)
 			var/cur_iy = dmrun_pixel_y(AM)
 			if(isnum(cur_ix) && isnum(cur_iy))
@@ -1163,7 +1221,7 @@
 					dmrun_set_cell_step(AM, AM.step_x + to_hit_dx, AM.step_y + to_hit_dy)
 			dmrun_px_travelled += step_len * hit_t
 			dist_travelled = round(dmrun_px_travelled / ICON_SIZE_ALL)
-			finalize(TRUE, hit_obs)
+			dmrun_resolve_hit(AM, hit_obs)
 			return
 
 		var/cur_ix = dmrun_pixel_x(AM)
@@ -1189,7 +1247,7 @@
 		has_grav = AM.has_gravity(AM.loc)
 		if(has_grav && dmrun_px_travelled >= stop_px)
 			if(actual_target && !(actual_target.pass_flags_self & LETPASSTHROW) && dmrun_ray_hits_atom(dmrun_px, dmrun_py, dmrun_px, dmrun_py, actual_target, 4))
-				finalize(TRUE, actual_target)
+				dmrun_resolve_hit(AM, actual_target)
 				return
 			finalize()
 			return

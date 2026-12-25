@@ -1,0 +1,128 @@
+#ifdef DMRUN
+/// Regression tests verifying DMRun pixel-throw hits preserve vanilla BYOND
+/// Bump()/Bumped() semantics for blocking obstacles (supermatter consumption,
+/// airlock bumping) while keeping non-blocking targets on direct HITBY/finalize.
+/datum/unit_test/dmrun_throw_bump_semantics
+	normal_floor_required = TRUE
+
+/datum/unit_test/dmrun_throw_bump_semantics/proc/advance_throw(atom/movable/thrown, max_ticks = 25)
+	for(var/i in 1 to max_ticks)
+		if(QDELETED(thrown) || !thrown.throwing)
+			return TRUE
+		var/datum/thrownthing/tt = thrown.throwing
+		tt.last_move = world.time - world.tick_lag
+		tt.tick()
+	return QDELETED(thrown) || !thrown.throwing
+
+/datum/unit_test/dmrun_throw_bump_semantics/proc/on_door_bumped(datum/source, atom/movable/bumped_atom)
+	SIGNAL_HANDLER
+	door_bumped_fired = TRUE
+
+/datum/unit_test/dmrun_throw_bump_semantics/proc/on_nondense_hitby(datum/source, atom/movable/hitting_atom)
+	SIGNAL_HANDLER
+	nondense_hitby_fired = TRUE
+
+/datum/unit_test/dmrun_throw_bump_semantics/proc/on_nondense_bumped(datum/source, atom/movable/bumped_atom)
+	SIGNAL_HANDLER
+	nondense_bumped_fired = TRUE
+
+/datum/unit_test/dmrun_throw_bump_semantics
+	var/door_bumped_fired = FALSE
+	var/nondense_hitby_fired = FALSE
+	var/nondense_bumped_fired = FALSE
+
+/datum/unit_test/dmrun_throw_bump_semantics/Run()
+	if(!dmrun_cell_movement_enabled())
+		return
+
+	var/bx = run_loc_floor_bottom_left.x + 2
+	var/by = run_loc_floor_bottom_left.y + 2
+	var/bz = run_loc_floor_bottom_left.z
+
+	for(var/dx in 0 to 6)
+		for(var/dy in 0 to 6)
+			var/turf/FT = locate(bx + dx, by + dy, bz)
+			FT.ChangeTurf(/turf/open/floor/iron)
+
+	// 1. Throwing an item at a supermatter crystal must consume it via Bump() -> Bumped().
+	var/turf/sm_start = locate(bx + 1, by + 1, bz)
+	var/turf/sm_turf = locate(bx + 3, by + 1, bz)
+	var/obj/machinery/power/supermatter_crystal/sm = new(sm_turf)
+	var/obj/item/crowbar/sm_item = new(sm_start)
+	sm_item.throw_at(sm, 5, 2)
+	TEST_ASSERT(advance_throw(sm_item), "throw at supermatter must terminate within max ticks")
+	TEST_ASSERT(QDELETED(sm_item), "item thrown at supermatter crystal must be consumed under DMRun pixel throwing")
+	TEST_ASSERT(!QDELETED(sm), "supermatter crystal should remain intact after consuming thrown crowbar")
+	qdel(sm)
+
+	// 2. Throwing a heavy item (w_class >= WEIGHT_CLASS_NORMAL) at a closed unrestricted airlock must bump it open.
+	door_bumped_fired = FALSE
+	var/turf/door_start = locate(bx + 1, by + 3, bz)
+	var/turf/door_turf = locate(bx + 3, by + 3, bz)
+	var/obj/machinery/door/airlock/door = new(door_turf)
+	door.req_access = list()
+	door.req_one_access = list()
+	door.unres_sides = NORTH | SOUTH | EAST | WEST
+	RegisterSignal(door, COMSIG_ATOM_BUMPED, PROC_REF(on_door_bumped))
+	var/obj/item/crowbar/door_item = new(door_start)
+	door_item.w_class = WEIGHT_CLASS_NORMAL
+	TEST_ASSERT(door.density, "airlock should start closed and dense")
+	door_item.throw_at(door, 5, 2)
+	TEST_ASSERT(advance_throw(door_item), "throw at airlock must terminate within max ticks")
+	TEST_ASSERT(door_bumped_fired, "heavy item thrown at closed airlock must fire COMSIG_ATOM_BUMPED")
+	if(door.hasPower())
+		TEST_ASSERT(door.operating || !door.density, "heavy item thrown at powered unrestricted airlock must trigger opening")
+	UnregisterSignal(door, COMSIG_ATOM_BUMPED)
+	qdel(door)
+	if(!QDELETED(door_item))
+		qdel(door_item)
+
+	// 3. Throwing an item at a non-dense floor item must fire COMSIG_ATOM_HITBY without COMSIG_ATOM_BUMPED.
+	nondense_hitby_fired = FALSE
+	nondense_bumped_fired = FALSE
+	var/turf/nd_start = locate(bx + 1, by + 5, bz)
+	var/turf/nd_turf = locate(bx + 3, by + 5, bz)
+	var/obj/item/crowbar/nd_target = new(nd_turf)
+	RegisterSignal(nd_target, COMSIG_ATOM_HITBY, PROC_REF(on_nondense_hitby))
+	RegisterSignal(nd_target, COMSIG_ATOM_BUMPED, PROC_REF(on_nondense_bumped))
+	var/obj/item/crowbar/nd_item = new(nd_start)
+	nd_item.throw_at(nd_target, 5, 2)
+	TEST_ASSERT(advance_throw(nd_item), "throw at non-dense item must terminate within max ticks")
+	TEST_ASSERT(nondense_hitby_fired, "non-dense target must receive COMSIG_ATOM_HITBY when hit by thrown item")
+	TEST_ASSERT(!nondense_bumped_fired, "non-dense target must NOT receive COMSIG_ATOM_BUMPED when hit by thrown item")
+	UnregisterSignal(nd_target, list(COMSIG_ATOM_HITBY, COMSIG_ATOM_BUMPED))
+	qdel(nd_target)
+	if(!QDELETED(nd_item))
+		qdel(nd_item)
+
+	// 4. Throwing a small item without access at a closed airlock must stay outside the door turf.
+	var/obj/machinery/door/airlock/closed_door = new(door_turf)
+	closed_door.req_access = list()
+	closed_door.req_one_access = list()
+	closed_door.unres_sides = NORTH | SOUTH | EAST | WEST
+	var/obj/item/crowbar/small_item = new(door_start)
+	TEST_ASSERT(closed_door.density, "closed_door should start closed and dense")
+	small_item.throw_at(closed_door, 5, 2)
+	TEST_ASSERT(advance_throw(small_item), "small item throw at closed door must terminate within max ticks")
+	TEST_ASSERT(closed_door.density, "small item without access must not open closed door")
+	TEST_ASSERT(small_item.loc != door_turf, "small item thrown at closed door must not enter the door turf")
+	qdel(closed_door)
+	if(!QDELETED(small_item))
+		qdel(small_item)
+
+	// 5. Throwing an extinguisher at a closed locked airlock must stay outside and unobscured.
+	var/obj/machinery/door/airlock/ext_door = new(door_turf)
+	ext_door.req_access = list(ACCESS_CAPTAIN)
+	ext_door.req_one_access = list()
+	ext_door.unres_sides = NONE
+	var/obj/item/extinguisher/ext = new(door_start)
+	TEST_ASSERT(ext_door.density, "ext_door should start closed and dense")
+	ext.throw_at(ext_door, 5, 2)
+	TEST_ASSERT(advance_throw(ext), "extinguisher throw at closed locked door must terminate within max ticks")
+	TEST_ASSERT(ext_door.density, "extinguisher without access must not open closed locked door")
+	TEST_ASSERT(ext.loc != door_turf, "extinguisher thrown at closed locked door must not enter the door turf")
+	TEST_ASSERT(!ext.IsObscured(), "extinguisher stopped outside closed locked door must not be obscured by the door")
+	qdel(ext_door)
+	if(!QDELETED(ext))
+		qdel(ext)
+#endif

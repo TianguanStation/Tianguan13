@@ -660,7 +660,9 @@
 		return FALSE
 	var/is_pixel_thrown = ctx[1]
 	if(is_pixel_thrown && !dmrun_is_directional_border(thing) && !dmrun_is_nondense_blocker(thing))
-		return TRUE
+		var/list/fulltile_tc = dmrun_get_fulltile_typecache()
+		if(!(thing.density && fulltile_tc[thing.type]))
+			return TRUE
 	var/list/mover_dest_box = ctx[2]
 	if(mover_dest_box)
 		if((thing.density || (thing.flags_1 & ON_BORDER_1) || dmrun_is_nondense_blocker(thing)) && !dmrun_box_hits_atom(mover_dest_box, thing))
