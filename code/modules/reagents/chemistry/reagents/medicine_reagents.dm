@@ -536,7 +536,10 @@
 	color = "#E6FFF0"
 	metabolization_rate = 0.5 * REAGENTS_METABOLISM
 	ph = 1 //One of the best buffers, NEVERMIND!
-	purity = REAGENT_STANDARD_PURITY // TIANGUAN EDIT ADDITION - purity-scaled healing
+	// TIANGUAN EDIT ADDITION START - purity-scaled healing
+	purity = REAGENT_STANDARD_PURITY
+	creation_purity = REAGENT_STANDARD_PURITY
+	// TIANGUAN EDIT ADDITION END
 	chemical_flags = REAGENT_CAN_BE_SYNTHESIZED
 	randomized_spawns = REAGENT_SPAWN_ALL_RANDOM_SPAWNS
 	inverse_chem_val = 0.4
@@ -585,7 +588,10 @@
 	color = COLOR_CYAN
 	metabolization_rate = 0.25 * REAGENTS_METABOLISM
 	ph = 2
-	purity = REAGENT_STANDARD_PURITY // TIANGUAN EDIT ADDITION - purity-scaled healing
+	// TIANGUAN EDIT ADDITION START - purity-scaled healing
+	purity = REAGENT_STANDARD_PURITY
+	creation_purity = REAGENT_STANDARD_PURITY
+	// TIANGUAN EDIT ADDITION END
 	chemical_flags = REAGENT_CAN_BE_SYNTHESIZED
 	randomized_spawns = REAGENT_SPAWN_ALL_RANDOM_SPAWNS
 	inverse_chem_val = 0.25
@@ -986,7 +992,10 @@
 	metabolization_rate = 0.25 * REAGENTS_METABOLISM
 	overdose_threshold = 35
 	ph = 12
-	purity = REAGENT_STANDARD_PURITY // TIANGUAN EDIT ADDITION - purity-scaled healing
+	// TIANGUAN EDIT ADDITION START - purity-scaled healing
+	purity = REAGENT_STANDARD_PURITY
+	creation_purity = REAGENT_STANDARD_PURITY
+	// TIANGUAN EDIT ADDITION END
 	chemical_flags = REAGENT_CAN_BE_SYNTHESIZED
 	randomized_spawns = REAGENT_SPAWN_ALL_RANDOM_SPAWNS
 	inverse_chem_val = 0.35
@@ -1862,7 +1871,10 @@
 	color = "#E0E0E0"
 	overdose_threshold = 50
 	metabolization_rate = 0.5 * REAGENTS_METABOLISM //same as C2s
-	purity = REAGENT_STANDARD_PURITY // TIANGUAN EDIT ADDITION - purity-scaled healing
+	// TIANGUAN EDIT ADDITION START - purity-scaled healing
+	purity = REAGENT_STANDARD_PURITY
+	creation_purity = REAGENT_STANDARD_PURITY
+	// TIANGUAN EDIT ADDITION END
 	chemical_flags = REAGENT_CAN_BE_SYNTHESIZED
 	randomized_spawns = REAGENT_SPAWN_ALL_RANDOM_SPAWNS
 	metabolized_traits = list(TRAIT_ANALGESIA)
