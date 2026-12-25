@@ -76,6 +76,8 @@ GAME_VERB_NATIVE_INSTANT(/client, keyDown, "keyDown", null, _key as text, mousep
 				full_key = _key
 
 	var/list/click_data = get_loc_from_mousepos(mousepos_x, mousepos_y, sizex, sizey, src)
+	if(!islist(click_data) || length(click_data) < 3)
+		click_data = list(null, 0, 0)
 
 	var/keycount = 0
 	for(var/kb_name in prefs.key_bindings_by_key[full_key])

@@ -8,6 +8,11 @@ SUBSYSTEM_DEF(map_previews)
 
 /datum/controller/subsystem/map_previews/Initialize()
 #ifndef FORCE_GENERATE_INIT_ASSETS
+#ifdef DMRUN
+	// DMRun servers must not overwrite Git-tracked icons/obj/fluff/map_previews.dmi in live checkouts on boot.
+	// Pass -DFORCE_GENERATE_INIT_ASSETS when explicitly regenerating preview assets.
+	return SS_INIT_SUCCESS
+#endif
 	if(!CONFIG_GET(flag/generate_assets_in_init))
 		return SS_INIT_SUCCESS
 #endif

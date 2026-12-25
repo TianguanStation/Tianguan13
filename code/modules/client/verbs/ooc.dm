@@ -332,8 +332,12 @@ GAME_VERB_DESC(/client, fit_viewport, "适应视口", "Fit the width of the map 
 		CRASH("sizes does not contain mapwindow.size key. This means a winget failed to return what we wanted. --- sizes var: [sizes] --- sizes length: [length(sizes)]")
 
 	var/list/map_size = splittext(sizes["[SKIN_MAPWINDOW].size"], "x")
+	if(length(map_size) < 2)
+		return
 
-	var/split_size = splittext(sizes["[SKIN_MAINWINDOW_SPLIT].size"], "x")
+	var/list/split_size = splittext(sizes["[SKIN_MAINWINDOW_SPLIT].size"], "x")
+	if(length(split_size) < 2)
+		return
 	var/split_width = text2num(split_size[1])
 
 	// Window is minimized, we can't get proper data so return to avoid division by 0

@@ -102,7 +102,11 @@ SUBSYSTEM_DEF(title)
 		return
 
 	// Load map progress cache info
-	progress_json = json_decode(file2text(json_file))
+	var/decoded = safe_json_decode(file2text(json_file))
+	if(!islist(decoded))
+		progress_json = list()
+		return
+	progress_json = decoded
 
 	// Different format. Purge everything.
 	if(progress_json["_version"] != TITLE_PROGRESS_CACHE_VERSION)
