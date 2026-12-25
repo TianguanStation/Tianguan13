@@ -12,7 +12,7 @@
 	if(href_list[VV_HK_OMe])
 		return SSadmin_verbs.dynamic_invoke_verb(usr, /datum/admin_verb/object_me, src)
 
-ADMIN_VERB_AND_CONTEXT_MENU(object_me, R_FUN, "OMe", ADMIN_VERB_NO_DESCRIPTION, ADMIN_CATEGORY_HIDDEN, /obj)
+ADMIN_VERB_AND_CONTEXT_MENU(object_me, R_FUN, "OMe", ADMIN_VERB_NO_DESCRIPTION, ADMIN_CATEGORY_FUN, /obj)
 	VERB_ARG_TYPED(speaker, VERB_ARG_TYPE_OBJ, VERB_ARG_SOURCE_WORLD, /obj)
 	var/emote = tgui_input_text(user, LANG("datum.bcaaaf0fa433c97e", null), LANG("datum.04b46ed8f12b1f2e", null), encode = FALSE)
 	if(!emote)

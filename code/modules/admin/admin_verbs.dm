@@ -496,7 +496,7 @@ ADMIN_VERB(give_disease, R_FUN, "给予疾病", ADMIN_VERB_NO_DESCRIPTION, ADMIN
 	log_admin("[key_name(user)] gave [key_name(victim)] the disease [disease].")
 	message_admins(span_adminnotice("[key_name_admin(user)] gave [key_name_admin(victim)] the disease [disease]."))
 
-ADMIN_VERB_AND_CONTEXT_MENU(object_say, R_FUN, "OOC 发言", ADMIN_VERB_NO_DESCRIPTION, ADMIN_CATEGORY_HIDDEN, /obj)
+ADMIN_VERB_AND_CONTEXT_MENU(object_say, R_FUN, "OOC 发言", ADMIN_VERB_NO_DESCRIPTION, ADMIN_CATEGORY_FUN, /obj)
 	VERB_ARG_TYPED(speaker, VERB_ARG_TYPE_OBJ, VERB_ARG_SOURCE_WORLD, /obj)
 	var/message = tgui_input_text(user, LANG("datum.43f83808dec80d8f", null), LANG("datum.f119adcc8b6f0eda", null), encode = FALSE)
 	if(!message)

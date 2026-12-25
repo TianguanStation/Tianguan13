@@ -19,14 +19,14 @@ ADMIN_VERB(jump_to_area, R_ADMIN, "要跳转到的区域", "Jumps to the specifi
 	message_admins("[key_name_admin(user)] jumped to [AREACOORD(drop_location)]")
 	BLACKBOX_LOG_ADMIN_VERB("Jump To Area")
 
-ADMIN_VERB_ONLY_CONTEXT_MENU(jump_to_turf, R_ADMIN, "跳转到地块", /turf)
+ADMIN_VERB_AND_CONTEXT_MENU(jump_to_turf, R_ADMIN, "跳转到地块", ADMIN_VERB_NO_DESCRIPTION, ADMIN_CATEGORY_GAME, /turf)
 	VERB_ARG_TYPED(locale, VERB_ARG_TYPE_TURF, VERB_ARG_SOURCE_WORLD, /turf)
 	log_admin("[key_name(user)] jumped to [AREACOORD(locale)]")
 	message_admins("[key_name_admin(user)] jumped to [AREACOORD(locale)]")
 	user.mob.abstract_move(locale)
 	BLACKBOX_LOG_ADMIN_VERB("Jump To Turf")
 
-ADMIN_VERB_ONLY_CONTEXT_MENU(jump_to_mob, R_ADMIN, "跳转到生物", /mob)
+ADMIN_VERB_AND_CONTEXT_MENU(jump_to_mob, R_ADMIN, "跳转到生物", ADMIN_VERB_NO_DESCRIPTION, ADMIN_CATEGORY_GAME, /mob)
 	VERB_ARG_TYPED(target, VERB_ARG_TYPE_MOB, VERB_ARG_SOURCE_WORLD, /mob)
 	user.mob.abstract_move(target.loc)
 	log_admin("[key_name(user)] jumped to [key_name(target)]")

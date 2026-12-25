@@ -2,7 +2,7 @@
 //Speech verbs.
 
 ///what clients use to speak. when you type a message into the chat bar in say mode, this is the first thing that goes off serverside.
-GAME_VERB(/mob, say_verb, VERB_SAY, null)
+GAME_VERB_NO_CONTEXT(/mob, say_verb, VERB_SAY, null)
 	VERB_ARG(message, VERB_ARG_TYPE_TEXT, VERB_ARG_SOURCE_INPUT)
 
 	if(GLOB.say_disabled) //This is here to try to identify lag problems
@@ -15,7 +15,7 @@ GAME_VERB(/mob, say_verb, VERB_SAY, null)
 		QUEUE_OR_CALL_VERB_FOR(VERB_CALLBACK(src, TYPE_PROC_REF(/atom/movable, say), message), SSspeech_controller)
 
 ///Whisper verb
-GAME_VERB(/mob, whisper_verb, VERB_WHISPER, null)
+GAME_VERB_NO_CONTEXT(/mob, whisper_verb, VERB_WHISPER, null)
 	VERB_ARG(message, VERB_ARG_TYPE_TEXT, VERB_ARG_SOURCE_INPUT)
 
 	if(GLOB.say_disabled) //This is here to try to identify lag problems
@@ -36,7 +36,7 @@ GAME_VERB(/mob, whisper_verb, VERB_WHISPER, null)
 	say(message, language = language)
 
 ///The me emote verb
-GAME_VERB(/mob, me_verb, VERB_ME, null)
+GAME_VERB_NO_CONTEXT(/mob, me_verb, VERB_ME, null)
 	VERB_ARG(message, VERB_ARG_TYPE_TEXT, VERB_ARG_SOURCE_INPUT)
 
 	if(GLOB.say_disabled) //This is here to try to identify lag problems

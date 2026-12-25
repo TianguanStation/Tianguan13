@@ -11,7 +11,7 @@
 	holder.RegisterSignal(holder.marked_datum, COMSIG_QDELETING, TYPE_PROC_REF(/datum/admins, handle_marked_del))
 	vv_update_display(D, "marked", VV_MSG_MARKED)
 
-ADMIN_VERB_ONLY_CONTEXT_MENU(mark_datum, R_NONE, "标记物体", /datum)
+ADMIN_VERB_AND_CONTEXT_MENU(mark_datum, R_NONE, "标记物体", ADMIN_VERB_NO_DESCRIPTION, ADMIN_CATEGORY_DEBUG, /datum)
 	VERB_ARG_TYPED(target, VERB_ARG_TYPE_MOB | VERB_ARG_TYPE_OBJ | VERB_ARG_TYPE_TURF | VERB_ARG_TYPE_AREA, VERB_ARG_SOURCE_VIEW, /datum)
 	user.mark_datum(target)
 

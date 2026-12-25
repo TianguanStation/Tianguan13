@@ -33,6 +33,9 @@
 #define GAME_VERB(owner_type, verb_path_name, verb_name, verb_category) \
 _GAME_VERB(owner_type, verb_path_name, verb_name, "", verb_category, TRUE, FALSE, FALSE)
 
+#define GAME_VERB_NO_CONTEXT(owner_type, verb_path_name, verb_name, verb_category) \
+_GAME_VERB(owner_type, verb_path_name, verb_name, "", verb_category, FALSE, FALSE, FALSE)
+
 #define GAME_VERB_DESC(owner_type, verb_path_name, verb_name, verb_desc, verb_category) \
 _GAME_VERB(owner_type, verb_path_name, verb_name, verb_desc, verb_category, TRUE, FALSE, FALSE)
 

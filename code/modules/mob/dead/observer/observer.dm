@@ -366,7 +366,7 @@ GAME_VERB_DESC(/mob/eye, ghost, "幽灵", "Relinquish your life and enter the la
 	if(new_area != ambience_tracked_area)
 		update_ambience_area(new_area)
 
-GAME_VERB(/mob/dead/observer, reenter_corpse, "重新进入尸体", null)
+GAME_VERB(/mob/dead/observer, reenter_corpse, "重新进入尸体", "Ghost")
 
 	if(!client)
 		return
@@ -387,7 +387,7 @@ GAME_VERB(/mob/dead/observer, reenter_corpse, "重新进入尸体", null)
 	mind.current.client.init_verbs()
 	return TRUE
 
-GAME_VERB(/mob/dead/observer, do_not_resuscitate, "拒绝复苏", null)
+GAME_VERB(/mob/dead/observer, do_not_resuscitate, "拒绝复苏", "Ghost")
 
 	if(!can_reenter_corpse)
 		to_chat(usr, span_warning(LANG("mob.855d6efc15d5e523", null)))
@@ -450,7 +450,7 @@ GAME_VERB(/mob/dead/observer, do_not_resuscitate, "拒绝复苏", null)
 	if(sound)
 		SEND_SOUND(src, sound(sound))
 
-GAME_VERB(/mob/dead/observer, dead_tele, "传送", null)
+GAME_VERB(/mob/dead/observer, dead_tele, "传送", "Ghost")
 
 	if(!isobserver(usr))
 		to_chat(usr, span_warning(LANG("mob.51e9f3c533dcbc51", null)))
@@ -477,11 +477,11 @@ GAME_VERB(/mob/dead/observer, dead_tele, "传送", null)
 
 	usr.abstract_move(pick(L))
 
-GAME_VERB(/mob/dead/observer, follow, "环绕", null)
+GAME_VERB(/mob/dead/observer, follow, "环绕", "Ghost")
 
 	GLOB.orbit_menu.show(src)
 
-GAME_VERB(/mob/dead/observer, jumptomob, "跳转到生物", null) //Moves the ghost instead of just changing the ghosts's eye -Nodrak
+GAME_VERB(/mob/dead/observer, jumptomob, "跳转到生物", "Ghost") //Moves the ghost instead of just changing the ghosts's eye -Nodrak
 
 	if(!isobserver(usr)) //Make sure they're an observer!
 		return
@@ -509,7 +509,7 @@ GAME_VERB(/mob/dead/observer, jumptomob, "跳转到生物", null) //Moves the gh
 	else
 		to_chat(source_mob, span_danger(LANG("mob.20231aecae93f1de", null)))
 
-GAME_VERB(/mob/dead/observer, change_view_range, "视野范围", null)
+GAME_VERB(/mob/dead/observer, change_view_range, "视野范围", "Ghost")
 
 	if(SSlag_switch.measures[DISABLE_GHOST_ZOOM_TRAY] && !client?.holder)
 		to_chat(usr, span_notice(LANG("mob.a5704d229be02a14", null)))
@@ -526,13 +526,13 @@ GAME_VERB(/mob/dead/observer, change_view_range, "视野范围", null)
 	else
 		client.view_size.resetToDefault()
 
-GAME_VERB(/mob/dead/observer, toggle_ghostsee, "切换幽灵视觉", null)
+GAME_VERB_NO_CONTEXT(/mob/dead/observer, toggle_ghostsee, "切换幽灵视觉", null)
 
 	toggle_ghost_hud_flag(GHOST_VISION)
 	update_sight()
 	to_chat(usr, span_boldnotice(LANG("mob.10328c5a97c4bc08", list((ghost_hud_flags & GHOST_VISION) ? "now" : "no longer"))))
 
-GAME_VERB(/mob/dead/observer, toggle_darkness, "切换黑暗", null)
+GAME_VERB_NO_CONTEXT(/mob/dead/observer, toggle_darkness, "切换黑暗", null)
 
 	switch(lighting_cutoff)
 		if (LIGHTING_CUTOFF_VISIBLE)
@@ -546,11 +546,11 @@ GAME_VERB(/mob/dead/observer, toggle_darkness, "切换黑暗", null)
 
 	update_sight()
 
-GAME_VERB(/mob/dead/observer, view_manifest, "查看船员名单", null)
+GAME_VERB(/mob/dead/observer, view_manifest, "查看船员名单", "Ghost")
 
 	GLOB.manifest.ui_interact(src)
 
-GAME_VERB(/mob/dead/observer, observe, "观察", null)
+GAME_VERB(/mob/dead/observer, observe, "观察", "Ghost")
 
 	if(!isobserver(usr) || HAS_TRAIT(src, TRAIT_NO_OBSERVE)) //Make sure they're an observer!
 		return
@@ -579,7 +579,7 @@ GAME_VERB(/mob/dead/observer, observe, "观察", null)
 
 	do_observe(chosen_target)
 
-GAME_VERB(/mob/dead/observer, tray_view, "T 射线扫描", null)
+GAME_VERB_NO_CONTEXT(/mob/dead/observer, tray_view, "T 射线扫描", null)
 
 	if(SSlag_switch.measures[DISABLE_GHOST_ZOOM_TRAY] && !client?.holder)
 		to_chat(usr, span_notice(LANG("mob.a5704d229be02a14", null)))
@@ -587,7 +587,7 @@ GAME_VERB(/mob/dead/observer, tray_view, "T 射线扫描", null)
 
 	t_ray_scan(src)
 
-GAME_VERB(/mob/dead/observer, toggle_data_huds, "切换安保/医疗/诊断 HUD", null)
+GAME_VERB_NO_CONTEXT(/mob/dead/observer, toggle_data_huds, "切换安保/医疗/诊断 HUD", null)
 
 	toggle_ghost_hud_flag(GHOST_DATA_HUDS)
 	if(ghost_hud_flags & GHOST_DATA_HUDS)
@@ -595,7 +595,7 @@ GAME_VERB(/mob/dead/observer, toggle_data_huds, "切换安保/医疗/诊断 HUD"
 	else
 		to_chat(src, span_notice(LANG("mob.dd6914adce8fa1c7", null)))
 
-GAME_VERB(/mob/dead/observer, toggle_health_scan, "切换健康扫描", null)
+GAME_VERB_NO_CONTEXT(/mob/dead/observer, toggle_health_scan, "切换健康扫描", null)
 
 	toggle_ghost_hud_flag(GHOST_HEALTH)
 	if(ghost_hud_flags & GHOST_HEALTH)
@@ -603,7 +603,7 @@ GAME_VERB(/mob/dead/observer, toggle_health_scan, "切换健康扫描", null)
 	else
 		to_chat(src, span_notice(LANG("mob.17620b99953c510d", null)))
 
-GAME_VERB(/mob/dead/observer, toggle_chem_scan, "切换化学扫描", null)
+GAME_VERB_NO_CONTEXT(/mob/dead/observer, toggle_chem_scan, "切换化学扫描", null)
 
 	toggle_ghost_hud_flag(GHOST_CHEM)
 	if(ghost_hud_flags & GHOST_CHEM)
@@ -611,7 +611,7 @@ GAME_VERB(/mob/dead/observer, toggle_chem_scan, "切换化学扫描", null)
 	else
 		to_chat(src, span_notice(LANG("mob.60a443e394f038c8", null)))
 
-GAME_VERB(/mob/dead/observer, toggle_gas_scan, "切换气体扫描", null)
+GAME_VERB_NO_CONTEXT(/mob/dead/observer, toggle_gas_scan, "切换气体扫描", null)
 
 	toggle_ghost_hud_flag(GHOST_GAS)
 	if(ghost_hud_flags & GHOST_GAS)
@@ -619,7 +619,7 @@ GAME_VERB(/mob/dead/observer, toggle_gas_scan, "切换气体扫描", null)
 	else
 		to_chat(src, span_notice(LANG("mob.d05b2747368f341b", null)))
 
-GAME_VERB(/mob/dead/observer, restore_ghost_appearance, "恢复幽灵角色", null)
+GAME_VERB(/mob/dead/observer, restore_ghost_appearance, "恢复幽灵角色", "Ghost")
 
 	set_ghost_appearance()
 	if(client?.prefs)
