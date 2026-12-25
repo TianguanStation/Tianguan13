@@ -17,7 +17,7 @@
 	return pixel_motion
 
 /// Executes a continuous pixel step for a dead observer under /client/Move.
-/client/proc/dmrun_observer_pixel_move(direct, old_move_delay, dmrun_continued_hold, mob/dead/observer/early_observer = null)
+/client/proc/dmrun_observer_pixel_move(direct, old_move_delay, dmrun_continued_hold)
 	var/mob/dead/observer/observer = mob
 	// Continuing keyboard input keeps a full stride across skipped subsystem ticks.
 	// Direct Move() calls still use their original tick-based behavior.
@@ -26,20 +26,9 @@
 	var/is_diag = ISDIAGONALDIR(direct)
 	var/stride = is_diag ? max(1, round(base_stride / sqrt(2), 1)) : base_stride
 	observer.set_glide_size(is_diag ? round(ICON_SIZE_ALL / sqrt(2), 1) : ICON_SIZE_ALL)
-#ifdef DMRUN_CAP_EARLY_OBSERVER_VIEW
-	var/publish_early = early_observer == observer && eye == observer && observer.focus == observer && !movement_locked && !observer.orbiting && !observer.following && !observer.observetarget
-#endif
 	. = !!observer.dmrun_step_direction(direct, stride)
 	if(.)
 		dmrun_previous_observer_step = observer
-#ifdef DMRUN_CAP_INPUT_OBSERVER_VIEW
-		if(!isnull(dmrun_continued_hold))
-			dmrun_queue_input_observer_view(src, observer)
-#endif
-#ifdef DMRUN_CAP_EARLY_OBSERVER_VIEW
-		if(publish_early && mob == observer && eye == observer && observer.focus == observer && !observer.orbiting && !observer.following && !observer.observetarget)
-			dmrun_publish_observer_step(src, observer, direct)
-#endif
 
 /// Executes one Bresenham fractional pixel step for a living mob under /client/Move.
 /// Returns list(pixel_step_direction, pixel_add_delay, pixel_step_delay) on movement, or null when blocked.

@@ -54,23 +54,12 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
  * (if you ask me, this should be at the top of the move so you don't dance around)
  *
  */
-#ifdef DMRUN_CAP_EARLY_OBSERVER_VIEW
-/client/var/tmp/mob/dead/observer/dmrun_observer_step_pending
-/client/var/tmp/dmrun_observer_step_at
-/client/var/tmp/dmrun_observer_step_dir
-/client/var/tmp/dmrun_observer_release_at
-#endif
-
 #ifdef DMRUN
 /client/var/tmp/mob/dead/observer/dmrun_previous_observer_step
 
 /client/Move(new_loc, direct, dmrun_continued_hold = null)
 #else
 /client/Move(new_loc, direct)
-#endif
-#ifdef DMRUN_CAP_EARLY_OBSERVER_VIEW
-	var/mob/dead/observer/early_observer = dmrun_observer_step_at == world.time && (direct & dmrun_observer_step_dir) ? dmrun_observer_step_pending : null
-	dmrun_observer_step_pending = null
 #endif
 	if(world.time < move_delay) //do not move anything ahead of this check please
 		return FALSE
@@ -94,11 +83,7 @@ GAME_VERB_HIDDEN(/client, drop_item, "drop item")
 #ifdef DMRUN
 		// DMRUN HOOK
 		if(pixel_motion && isobserver(mob) && mob.dmrun_can_pixel_move())
-#ifdef DMRUN_CAP_EARLY_OBSERVER_VIEW
-			return dmrun_observer_pixel_move(direct, old_move_delay, dmrun_continued_hold, early_observer)
-#else
 			return dmrun_observer_pixel_move(direct, old_move_delay, dmrun_continued_hold)
-#endif
 #endif
 		return mob.Move(new_loc, direct)
 	if(mob.stat == DEAD)
