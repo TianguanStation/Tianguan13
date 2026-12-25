@@ -324,10 +324,6 @@ GLOBAL_LIST_INIT(unrecommended_builds, list(
 
 	GLOB.clients += src
 	GLOB.directory[ckey] = src
-#ifdef DMRUN
-	if(initial(dir) != NORTH && dir == initial(dir))
-		dir = NORTH
-#endif
 
 	var/reconnecting = FALSE
 	if(GLOB.persistent_clients_by_ckey[ckey])
@@ -434,13 +430,6 @@ GLOBAL_LIST_INIT(unrecommended_builds, list(
 
 			message_admins(sendable_string)
 			log_admin_private(strip_html_full(sendable_string, MAX_MESSAGE_LEN))
-
-#ifdef DMRUN
-	// A returning mob can receive its first view before the rest of New() finishes.
-	var/preferred_view = prefs.read_preference(/datum/preference/choiced/widescreen)
-	if(preferred_view)
-		view = preferred_view
-#endif
 
 	. = ..() //calls mob.Login()
 

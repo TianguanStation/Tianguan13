@@ -2347,10 +2347,6 @@
 	var/list/initialized = list()
 	if(!GLOB)
 		return initialized
-	if(islist(GLOB.clients))
-		for(var/client/C as anything in GLOB.clients)
-			if(initial(C.dir) != NORTH && C.dir == initial(C.dir))
-				C.dir = NORTH
 	if(!islist(GLOB.gvars_datum_init_order))
 		GLOB.gvars_datum_init_order = list()
 	if(!islist(GLOB.gvars_datum_protected_varlist))
