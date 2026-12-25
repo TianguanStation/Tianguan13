@@ -50,7 +50,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 /proc/dmrun_is_truly_oversized(atom/movable/AM)
 	if(!AM || QDELETED(AM))
 		return FALSE
-	if(AM.bound_width > ICON_SIZE_X || AM.bound_height > ICON_SIZE_Y)
+	if(AM.bound_x < 0 || AM.bound_y < 0 || AM.bound_x + AM.bound_width > ICON_SIZE_X || AM.bound_y + AM.bound_height > ICON_SIZE_Y)
 		return TRUE
 	if(dmrun_is_oversized_transform(AM))
 		return TRUE
@@ -950,36 +950,6 @@ var/global/list/dmrun_nondense_blocker_typecache
 	dmrun_alpha_bbox_cache[ckey] = bbox
 	return bbox
 
-/// Derives and caches an unscaled collision half-extent (in pixels) from atom A's tight sprite alpha bounds.
-/// Cached in dmrun_icon_cache["__dmrun_half_cache"] (capped at 2048 entries, preserved on cache clear).
-/proc/dmrun_derive_alpha_half(atom/A, min_half, max_half, is_mob = FALSE, fallback = 10)
-	if(!A || !A.icon || !A.icon_state)
-		return fallback
-	if(!dmrun_icon_cache)
-		dmrun_icon_cache = list()
-	var/list/half_cache = dmrun_icon_cache["__dmrun_half_cache"]
-	if(!islist(half_cache))
-		half_cache = list()
-		dmrun_icon_cache["__dmrun_half_cache"] = half_cache
-	var/use_dir = is_mob ? SOUTH : (A.dir || SOUTH)
-	var/hkey = (A.icon == initial(A.icon) && A.icon_state == initial(A.icon_state) && use_dir == SOUTH) ? A.type : "[A.type]|[A.icon]|[A.icon_state]|[use_dir]"
-	var/cached = half_cache[hkey]
-	if(isnum(cached))
-		return cached
-	var/derived = fallback
-	var/list/abox = dmrun_icon_alpha_box(A.icon, A.icon_state, use_dir)
-	if(abox)
-		var/ow = abox[3] - abox[1] + 1
-		var/oh = abox[4] - abox[2] + 1
-		if(abox[5] > ICON_SIZE_X || abox[6] > ICON_SIZE_Y)
-			derived = clamp(round(min(ow, oh) * 0.32, 1), max(min_half, 8), max_half)
-		else
-			derived = clamp(round(min(ow, oh) * 0.44, 1), min_half, max_half)
-	if(length(half_cache) >= 2048)
-		half_cache.Cut()
-	half_cache[hkey] = derived
-	return derived
-
 /// Lazily builds and caches the typecache of full-tile barrier/structural blockers (half-extent 16px)
 /// so adjacent barriers form continuous, zero-seam walls across shared turf boundaries.
 /proc/dmrun_get_fulltile_typecache()
@@ -1060,12 +1030,11 @@ var/global/list/dmrun_nondense_blocker_typecache
 		if(L.bound_width > ICON_SIZE_X || L.bound_height > ICON_SIZE_Y)
 			return round(max(L.bound_width, L.bound_height) * 0.5, 1)
 		var/base_mob_size = initial(L.mob_size)
-		var/mob_fallback = (base_mob_size <= MOB_SIZE_SMALL) ? 5 : ((base_mob_size >= MOB_SIZE_LARGE) ? 12 : 8)
-		if(!ishuman(L) && L.icon && L.icon_state)
-			var/min_h = (base_mob_size <= MOB_SIZE_SMALL) ? 5 : 6
-			var/max_h = (base_mob_size <= MOB_SIZE_SMALL) ? 8 : 13
-			return dmrun_derive_alpha_half(L, min_h, max_h, TRUE, mob_fallback)
-		return mob_fallback
+		if(base_mob_size <= MOB_SIZE_SMALL)
+			return 5
+		if(base_mob_size >= MOB_SIZE_LARGE)
+			return 12
+		return 8
 	if(istype(A, /obj/vehicle/sealed/car/speedwagon))
 		return 44
 	if(istype(A, /obj/energy_ball))
@@ -1076,7 +1045,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 		|| istype(A, /obj/vehicle/ridden/secway))
 		return 10
 	if(istype(A, /obj/vehicle))
-		return dmrun_derive_alpha_half(A, 9, 13, FALSE, 13)
+		return 13
 	var/list/fulltile_tc = dmrun_get_fulltile_typecache()
 	if(fulltile_tc[A.type])
 		return 16
@@ -1095,7 +1064,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 	if(istype(A, /obj/effect/portal))
 		return 10
 	if(istype(A, /obj/machinery) || istype(A, /obj/structure))
-		return dmrun_derive_alpha_half(A, 6, 13, FALSE, 12)
+		return 12
 	return 10
 
 /// Returns corridor/navigation collision AABB list(x1, y1, x2, y2) for atom A, or null.
@@ -1111,7 +1080,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 		return list(cx - 16, cy - 16, cx + 16, cy + 16)
 	if(ismovable(A))
 		var/atom/movable/M = A
-		if(M.bound_width > ICON_SIZE_X || M.bound_height > ICON_SIZE_Y)
+		if(M.bound_width > 0 && M.bound_height > 0 && (M.bound_width != ICON_SIZE_X || M.bound_height != ICON_SIZE_Y || M.bound_x || M.bound_y))
 			var/bx0 = cx - 16 + M.bound_x
 			var/by0 = cy - 16 + M.bound_y
 			return list(bx0, by0, bx0 + M.bound_width, by0 + M.bound_height)
