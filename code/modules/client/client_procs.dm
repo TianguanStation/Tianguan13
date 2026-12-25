@@ -324,6 +324,10 @@ GLOBAL_LIST_INIT(unrecommended_builds, list(
 
 	GLOB.clients += src
 	GLOB.directory[ckey] = src
+#ifdef DMRUN
+	if(initial(dir) != NORTH && dir == initial(dir))
+		dir = NORTH
+#endif
 
 	var/reconnecting = FALSE
 	if(GLOB.persistent_clients_by_ckey[ckey])
