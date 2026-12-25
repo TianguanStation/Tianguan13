@@ -747,7 +747,7 @@
 /mob/living/simple_animal/hostile/proc/dmrun_post_pixel_move_dodge(move_dir)
 	if(dodging && approaching_target && prob(dodge_prob) && isturf(loc) && dmrun_can_pixel_move())
 		var/swerve_dir = turn(move_dir, pick(-45, 45))
-		addtimer(CALLBACK(src, PROC_REF(dmrun_step_direction), swerve_dir, rand(10, 18)), world.tick_lag)
+		addtimer(CALLBACK(src, TYPE_PROC_REF(/atom/movable, dmrun_step_direction), swerve_dir, rand(10, 18)), world.tick_lag)
 
 /mob/living/simple_animal/hostile/proc/dmrun_pixel_dodge(cdir, ccdir, move_direction)
 	if(!dmrun_cell_movement_enabled() || !dmrun_can_pixel_move() || dmrun_pixel_step_verified)
