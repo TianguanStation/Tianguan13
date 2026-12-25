@@ -227,18 +227,18 @@
 		var/atom/sm_atom = parent
 		var/sm_cx = dmrun_pixel_x(sm_atom)
 		var/sm_cy = dmrun_pixel_y(sm_atom)
-		var/list/hbox = dmrun_mover_hazard_box(hit_object)
-		if(hbox && !isnull(sm_cx) && !isnull(sm_cy))
+		var/list/mbox = dmrun_nav_box(hit_object)
+		if(mbox && !isnull(sm_cx) && !isnull(sm_cy))
 			var/sm_scale = ismovable(sm_atom) ? max(1, dmrun_effective_scale(sm_atom)) : 1
-			var/sm_half = 12 * sm_scale
+			var/sm_half = 13 * sm_scale
 			var/list/sm_box = list(sm_cx - sm_half, sm_cy - sm_half, sm_cx + sm_half, sm_cy + sm_half)
-			if(!dmrun_boxes_overlap(hbox, sm_box))
+			if(!dmrun_boxes_overlap(mbox, sm_box))
 				var/step_dx = hit_object.dmrun_active_step_dx ? (sign(hit_object.dmrun_active_step_dx) * clamp(abs(hit_object.dmrun_active_step_dx), 2, 8)) : 0
 				var/step_dy = hit_object.dmrun_active_step_dy ? (sign(hit_object.dmrun_active_step_dy) * clamp(abs(hit_object.dmrun_active_step_dy), 2, 8)) : 0
 				if(!step_dx && !step_dy)
 					return
-				var/list/step_hbox = dmrun_mover_hazard_box(hit_object, dmrun_pixel_x(hit_object) + step_dx, dmrun_pixel_y(hit_object) + step_dy)
-				if(!step_hbox || !dmrun_boxes_overlap(step_hbox, sm_box))
+				var/list/step_mbox = dmrun_nav_box(hit_object, dmrun_pixel_x(hit_object) + step_dx, dmrun_pixel_y(hit_object) + step_dy)
+				if(!step_mbox || !dmrun_boxes_overlap(step_mbox, sm_box))
 					return
 #endif
 	var/atom/atom_source = source

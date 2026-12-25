@@ -252,31 +252,13 @@
 	. = ..()
 	air_update_turf(TRUE, TRUE)
 	AddElement(/datum/element/give_turf_traits, string_list(list(TRAIT_FIREDOOR_STOP)))
-#ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		update_appearance(UPDATE_OVERLAYS)
-		dmrun_notify_atmos_neighbors(get_turf(src))
-#endif
 
 /obj/structure/holosign/barrier/atmos/block_superconductivity() //Didn't used to do this, but it's "normal", and will help ease heat flow transitions with the players.
 	return TRUE
 
 /obj/structure/holosign/barrier/atmos/Destroy()
-#ifdef DMRUN
-	var/turf/old_holo_loc = get_turf(src)
-#endif
 	air_update_turf(TRUE, FALSE)
-	. = ..()
-#ifdef DMRUN
-	dmrun_notify_atmos_neighbors(old_holo_loc)
-#endif
-
-#ifdef DMRUN
-/obj/structure/holosign/barrier/atmos/update_overlays()
-	. = ..()
-	if(dmrun_cell_movement_enabled())
-		. += dmrun_atmos_boundary_overlays()
-#endif
+	return ..()
 
 /obj/structure/holosign/barrier/cyborg
 	name = "Energy Field"

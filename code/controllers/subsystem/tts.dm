@@ -46,9 +46,15 @@ SUBSYSTEM_DEF(tts)
 	var/tts_enabled = FALSE
 	/// Whether the TTS engine supports pitch adjustment or not.
 	var/pitch_enabled = FALSE
-	// ZH EDIT ADDITION START - ADMIN - Runtime TTS control.
+	// ZH EDIT ADDITION START - ADMIN - Runtime TTS control and standby recovery.
 	/// Admin-controlled gate for new TTS requests. Backend connectivity remains in tts_enabled.
 	var/admin_enabled = TRUE
+	/// Whether startup was deferred by DMRun warm standby and should reconnect after promotion.
+	var/standby_reconnect_pending = FALSE
+	/// Earliest world.time for the next automatic warm-standby reconnect attempt.
+	var/next_standby_reconnect_time = 0
+	/// Guards against overlapping asynchronous warm-standby reconnect probes.
+	var/standby_reconnecting = FALSE
 	// ZH EDIT ADDITION END
 
 	/// TTS messages won't play if requests took longer than this duration of time.
@@ -75,10 +81,50 @@ SUBSYSTEM_DEF(tts)
 /datum/controller/subsystem/tts/stat_entry(msg)
 	msg = "\n  Active:[length(in_process_http_messages)]|Standby:[length(queued_http_messages?.L)]|Avg:[average_tts_messages_time]"
 	return ..()
-// ZH EDIT ADDITION START - ADMIN - Runtime TTS control.
+// ZH EDIT ADDITION START - ADMIN - Runtime TTS control and standby recovery.
 /// Returns whether new TTS audio requests are currently accepted.
 /datum/controller/subsystem/tts/proc/is_runtime_enabled()
 	return tts_enabled && admin_enabled
+
+/// Returns whether an HTTP error came from DMRun warm standby deferring outbound requests.
+/datum/controller/subsystem/tts/proc/is_standby_http_deferred(error_text)
+	return istext(error_text) && !!findtext(error_text, "standby: outbound http deferred")
+
+/// Ensures the TTS subsystem is initialized and actively scheduled by Master.
+/datum/controller/subsystem/tts/proc/activate_subsystem()
+	if(!queued_http_messages)
+		queued_http_messages = new /datum/heap(GLOBAL_PROC_REF(cmp_word_length_asc))
+	var/configured_limit = CONFIG_GET(number/tts_max_concurrent_requests)
+	if(configured_limit)
+		max_concurrent_requests = configured_limit
+	initialized = TRUE
+	ss_flags &= ~SS_NO_FIRE
+	can_fire = TRUE
+	update_nextfire(reset_time = TRUE)
+
+/// Immediately schedules a reconnect once DMRun promotes a warm-standby round to live.
+/datum/controller/subsystem/tts/proc/on_warm_standby_promoted()
+	if(tts_enabled || !standby_reconnect_pending || standby_reconnecting)
+		return FALSE
+	standby_reconnecting = TRUE
+	next_standby_reconnect_time = world.time + 5 SECONDS
+	INVOKE_ASYNC(src, PROC_REF(try_standby_reconnect))
+	return TRUE
+
+/// Reconnects asynchronously after warm standby deferred the initial TTS probe.
+/datum/controller/subsystem/tts/proc/try_standby_reconnect()
+	if(tts_enabled)
+		standby_reconnect_pending = FALSE
+		standby_reconnecting = FALSE
+		return TRUE
+	var/connected = establish_connection_to_tts()
+	standby_reconnecting = FALSE
+	if(connected)
+		log_world("Text To Speech subsystem connected after standby promotion.")
+		return TRUE
+	if(!standby_reconnect_pending)
+		can_fire = FALSE
+	return FALSE
 
 /// Changes the runtime TTS gate, reconnecting the configured backend when needed.
 /datum/controller/subsystem/tts/proc/set_admin_enabled(enabled)
@@ -93,6 +139,8 @@ SUBSYSTEM_DEF(tts)
 		if(!establish_connection_to_tts())
 			admin_enabled = FALSE
 			return FALSE
+	else
+		activate_subsystem()
 
 	admin_enabled = TRUE
 	return TRUE
@@ -112,6 +160,14 @@ SUBSYSTEM_DEF(tts)
 	UNTIL(request.is_complete())
 	var/datum/http_response/response = request.into_response()
 	if(response.errored || response.status_code != 200)
+		// ZH EDIT ADDITION START - ADMIN - Defer quietly during DMRun warm standby so promotion reconnects automatically.
+		if(response.errored && is_standby_http_deferred(response.error))
+			next_standby_reconnect_time = world.time + (standby_reconnect_pending ? 5 SECONDS : 2 SECONDS)
+			standby_reconnect_pending = TRUE
+			return FALSE
+		standby_reconnect_pending = FALSE
+		next_standby_reconnect_time = 0
+		// ZH EDIT ADDITION END
 		stack_trace(response.error)
 		return FALSE
 	available_speakers = json_decode(response.body)
@@ -147,6 +203,12 @@ SUBSYSTEM_DEF(tts)
 	rustg_file_write(json_encode(available_speakers), "data/cached_tts_voices.json")
 	rustg_file_write("rustg HTTP requests can't write to folders that don't exist, so we need to make it exist.", "tmp/tts/init.txt")
 	refresh_voice_preferences() // ZH EDIT ADDITION - TTS_EXPRESSION - Preferences read before this used last round's voice list.
+	// ZH EDIT ADDITION START - ADMIN - Restore subsystem firing after late connect or admin re-enable.
+	standby_reconnect_pending = FALSE
+	next_standby_reconnect_time = 0
+	standby_reconnecting = FALSE
+	activate_subsystem()
+	// ZH EDIT ADDITION END
 	return TRUE
 /datum/controller/subsystem/tts/Initialize()
 	if(!CONFIG_GET(string/tts_http_url))
@@ -155,6 +217,11 @@ SUBSYSTEM_DEF(tts)
 	queued_http_messages = new /datum/heap(GLOBAL_PROC_REF(cmp_word_length_asc))
 	max_concurrent_requests = CONFIG_GET(number/tts_max_concurrent_requests)
 	if(!establish_connection_to_tts())
+		// ZH EDIT ADDITION START - ADMIN - Keep SStts active when warm standby deferred outbound HTTP.
+		if(standby_reconnect_pending)
+			log_world("Text To Speech subsystem deferred during warm standby; will reconnect after promotion.")
+			return SS_INIT_SUCCESS
+		// ZH EDIT ADDITION END
 		return SS_INIT_FAILURE
 	return SS_INIT_SUCCESS
 
@@ -294,7 +361,13 @@ SUBSYSTEM_DEF(tts)
 
 /datum/controller/subsystem/tts/fire(resumed)
 	if(!tts_enabled)
-		ss_flags |= SS_NO_FIRE
+		// ZH EDIT CHANGE - ADMIN - Reconnect after warm-standby promotion and avoid permanent SS_NO_FIRE removal. ORIGINAL: ss_flags |= SS_NO_FIRE
+		if(standby_reconnect_pending && !standby_reconnecting && world.time >= next_standby_reconnect_time)
+			standby_reconnecting = TRUE
+			next_standby_reconnect_time = world.time + 5 SECONDS
+			INVOKE_ASYNC(src, PROC_REF(try_standby_reconnect))
+		else if(!standby_reconnect_pending && !standby_reconnecting)
+			can_fire = FALSE
 		return
 
 	if(!resumed)

@@ -551,6 +551,12 @@ GLOBAL_VAR_INIT(last_maptick_time, 0)
 	DREAMLUAU_SET_EXECUTION_LIMIT_MILLIS(tick_lag * 100)
 #endif
 
+// ZH EDIT ADDITION START - ADMIN - DMRun warm-standby promotion hook.
+/// Optional hook invoked by DMRun immediately after a warm-standby round promotes to live.
+/world/proc/dmrun_on_warm_promote()
+	SStts?.on_warm_standby_promoted()
+// ZH EDIT ADDITION END
+
 /world/Profile(command, type, format)
 	if((command & PROFILE_STOP) || !global.config?.loaded || !CONFIG_GET(flag/forbid_all_profiling))
 		. = ..()

@@ -248,6 +248,10 @@
 		if(dmrun_is_directional_border(M) && (M.dir & rev_dir) && !M.CanPass(AM, rev_dir))
 			return TRUE
 		if(M.density && M.anchored && fulltile_tc[M.type] && !M.CanPass(AM, rev_dir))
+			if(istype(M, /obj/machinery/disposal/delivery_chute) && M.dir == rev_dir && AM && AM.CanEnterDisposals())
+				continue
+			if(istype(M, /obj/machinery/power/supermatter_crystal))
+				continue
 			return TRUE
 	return FALSE
 

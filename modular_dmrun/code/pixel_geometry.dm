@@ -18,11 +18,6 @@ var/global/list/dmrun_nondense_blocker_typecache
 #define DMRUN_HAZ_LAVA         (1<<1)
 #define DMRUN_HAZ_CHASM        (1<<2)
 #define DMRUN_HAZ_ACID         (1<<3)
-#define DMRUN_HAZ_ATMOS_HOT    (1<<4)
-#define DMRUN_HAZ_ATMOS_COLD   (1<<5)
-#define DMRUN_HAZ_ATMOS_VACUUM (1<<6)
-#define DMRUN_HAZ_ATMOS_HIGHP  (1<<7)
-#define DMRUN_HAZ_HOLOBARRIER  (1<<8)
 
 /// Lazily probes whether the running DMRun server binary exposes v2 native pixel ops.
 /proc/dmrun_has_native_pixel_ops()
@@ -64,10 +59,6 @@ var/global/list/dmrun_nondense_blocker_typecache
 	if(isliving(AM) && !ishuman(AM) && AM.icon && AM.icon_state)
 		var/list/abox = dmrun_icon_alpha_box(AM.icon, AM.icon_state, AM.dir)
 		if(abox && (abox[5] > ICON_SIZE_X || abox[6] > ICON_SIZE_Y))
-			return TRUE
-	if(AM.density && (istype(AM, /obj/vehicle) || istype(AM, /obj/machinery)) && AM.icon && AM.icon_state)
-		var/list/abox_obj = dmrun_icon_alpha_box(AM.icon, AM.icon_state, AM.dir)
-		if(abox_obj && (abox_obj[5] > ICON_SIZE_X || abox_obj[6] >= ICON_SIZE_Y * 2))
 			return TRUE
 	return FALSE
 
@@ -542,6 +533,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 		|| istype(C, /datum/component/caltrop) \
 		|| istype(C, /datum/component/rot) \
 		|| istype(C, /datum/component/soapbox) \
+		|| istype(C, /datum/component/squeak) \
 		|| istype(C, /datum/component/holographic_nature) \
 		|| istype(C, /datum/component/butchering))
 		return FALSE
@@ -980,11 +972,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 		var/ow = abox[3] - abox[1] + 1
 		var/oh = abox[4] - abox[2] + 1
 		if(abox[5] > ICON_SIZE_X || abox[6] > ICON_SIZE_Y)
-			if(is_mob)
-				derived = clamp(round(min(ow, oh) * 0.32, 1), 8, 13)
-			else
-				var/max_cap = clamp(round(max(ow, oh) * 0.45, 1), 8, 44)
-				derived = clamp(round(min(ow, oh) * 0.36, 1), 8, max_cap)
+			derived = clamp(round(min(ow, oh) * 0.32, 1), max(min_half, 8), max_half)
 		else
 			derived = clamp(round(min(ow, oh) * 0.44, 1), min_half, max_half)
 	if(length(half_cache) >= 2048)
@@ -1027,7 +1015,6 @@ var/global/list/dmrun_nondense_blocker_typecache
 			/obj/structure/fleshmind/structure/wireweed_wall,
 			/obj/machinery/vending,
 			/obj/machinery/disposal,
-			/obj/machinery/power/supermatter_crystal,
 			/obj/effect/forcefield,
 			/obj/machinery/shieldwall,
 			/obj/machinery/nebula_shielding,
@@ -1093,12 +1080,16 @@ var/global/list/dmrun_nondense_blocker_typecache
 	var/list/fulltile_tc = dmrun_get_fulltile_typecache()
 	if(fulltile_tc[A.type])
 		return 16
+	if(istype(A, /obj/machinery/power/supermatter_crystal))
+		return 13
 	if(istype(A, /obj/structure/table))
 		return 14
 	if(istype(A, /obj/structure/closet/crate))
 		return 12
 	if(istype(A, /obj/structure/closet))
 		return 13
+	if(istype(A, /obj/structure/flora/tree))
+		return 11
 	if(istype(A, /obj/structure/tripwire/post))
 		return 5
 	if(istype(A, /obj/effect/portal))
@@ -1148,7 +1139,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 	var/ly2 = half
 	var/matrix/XM = A.transform
 	var/has_xf = dmrun_transform_is_non_identity(XM)
-	if(!has_xf && half < 16 && half >= 6 && isnull(cx_override) && isnull(cy_override) && (istype(A, /obj/structure) || istype(A, /obj/machinery)))
+	if(!has_xf && half < 16 && half >= 6 && isnull(cx_override) && isnull(cy_override) && (istype(A, /obj/structure) || istype(A, /obj/machinery)) && !istype(A, /obj/machinery/power/supermatter_crystal))
 		var/atom/movable/AM_b = A
 		if(AM_b.density && AM_b.anchored && !AM_b.step_x && !AM_b.step_y && isturf(AM_b.loc) && !istype(AM_b, /obj/structure/tripwire))
 			var/turf/T_b = AM_b.loc
@@ -2280,7 +2271,8 @@ var/global/list/dmrun_nondense_blocker_typecache
 		return 0
 	return clamp((ox * oy) / total_area, 0, 1)
 
-/// Computes a bitmask of DMRUN_HAZ_* hazards on turf T relevant to living mover (0 if safe, non-living, or phasing).
+/// Computes a bitmask of unambiguous lethal DMRUN_HAZ_* turf hazards on T relevant to living mover
+/// (active fire, unprotected lava, unprotected chasm/openspace, turf acid; 0 if safe, non-living, or phasing).
 /proc/dmrun_turf_hazard_mask(turf/T, atom/movable/mover)
 	if(!isturf(T) || !mover || QDELETED(mover) || !isliving(mover) || (mover.movement_type & PHASING))
 		return 0
@@ -2292,35 +2284,6 @@ var/global/list/dmrun_nondense_blocker_typecache
 		var/turf/open/T_open = T
 		if(T_open.active_hotspot && !QDELETED(T_open.active_hotspot))
 			mask |= DMRUN_HAZ_FIRE
-		if(isspaceturf(T_open))
-			if(!HAS_TRAIT(L, TRAIT_RESISTLOWPRESSURE) && L.calculate_affecting_pressure(0) < HAZARD_LOW_PRESSURE)
-				mask |= DMRUN_HAZ_ATMOS_VACUUM
-		else if(T_open.air)
-			var/air_pressure = T_open.air.return_pressure()
-			if(air_pressure < HAZARD_LOW_PRESSURE)
-				if(!HAS_TRAIT(L, TRAIT_RESISTLOWPRESSURE) && L.calculate_affecting_pressure(air_pressure) < HAZARD_LOW_PRESSURE)
-					mask |= DMRUN_HAZ_ATMOS_VACUUM
-			else if(air_pressure > HAZARD_HIGH_PRESSURE)
-				if(!HAS_TRAIT(L, TRAIT_RESISTHIGHPRESSURE) && L.calculate_affecting_pressure(air_pressure) > HAZARD_HIGH_PRESSURE)
-					mask |= DMRUN_HAZ_ATMOS_HIGHP
-			if(air_pressure >= 1)
-				var/air_temp = T_open.air.temperature
-				if(air_temp >= 400 && !HAS_TRAIT(L, TRAIT_RESISTHEAT))
-					var/heat_protected = FALSE
-					if(ishuman(L))
-						var/mob/living/carbon/human/H_heat = L
-						if(H_heat.get_heat_protection(air_temp) >= 0.9)
-							heat_protected = TRUE
-					if(!heat_protected)
-						mask |= DMRUN_HAZ_ATMOS_HOT
-				else if(air_temp <= 200 && !HAS_TRAIT(L, TRAIT_RESISTCOLD))
-					var/cold_protected = FALSE
-					if(ishuman(L))
-						var/mob/living/carbon/human/H_cold = L
-						if(H_cold.get_cold_protection(air_temp) >= 0.9)
-							cold_protected = TRUE
-					if(!cold_protected)
-						mask |= DMRUN_HAZ_ATMOS_COLD
 
 	if(ground_contact)
 		if(islava(T))
@@ -2352,145 +2315,5 @@ var/global/list/dmrun_nondense_blocker_typecache
 			if(acid_comp && !QDELETED(acid_comp) && !acid_comp.turf_acid_ignores_mobs)
 				mask |= DMRUN_HAZ_ACID
 
-	if((locate(/obj/structure/holosign/barrier/atmos) in T) || (locate(/obj/effect/atmos_shield) in T) || (locate(/obj/structure/fans/tiny) in T))
-		mask |= DMRUN_HAZ_HOLOBARRIER
-
 	return mask
-
-/// Lazily builds and caches the 15 cardinal-edge perimeter /icon sprites (mask in 1..15) in dmrun_icon_cache.
-/proc/dmrun_get_danger_edge_icon(mask)
-	mask &= (NORTH | SOUTH | EAST | WEST)
-	if(!mask)
-		return null
-	if(!dmrun_icon_cache)
-		dmrun_icon_cache = list()
-	var/list/edge_icons = dmrun_icon_cache["__dmrun_danger_edge_icons"]
-	if(!islist(edge_icons) || length(edge_icons) < 15)
-		edge_icons = new /list(15)
-		dmrun_icon_cache["__dmrun_danger_edge_icons"] = edge_icons
-	var/icon/I = edge_icons[mask]
-	if(istype(I))
-		return I
-	I = icon('icons/effects/alphacolors.dmi', "transparent")
-	// 1. Subtle 1px inward glow
-	if(mask & NORTH)
-		I.DrawBox("#FFFFFF48", 2, 31, 31, 31)
-	if(mask & SOUTH)
-		I.DrawBox("#FFFFFF48", 2, 2, 31, 2)
-	if(mask & EAST)
-		I.DrawBox("#FFFFFF48", 31, 2, 31, 31)
-	if(mask & WEST)
-		I.DrawBox("#FFFFFF48", 2, 2, 2, 31)
-	// 2. Crisp 1px outer tile boundary
-	if(mask & NORTH)
-		I.DrawBox("#FFFFFFE6", 1, 32, 32, 32)
-	if(mask & SOUTH)
-		I.DrawBox("#FFFFFFE6", 1, 1, 32, 1)
-	if(mask & EAST)
-		I.DrawBox("#FFFFFFE6", 32, 1, 32, 32)
-	if(mask & WEST)
-		I.DrawBox("#FFFFFFE6", 1, 1, 1, 32)
-	// 3. 3px corner caps where two adjacent edges meet
-	if((mask & (NORTH | EAST)) == (NORTH | EAST))
-		I.DrawBox("#FFFFFFFF", 30, 32, 32, 32)
-		I.DrawBox("#FFFFFFFF", 32, 30, 32, 32)
-	if((mask & (NORTH | WEST)) == (NORTH | WEST))
-		I.DrawBox("#FFFFFFFF", 1, 32, 3, 32)
-		I.DrawBox("#FFFFFFFF", 1, 30, 1, 32)
-	if((mask & (SOUTH | EAST)) == (SOUTH | EAST))
-		I.DrawBox("#FFFFFFFF", 30, 1, 32, 1)
-		I.DrawBox("#FFFFFFFF", 32, 1, 32, 3)
-	if((mask & (SOUTH | WEST)) == (SOUTH | WEST))
-		I.DrawBox("#FFFFFFFF", 1, 1, 3, 1)
-		I.DrawBox("#FFFFFFFF", 1, 1, 1, 3)
-	edge_icons[mask] = I
-	return I
-
-/// Builds and caches danger perimeter overlay list(border_ma[, emissive_ma]) for style, cardinal edge mask, and target.
-/// Floor-level styles use GAME_PLANE + ABOVE_NORMAL_TURF_LAYER (passing check_topdown_validity while sitting above floors and below objects/mobs).
-/proc/dmrun_get_danger_border_overlays(style, mask, atom/target)
-	if(!mask || !target || !SSmapping || !dmrun_cell_movement_enabled())
-		return null
-	mask &= (NORTH | SOUTH | EAST | WEST)
-	if(!mask)
-		return null
-	var/atom/plane_ref = get_turf(target) || target
-	var/plane_offset = GET_TURF_PLANE_OFFSET(plane_ref)
-	if(!dmrun_icon_cache)
-		dmrun_icon_cache = list()
-	var/list/ma_cache = dmrun_icon_cache["__dmrun_danger_ma"]
-	if(!islist(ma_cache))
-		ma_cache = list()
-		dmrun_icon_cache["__dmrun_danger_ma"] = ma_cache
-	var/ckey = "[style]|[mask]|[plane_offset]"
-	var/list/cached = ma_cache[ckey]
-	if(islist(cached))
-		return cached.Copy()
-
-	var/border_color
-	var/border_alpha
-	var/base_plane
-	var/border_layer
-	var/em_alpha = 0
-	switch(style)
-		if("fire_hot")
-			border_color = "#FF5A1F"
-			border_alpha = 185
-			base_plane = ABOVE_GAME_PLANE
-			border_layer = GASFIRE_LAYER + 0.02
-			em_alpha = 140
-		if("fire_cold")
-			border_color = "#38E0FF"
-			border_alpha = 185
-			base_plane = ABOVE_GAME_PLANE
-			border_layer = GASFIRE_LAYER + 0.02
-			em_alpha = 140
-		if("holobarrier")
-			border_color = "#33D6FF"
-			border_alpha = 145
-			base_plane = GAME_PLANE
-			border_layer = ABOVE_NORMAL_TURF_LAYER
-			em_alpha = 110
-		if("supermatter")
-			border_color = "#FFD43B"
-			border_alpha = 175
-			base_plane = GAME_PLANE
-			border_layer = ABOVE_NORMAL_TURF_LAYER
-			em_alpha = 130
-		if("lava")
-			border_color = "#FF7A1A"
-			border_alpha = 115
-			base_plane = GAME_PLANE
-			border_layer = ABOVE_NORMAL_TURF_LAYER
-			em_alpha = 0
-		if("chasm")
-			border_color = "#FF3B4E"
-			border_alpha = 115
-			base_plane = GAME_PLANE
-			border_layer = ABOVE_NORMAL_TURF_LAYER
-			em_alpha = 70
-		if("acid")
-			border_color = "#52FF4D"
-			border_alpha = 135
-			base_plane = GAME_PLANE
-			border_layer = ABOVE_NORMAL_TURF_LAYER
-			em_alpha = 80
-		else
-			return null
-
-	var/icon/edge_icon = dmrun_get_danger_edge_icon(mask)
-	if(!edge_icon)
-		return null
-	var/border_flags = RESET_COLOR | RESET_ALPHA | RESET_TRANSFORM | KEEP_APART
-	var/mutable_appearance/border_ma = mutable_appearance(edge_icon, "", border_layer, plane_ref, base_plane, border_alpha, border_flags, color = border_color, blend_mode = BLEND_OVERLAY)
-	var/list/result = list(border_ma)
-	if(em_alpha > 0)
-		var/mutable_appearance/emissive_ma = emissive_appearance(edge_icon, "", plane_ref, border_layer, em_alpha, border_flags, effect_type = EMISSIVE_NO_BLOOM)
-		emissive_ma.blend_mode = BLEND_OVERLAY
-		result += emissive_ma
-
-	if(length(ma_cache) >= 512)
-		ma_cache.Cut()
-	ma_cache[ckey] = result
-	return result.Copy()
 #endif

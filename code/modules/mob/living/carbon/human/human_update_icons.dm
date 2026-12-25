@@ -260,7 +260,6 @@ There are several things that need to be remembered:
 				mutant_override = TRUE
 		var/mutable_appearance/glasses_overlay = glasses.build_worn_icon(default_layer = GLASSES_LAYER, default_icon_file = icon_file, override_file = mutant_override ? icon_file : null, bodyshape = bodyshape) // SKYRAT EDIT CHANGE
 		apply_height(glasses_overlay, UPPER_BODY)
-		my_head.worn_glasses_offset?.apply_offset(glasses_overlay)
 		if(!mutant_override)
 			my_head.worn_glasses_offset?.apply_offset(glasses_overlay)
 		// SKYRAT EDIT END

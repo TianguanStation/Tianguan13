@@ -102,10 +102,6 @@ GLOBAL_DATUM_INIT(acid_overlay, /mutable_appearance, mutable_appearance('icons/e
 		RegisterSignal(parent, COMSIG_ATOM_ENTERED, PROC_REF(on_entered))
 	var/atom/atom_parent = parent
 	atom_parent.update_appearance()
-#ifdef DMRUN
-	if(isturf(parent) && dmrun_cell_movement_enabled())
-		dmrun_notify_acid_neighbors(parent)
-#endif
 
 /datum/component/acid/UnregisterFromParent()
 	UnregisterSignal(parent, list(
@@ -120,10 +116,6 @@ GLOBAL_DATUM_INIT(acid_overlay, /mutable_appearance, mutable_appearance('icons/e
 	var/atom/atom_parent = parent
 	if(!QDELETED(atom_parent))
 		atom_parent.update_appearance()
-#ifdef DMRUN
-	if(isturf(parent))
-		dmrun_notify_acid_neighbors(parent)
-#endif
 
 /// Averages corrosive power and sums volume.
 /datum/component/acid/InheritComponent(datum/component/new_comp, i_am_original, acid_power, acid_volume)
@@ -222,10 +214,6 @@ GLOBAL_DATUM_INIT(acid_overlay, /mutable_appearance, mutable_appearance('icons/e
 
 	if(acid_overlay)
 		overlays += acid_overlay
-#ifdef DMRUN
-	if(isturf(parent) && dmrun_cell_movement_enabled())
-		overlays += dmrun_acid_boundary_overlays(parent)
-#endif
 
 /// Alerts any examiners to the acid on the parent atom.
 /datum/component/acid/proc/on_examine(atom/source, mob/user, list/examine_list)

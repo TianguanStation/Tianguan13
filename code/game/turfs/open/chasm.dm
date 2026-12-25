@@ -17,27 +17,6 @@
 /turf/open/chasm/Initialize(mapload)
 	. = ..()
 	apply_components(mapload)
-#ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		update_appearance(UPDATE_OVERLAYS)
-		if(!mapload)
-			dmrun_notify_chasm_neighbors()
-#endif
-
-#ifdef DMRUN
-/turf/open/chasm/update_overlays()
-	. = ..()
-	if(dmrun_cell_movement_enabled())
-		. += dmrun_chasm_boundary_overlays()
-
-/turf/open/chasm/ChangeTurf(path, list/new_baseturfs, flags)
-	. = ..()
-	if(. && !ischasm(.) && dmrun_cell_movement_enabled())
-		for(var/dir in GLOB.cardinals)
-			var/turf/neighbor = get_step(., dir)
-			if(ischasm(neighbor))
-				neighbor.update_appearance(UPDATE_OVERLAYS)
-#endif
 
 /// Lets people walk into chasms.
 /turf/open/chasm/CanAllowThrough(atom/movable/mover, border_dir)

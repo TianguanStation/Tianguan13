@@ -293,7 +293,7 @@
 	for(var/i = 1 to clone_amount)
 		var/angle = (starting_angle + angle_difference * i)
 		var/turf/place = locate(target_atom.x + cos(angle) * radius, target_atom.y + sin(angle) * radius, target_atom.z)
-		if(!place)
+		if(!place || istype(place, /turf/cordon))
 			continue
 		if(use_self && !self_placed)
 			owner.forceMove(place)
