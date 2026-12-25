@@ -1009,12 +1009,67 @@
 	qdel(src)
 
 // ============================================================================
-// Fire & Acid Seam-Overlap Deferral
+// Fire & Acid Overlap Checks (SS14-aligned)
 // ============================================================================
 
-/// Defers fire ignition when a pixel-moving living mob enters a hotspot turf with <= 0.55 foot overlap.
+/// Computes the fraction [0..1] of AM's foot/body box overlapping the visual acid puddle on turf T.
+/// Matches acid.dmi's 25x21px puddle [-12,-11,+13,+10] and bridges to +-16px across adjacent acid turfs
+/// so multi-tile acid pools have zero cold seams while bare outer edges match the visible sprite.
+/proc/dmrun_acid_puddle_overlap(atom/movable/AM, turf/T)
+	if(!AM || QDELETED(AM) || !isturf(T))
+		return 1
+	var/turf/T0 = get_turf(AM)
+	if(!T0)
+		return 1
+	if(T0.z != T.z)
+		return 0
+	var/list/fbox
+	if(isliving(AM))
+		var/mob/living/L = AM
+		fbox = (L.body_position == LYING_DOWN || L.lying_angle) ? dmrun_body_box(L) : dmrun_foot_box(L)
+	else
+		fbox = dmrun_nav_box(AM)
+	if(!fbox)
+		return 1
+	var/x1 = fbox[1]
+	var/y1 = fbox[2]
+	var/x2 = fbox[3]
+	var/y2 = fbox[4]
+	var/total_area = (x2 - x1) * (y2 - y1)
+	if(total_area <= 0)
+		return 1
+	var/tcx = (T.x - 1) * ICON_SIZE_X
+	var/tcy = (T.y - 1) * ICON_SIZE_Y
+	var/px1 = tcx - 12
+	var/py1 = tcy - 11
+	var/px2 = tcx + 13
+	var/py2 = tcy + 10
+	if(T.x > 1)
+		var/turf/TW = locate(T.x - 1, T.y, T.z)
+		if(TW?.GetComponent(/datum/component/acid))
+			px1 = tcx - 16
+	if(T.x < world.maxx)
+		var/turf/TE = locate(T.x + 1, T.y, T.z)
+		if(TE?.GetComponent(/datum/component/acid))
+			px2 = tcx + 16
+	if(T.y > 1)
+		var/turf/TS = locate(T.x, T.y - 1, T.z)
+		if(TS?.GetComponent(/datum/component/acid))
+			py1 = tcy - 16
+	if(T.y < world.maxy)
+		var/turf/TN = locate(T.x, T.y + 1, T.z)
+		if(TN?.GetComponent(/datum/component/acid))
+			py2 = tcy + 16
+	var/ox = min(x2, px2) - max(x1, px1)
+	var/oy = min(y2, py2) - max(y1, py1)
+	if(ox <= 0 || oy <= 0)
+		return 0
+	return clamp((ox * oy) / total_area, 0, 1)
+
+/// Defers fire ignition only on shallow diagonal corner grazes (<= 0.30 foot overlap);
+/// cardinal entry into a burning turf (0.50 overlap) ignites immediately with no artificial cushion.
 /obj/effect/hotspot/proc/dmrun_should_defer_fire(atom/movable/arrived)
-	if(dmrun_cell_movement_enabled() && isliving(arrived) && arrived.dmrun_can_pixel_move() && !cold_fire && isturf(loc) && dmrun_turf_overlap_fraction(arrived, loc) <= 0.55)
+	if(dmrun_cell_movement_enabled() && isliving(arrived) && arrived.dmrun_can_pixel_move() && !cold_fire && isturf(loc) && dmrun_turf_overlap_fraction(arrived, loc) <= 0.30)
 		RegisterSignal(arrived, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_fire_pixel_step), override = TRUE)
 		return TRUE
 	return FALSE
@@ -1028,15 +1083,15 @@
 	if(cold_fire)
 		UnregisterSignal(mover, COMSIG_DMRUN_PIXEL_STEP)
 		return
-	if(dmrun_turf_overlap_fraction(mover, loc) > 0.55)
+	if(dmrun_turf_overlap_fraction(mover, loc) > 0.30)
 		UnregisterSignal(mover, COMSIG_DMRUN_PIXEL_STEP)
 		if(isliving(mover))
 			var/mob/living/immolated = mover
 			immolated.fire_act(temperature, volume)
 
-/// Defers acid foot-sear when a pixel-moving living mob enters an acid turf with <= 0.55 foot overlap.
+/// Defers acid foot-sear when a pixel-moving living mob has <= 0.30 foot overlap with the neighbor-bridged visual puddle.
 /datum/component/acid/proc/dmrun_should_defer_acid(atom/movable/arrived)
-	if(dmrun_cell_movement_enabled() && isturf(parent) && !turf_acid_ignores_mobs && isliving(arrived) && arrived.dmrun_can_pixel_move() && dmrun_turf_overlap_fraction(arrived, parent) <= 0.55)
+	if(dmrun_cell_movement_enabled() && isturf(parent) && !turf_acid_ignores_mobs && isliving(arrived) && arrived.dmrun_can_pixel_move() && dmrun_acid_puddle_overlap(arrived, parent) <= 0.30)
 		RegisterSignal(arrived, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_acid_pixel_step), override = TRUE)
 		return TRUE
 	return FALSE
@@ -1047,7 +1102,7 @@
 		if(mover)
 			UnregisterSignal(mover, COMSIG_DMRUN_PIXEL_STEP)
 		return
-	if(dmrun_turf_overlap_fraction(mover, parent) > 0.55)
+	if(dmrun_acid_puddle_overlap(mover, parent) > 0.30)
 		UnregisterSignal(mover, COMSIG_DMRUN_PIXEL_STEP)
 		on_entered(parent, mover, null, null)
 

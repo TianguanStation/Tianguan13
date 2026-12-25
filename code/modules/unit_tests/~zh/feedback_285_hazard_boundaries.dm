@@ -22,23 +22,54 @@
 	var/mob/living/carbon/human/consistent/H = EASY_ALLOCATE()
 	H.move_intent = MOVE_INTENT_RUN
 
-	// === 1. Fire seam-overlap grace (<= 0.55 defers ignition; stepping deeper ignites) ===
+	// === 1. Fire SS14-aligned overlap (cardinal entry ignites immediately; 1px diagonal corner graze defers until > 0.30) ===
 	var/turf/open/t_safe = locate(bx + 1, by + 1, bz)
+	var/turf/open/t_safe_sw = locate(bx + 1, by, bz)
 	var/turf/open/t_fire = locate(bx + 2, by + 1, bz)
 	var/obj/effect/hotspot/HS1 = new(t_fire, 100, 1000)
 	t_fire.active_hotspot = HS1
 	HS1.update_color()
 
+	// 1a. Shallow diagonal corner graze (0.25 overlap <= 0.30) defers, then stepping deeper ignites
+	H.forceMove(t_safe_sw)
+	H.step_x = 14
+	H.step_y = 14
+	H.dmrun_step_pixels(2, 2, update_direction = TRUE) // lands at t_fire (-16, -16): 0.25 overlap <= 0.30
+	TEST_ASSERT_EQUAL(H.loc, t_fire, "SS14 fire: expected diagonal corner crossing onto t_fire")
+	TEST_ASSERT(!H.on_fire, "SS14 fire: shallow diagonal corner graze (0.25 <= 0.30) must defer ignition")
+	H.dmrun_step_pixels(4, 4, update_direction = TRUE) // deeper into t_fire (> 0.30 overlap)
+	TEST_ASSERT(H.on_fire, "SS14 fire: stepping into fire (> 0.30 overlap) must ignite immediately")
+	H.extinguish_mob()
+
+	// 1b. Cardinal entry into fire (0.50 overlap > 0.30) ignites immediately with no artificial safe cushion
 	H.forceMove(t_safe)
 	H.step_x = 12
 	H.step_y = 0
-	H.dmrun_step_pixels(4, 0, update_direction = TRUE) // crosses onto t_fire with step_x=-16 (0.50 overlap <= 0.55)
-	TEST_ASSERT_EQUAL(H.loc, t_fire, "FB-285: expected crossing onto t_fire at seam edge")
-	TEST_ASSERT(!H.on_fire, "FB-285: fire seam grace must defer ignition at <= 0.55 foot overlap")
-	H.dmrun_step_pixels(6, 0, update_direction = TRUE) // deeper into t_fire (> 0.55 overlap)
-	TEST_ASSERT(H.on_fire, "FB-285: stepping deeper into fire (> 0.55 overlap) must ignite player")
+	H.dmrun_step_pixels(4, 0, update_direction = TRUE) // lands at t_fire (-16, 0): 0.50 overlap > 0.30
+	TEST_ASSERT_EQUAL(H.loc, t_fire, "SS14 fire: expected cardinal crossing onto t_fire")
+	TEST_ASSERT(H.on_fire, "SS14 fire: cardinal entry onto burning turf (0.50 > 0.30) must ignite immediately")
 	H.extinguish_mob()
 	qdel(HS1)
+
+	// === 1c. Acid visual puddle ([-12,-11,+13,+10], 0.30 overlap) + neighbor-bridged seamless pool ===
+	var/turf/open/t_acid1 = locate(bx + 2, by + 2, bz)
+	var/turf/open/t_acid2 = locate(bx + 3, by + 2, bz)
+	t_acid1.AddComponent(/datum/component/acid, ACID_POWER_MELT_TURF, 50)
+	H.forceMove(t_acid1)
+	H.step_x = -16
+	H.step_y = 0
+	var/acid_edge_ov = dmrun_acid_puddle_overlap(H, t_acid1)
+	TEST_ASSERT(acid_edge_ov <= 0.30, "SS14 acid: bare outer tile edge outside visual puddle must have <= 0.30 overlap (got [acid_edge_ov])")
+	H.step_x = -12
+	var/acid_in_ov = dmrun_acid_puddle_overlap(H, t_acid1)
+	TEST_ASSERT(acid_in_ov > 0.30, "SS14 acid: stepping onto visible puddle must exceed 0.30 overlap (got [acid_in_ov])")
+	// Add adjacent acid turf East -> shared seam bridges to +-16 (zero cold seam)
+	t_acid2.AddComponent(/datum/component/acid, ACID_POWER_MELT_TURF, 50)
+	H.step_x = 15
+	var/acid_seam_ov = dmrun_acid_puddle_overlap(H, t_acid1)
+	TEST_ASSERT(acid_seam_ov > 0.30, "SS14 acid: shared seam between adjacent acid turfs must bridge cleanly (got [acid_seam_ov])")
+	qdel(t_acid1.GetComponent(/datum/component/acid))
+	qdel(t_acid2.GetComponent(/datum/component/acid))
 
 	// === 2. Sideways corner-nudge safety: avoid lethal hazards ONLY (never block fans, holobarriers, or wet floors) ===
 	var/turf/t_wall_blk = locate(bx + 2, by + 4, bz)
@@ -170,23 +201,55 @@
 	TEST_ASSERT(BT.armed, "FB-285: unshifted 1x beartrap on adjacent tile B must NOT snap player standing on safe tile A")
 	qdel(BT)
 
-	// === 5. Supermatter North-tile safe clearance + diagonal graze protection ===
+	// === 5. Supermatter Scheme A (unified +-13px base square, zero North 32x48 overhang kill, immediate 4-way bump dust) ===
 	var/turf/open/t_sm = locate(bx + 5, by + 5, bz)
 	var/turf/open/t_sm_n = locate(bx + 5, by + 6, bz)
+	var/turf/open/t_sm_s = locate(bx + 5, by + 4, bz)
 	var/turf/open/t_sm_w = locate(bx + 4, by + 5, bz)
 	var/obj/machinery/power/supermatter_crystal/SM = new(t_sm)
-	// Standing on North safe tile and tapping South 1 tick must NOT instantly dust from 32x48 sprite alpha leak
+	TEST_ASSERT_EQUAL(dmrun_base_half(SM), 13, "Scheme A SM: base collision half-extent must be 13px")
+	var/list/sm_nbox = dmrun_nav_box(SM)
+	var/sm_cx = dmrun_pixel_x(SM)
+	var/sm_cy = dmrun_pixel_y(SM)
+	TEST_ASSERT(sm_nbox[1] == sm_cx - 13 && sm_nbox[3] == sm_cx + 13 && sm_nbox[2] == sm_cy - 13 && sm_nbox[4] == sm_cy + 13, "Scheme A SM: nav_box must be exact +-13px square")
+	// Walking East/West across North safe tile (behind 32x48 visual overhang) must stay 100% safe
+	H.forceMove(t_sm_n)
+	H.step_x = -8
+	H.step_y = 0
+	for(var/i in 1 to 4)
+		H.dmrun_step_pixels(4, 0, update_direction = TRUE)
+	TEST_ASSERT(!QDELETED(H) && H.stat != DEAD, "Scheme A SM: walking East across North tile behind 32x48 overhang must not dust player")
+	// Tapping South 4px from North tile center stays outside +-13px crystal base (safe)
 	H.forceMove(t_sm_n)
 	H.step_x = 0
 	H.step_y = 0
 	H.dmrun_step_pixels(0, -4, update_direction = TRUE)
-	TEST_ASSERT(!QDELETED(H), "FB-285: 1-tick tap South on North safe tile beside SM must not dust player")
+	TEST_ASSERT(!QDELETED(H) && H.stat != DEAD, "Scheme A SM: staying outside +-13px base on North tile must not dust player")
 	// Diagonal corridor slide NE beside SM on West tile must NOT dust player
 	H.forceMove(t_sm_w)
 	H.step_x = 6
 	H.step_y = 0
 	H.dmrun_step_pixels(6, 8, update_direction = TRUE)
-	TEST_ASSERT(!QDELETED(H), "FB-285: diagonal corridor slide beside SM must not dust player")
+	TEST_ASSERT(!QDELETED(H) && H.stat != DEAD, "Scheme A SM: diagonal corridor slide beside SM must not dust player")
+	// Intentionally walking straight into +-13px base from North, South, and West must dust immediately (zero artificial delay shield)
+	var/mob/living/carbon/human/consistent/H_sm_n = EASY_ALLOCATE()
+	H_sm_n.forceMove(t_sm_n)
+	H_sm_n.step_x = 0
+	H_sm_n.step_y = -4
+	H_sm_n.dmrun_step_pixels(0, -4, update_direction = TRUE)
+	TEST_ASSERT(QDELETED(H_sm_n) || H_sm_n.stat == DEAD, "Scheme A SM: walking straight South into +-13px base must dust immediately")
+	var/mob/living/carbon/human/consistent/H_sm_s = EASY_ALLOCATE()
+	H_sm_s.forceMove(t_sm_s)
+	H_sm_s.step_x = 0
+	H_sm_s.step_y = 6
+	H_sm_s.dmrun_step_pixels(0, 4, update_direction = TRUE)
+	TEST_ASSERT(QDELETED(H_sm_s) || H_sm_s.stat == DEAD, "Scheme A SM: walking straight North into +-13px base must dust immediately")
+	var/mob/living/carbon/human/consistent/H_sm_w = EASY_ALLOCATE()
+	H_sm_w.forceMove(t_sm_w)
+	H_sm_w.step_x = 10
+	H_sm_w.step_y = 0
+	H_sm_w.dmrun_step_pixels(4, 0, update_direction = TRUE)
+	TEST_ASSERT(QDELETED(H_sm_w) || H_sm_w.stat == DEAD, "Scheme A SM: walking straight East into +-13px base must dust immediately")
 	qdel(SM)
 
 	// === 6. FB-291 / FB-289 #1: Oversized jungle trees stay within 1x1 tile; 1-tile gap is freely passable ===

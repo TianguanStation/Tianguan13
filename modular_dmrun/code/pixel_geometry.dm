@@ -1015,7 +1015,6 @@ var/global/list/dmrun_nondense_blocker_typecache
 			/obj/structure/fleshmind/structure/wireweed_wall,
 			/obj/machinery/vending,
 			/obj/machinery/disposal,
-			/obj/machinery/power/supermatter_crystal,
 			/obj/effect/forcefield,
 			/obj/machinery/shieldwall,
 			/obj/machinery/nebula_shielding,
@@ -1081,6 +1080,8 @@ var/global/list/dmrun_nondense_blocker_typecache
 	var/list/fulltile_tc = dmrun_get_fulltile_typecache()
 	if(fulltile_tc[A.type])
 		return 16
+	if(istype(A, /obj/machinery/power/supermatter_crystal))
+		return 13
 	if(istype(A, /obj/structure/table))
 		return 14
 	if(istype(A, /obj/structure/closet/crate))
@@ -1138,7 +1139,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 	var/ly2 = half
 	var/matrix/XM = A.transform
 	var/has_xf = dmrun_transform_is_non_identity(XM)
-	if(!has_xf && half < 16 && half >= 6 && isnull(cx_override) && isnull(cy_override) && (istype(A, /obj/structure) || istype(A, /obj/machinery)))
+	if(!has_xf && half < 16 && half >= 6 && isnull(cx_override) && isnull(cy_override) && (istype(A, /obj/structure) || istype(A, /obj/machinery)) && !istype(A, /obj/machinery/power/supermatter_crystal))
 		var/atom/movable/AM_b = A
 		if(AM_b.density && AM_b.anchored && !AM_b.step_x && !AM_b.step_y && isturf(AM_b.loc) && !istype(AM_b, /obj/structure/tripwire))
 			var/turf/T_b = AM_b.loc

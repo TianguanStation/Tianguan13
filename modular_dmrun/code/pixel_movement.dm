@@ -1216,53 +1216,9 @@
 	// Never drop a pull via Bump() -> PushAM() when diagonally grazing our own pulled object.
 	if(M_blocker && M_blocker == pulling && dmrun_active_step_dx && dmrun_active_step_dy)
 		return
-	// Voluntary supermatter Bump() protection: require an intentional sustained push (>=2.5ds or >=24px)
-	// so a single careless tap next to a supermatter crystal never permadeath-dusts, while forced shoves,
-	// throws, drift, spacewind, and pulls still dust immediately.
-	var/force_bump = FALSE
-	if(voluntary_guard && isliving(src) && !dmrun_is_ai_mob(src) && !throwing && !inertia_moving && !moving_from_pull \
-		&& (istype(blocker, /obj/machinery/power/supermatter_crystal) || blocker.GetComponent(/datum/component/supermatter_crystal)))
-		if(!dmrun_icon_cache)
-			dmrun_icon_cache = list()
-		var/list/guard_map = dmrun_icon_cache["__dmrun_edge_guard"]
-		if(!islist(guard_map))
-			guard_map = list()
-			dmrun_icon_cache["__dmrun_edge_guard"] = guard_map
-		var/mob/living/L_sm = src
-		var/sm_cadence = isnum(L_sm.cached_multiplicative_slowdown) ? clamp(L_sm.cached_multiplicative_slowdown, world.tick_lag, 15) : world.tick_lag
-		var/sm_reset_window = max(2.5, 3 * world.tick_lag, sm_cadence + 2 * world.tick_lag)
-		var/bump_dir = horizontal ? (rem_dx > 0 ? EAST : (rem_dx < 0 ? WEST : get_dir(src, blocker))) : (rem_dy > 0 ? NORTH : (rem_dy < 0 ? SOUTH : get_dir(src, blocker)))
-		var/push_px = max(1, horizontal ? abs(rem_dx) : abs(rem_dy))
-		var/sm_key = "sm|[REF(src)]"
-		var/blocker_ref = REF(blocker)
-		var/list/sm_state = guard_map[sm_key]
-		var/sm_bypassed = FALSE
-		if(islist(sm_state) && length(sm_state) >= 7)
-			if(sm_state[1] == blocker_ref && sm_state[6] >= world.time && sm_state[7] == bump_dir)
-				sm_bypassed = TRUE
-			else if(sm_state[1] != blocker_ref || sm_state[2] != bump_dir || world.time > sm_state[4] + sm_reset_window)
-				sm_state = null
-		if(!sm_bypassed)
-			if(!islist(sm_state))
-				if(length(guard_map) >= 256)
-					guard_map.Cut()
-				sm_state = list(blocker_ref, bump_dir, world.time, world.time, push_px, 0, NONE)
-				guard_map[sm_key] = sm_state
-			else
-				sm_state[4] = world.time
-				sm_state[5] += push_px
-			var/sm_elapsed = world.time - sm_state[3]
-			if(sm_elapsed >= 2.5 || sm_state[5] >= 24)
-				sm_state[6] = world.time + max(6, sm_cadence + 2)
-				sm_state[7] = bump_dir
-				force_bump = TRUE
-			else
-				return
-		else
-			force_bump = TRUE
 	var/mob/living/L_blocker = isliving(M_blocker) ? M_blocker : null
 	var/can_continuous_push = M_blocker && !M_blocker.anchored && !dmrun_pixel_push_guard && (!L_blocker || (L_blocker.buckled && !L_blocker.buckled.anchored) || (isliving(src) && resolve_intent_name(src) != "help"))
-	if(force_bump || can_continuous_push || blocker != prev_blocker || world.time >= dmrun_last_bump_time + 2)
+	if(can_continuous_push || blocker != prev_blocker || world.time >= dmrun_last_bump_time + 2)
 		var/saved_dx = dmrun_active_step_dx
 		var/saved_dy = dmrun_active_step_dy
 		dmrun_active_step_dx = horizontal ? rem_dx : 0
@@ -1289,6 +1245,8 @@
 	var/unanchored_graze = FALSE
 	if(!isturf(blocker))
 		if(!ismovable(blocker))
+			return 0
+		if(istype(blocker, /obj/machinery/power/supermatter_crystal) || blocker.GetComponent(/datum/component/supermatter_crystal) || istype(blocker, /obj/machinery/field/containment))
 			return 0
 		if(istype(blocker, /obj/machinery/disposal/delivery_chute) && !isliving(src) && src.CanEnterDisposals())
 			var/obj/machinery/disposal/delivery_chute/chute = blocker
@@ -1759,12 +1717,12 @@
 							if(QDELETED(src) || !isturf(loc) || z != start_z)
 								break
 				if(!diag_nudged)
-					if(y_blocker && !QDELETED(y_blocker) && rem_dy && !(voluntary_sm_guard && dmrun_is_lethal_bump_hazard(y_blocker)))
+					if(y_blocker && !QDELETED(y_blocker) && rem_dy)
 						dmrun_last_pixel_blocker = y_blocker
 						dmrun_emit_pixel_bump(y_blocker, FALSE, 0, rem_dy, prev_blocker, voluntary_sm_guard)
 						if(QDELETED(src) || !isturf(loc) || z != start_z)
 							break
-					if(x_blocker && !QDELETED(x_blocker) && rem_dx && !(voluntary_sm_guard && dmrun_is_lethal_bump_hazard(x_blocker)))
+					if(x_blocker && !QDELETED(x_blocker) && rem_dx)
 						dmrun_last_pixel_blocker = x_blocker
 						dmrun_emit_pixel_bump(x_blocker, TRUE, rem_dx, 0, prev_blocker, voluntary_sm_guard)
 						if(QDELETED(src) || !isturf(loc) || z != start_z)
@@ -1925,9 +1883,6 @@
 	return moved_dir
 
 /atom/movable/proc/dmrun_commit_cell_step(atom/newloc)
-	var/list/guard_map = dmrun_icon_cache?["__dmrun_edge_guard"]
-	if(islist(guard_map) && length(guard_map))
-		guard_map -= "sm|[REF(src)]"
 	var/turf/destination = dmrun_step_destination
 	if(!destination)
 		// Keep buckled riders synchronized with their buckled movable across tile crossings.
