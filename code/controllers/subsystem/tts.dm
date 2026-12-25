@@ -589,6 +589,8 @@ SUBSYSTEM_DEF(tts)
 	var/shell_scrubbed_input = tts_speech_filter(message)
 	if(!(speaker in available_speakers) && !is_custom_voice(speaker)) // ZH EDIT CHANGE - TTS_EXPRESSION - Player-made voices. ORIGINAL: if(!(speaker in available_speakers))
 		return
+	if(!identifier || identifier == "invalid")
+		identifier = "[sha1("tts-[speaker]-[pitch]-[special_filters]-[shell_scrubbed_input]-[blip_base]-[blip_number]-[instruction]-[rate]-[rand(1, 1000000)]")].[world.time]"
 	var/list/listener_weakrefs = list()
 	for(var/listener in listeners)
 		listener_weakrefs += WEAKREF(listener)
