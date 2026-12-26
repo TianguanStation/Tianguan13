@@ -75,7 +75,19 @@
 		dmrun_set_cell_step(src, 0, 0)
 
 /mob/living/carbon/human/on_lying_down(new_lying_angle)
-	return ..()
+	. = ..()
+	if(isturf(loc) && dmrun_cell_movement_enabled())
+		dmrun_resolve_growth_overlap(src, FALSE, FALSE, max(6, round(dmrun_mob_scale(src) * 6, 1)))
+
+/mob/living/carbon/human/on_standing_up()
+	. = ..()
+	if(isturf(loc) && dmrun_cell_movement_enabled())
+		dmrun_resolve_growth_overlap(src, FALSE, FALSE, max(6, round(dmrun_mob_scale(src) * 6, 1)))
+
+/mob/living/carbon/human/set_lying_angle(new_lying)
+	. = ..()
+	if(!isnull(.) && isturf(loc) && dmrun_cell_movement_enabled())
+		dmrun_resolve_growth_overlap(src, FALSE, FALSE, max(6, round(dmrun_mob_scale(src) * 6, 1)))
 
 /mob/living/carbon/human/set_stat(new_stat)
 	return ..()
@@ -834,6 +846,7 @@
 		var/max_ty = clamp(max(origin.y + 1, floor((scan_y2 + ICON_SIZE_Y + 16) / ICON_SIZE_Y) + 1), max(1, origin.y - 10), min(world.maxy, origin.y + 10))
 		var/list/nearby_turfs = block(min_tx, min_ty, origin.z, max_tx, max_ty, origin.z)
 		var/list/nondense_tc = dmrun_nondense_blocker_typecache || dmrun_get_nondense_blocker_typecache()
+		var/list/bridge_cache = list()
 		var/eps_axis = horizontal ? (positive ? min(1, axis_dx) : max(-1, axis_dx)) : (positive ? min(1, axis_dy) : max(-1, axis_dy))
 		var/bcx = (cur_box[1] + cur_box[3]) * 0.5
 		var/bcy = (cur_box[2] + cur_box[4]) * 0.5
@@ -913,7 +926,7 @@
 					continue
 				if(M == moving_from_pull && M.pulling == src && (!density || !M.density))
 					continue
-				var/list/m_boxes = dmrun_pixel_boxes(M)
+				var/list/m_boxes = dmrun_pixel_boxes(M, null, null, bridge_cache)
 				if(!m_boxes)
 					continue
 				var/any_hit = FALSE
@@ -1044,7 +1057,7 @@
 					continue
 				if(OM == moving_from_pull && OM.pulling == src && (!density || !OM.density))
 					continue
-				var/list/om_boxes = dmrun_pixel_boxes(OM)
+				var/list/om_boxes = dmrun_pixel_boxes(OM, null, null, bridge_cache)
 				if(!om_boxes)
 					continue
 				var/om_hit = FALSE
@@ -1578,14 +1591,19 @@
 
 /// Computes BYOND cardinal ghost_mask (NORTH|SOUTH|EAST|WEST) for an AABB [x1,y1,x2,y2] on turf T.
 /// Sets direction bit d iff [x1,y1,x2,y2] sits flush on T's edge d AND the neighbor turf in direction d
-/// holds a blocking obstacle flush against the shared seam covering the entire perpendicular span of [x1,y1,x2,y2].
-/proc/dmrun_ghost_mask_for_box(turf/T, x1, y1, x2, y2, is_border, border_dir, atom/movable/mover, list/nondense_tc, list/pass_cache, obj/structure/stairs/orig_term_stair = null, turf/stair_exempt_turf = null)
+/// holds a static/structural blocking obstacle flush against the shared seam covering the entire perpendicular span of [x1,y1,x2,y2].
+/// Strictly side-effect-free: never calls CanPass/CanAllowThrough on neighbor turfs or dynamic movables.
+/proc/dmrun_ghost_mask_for_box(turf/T, x1, y1, x2, y2, is_border, border_dir, atom/movable/mover, list/nondense_tc, list/pass_cache, obj/structure/stairs/orig_term_stair = null, turf/stair_exempt_turf = null, list/bridge_cache = null)
 	if(!T || !mover)
 		return 0
 	var/tcx = (T.x - 1) * ICON_SIZE_X
 	var/tcy = (T.y - 1) * ICON_SIZE_Y
 	var/mask = 0
 	var/turf/mover_loc = mover.loc
+	var/mover_pass = mover.pass_flags
+	var/mover_flying = !!(mover.movement_type & FLYING)
+	var/list/dyn_tc = dmrun_get_dynamic_canpass_typecache()
+	var/list/ghost_static_tc = dmrun_get_ghost_static_typecache()
 	for(var/d in list(NORTH, SOUTH, EAST, WEST))
 		if(is_border && ((border_dir & d) || (border_dir & REVERSE_DIR(d))))
 			continue
@@ -1614,40 +1632,49 @@
 					var/turf/par_up = get_step_multiz(nb_behind, orig_term_stair.dir | UP)
 					if(istype(par_up) && !par_up.density)
 						continue
-		// 1. Solid neighbor turf covers full [-16, +16] along the shared seam.
-		if(N != mover_loc)
-			var/t_pass = pass_cache[N]
-			if(isnull(t_pass))
-				t_pass = dmrun_can_pass_fast(N, mover, get_dir(N, mover_loc))
-				pass_cache[N] = t_pass
-			if(!t_pass)
-				mask |= d
-				continue
-		// 2. Check tile-aligned blocking movables on N that flush-cover [x1,y1,x2,y2]'s perpendicular span.
+		// 1. Solid static neighbor turf covers full [-16, +16] along the shared seam (side-effect-free).
+		if(N != mover_loc && N.density && !dyn_tc[N.type] && !LAZYACCESS(N._listen_lookup, COMSIG_ATOM_TRIED_PASS) && !(mover_pass & N.pass_flags_self))
+			mask |= d
+			continue
+		// 2. Check tile-aligned static/structural dense movables on N that flush-cover [x1,y1,x2,y2]'s perpendicular span.
+		if(!length(N.contents))
+			continue
 		var/ncx = (N.x - 1) * ICON_SIZE_X
 		var/ncy = (N.y - 1) * ICON_SIZE_Y
 		for(var/atom/movable/NM as anything in N.contents)
-			if(NM == mover || NM.step_x || NM.step_y)
+			if(NM == mover || !NM.density || NM.step_x || NM.step_y)
 				continue
-			if(!NM.density && !(NM.flags_1 & ON_BORDER_1) && !nondense_tc[NM.type])
+			if(mover_pass & NM.pass_flags_self)
+				continue
+			var/nm_is_dyn = !!dyn_tc[NM.type]
+			if(nm_is_dyn && !ghost_static_tc[NM.type])
 				continue
 			var/nm_is_border = dmrun_is_directional_border(NM)
 			if(nm_is_border && !is_border)
 				continue
+			if(nm_is_border && !(NM.dir & border_dir))
+				continue
 			var/nm_arch = nm_is_border ? DMRUN_COLLIDER_BORDER : dmrun_collider_archetype(NM)
 			if(!nm_is_border && nm_arch != DMRUN_COLLIDER_FULL_TILE && !(NM.anchored && nm_arch == DMRUN_COLLIDER_BASE_FOOTPRINT))
 				continue
-			var/nm_check_dir = nm_is_border ? NM.dir : get_dir(NM, mover)
-			var/nm_pass = pass_cache[NM]
-			if(isnull(nm_pass))
-				nm_pass = dmrun_can_pass_fast(NM, mover, nm_check_dir)
-				pass_cache[NM] = nm_pass
-			if(nm_pass)
-				continue
+			if(nm_is_dyn)
+				if(istype(NM, /obj/structure/table))
+					var/obj/structure/table/NM_tab = NM
+					if((mover_pass & PASSTABLE) || mover_flying || NM_tab.dmrun_table_scale_allows_through(mover))
+						continue
+				else if(istype(NM, /obj/structure/rack) || istype(NM, /obj/structure/railing))
+					if((mover_pass & PASSTABLE) || mover_flying)
+						continue
+				else if(istype(NM, /obj/structure/window))
+					if(mover_pass & PASSGLASS)
+						continue
+				else if(istype(NM, /obj/structure/grille))
+					if(mover_pass & PASSGRILLE)
+						continue
 			if(!nm_is_border && nm_arch == DMRUN_COLLIDER_FULL_TILE)
 				mask |= d
 				break
-			var/list/nboxes = dmrun_pixel_boxes(NM)
+			var/list/nboxes = dmrun_pixel_boxes(NM, null, null, bridge_cache)
 			if(!nboxes)
 				continue
 			var/covered = FALSE
@@ -1748,23 +1775,26 @@
 			if(((sdir & EAST) && sub_dx > 0) || ((sdir & WEST) && sub_dx < 0) || ((sdir & NORTH) && sub_dy > 0) || ((sdir & SOUTH) && sub_dy < 0))
 				stair_exempt_turf = get_step(origin, sdir)
 
-	// Collect candidate blocking obstacles once across the swept circle AABB (memoizing dmrun_can_pass_fast across all 3 slide iterations).
+	// Collect candidate blocking obstacles once across the swept circle AABB (memoizing dmrun_can_pass_fast and turf bridge scans;
+	// ghost_mask is computed lazily only for obstacles intersecting a tight per-iteration swept AABB).
 	var/move_mag = ceil(sqrt(sub_dx * sub_dx + sub_dy * sub_dy)) + 2
 	var/scan_rad = base_rad + move_mag
-	var/scan_x1 = fx + ox - scan_rad
-	var/scan_y1 = fy + oy - scan_rad
-	var/scan_x2 = fx + ox + scan_rad
-	var/scan_y2 = fy + oy + scan_rad
+	var/scan_x1 = (sub_dx > 0 && !sub_dy) ? (fx + ox - base_rad - 2) : (fx + ox - scan_rad)
+	var/scan_y1 = (sub_dy > 0 && !sub_dx) ? (fy + oy - base_rad - 2) : (fy + oy - scan_rad)
+	var/scan_x2 = (sub_dx < 0 && !sub_dy) ? (fx + ox + base_rad + 2) : (fx + ox + scan_rad)
+	var/scan_y2 = (sub_dy < 0 && !sub_dx) ? (fy + oy + base_rad + 2) : (fy + oy + scan_rad)
 	var/min_tx = clamp(min(origin.x - 1, floor((scan_x1 + 16) / ICON_SIZE_X) + 1), max(1, origin.x - 10), min(world.maxx, origin.x + 10))
 	var/min_ty = clamp(min(origin.y - 1, floor((scan_y1 + 16) / ICON_SIZE_Y) + 1), max(1, origin.y - 10), min(world.maxy, origin.y + 10))
 	var/max_tx = clamp(max(origin.x + 1, floor((scan_x2 + 16) / ICON_SIZE_X) + 1), max(1, origin.x - 10), min(world.maxx, origin.x + 10))
 	var/max_ty = clamp(max(origin.y + 1, floor((scan_y2 + 16) / ICON_SIZE_Y) + 1), max(1, origin.y - 10), min(world.maxy, origin.y + 10))
 	var/list/nearby_turfs = block(min_tx, min_ty, origin.z, max_tx, max_ty, origin.z)
 	var/list/pass_cache = list()
+	var/list/bridge_cache = list()
 	var/list/obs_list = list()
 	var/init_ccx = cur_ix + ox
 	var/init_ccy = cur_iy + oy
 	var/init_chk_r = max(0.001, eff_rad - 0.001)
+	var/has_init_aabb_ov = FALSE
 
 	for(var/turf/T as anything in nearby_turfs)
 		if(orig_term_stair && T != origin)
@@ -1778,7 +1808,7 @@
 					if(istype(par_up) && !par_up.density)
 						continue
 
-		// 1. Blocking non-origin turfs with ghost-vertex suppression.
+		// 1. Blocking non-origin turfs with lazy ghost-vertex suppression.
 		if(T != origin)
 			var/tx1 = (T.x - 1) * ICON_SIZE_X - 16
 			var/ty1 = (T.y - 1) * ICON_SIZE_Y - 16
@@ -1790,9 +1820,10 @@
 					t_pass = dmrun_can_pass_fast(T, src, get_dir(T, origin))
 					pass_cache[T] = t_pass
 				if(!t_pass)
-					var/t_ghost = dmrun_ghost_mask_for_box(T, tx1, ty1, tx2, ty2, FALSE, 0, src, nondense_tc, pass_cache, orig_term_stair, stair_exempt_turf)
 					var/t_init_ov = dmrun_circle_overlaps_aabb(init_ccx, init_ccy, init_chk_r, tx1, ty1, tx2, ty2)
-					obs_list[++obs_list.len] = list(T, FALSE, tx1, ty1, tx2, ty2, t_ghost, FALSE, 0, t_init_ov)
+					if(t_init_ov)
+						has_init_aabb_ov = TRUE
+					obs_list[++obs_list.len] = list(T, FALSE, tx1, ty1, tx2, ty2, -1, FALSE, 0, t_init_ov, T)
 
 		// 2. Blocking movables in T.contents (circular mobs/mechs + AABB/border obstacles).
 		for(var/atom/movable/M as anything in T.contents)
@@ -1814,7 +1845,7 @@
 				if(scan_x1 >= other_circle[1] + orad || scan_x2 <= other_circle[1] - orad || scan_y1 >= other_circle[2] + orad || scan_y2 <= other_circle[2] - orad)
 					continue
 			else
-				m_boxes = dmrun_pixel_boxes(M)
+				m_boxes = dmrun_pixel_boxes(M, null, null, bridge_cache)
 				if(!m_boxes)
 					continue
 				var/any_in_scan = FALSE
@@ -1851,15 +1882,16 @@
 				var/ocdy = init_ccy - other_circle[2]
 				var/orsum = init_chk_r + other_circle[3]
 				var/c_init_ov = (ocdx * ocdx + ocdy * ocdy < orsum * orsum)
-				obs_list[++obs_list.len] = list(M, TRUE, other_circle[1], other_circle[2], other_circle[3], 0, 0, FALSE, 0, c_init_ov)
+				obs_list[++obs_list.len] = list(M, TRUE, other_circle[1], other_circle[2], other_circle[3], 0, 0, FALSE, 0, c_init_ov, null)
 			else
 				var/m_aligned = (!M.step_x && !M.step_y)
 				for(var/list/obox as anything in m_boxes)
 					if(!(scan_x1 < obox[3] && scan_x2 > obox[1] && scan_y1 < obox[4] && scan_y2 > obox[2]))
 						continue
-					var/obj_ghost = m_aligned ? dmrun_ghost_mask_for_box(T, obox[1], obox[2], obox[3], obox[4], is_border, M.dir, src, nondense_tc, pass_cache, orig_term_stair, stair_exempt_turf) : 0
 					var/b_init_ov = dmrun_circle_overlaps_aabb(init_ccx, init_ccy, init_chk_r, obox[1], obox[2], obox[3], obox[4])
-					obs_list[++obs_list.len] = list(M, FALSE, obox[1], obox[2], obox[3], obox[4], obj_ghost, is_border, M.dir, b_init_ov)
+					if(b_init_ov)
+						has_init_aabb_ov = TRUE
+					obs_list[++obs_list.len] = list(M, FALSE, obox[1], obox[2], obox[3], obox[4], m_aligned ? -1 : 0, is_border, M.dir, b_init_ov, m_aligned ? T : null)
 
 	// 3. Oversized transformed blockers outside the scanned turf block.
 	var/list/oversized_blockers = dmrun_get_oversized_atoms(origin.z, min_tx, min_ty, max_tx, max_ty, 1)
@@ -1887,7 +1919,7 @@
 				if(scan_x1 >= om_circle[1] + omr || scan_x2 <= om_circle[1] - omr || scan_y1 >= om_circle[2] + omr || scan_y2 <= om_circle[2] - omr)
 					continue
 			else
-				om_boxes = dmrun_pixel_boxes(OM)
+				om_boxes = dmrun_pixel_boxes(OM, null, null, bridge_cache)
 				if(!om_boxes)
 					continue
 				var/om_in_scan = FALSE
@@ -1924,13 +1956,15 @@
 				var/omdy = init_ccy - om_circle[2]
 				var/omrsum = init_chk_r + om_circle[3]
 				var/om_c_ov = (omdx * omdx + omdy * omdy < omrsum * omrsum)
-				obs_list[++obs_list.len] = list(OM, TRUE, om_circle[1], om_circle[2], om_circle[3], 0, 0, FALSE, 0, om_c_ov)
+				obs_list[++obs_list.len] = list(OM, TRUE, om_circle[1], om_circle[2], om_circle[3], 0, 0, FALSE, 0, om_c_ov, null)
 			else
 				for(var/list/obox as anything in om_boxes)
 					if(!(scan_x1 < obox[3] && scan_x2 > obox[1] && scan_y1 < obox[4] && scan_y2 > obox[2]))
 						continue
 					var/om_b_ov = dmrun_circle_overlaps_aabb(init_ccx, init_ccy, init_chk_r, obox[1], obox[2], obox[3], obox[4])
-					obs_list[++obs_list.len] = list(OM, FALSE, obox[1], obox[2], obox[3], obox[4], 0, om_is_border, OM.dir, om_b_ov)
+					if(om_b_ov)
+						has_init_aabb_ov = TRUE
+					obs_list[++obs_list.len] = list(OM, FALSE, obox[1], obox[2], obox[3], obox[4], 0, om_is_border, OM.dir, om_b_ov, null)
 
 	var/rem_dx = sub_dx
 	var/rem_dy = sub_dy
@@ -1939,7 +1973,21 @@
 	if(squeeze_candidate && length(obs_list) && max(abs(rem_dx), abs(rem_dy)) > 1)
 		var/sq_ccx = fx + ox
 		var/sq_ccy = fy + oy
+		var/sq_pad = base_rad + 2
+		var/sq_x1 = min(sq_ccx, sq_ccx + rem_dx) - sq_pad
+		var/sq_y1 = min(sq_ccy, sq_ccy + rem_dy) - sq_pad
+		var/sq_x2 = max(sq_ccx, sq_ccx + rem_dx) + sq_pad
+		var/sq_y2 = max(sq_ccy, sq_ccy + rem_dy) + sq_pad
 		for(var/list/sq_obs as anything in obs_list)
+			if(sq_obs[2])
+				var/sq_r = sq_obs[5]
+				if(sq_x1 >= sq_obs[3] + sq_r || sq_x2 <= sq_obs[3] - sq_r || sq_y1 >= sq_obs[4] + sq_r || sq_y2 <= sq_obs[4] - sq_r)
+					continue
+			else
+				if(sq_x1 >= sq_obs[5] || sq_x2 <= sq_obs[3] || sq_y1 >= sq_obs[6] || sq_y2 <= sq_obs[4])
+					continue
+				if(sq_obs[7] < 0)
+					sq_obs[7] = sq_obs[11] ? dmrun_ghost_mask_for_box(sq_obs[11], sq_obs[3], sq_obs[4], sq_obs[5], sq_obs[6], sq_obs[8], sq_obs[9], src, nondense_tc, pass_cache, orig_term_stair, stair_exempt_turf, bridge_cache) : 0
 			var/list/sq_hit = sq_obs[2] ? dmrun_sweep_circle_circle(sq_ccx, sq_ccy, rem_dx, rem_dy, base_rad, sq_obs[3], sq_obs[4], sq_obs[5]) : dmrun_sweep_circle_aabb(sq_ccx, sq_ccy, rem_dx, rem_dy, base_rad, sq_obs[3], sq_obs[4], sq_obs[5], sq_obs[6], sq_obs[7])
 			if(sq_hit && sq_hit[1] < 1 && -(rem_dx * sq_hit[2] + rem_dy * sq_hit[3]) > 0.0001)
 				rem_dx *= 0.65
@@ -1969,6 +2017,11 @@
 				break
 			var/cur_ccx = fx + ox
 			var/cur_ccy = fy + oy
+			var/sw_pad = eff_rad + 2
+			var/sw_x1 = min(cur_ccx, cur_ccx + rem_dx) - sw_pad
+			var/sw_y1 = min(cur_ccy, cur_ccy + rem_dy) - sw_pad
+			var/sw_x2 = max(cur_ccx, cur_ccx + rem_dx) + sw_pad
+			var/sw_y2 = max(cur_ccy, cur_ccy + rem_dy) + sw_pad
 			var/best_toi = 1
 			var/best_nx = 0
 			var/best_ny = 0
@@ -1977,6 +2030,15 @@
 			var/atom/best_atom = null
 
 			for(var/list/obs as anything in obs_list)
+				if(obs[2])
+					var/orad_sw = obs[5]
+					if(sw_x1 >= obs[3] + orad_sw || sw_x2 <= obs[3] - orad_sw || sw_y1 >= obs[4] + orad_sw || sw_y2 <= obs[4] - orad_sw)
+						continue
+				else
+					if(sw_x1 >= obs[5] || sw_x2 <= obs[3] || sw_y1 >= obs[6] || sw_y2 <= obs[4])
+						continue
+					if(obs[7] < 0)
+						obs[7] = obs[11] ? dmrun_ghost_mask_for_box(obs[11], obs[3], obs[4], obs[5], obs[6], obs[8], obs[9], src, nondense_tc, pass_cache, orig_term_stair, stair_exempt_turf, bridge_cache) : 0
 				var/atom/obs_atom = obs[1]
 				var/list/hit = obs[2] ? dmrun_sweep_circle_circle(cur_ccx, cur_ccy, rem_dx, rem_dy, eff_rad, obs[3], obs[4], obs[5]) : dmrun_sweep_circle_aabb(cur_ccx, cur_ccy, rem_dx, rem_dy, eff_rad, obs[3], obs[4], obs[5], obs[6], obs[7])
 				if(!hit)
@@ -2138,6 +2200,93 @@
 				best_snap_d2 = d2
 				best_snap_x = px
 				best_snap_y = py
+		// Straight-corridor seam deadlock guard: when slightly embedded in a straight wall/border at step start
+		// and sliding parallel across a ghosted tile seam onto the next collinear wall tile, either eject cleanly
+		// perpendicular out of the wall (<=6px) or accept the collinear slide if squeezed from both sides.
+		if(best_snap_d2 >= INFINITY && has_init_aabb_ov && (ix != cur_ix || iy != cur_iy))
+			var/all_collinear = TRUE
+			var/dep_ix = ix
+			var/dep_iy = iy
+			var/need_dep = FALSE
+			var/cand_ccx = ix + ox
+			var/cand_ccy = iy + oy
+			for(var/list/cobs as anything in obs_list)
+				if(cobs[10])
+					continue
+				if(cobs[2])
+					var/cdx_c = cand_ccx - cobs[3]
+					var/cdy_c = cand_ccy - cobs[4]
+					var/rsum_c = init_chk_r + cobs[5]
+					if(cdx_c * cdx_c + cdy_c * cdy_c < rsum_c * rsum_c)
+						all_collinear = FALSE
+						break
+					continue
+				if(!dmrun_circle_overlaps_aabb(cand_ccx, cand_ccy, init_chk_r, cobs[3], cobs[4], cobs[5], cobs[6]))
+					continue
+				if(cobs[7] < 0)
+					cobs[7] = cobs[11] ? dmrun_ghost_mask_for_box(cobs[11], cobs[3], cobs[4], cobs[5], cobs[6], cobs[8], cobs[9], src, nondense_tc, pass_cache, orig_term_stair, stair_exempt_turf, bridge_cache) : 0
+				var/cmask = cobs[7]
+				var/is_collinear_seam = FALSE
+				if(cmask)
+					for(var/list/iobs as anything in obs_list)
+						if(!iobs[10] || iobs[2])
+							continue
+						if(((cmask & WEST) && iobs[5] == cobs[3] && ix > cur_ix) || ((cmask & EAST) && iobs[3] == cobs[5] && ix < cur_ix))
+							if(iobs[4] == cobs[4] && init_ccy < cobs[4] && cand_ccy <= init_ccy)
+								is_collinear_seam = TRUE
+								var/clear_y_n = clamp(floor(cobs[4] - eff_rad - oy), -16, max_wy)
+								if(clear_y_n < dep_iy && (dep_iy - clear_y_n) <= 6)
+									dep_iy = clear_y_n
+									need_dep = TRUE
+								break
+							if(iobs[6] == cobs[6] && init_ccy > cobs[6] && cand_ccy >= init_ccy)
+								is_collinear_seam = TRUE
+								var/clear_y_s = clamp(ceil(cobs[6] + eff_rad - oy), -16, max_wy)
+								if(clear_y_s > dep_iy && (clear_y_s - dep_iy) <= 6)
+									dep_iy = clear_y_s
+									need_dep = TRUE
+								break
+						if(((cmask & SOUTH) && iobs[6] == cobs[4] && iy > cur_iy) || ((cmask & NORTH) && iobs[4] == cobs[6] && iy < cur_iy))
+							if(iobs[3] == cobs[3] && init_ccx < cobs[3] && cand_ccx <= init_ccx)
+								is_collinear_seam = TRUE
+								var/clear_x_e = clamp(floor(cobs[3] - eff_rad - ox), -16, max_wx)
+								if(clear_x_e < dep_ix && (dep_ix - clear_x_e) <= 6)
+									dep_ix = clear_x_e
+									need_dep = TRUE
+								break
+							if(iobs[5] == cobs[5] && init_ccx > cobs[5] && cand_ccx >= init_ccx)
+								is_collinear_seam = TRUE
+								var/clear_x_w = clamp(ceil(cobs[5] + eff_rad - ox), -16, max_wx)
+								if(clear_x_w > dep_ix && (clear_x_w - dep_ix) <= 6)
+									dep_ix = clear_x_w
+									need_dep = TRUE
+								break
+				if(!is_collinear_seam)
+					all_collinear = FALSE
+					break
+			if(all_collinear)
+				var/dep_clear = FALSE
+				if(need_dep)
+					dep_clear = TRUE
+					var/dep_ccx = dep_ix + ox
+					var/dep_ccy = dep_iy + oy
+					for(var/list/dobs as anything in obs_list)
+						if(dobs[2])
+							var/ddx_d = dep_ccx - dobs[3]
+							var/ddy_d = dep_ccy - dobs[4]
+							var/rsum_d = init_chk_r + dobs[5]
+							if(ddx_d * ddx_d + ddy_d * ddy_d < rsum_d * rsum_d)
+								dep_clear = FALSE
+								break
+						else if(dmrun_circle_overlaps_aabb(dep_ccx, dep_ccy, init_chk_r, dobs[3], dobs[4], dobs[5], dobs[6]))
+							dep_clear = FALSE
+							break
+				if(dep_clear)
+					best_snap_x = dep_ix
+					best_snap_y = dep_iy
+				else
+					best_snap_x = ix
+					best_snap_y = iy
 		ix = best_snap_x
 		iy = best_snap_y
 
@@ -2370,6 +2519,8 @@
 		var/moved_dx = res[1]
 		var/moved_dy = res[2]
 		var/atom/primary_blocker = res[3]
+		var/primary_nx = res[4]
+		var/primary_ny = res[5]
 		var/primary_dot = res[6]
 		var/primary_hit_kind = res[7]
 		var/hit_corner = res[8]
@@ -2406,6 +2557,8 @@
 						moved_dx += rres[1]
 						moved_dy += rres[2]
 						primary_blocker = rres[3]
+						primary_nx = rres[4]
+						primary_ny = rres[5]
 						primary_dot = rres[6]
 						primary_hit_kind = rres[7]
 
@@ -2414,7 +2567,8 @@
 			if(!suppress_bump && !retry_suppress)
 				var/moved_mag = sqrt(moved_dx * moved_dx + moved_dy * moved_dy)
 				var/is_door_blk = istype(primary_blocker, /obj/machinery/door) || istype(primary_blocker, /obj/structure/mineral_door)
-				var/dot_thresh = is_door_blk ? 0.35 : ((voluntary_sm_guard && dmrun_is_lethal_bump_hazard(primary_blocker)) ? 0.72 : 0.70)
+				var/is_corner_slide = (!is_door_blk && primary_hit_kind == 1 && moved_mag > 0 && abs(primary_nx) > 0.01 && abs(primary_ny) > 0.01)
+				var/dot_thresh = is_door_blk ? 0.35 : ((voluntary_sm_guard && dmrun_is_lethal_bump_hazard(primary_blocker)) ? (is_corner_slide ? 0.95 : 0.72) : (is_corner_slide ? 0.90 : 0.70))
 				if(!moved_mag || primary_dot >= dot_thresh)
 					var/bump_rem_x = sub_dx - moved_dx
 					var/bump_rem_y = sub_dy - moved_dy
@@ -2811,13 +2965,25 @@
 	if(step_x || step_y)
 		dmrun_set_cell_step(src, 0, 0)
 
-/// Internal helper: verifies every turf along segment (x0, y0) -> (x1, y1) is passable for AM so growth depenetration never pushes across walls.
+/// Internal helper: verifies every turf along segment (x0, y0) -> (x1, y1) is passable for AM so growth depenetration never pushes across walls or directional borders.
 /proc/dmrun_growth_path_clear(atom/movable/AM, x0, y0, x1, y1, z)
 	var/turf/start_turf = locate(clamp(floor((x0 + 16) / ICON_SIZE_X) + 1, 1, world.maxx), clamp(floor((y0 + 16) / ICON_SIZE_Y) + 1, 1, world.maxy), z)
 	if(!start_turf)
 		return FALSE
 	var/dx = x1 - x0
 	var/dy = y1 - y0
+	// Reject moving into or across any blocking directional border on start_turf itself (allow moving away out of overlap).
+	for(var/atom/movable/BM0 as anything in start_turf.contents)
+		if(BM0 == AM || !dmrun_is_directional_border(BM0) || dmrun_can_pass_fast(BM0, AM, BM0.dir))
+			continue
+		var/toward_border = (((BM0.dir & NORTH) && dy > 0) || ((BM0.dir & SOUTH) && dy < 0) || ((BM0.dir & EAST) && dx > 0) || ((BM0.dir & WEST) && dx < 0))
+		if(!toward_border)
+			continue
+		var/list/b0_boxes = dmrun_pixel_boxes(BM0)
+		if(b0_boxes)
+			for(var/list/b0box as anything in b0_boxes)
+				if(dmrun_ray_aabb_hit_normal(x0, y0, x1, y1, b0box[1], b0box[2], b0box[3], b0box[4]))
+					return FALSE
 	var/steps = max(1, ceil(max(abs(dx), abs(dy)) / 16))
 	var/turf/prev_turf = start_turf
 	for(var/i in 1 to steps)
@@ -2851,7 +3017,7 @@
 
 /// Internal helper: probes overlaps of AM's composite nav box at (cand_cx, cand_cy, z) and computes minimum separation vector.
 /// Returns list(has_overlap, push_dx, push_dy, half_w, half_h).
-/proc/dmrun_growth_probe_overlaps(atom/movable/AM, cand_cx, cand_cy, z, list/fragile_out = null)
+/proc/dmrun_growth_probe_overlaps(atom/movable/AM, cand_cx, cand_cy, z, list/fragile_out = null, turf/orig_turf = null)
 	var/list/box = dmrun_composite_nav_box(AM, cand_cx, cand_cy)
 	if(!box)
 		return list(FALSE, 0, 0, 8, 8)
@@ -2860,6 +3026,8 @@
 	var/turf/cur_turf = locate(cur_tx, cur_ty, z)
 	if(!cur_turf)
 		return list(FALSE, 0, 0, 8, 8)
+	if(!orig_turf)
+		orig_turf = isturf(AM.loc) ? AM.loc : cur_turf
 	var/min_tx = clamp(min(cur_tx - 1, floor(box[1] / ICON_SIZE_X) + 1), max(1, cur_tx - 10), min(world.maxx, cur_tx + 10))
 	var/min_ty = clamp(min(cur_ty - 1, floor(box[2] / ICON_SIZE_Y) + 1), max(1, cur_ty - 10), min(world.maxy, cur_ty + 10))
 	var/max_tx = clamp(max(cur_tx + 1, floor((box[3] + ICON_SIZE_X + 16) / ICON_SIZE_X) + 1), max(1, cur_tx - 10), min(world.maxx, cur_tx + 10))
@@ -3012,6 +3180,21 @@
 				has_overlap = TRUE
 				if(fragile_out && (istype(M, /obj/structure/window) || istype(M, /obj/structure/grille) || istype(M, /obj/structure/table/wood)))
 					fragile_out |= M
+				// Side-locked directional border separation: always push strictly away from the border onto AM's original side, never across a windoor/railing/window.
+				if(is_border && (obox[4] - obox[2]) <= 8 && (obox[3] - obox[1]) > 8 && (am_circle ? (ccx >= obox[1] && ccx <= obox[3]) : (box[1] < obox[3] && box[3] > obox[1])))
+					var/b_push_n = (M.dir & NORTH) ? (orig_turf.y > M.y) : ((M.dir & SOUTH) ? (orig_turf.y >= M.y) : (am_circle ? (ccy >= (obox[2] + obox[4]) * 0.5) : ((box[2] + box[4]) >= (obox[2] + obox[4]))))
+					if(b_push_n)
+						push_pos_y = max(push_pos_y, max(0, am_circle ? (obox[4] - (ccy - crad)) : (obox[4] - box[2])))
+					else
+						push_neg_y = max(push_neg_y, max(0, am_circle ? ((ccy + crad) - obox[2]) : (box[4] - obox[2])))
+					continue
+				if(is_border && (obox[3] - obox[1]) <= 8 && (obox[4] - obox[2]) > 8 && (am_circle ? (ccy >= obox[2] && ccy <= obox[4]) : (box[2] < obox[4] && box[4] > obox[2])))
+					var/b_push_e = (M.dir & EAST) ? (orig_turf.x > M.x) : ((M.dir & WEST) ? (orig_turf.x >= M.x) : (am_circle ? (ccx >= (obox[1] + obox[3]) * 0.5) : ((box[1] + box[3]) >= (obox[1] + obox[3]))))
+					if(b_push_e)
+						push_pos_x = max(push_pos_x, max(0, am_circle ? (obox[3] - (ccx - crad)) : (obox[3] - box[1])))
+					else
+						push_neg_x = max(push_neg_x, max(0, am_circle ? ((ccx + crad) - obox[1]) : (box[3] - obox[1])))
+					continue
 				if(am_circle)
 					var/mclx = clamp(ccx, obox[1], obox[3])
 					var/mcly = clamp(ccy, obox[2], obox[4])
@@ -3140,6 +3323,20 @@
 				has_overlap = TRUE
 				if(fragile_out && (istype(OM, /obj/structure/window) || istype(OM, /obj/structure/grille) || istype(OM, /obj/structure/table/wood)))
 					fragile_out |= OM
+				if(om_is_border && (obox[4] - obox[2]) <= 8 && (obox[3] - obox[1]) > 8 && (am_circle ? (ccx >= obox[1] && ccx <= obox[3]) : (box[1] < obox[3] && box[3] > obox[1])))
+					var/omb_push_n = (OM.dir & NORTH) ? (orig_turf.y > OM.y) : ((OM.dir & SOUTH) ? (orig_turf.y >= OM.y) : (am_circle ? (ccy >= (obox[2] + obox[4]) * 0.5) : ((box[2] + box[4]) >= (obox[2] + obox[4]))))
+					if(omb_push_n)
+						push_pos_y = max(push_pos_y, max(0, am_circle ? (obox[4] - (ccy - crad)) : (obox[4] - box[2])))
+					else
+						push_neg_y = max(push_neg_y, max(0, am_circle ? ((ccy + crad) - obox[2]) : (box[4] - obox[2])))
+					continue
+				if(om_is_border && (obox[3] - obox[1]) <= 8 && (obox[4] - obox[2]) > 8 && (am_circle ? (ccy >= obox[2] && ccy <= obox[4]) : (box[2] < obox[4] && box[4] > obox[2])))
+					var/omb_push_e = (OM.dir & EAST) ? (orig_turf.x > OM.x) : ((OM.dir & WEST) ? (orig_turf.x >= OM.x) : (am_circle ? (ccx >= (obox[1] + obox[3]) * 0.5) : ((box[1] + box[3]) >= (obox[1] + obox[3]))))
+					if(omb_push_e)
+						push_pos_x = max(push_pos_x, max(0, am_circle ? (obox[3] - (ccx - crad)) : (obox[3] - box[1])))
+					else
+						push_neg_x = max(push_neg_x, max(0, am_circle ? ((ccx + crad) - obox[1]) : (box[3] - obox[1])))
+					continue
 				if(am_circle)
 					var/omclx = clamp(ccx, obox[1], obox[3])
 					var/omcly = clamp(ccy, obox[2], obox[4])
@@ -3191,10 +3388,10 @@
 
 	return list(has_overlap, push_pos_x - push_neg_x, push_pos_y - push_neg_y, (box[3] - box[1]) * 0.5, (box[4] - box[2]) * 0.5)
 
-/// Depenetrates AM out of overlapping walls/obstacles after in-place scaling or rotation.
-/// Iteratively pushes AM into valid free space (never across solid walls). Optionally crushes blocking fragile
+/// Depenetrates AM out of overlapping walls/obstacles after in-place scaling, rotation, or posture change.
+/// Iteratively pushes AM into valid free space (never across solid walls or directional borders). Optionally crushes blocking fragile
 /// obstacles (windows, grilles, wooden tables) if allow_crush is TRUE, or returns FALSE if still embedded when revert_on_fail is TRUE.
-/proc/dmrun_resolve_growth_overlap(atom/movable/AM, allow_crush = FALSE, revert_on_fail = FALSE)
+/proc/dmrun_resolve_growth_overlap(atom/movable/AM, allow_crush = FALSE, revert_on_fail = FALSE, max_total_override = 0)
 	if(!AM || QDELETED(AM) || !isturf(AM.loc) || !dmrun_cell_movement_enabled())
 		return TRUE
 	if(isobserver(AM) || (AM.movement_type & PHASING) || AM.anchored || AM.throwing || AM.currently_z_moving)
@@ -3209,6 +3406,7 @@
 		var/mob/M_am = AM
 		if(M_am.buckled)
 			return TRUE
+	var/turf/start_turf = AM.loc
 	var/start_cx = dmrun_pixel_x(AM)
 	var/start_cy = dmrun_pixel_y(AM)
 	var/start_z = AM.z
@@ -3220,7 +3418,7 @@
 	var/max_y_px = (world.maxy - 1) * ICON_SIZE_Y + 15
 
 	for(var/iter in 1 to 6)
-		var/list/probe = dmrun_growth_probe_overlaps(AM, cand_cx, cand_cy, start_z)
+		var/list/probe = dmrun_growth_probe_overlaps(AM, cand_cx, cand_cy, start_z, null, start_turf)
 		if(!probe[1])
 			break
 		var/pdx = probe[2] > 0 ? ceil(probe[2]) : (probe[2] < 0 ? -ceil(-probe[2]) : 0)
@@ -3228,7 +3426,7 @@
 		if(!pdx && !pdy)
 			break
 		var/max_step = max(16, round((probe[4] + probe[5]) * 0.5, 1))
-		var/max_total = clamp(round(probe[4] + probe[5] + 16, 1), 16, 192)
+		var/max_total = max_total_override > 0 ? max_total_override : clamp(round(probe[4] + probe[5] + 16, 1), 16, 192)
 		var/next_cx = clamp(cand_cx + clamp(pdx, -max_step, max_step), max(-16, start_cx - max_total), min(max_x_px, start_cx + max_total))
 		var/next_cy = clamp(cand_cy + clamp(pdy, -max_step, max_step), max(-16, start_cy - max_total), min(max_y_px, start_cy + max_total))
 		if(next_cx == cand_cx && next_cy == cand_cy)
@@ -3244,7 +3442,7 @@
 			break
 
 	var/list/fragile_list = allow_crush ? list() : null
-	var/list/final_probe = dmrun_growth_probe_overlaps(AM, cand_cx, cand_cy, start_z, fragile_list)
+	var/list/final_probe = dmrun_growth_probe_overlaps(AM, cand_cx, cand_cy, start_z, fragile_list, start_turf)
 	var/still_embedded = final_probe[1]
 
 	if(still_embedded && allow_crush && length(fragile_list))
@@ -3254,7 +3452,7 @@
 		if(QDELETED(AM) || !isturf(AM.loc) || AM.z != start_z)
 			return TRUE
 		for(var/iter2 in 1 to 2)
-			var/list/probe2 = dmrun_growth_probe_overlaps(AM, cand_cx, cand_cy, start_z)
+			var/list/probe2 = dmrun_growth_probe_overlaps(AM, cand_cx, cand_cy, start_z, null, start_turf)
 			if(!probe2[1])
 				break
 			var/pdx2 = probe2[2] > 0 ? ceil(probe2[2]) : (probe2[2] < 0 ? -ceil(-probe2[2]) : 0)
@@ -3262,7 +3460,7 @@
 			if(!pdx2 && !pdy2)
 				break
 			var/max_step2 = max(16, round((probe2[4] + probe2[5]) * 0.5, 1))
-			var/max_total2 = clamp(round(probe2[4] + probe2[5] + 16, 1), 16, 192)
+			var/max_total2 = max_total_override > 0 ? max_total_override : clamp(round(probe2[4] + probe2[5] + 16, 1), 16, 192)
 			var/next_cx2 = clamp(cand_cx + clamp(pdx2, -max_step2, max_step2), max(-16, start_cx - max_total2), min(max_x_px, start_cx + max_total2))
 			var/next_cy2 = clamp(cand_cy + clamp(pdy2, -max_step2, max_step2), max(-16, start_cy - max_total2), min(max_y_px, start_cy + max_total2))
 			if(next_cx2 == cand_cx && next_cy2 == cand_cy)
@@ -3276,7 +3474,7 @@
 				cand_cy = next_cy2
 			else
 				break
-		final_probe = dmrun_growth_probe_overlaps(AM, cand_cx, cand_cy, start_z)
+		final_probe = dmrun_growth_probe_overlaps(AM, cand_cx, cand_cy, start_z, null, start_turf)
 		still_embedded = final_probe[1]
 
 	if(still_embedded && revert_on_fail)
@@ -3299,6 +3497,7 @@
 					AM.dmrun_pixel_tether_handled = saved_tether
 			if(!QDELETED(AM) && AM.loc == dest_turf)
 				dmrun_set_cell_step(AM, nsx, nsy)
+				dmrun_clear_subpx_residual(AM)
 				AM.dmrun_sync_attachments()
 			if(!QDELETED(AM) && (AM.pulledby || AM.pulling))
 				AM.check_pulling()

@@ -226,15 +226,13 @@
 	if(dmrun_cell_movement_enabled() && ismovable(hit_object) && !hit_object.throwing && !hit_object.currently_z_moving && isatom(parent))
 		var/atom/sm_atom = parent
 		var/list/sm_box = dmrun_nav_box(sm_atom)
-		var/list/mbox = dmrun_composite_nav_box(hit_object)
-		if(mbox && sm_box && !dmrun_boxes_overlap(mbox, sm_box))
+		if(sm_box && !dmrun_mover_contacts_aabb(hit_object, sm_box, 0, 0, 0))
 			if(hit_object.dmrun_active_step_dx || hit_object.dmrun_active_step_dy)
 				var/step_dx = hit_object.dmrun_active_step_dx ? (sign(hit_object.dmrun_active_step_dx) * clamp(abs(hit_object.dmrun_active_step_dx), 2, 8)) : 0
 				var/step_dy = hit_object.dmrun_active_step_dy ? (sign(hit_object.dmrun_active_step_dy) * clamp(abs(hit_object.dmrun_active_step_dy), 2, 8)) : 0
-				var/list/step_mbox = dmrun_composite_nav_box(hit_object, dmrun_pixel_x(hit_object) + step_dx, dmrun_pixel_y(hit_object) + step_dy)
-				if(!step_mbox || !dmrun_boxes_overlap(step_mbox, sm_box))
+				if(!dmrun_mover_contacts_aabb(hit_object, sm_box, step_dx, step_dy, 0))
 					return
-			else if(!dmrun_boxes_overlap(list(mbox[1] - 1, mbox[2] - 1, mbox[3] + 1, mbox[4] + 1), sm_box))
+			else if(!dmrun_mover_contacts_aabb(hit_object, sm_box, 0, 0, 1))
 				return
 #endif
 	var/atom/atom_source = source

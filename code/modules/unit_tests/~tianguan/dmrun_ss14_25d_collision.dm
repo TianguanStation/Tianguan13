@@ -220,5 +220,201 @@
 	TEST_ASSERT(dc_vis_before[1] == dc_vis_after[1] && dc_vis_before[2] == dc_vis_after[2] && dc_vis_before[3] == dc_vis_after[3] && dc_vis_before[4] == dc_vis_after[4], "Structure visual_box must remain invariant across live icon_state/dir changes")
 	qdel(DC)
 
+	// === 6. P0-1 regression: diagonal projectiles blocked by 0px sealed corners of closed airlocks / fulltile windows ===
+	var/turf/t_ne = locate(bx + 4, by + 4, bz)
+	var/turf/t_ne2 = locate(bx + 5, by + 5, bz)
+	var/obj/machinery/door/airlock/al_e = allocate(/obj/machinery/door/airlock, t_east)
+	var/obj/machinery/door/airlock/al_n = allocate(/obj/machinery/door/airlock, t_north)
+	var/obj/projectile/bullet/diag_al = allocate(/obj/projectile/bullet, t_mid)
+	diag_al.aim_projectile(t_ne2, t_mid)
+	diag_al.fire()
+	var/entered_ne_al = FALSE
+	for(var/step_i in 1 to 10)
+		if(QDELETED(diag_al) || diag_al.deletion_queued)
+			break
+		diag_al.process_movement(16)
+		if(!QDELETED(diag_al) && (diag_al.loc == t_ne || diag_al.loc == t_ne2))
+			entered_ne_al = TRUE
+			break
+	TEST_ASSERT(!entered_ne_al, "P0-1: Diagonal bullet must NOT phase through a sealed corner of two closed airlocks (loc=[diag_al?.loc], qdel=[QDELETED(diag_al)])")
+	TEST_ASSERT(QDELETED(diag_al) || diag_al.deletion_queued || diag_al.angle != diag_al.original_angle, "P0-1: Diagonal bullet must actually impact or ricochet off the sealed airlock corner (loc=[diag_al?.loc], px=[diag_al?.pixel_x], py=[diag_al?.pixel_y])")
+	QDEL_NULL(diag_al)
+	qdel(al_e)
+	qdel(al_n)
+
+	// Fulltile reinforced windows: bullet must be blocked at sealed corner, while laser (PASSGLASS) passes cleanly.
+	var/obj/structure/window/reinforced/fulltile/win_e = allocate(/obj/structure/window/reinforced/fulltile, t_east)
+	var/obj/structure/window/reinforced/fulltile/win_n = allocate(/obj/structure/window/reinforced/fulltile, t_north)
+	var/obj/projectile/bullet/diag_win = allocate(/obj/projectile/bullet, t_mid)
+	diag_win.aim_projectile(t_ne2, t_mid)
+	diag_win.fire()
+	var/entered_ne_win = FALSE
+	for(var/step_i in 1 to 10)
+		if(QDELETED(diag_win) || diag_win.deletion_queued)
+			break
+		diag_win.process_movement(16)
+		if(!QDELETED(diag_win) && (diag_win.loc == t_ne || diag_win.loc == t_ne2))
+			entered_ne_win = TRUE
+			break
+	TEST_ASSERT(!entered_ne_win, "P0-1: Diagonal bullet must NOT phase through a sealed corner of two fulltile reinforced windows (loc=[diag_win?.loc], qdel=[QDELETED(diag_win)])")
+	TEST_ASSERT(QDELETED(diag_win) || diag_win.deletion_queued || diag_win.angle != diag_win.original_angle, "P0-1: Diagonal bullet must actually impact or ricochet off the sealed reinforced window corner (loc=[diag_win?.loc], px=[diag_win?.pixel_x], py=[diag_win?.pixel_y])")
+	QDEL_NULL(diag_win)
+
+	var/obj/projectile/beam/laser/diag_laser = allocate(/obj/projectile/beam/laser, t_mid)
+	diag_laser.aim_projectile(t_ne2, t_mid)
+	diag_laser.fire()
+	var/laser_reached_ne = !QDELETED(diag_laser) && (diag_laser.loc == t_ne || diag_laser.loc == t_ne2)
+	for(var/step_i in 1 to 10)
+		if(laser_reached_ne || QDELETED(diag_laser) || diag_laser.deletion_queued)
+			break
+		diag_laser.process_movement(16)
+		if(!QDELETED(diag_laser) && (diag_laser.loc == t_ne || diag_laser.loc == t_ne2))
+			laser_reached_ne = TRUE
+			break
+	TEST_ASSERT(laser_reached_ne, "P0-1: Diagonal laser (PASSGLASS) must still pass through fulltile glass windows (loc=[diag_laser?.loc] ([diag_laser?.x],[diag_laser?.y]), qdel=[QDELETED(diag_laser)], delq=[diag_laser?.deletion_queued], px=[diag_laser?.pixel_x], py=[diag_laser?.pixel_y], ang=[diag_laser?.angle], orig=[diag_laser?.original_angle], canpass_e=[win_e.CanPass(diag_laser, WEST)])")
+	QDEL_NULL(diag_laser)
+	qdel(win_e)
+	qdel(win_n)
+
+	// Open doorway corner (only 1 flank blocked by closed airlock, other flank open): diagonal bullet must pass cleanly.
+	var/obj/machinery/door/airlock/al_one = allocate(/obj/machinery/door/airlock, t_east)
+	var/obj/projectile/bullet/diag_open = allocate(/obj/projectile/bullet, t_mid)
+	diag_open.aim_projectile(t_ne2, t_mid)
+	diag_open.fire()
+	var/reached_ne_open = !QDELETED(diag_open) && (diag_open.loc == t_ne || diag_open.loc == t_ne2)
+	for(var/step_i in 1 to 10)
+		if(reached_ne_open || QDELETED(diag_open) || diag_open.deletion_queued)
+			break
+		diag_open.process_movement(16)
+		if(!QDELETED(diag_open) && (diag_open.loc == t_ne || diag_open.loc == t_ne2))
+			reached_ne_open = TRUE
+			break
+	TEST_ASSERT(reached_ne_open, "P0-1: Diagonal bullet with one open flank must route cleanly into diagonal tile (loc=[diag_open?.loc] ([diag_open?.x],[diag_open?.y]), qdel=[QDELETED(diag_open)], delq=[diag_open?.deletion_queued])")
+	QDEL_NULL(diag_open)
+	qdel(al_one)
+
+	// === 7. P0-2 regression: all 10 non-dense CanPass blockers registered & solid ===
+	var/list/nd_tc = dmrun_get_nondense_blocker_typecache()
+	var/list/expected_nd = list(
+		/obj/machinery/scanner_gate/luxury_shuttle,
+		/obj/effect/invisible_wall,
+		/obj/effect/playeronly_barrier,
+		/obj/effect/temp_visual/hierophant/wall,
+		/obj/effect/temp_visual/elite_tumor_wall,
+		/obj/structure/thing_boss_spike,
+		/obj/machinery/transformer,
+		/obj/effect/client_image_holder/hallucination/fake_door_lock,
+		/obj/effect/freeman_blocker,
+		/obj/item/boulder,
+	)
+	for(var/tp in expected_nd)
+		TEST_ASSERT(nd_tc[tp], "P0-2: Non-dense blocker [tp] must be registered in dmrun_get_nondense_blocker_typecache()")
+	var/obj/effect/invisible_wall/IW = allocate(/obj/effect/invisible_wall, t_east)
+	H.forceMove(t_mid)
+	dmrun_set_cell_step(H, 0, 0)
+	for(var/i in 1 to 10)
+		H.dmrun_step_pixels(4, 0, update_direction = TRUE)
+	TEST_ASSERT_EQUAL(H.loc, t_mid, "P0-2: Human must be blocked by non-dense /obj/effect/invisible_wall")
+	qdel(IW)
+
+	// === 8. P1-1 regression: standing <-> lying depenetration & straight-wall seam sliding ===
+	var/turf/t_nw = locate(bx + 2, by + 4, bz)
+	t_nw.ChangeTurf(/turf/closed/wall)
+	t_north.ChangeTurf(/turf/closed/wall)
+	t_ne.ChangeTurf(/turf/closed/wall)
+	t_south.ChangeTurf(/turf/closed/wall)
+
+	// 8a: Standing flush against north wall (step_y=+11) then lying down depenetrates cleanly to step_y<=+7.
+	H.forceMove(t_mid)
+	H.set_body_position(STANDING_UP)
+	H.set_lying_angle(0)
+	dmrun_set_cell_step(H, 0, 11)
+	H.set_body_position(LYING_DOWN)
+	TEST_ASSERT_EQUAL(H.loc, t_mid, "P1-1a: Lying down against north wall must keep human on floor turf")
+	TEST_ASSERT(H.step_y <= 7, "P1-1a: Lying down flush against north wall must depenetrate south to step_y<=7 (got [H.step_y])")
+
+	// 8b: Lying flush against south wall (step_y=-7) then standing up depenetrates cleanly to step_y>=-2.
+	H.forceMove(t_mid)
+	dmrun_set_cell_step(H, 0, -7)
+	H.set_body_position(STANDING_UP)
+	H.set_lying_angle(0)
+	TEST_ASSERT_EQUAL(H.loc, t_mid, "P1-1a: Standing up against south wall must keep human on floor turf")
+	TEST_ASSERT(H.step_y >= -2, "P1-1a: Standing up flush against south wall must depenetrate north to step_y>=-2 (got [H.step_y])")
+
+	// 8c: Manually embedded 4px into a 3-tile north wall (LYING_DOWN at step_y=+11) walking EAST must NOT deadlock at tile seams.
+	H.forceMove(t_west)
+	H.body_position = LYING_DOWN
+	H.lying_angle = 0
+	H.transform = matrix()
+	dmrun_set_cell_step(H, 0, 11)
+	for(var/i in 1 to 24)
+		H.dmrun_step_pixels(4, 0, update_direction = TRUE)
+	TEST_ASSERT(H.x >= t_east.x, "P1-1b: Slightly wall-embedded human walking parallel along straight north wall must cross tile seams without deadlocking (got x=[H.x], expected >= [t_east.x], step_y=[H.step_y])")
+	H.set_body_position(STANDING_UP)
+	H.set_lying_angle(0)
+	t_nw.ChangeTurf(/turf/open/floor/iron)
+	t_north.ChangeTurf(/turf/open/floor/iron)
+	t_ne.ChangeTurf(/turf/open/floor/iron)
+	t_south.ChangeTurf(/turf/open/floor/iron)
+
+	// 8d: Standing flush against NORTH windoor then lying down must push SOUTH, never across windoor into t_north.
+	var/obj/machinery/door/window/wd_n = allocate(/obj/machinery/door/window, t_mid, NORTH)
+	H.forceMove(t_mid)
+	H.set_body_position(STANDING_UP)
+	H.set_lying_angle(0)
+	dmrun_set_cell_step(H, 0, 9)
+	H.set_body_position(LYING_DOWN)
+	TEST_ASSERT_EQUAL(H.loc, t_mid, "P1-1a: Lying down flush against NORTH windoor must stay on original turf and never push across windoor")
+	TEST_ASSERT(H.step_y <= 5, "P1-1a: Lying down flush against NORTH windoor must depenetrate south to step_y<=5 (got [H.step_y])")
+	H.set_body_position(STANDING_UP)
+	H.set_lying_angle(0)
+	qdel(wd_n)
+
+	// === 9. P1-2 regression: sliding corner graze around Supermatter must not unfairly dust ===
+	var/obj/machinery/power/supermatter_crystal/SM_graze = allocate(/obj/machinery/power/supermatter_crystal, t_east)
+	var/list/sm_gbox = dmrun_nav_box(SM_graze)
+	// Place H 6px outside SM's west edge (3px Voronoi corner graze: t_south.x = t_east.x - 1, step_x = +13 -> cx = sm_cx - 19).
+	H.forceMove(t_south)
+	dmrun_set_cell_step(H, 13, 0)
+	for(var/i in 1 to 16)
+		if(QDELETED(H))
+			break
+		H.dmrun_step_pixels(0, 4, update_direction = TRUE)
+	TEST_ASSERT(!QDELETED(H), "P1-2: Walking straight NORTH with a 3px corner graze past Supermatter must slide smoothly around it without dusting")
+	if(!QDELETED(H))
+		TEST_ASSERT(H.y >= t_east.y, "P1-2: Corner-grazing human must make northward progress sliding past Supermatter (got y=[H.y])")
+		// Circle vs AABB corner check: center at (sm_cx - 20, sm_cy - 20) (dist to SW corner (sm_cx-13, sm_cy-13) = sqrt(98) = 9.9 > 9) must NOT contact SM!
+		H.forceMove(t_south)
+		H.body_position = LYING_DOWN
+		H.lying_angle = 0
+		H.transform = matrix()
+		dmrun_set_cell_step(H, 12, 12)
+		TEST_ASSERT(!dmrun_mover_contacts_aabb(H, sm_gbox), "P1-2: Circle outside SM's corner (dist=9.9 > r=9) must NOT report contact via dmrun_mover_contacts_aabb")
+		H.set_body_position(STANDING_UP)
+		H.set_lying_angle(0)
+	qdel(SM_graze)
+
+	// === 10. P1-3 regression: v5/DM mathematical parity (L2 transform, concentric escape, ghosted overlap/concave corner) ===
+	var/matrix/rot45 = matrix()
+	rot45.Turn(45)
+	H.transform = rot45
+	TEST_ASSERT(!dmrun_is_oversized_transform(H), "P1-3: 45-degree rotated 1.0x transform (L2=1.0, L1=1.414) must NOT classify as oversized")
+	var/matrix/rot45_big = matrix()
+	rot45_big.Scale(1.3, 1.0)
+	rot45_big.Turn(45)
+	H.transform = rot45_big
+	TEST_ASSERT(dmrun_is_oversized_transform(H), "P1-3: 45-degree rotated 1.3x transform (L2=1.3 > 1.25) MUST classify as oversized")
+	H.transform = matrix()
+
+	TEST_ASSERT_NULL(dmrun_sweep_circle_circle(0, 0, 4, 0, 9, 0, 0, 9), "P1-3: Concentric moving circle (EAST) must escape cleanly (return null)")
+	TEST_ASSERT_NULL(dmrun_sweep_circle_circle(0, 0, -3, -3, 9, 0, 0, 9), "P1-3: Concentric moving circle (SW) must escape cleanly (return null)")
+	var/list/conc_stat = dmrun_sweep_circle_circle(0, 0, 0, 0, 9, 0, 0, 9)
+	TEST_ASSERT(conc_stat && conc_stat[1] == 0 && conc_stat[4] == 2, "P1-3: Concentric stationary circle must return initial overlap hit_kind=2")
+
+	// Ghosted flat WEST face initial overlap: circle center at (-20, 0) against box [-16, -16, +16, +16] with WEST ghosted -> null.
+	TEST_ASSERT_NULL(dmrun_sweep_circle_aabb(-20, 0, 4, 0, 9, -16, -16, 16, 16, WEST), "P1-3: Initial overlap on ghosted flat face must return null")
+	// Buried concave SW corner (WEST|SOUTH both ghosted): sweeping NE toward SW corner must return null.
+	TEST_ASSERT_NULL(dmrun_sweep_circle_aabb(-26, -26, 6, 6, 9, -16, -16, 16, 16, WEST | SOUTH), "P1-3: Buried concave corner (WEST|SOUTH ghosted) must return null")
+
 	log_world("VERIFY_SS14_25D_COLLISION_ALL_OK")
 #endif

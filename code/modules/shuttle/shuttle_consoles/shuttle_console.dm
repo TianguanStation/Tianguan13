@@ -73,7 +73,7 @@
 
 /obj/machinery/computer/shuttle/ui_data(mob/user)
 	var/list/data = list()
-	var/obj/docking_port/mobile/mobile_docking_port = SSshuttle.getShuttle(shuttleId)
+	var/obj/docking_port/mobile/mobile_docking_port = shuttleId ? SSshuttle.getShuttle(shuttleId) : null
 	data["docked_location"] = mobile_docking_port ? mobile_docking_port.get_status_text_tgui() : "Unknown"
 	data["locations"] = list()
 	data["locked"] = locked
@@ -127,7 +127,9 @@
 **/
 /obj/machinery/computer/shuttle/proc/get_valid_destinations()
 	var/list/destination_list = params2list(possible_destinations)
-	var/obj/docking_port/mobile/mobile_docking_port = SSshuttle.getShuttle(shuttleId)
+	var/obj/docking_port/mobile/mobile_docking_port = shuttleId ? SSshuttle.getShuttle(shuttleId) : null
+	if(!mobile_docking_port)
+		return list()
 	var/obj/docking_port/stationary/current_destination = mobile_docking_port.destination
 	var/list/valid_destinations = list()
 	for(var/obj/docking_port/stationary/stationary_docking_port in SSshuttle.stationary_docking_ports)
@@ -154,7 +156,9 @@
 /obj/machinery/computer/shuttle/proc/send_shuttle(dest_id, mob/user)
 	if(!launch_check(user))
 		return SHUTTLE_CONSOLE_ACCESSDENIED
-	var/obj/docking_port/mobile/shuttle_port = SSshuttle.getShuttle(shuttleId)
+	var/obj/docking_port/mobile/shuttle_port = shuttleId ? SSshuttle.getShuttle(shuttleId) : null
+	if(!shuttle_port)
+		return SHUTTLE_CONSOLE_ERROR
 	if(shuttle_port.launch_status == ENDGAME_LAUNCHED)
 		return SHUTTLE_CONSOLE_ENDGAME
 	if(no_destination_swap)

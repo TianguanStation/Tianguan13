@@ -9,18 +9,17 @@
 	. = ..()
 	var/mob/living/parent_mob = parent
 	if(!istype(parent_mob))
+		qdel(src, TRUE, TRUE)
 		return COMPONENT_INCOMPATIBLE
 
-	ASSIGN_GAME_VERB(src, /mob/living, carrier_say)
-	ASSIGN_GAME_VERB(src, /mob/living, carrier_emote)
+	ASSIGN_GAME_VERB(parent_mob, /mob/living, carrier_say)
+	ASSIGN_GAME_VERB(parent_mob, /mob/living, carrier_emote)
 
 /datum/component/carrier_communicator/Destroy(force)
 	var/mob/living/holder = parent
-	if(!istype(holder))
-		return FALSE
-
-	UNASSIGN_GAME_VERB(src, /mob/living, carrier_say)
-	UNASSIGN_GAME_VERB(src, /mob/living, carrier_emote)
+	if(istype(holder))
+		UNASSIGN_GAME_VERB(holder, /mob/living, carrier_say)
+		UNASSIGN_GAME_VERB(holder, /mob/living, carrier_emote)
 	return ..()
 
 /// Prompts the parent mob to send a say message to the soulcatcher. Returns False if no soulcatcher or message could be found.
