@@ -657,11 +657,16 @@
 			if(dest_hits && !is_pixel_thrown)
 				var/list/m_circ = dmrun_mob_circle(mover, ctx[6], ctx[7])
 				if(m_circ)
+					var/eff_rad = m_circ[3]
+					if(isliving(mover))
+						var/mob/living/L_squeeze = mover
+						if(L_squeeze.body_position == LYING_DOWN && !length(L_squeeze.buckled_mobs) && eff_rad > 14 && eff_rad <= 34 && dmrun_mob_scale(L_squeeze) <= 3.05)
+							eff_rad = 14
 					var/list/t_boxes = dmrun_pixel_boxes(thing)
 					if(t_boxes)
 						dest_hits = FALSE
 						for(var/list/tbox_c as anything in t_boxes)
-							if(dmrun_circle_overlaps_aabb(m_circ[1], m_circ[2], m_circ[3], tbox_c[1], tbox_c[2], tbox_c[3], tbox_c[4]))
+							if(dmrun_circle_overlaps_aabb(m_circ[1], m_circ[2], eff_rad, tbox_c[1], tbox_c[2], tbox_c[3], tbox_c[4]))
 								dest_hits = TRUE
 								break
 			if(!dest_hits)

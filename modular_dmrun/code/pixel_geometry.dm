@@ -20,7 +20,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 #define DMRUN_HAZ_ACID         (1<<3)
 
 /// Version guard for persistent __dmrun_* geometry caches inside dmrun_icon_cache (invalidated automatically on hot-reload).
-#define DMRUN_COLLIDER_CACHE_VER      3
+#define DMRUN_COLLIDER_CACHE_VER      4
 /// Fallback guards in case pixel_geometry.dm is parsed without code/__DEFINES/movement.dm.
 #ifndef DMRUN_COLLIDER_NONE
 #define DMRUN_COLLIDER_NONE           0
@@ -60,6 +60,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 		dmrun_icon_cache -= "__dmrun_nat_scale"
 		dmrun_icon_cache -= "__dmrun_ov_cache"
 		dmrun_icon_cache -= "__dmrun_dynamic_canpass_tc"
+		dmrun_icon_cache -= "__dmrun_ghost_static_tc"
 		dmrun_icon_cache -= "__dmrun_subpx"
 		dmrun_icon_cache -= "__dmrun_generic_hazard_rad_cache"
 		dmrun_nondense_blocker_typecache = null
@@ -117,8 +118,16 @@ var/global/list/dmrun_nondense_blocker_typecache
 /proc/dmrun_sweep_circle_aabb(cx, cy, dx, dy, radius, x1, y1, x2, y2, ghost_mask = 0)
 	if(dmrun_has_native_pixel_ops_v5())
 		return dmrun_native_sweep_circle_aabb(cx, cy, dx, dy, radius, x1, y1, x2, y2, ghost_mask)
-	if(radius < 0)
+	if(radius <= 0)
 		return null
+	if(x1 > x2)
+		var/tmp_x = x1
+		x1 = x2
+		x2 = tmp_x
+	if(y1 > y2)
+		var/tmp_y = y1
+		y1 = y2
+		y2 = tmp_y
 	var/qx = (cx < x1) ? x1 : ((cx > x2) ? x2 : cx)
 	var/qy = (cy < y1) ? y1 : ((cy > y2) ? y2 : cy)
 	var/ox = cx - qx
@@ -265,7 +274,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 				tc = 0
 			else
 				continue
-		if(tc > 1 || tc >= best_t)
+		if(tc > 1 || (best_kind == 0 ? (tc >= best_t - 0.00001) : (tc >= best_t)))
 			continue
 		var/rx = cx + dx * tc - kx
 		var/ry = cy + dy * tc - ky
@@ -302,6 +311,8 @@ var/global/list/dmrun_nondense_blocker_typecache
 /proc/dmrun_sweep_circle_circle(cx, cy, dx, dy, r1, ox, oy, r2)
 	if(dmrun_has_native_pixel_ops_v5())
 		return dmrun_native_sweep_circle_circle(cx, cy, dx, dy, r1, ox, oy, r2)
+	if(r1 < 0 || r2 < 0)
+		return null
 	var/r = r1 + r2
 	if(r <= 0)
 		return null
@@ -310,16 +321,13 @@ var/global/list/dmrun_nondense_blocker_typecache
 	var/dist_sq = fx * fx + fy * fy
 	var/r_sq = r * r
 	if(dist_sq < r_sq - 0.0001)
-		var/nx = 1
-		var/ny = 0
-		if(dist_sq > 0.000001)
-			var/d = sqrt(dist_sq)
-			nx = fx / d
-			ny = fy / d
-		else if(dx || dy)
-			var/mlen = sqrt(dx * dx + dy * dy)
-			nx = dx / mlen
-			ny = dy / mlen
+		if(dist_sq <= 0.000001)
+			if(dx || dy)
+				return null
+			return list(0, 1, 0, 2)
+		var/d = sqrt(dist_sq)
+		var/nx = fx / d
+		var/ny = fy / d
 		if(dx * nx + dy * ny > 0.0001)
 			return null
 		return list(0, nx, ny, 2)
@@ -693,14 +701,24 @@ var/global/list/dmrun_nondense_blocker_typecache
 		dmrun_nondense_blocker_typecache = typecacheof(list(
 			/obj/structure/plasticflaps,
 			/obj/machinery/prisongate,
+			/obj/machinery/scanner_gate/luxury_shuttle,
+			/obj/machinery/transformer,
 			/obj/effect/forcefield/cosmic_field,
 			/obj/machinery/field/containment,
 			/obj/structure/spider/stickyweb,
 			/obj/effect/decal/cleanable/food/salt,
 			/obj/structure/stairs,
 			/obj/structure/spacevine,
+			/obj/structure/thing_boss_spike,
 			/obj/effect/oneway,
 			/obj/effect/path_blocker,
+			/obj/effect/invisible_wall,
+			/obj/effect/playeronly_barrier,
+			/obj/effect/temp_visual/hierophant/wall,
+			/obj/effect/temp_visual/elite_tumor_wall,
+			/obj/effect/client_image_holder/hallucination/fake_door_lock,
+			/obj/effect/freeman_blocker,
+			/obj/item/boulder,
 			/obj/structure/puzzle_blockade/oneway,
 		))
 	return dmrun_nondense_blocker_typecache
@@ -782,6 +800,31 @@ var/global/list/dmrun_nondense_blocker_typecache
 		))
 		dmrun_icon_cache["__dmrun_dynamic_canpass_tc"] = dyn_tc
 	return dyn_tc
+
+/// Lazily builds and caches the typecache of dynamic structural types whose blocking state can be
+/// checked side-effect-free (by density/flags/scale alone) when computing neighbor ghost masks.
+/proc/dmrun_get_ghost_static_typecache()
+	dmrun_ensure_collider_cache_version()
+	var/list/ghost_tc = dmrun_icon_cache["__dmrun_ghost_static_tc"]
+	if(!islist(ghost_tc))
+		ghost_tc = typecacheof(list(
+			/obj/machinery/door,
+			/obj/structure/mineral_door,
+			/obj/structure/window,
+			/obj/structure/railing,
+			/obj/structure/grille,
+			/obj/structure/fence,
+			/obj/structure/barricade,
+			/obj/structure/deployable_barricade,
+			/obj/structure/girder,
+			/obj/structure/frame,
+			/obj/structure/table,
+			/obj/structure/rack,
+			/obj/structure/closet,
+			/obj/machinery/computer,
+		))
+		dmrun_icon_cache["__dmrun_ghost_static_tc"] = ghost_tc
+	return ghost_tc
 
 /// Returns the SS14-modeled 10-bit DMRUN_CH_* collision layer bitmask for atom A.
 /proc/dmrun_atom_collision_layer(atom/A)
@@ -878,7 +921,9 @@ var/global/list/dmrun_nondense_blocker_typecache
 	if(!mover)
 		return FALSE
 	if(mover.generic_canpass && !LAZYACCESS(target._listen_lookup, COMSIG_ATOM_TRIED_PASS))
-		var/list/dyn_tc = dmrun_get_dynamic_canpass_typecache()
+		var/list/dyn_tc = dmrun_icon_cache?["__dmrun_dynamic_canpass_tc"]
+		if(!islist(dyn_tc) || dmrun_icon_cache["__dmrun_collider_ver"] != DMRUN_COLLIDER_CACHE_VER)
+			dyn_tc = dmrun_get_dynamic_canpass_typecache()
 		if(!dyn_tc[target.type])
 			if(isturf(target))
 				var/turf/T = target
@@ -907,7 +952,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 				var/atom/movable/TM = target
 				if(length(TM.buckled_mobs) && (mover in TM.buckled_mobs))
 					return TRUE
-			return (dmrun_mover_collision_mask(mover) & dmrun_atom_collision_layer(target)) == 0
+			return isobserver(mover)
 	return target.CanPass(mover, check_dir)
 
 /// Returns TRUE if M is a non-identity /matrix transform.
@@ -916,14 +961,14 @@ var/global/list/dmrun_nondense_blocker_typecache
 		return FALSE
 	return M.a != 1 || M.b != 0 || M.c != 0 || M.d != 0 || M.e != 1 || M.f != 0
 
-/// Returns TRUE if atom A has a transform matrix that scales it past 1.25x or translates it past 8px.
+/// Returns TRUE if atom A has a transform matrix that scales it past 1.25x (L2 column norm, matching Rust mat_is_oversized) or translates it past 8px.
 /proc/dmrun_is_oversized_transform(atom/A)
 	if(!A)
 		return FALSE
 	var/matrix/M = A.transform
 	if(!istype(M))
 		return FALSE
-	return (abs(M.a) + abs(M.b) > 1.25) || (abs(M.d) + abs(M.e) > 1.25) || abs(M.c) > 8 || abs(M.f) > 8
+	return (M.a * M.a + M.d * M.d > 1.5625) || (M.b * M.b + M.e * M.e > 1.5625) || abs(M.c) > 8 || abs(M.f) > 8
 
 /// Returns the rotation-invariant affine transform scale factor of atom A (1 for identity/null transform).
 /proc/dmrun_effective_scale(atom/A)
@@ -1567,8 +1612,16 @@ var/global/list/dmrun_nondense_blocker_typecache
 			/obj/structure/holosign/barrier,
 			/obj/structure/plasticflaps,
 			/obj/machinery/prisongate,
+			/obj/machinery/scanner_gate/luxury_shuttle,
 			/obj/machinery/field/containment,
 			/obj/structure/fluff/airlock_filler,
+			/obj/structure/thing_boss_spike,
+			/obj/effect/invisible_wall,
+			/obj/effect/playeronly_barrier,
+			/obj/effect/temp_visual/hierophant/wall,
+			/obj/effect/temp_visual/elite_tumor_wall,
+			/obj/effect/client_image_holder/hallucination/fake_door_lock,
+			/obj/effect/freeman_blocker,
 		))
 		dmrun_icon_cache["__dmrun_fulltile_tc"] = fulltile_tc
 	return fulltile_tc
@@ -1714,12 +1767,40 @@ var/global/list/dmrun_nondense_blocker_typecache
 
 /// Returns TRUE if neighbor turf T holds a stationary solid blocker flush against the shared edge_dir boundary
 /// (dense turf, anchored tile-aligned dense structure/machinery with bridge_allowed or fulltile, or directional border facing REVERSE_DIR(edge_dir)).
-/proc/dmrun_turf_has_solid_bridge_neighbor(turf/T, edge_dir)
+/// When optional per-substep bridge_cache is supplied, caches a 4-direction bitmask per turf to avoid redundant content scans.
+/proc/dmrun_turf_has_solid_bridge_neighbor(turf/T, edge_dir, list/bridge_cache = null)
 	if(!T)
 		return FALSE
 	if(T.density)
 		return TRUE
+	if(!length(T.contents))
+		return FALSE
 	var/facing_dir = REVERSE_DIR(edge_dir)
+	if(bridge_cache)
+		var/cached = bridge_cache[T]
+		if(cached)
+			return !!(cached & (16 | facing_dir))
+		var/bits = 32
+		var/list/fulltile_tc = dmrun_get_fulltile_typecache()
+		for(var/atom/movable/AM as anything in T.contents)
+			if(!AM.density || !AM.anchored || AM.step_x || AM.step_y)
+				continue
+			if(!istype(AM, /obj/structure) && !istype(AM, /obj/machinery))
+				continue
+			if(dmrun_is_directional_border(AM))
+				bits |= (AM.dir & (NORTH|SOUTH|EAST|WEST))
+				continue
+			if(istype(AM, /obj/machinery/power/supermatter_crystal) || (AM._datum_components && AM._datum_components[/datum/component/supermatter_crystal]))
+				continue
+			if(fulltile_tc[AM.type])
+				bits |= 16
+				break
+			var/list/spec = dmrun_get_base_footprint_spec(AM)
+			if(spec && spec[5])
+				bits |= 16
+				break
+		bridge_cache[T] = bits
+		return !!(bits & (16 | facing_dir))
 	var/list/fulltile_tc = dmrun_get_fulltile_typecache()
 	for(var/atom/movable/AM as anything in T.contents)
 		if(!AM.density || !AM.anchored || AM.step_x || AM.step_y)
@@ -1730,7 +1811,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 			if(AM.dir & facing_dir)
 				return TRUE
 			continue
-		if(AM.GetComponent(/datum/component/supermatter_crystal))
+		if(istype(AM, /obj/machinery/power/supermatter_crystal) || (AM._datum_components && AM._datum_components[/datum/component/supermatter_crystal]))
 			continue
 		if(fulltile_tc[AM.type])
 			return TRUE
@@ -1775,7 +1856,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 /// Follows SS14 2.5D channel separation: living mobs use their lower-body ground footprint via dmrun_living_nav_box,
 /// full-tile barriers use exact +-16px, directional borders use 2px edge slabs, and structures/machinery use
 /// deterministic ground-base footprints (bridging shared seams when anchored next to solid neighbors).
-/proc/dmrun_nav_box(atom/A, cx_override = null, cy_override = null)
+/proc/dmrun_nav_box(atom/A, cx_override = null, cy_override = null, list/bridge_cache = null)
 	if(!A)
 		return null
 	var/cx = isnum(cx_override) ? cx_override : dmrun_pixel_x(A)
@@ -1822,13 +1903,13 @@ var/global/list/dmrun_nondense_blocker_typecache
 		var/atom/movable/AM_b = A
 		if(AM_b.density && AM_b.anchored && !AM_b.step_x && !AM_b.step_y && isturf(AM_b.loc))
 			var/turf/T_b = AM_b.loc
-			if(T_b.x > 1 && dmrun_turf_has_solid_bridge_neighbor(locate(T_b.x - 1, T_b.y, T_b.z), WEST))
+			if(T_b.x > 1 && dmrun_turf_has_solid_bridge_neighbor(locate(T_b.x - 1, T_b.y, T_b.z), WEST, bridge_cache))
 				lx1 = -16
-			if(T_b.x < world.maxx && dmrun_turf_has_solid_bridge_neighbor(locate(T_b.x + 1, T_b.y, T_b.z), EAST))
+			if(T_b.x < world.maxx && dmrun_turf_has_solid_bridge_neighbor(locate(T_b.x + 1, T_b.y, T_b.z), EAST, bridge_cache))
 				lx2 = 16
-			if(T_b.y > 1 && dmrun_turf_has_solid_bridge_neighbor(locate(T_b.x, T_b.y - 1, T_b.z), SOUTH))
+			if(T_b.y > 1 && dmrun_turf_has_solid_bridge_neighbor(locate(T_b.x, T_b.y - 1, T_b.z), SOUTH, bridge_cache))
 				ly1 = -16
-			if(T_b.y < world.maxy && dmrun_turf_has_solid_bridge_neighbor(locate(T_b.x, T_b.y + 1, T_b.z), NORTH))
+			if(T_b.y < world.maxy && dmrun_turf_has_solid_bridge_neighbor(locate(T_b.x, T_b.y + 1, T_b.z), NORTH, bridge_cache))
 				ly2 = 16
 	if(!has_xf)
 		return list(cx + lx1, cy + ly1, cx + lx2, cy + ly2)
@@ -1996,6 +2077,45 @@ var/global/list/dmrun_nondense_blocker_typecache
 			y2 = rbox[4]
 	return list(x1, y1, x2, y2)
 
+/// Returns TRUE if mover (using its true 2.5D circle collider for living mobs/mechs, or nav AABB for non-circular movables,
+/// plus every buckled rider's circle/nav box) shifted by (shift_x, shift_y) and expanded by pad overlaps target_box.
+/proc/dmrun_mover_contacts_aabb(atom/movable/mover, list/target_box, shift_x = 0, shift_y = 0, pad = 0)
+	if(!mover || !target_box)
+		return FALSE
+	var/cx = dmrun_pixel_x(mover)
+	var/cy = dmrun_pixel_y(mover)
+	if(isnull(cx) || isnull(cy))
+		return FALSE
+	var/tx1 = target_box[1]
+	var/ty1 = target_box[2]
+	var/tx2 = target_box[3]
+	var/ty2 = target_box[4]
+	var/list/mc = dmrun_mob_circle(mover, cx + shift_x, cy + shift_y, TRUE)
+	if(mc)
+		if(dmrun_circle_overlaps_aabb(mc[1], mc[2], mc[3] + pad, tx1, ty1, tx2, ty2))
+			return TRUE
+	else
+		var/list/mbox = dmrun_nav_box(mover, cx + shift_x, cy + shift_y)
+		if(mbox && (mbox[1] - pad < tx2 && mbox[3] + pad > tx1 && mbox[2] - pad < ty2 && mbox[4] + pad > ty1))
+			return TRUE
+	if(length(mover.buckled_mobs))
+		for(var/mob/rider as anything in mover.buckled_mobs)
+			if(!rider || QDELETED(rider))
+				continue
+			var/rcx = dmrun_pixel_x(rider)
+			var/rcy = dmrun_pixel_y(rider)
+			if(isnull(rcx) || isnull(rcy))
+				continue
+			var/list/rc = dmrun_mob_circle(rider, rcx + shift_x, rcy + shift_y, TRUE)
+			if(rc)
+				if(dmrun_circle_overlaps_aabb(rc[1], rc[2], rc[3] + pad, tx1, ty1, tx2, ty2))
+					return TRUE
+			else
+				var/list/rbox = dmrun_nav_box(rider, rcx + shift_x, rcy + shift_y)
+				if(rbox && (rbox[1] - pad < tx2 && rbox[3] + pad > tx1 && rbox[2] - pad < ty2 && rbox[4] + pad > ty1))
+					return TRUE
+	return FALSE
+
 /// Returns combat hurtbox / visual interaction AABB list(x1, y1, x2, y2) for atom A (up to 512px half-extent).
 /// SS14-modeled 2.5D separation:
 /// - Full-tile barriers (walls, doors, fulltile windows, grilles, fences, forcefields) ALWAYS use sealed +-16px.
@@ -2139,7 +2259,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 	return FALSE
 
 /// Returns a list of 1 AABB (or 2 cardinal edge slabs for diagonal ON_BORDER_1 objects) for true L-shape checks.
-/proc/dmrun_pixel_boxes(atom/A, cx_override = null, cy_override = null)
+/proc/dmrun_pixel_boxes(atom/A, cx_override = null, cy_override = null, list/bridge_cache = null)
 	if(!A)
 		return null
 	if(ismovable(A) && dmrun_is_directional_border(A))
@@ -2156,7 +2276,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 			var/list/ns_slab = (M.dir & NORTH) ? list(cx - 16, cy + 14, cx + 16, cy + 16) : list(cx - 16, cy - 16, cx + 16, cy - 14)
 			var/list/ew_slab = (M.dir & EAST) ? list(cx + 14, cy - 16, cx + 16, cy + 16) : list(cx - 16, cy - 16, cx - 14, cy + 16)
 			return list(ns_slab, ew_slab)
-	var/list/single = dmrun_nav_box(A, cx_override, cy_override)
+	var/list/single = dmrun_nav_box(A, cx_override, cy_override, bridge_cache)
 	return single ? list(single) : null
 
 /// Strict AABB overlap test (touching edges are flush and do not overlap).
