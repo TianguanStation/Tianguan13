@@ -57,11 +57,9 @@ GLOBAL_LIST_INIT(footstep, list(
 		'sound/effects/footstep/wood4.ogg',
 		'sound/effects/footstep/wood5.ogg'), 100, 0),
 	FOOTSTEP_FLOOR = list(list(
-		'sound/effects/footstep/floor1.ogg',
-		'sound/effects/footstep/floor2.ogg',
-		'sound/effects/footstep/floor3.ogg',
-		'sound/effects/footstep/floor4.ogg',
-		'sound/effects/footstep/floor5.ogg'), 75, -1),
+		'sound/effects/footstep/tile1.wav',
+		'sound/effects/footstep/tile2.wav',
+		'sound/effects/footstep/tile3.wav'), 75, -1),
 	FOOTSTEP_PLATING = list(list(
 		'sound/effects/footstep/plating1.ogg',
 		'sound/effects/footstep/plating2.ogg',
@@ -227,7 +225,6 @@ GLOBAL_LIST_INIT(heavyfootstep, list(
 
 /// Check if the mob should not be playing footsteps for whatever reason
 #define SHOULD_MOB_DISABLE_FOOTSTEPS(source) ( FALSE \
-	|| (iscarbon(source) && source.move_intent == MOVE_INTENT_WALK) \
 	|| !(source.mobility_flags & MOBILITY_MOVE) \
 	|| source.buckled \
 )
