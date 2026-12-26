@@ -6,6 +6,7 @@
 	antag_hud_name = "paradox_clone"
 	show_to_ghosts = TRUE
 	suicide_cry = "THERE CAN BE ONLY ONE!!"
+	stinger_sound = 'sound/music/antag/paradox_clone_greeting.wav'
 	preview_outfit = /datum/outfit/paradox_clone
 
 /datum/antagonist/paradox_clone/get_preview_icon()

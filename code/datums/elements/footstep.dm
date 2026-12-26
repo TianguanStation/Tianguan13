@@ -59,6 +59,10 @@
 			footstep_sounds = 'sound/effects/footstep/crawl1.ogg'
 		if(FOOTSTEP_ROBOT_SMALL)
 			footstep_sounds = 'sound/effects/servostep.ogg'
+		if(FOOTSTEP_ROBOT_BORG)
+			footstep_sounds = 'sound/mobs/non-humanoids/cyborg/borgwalk1.wav'
+		if(FOOTSTEP_ROBOT_SYNDICATE)
+			footstep_sounds = 'sound/mobs/non-humanoids/cyborg/borgwalk3.wav'
 		// BUBBER EDIT END
 	RegisterSignal(target, COMSIG_MOVABLE_MOVED, PROC_REF(play_simplestep))
 	steps_for_living[target] = 0
@@ -123,6 +127,20 @@
 		// and none of the objects on that turf (e.g. catwalks) overrides it
 		return null
 	return footstep_data
+
+/// Tile steps in a corridor walled in on at least two cardinal sides get a stone-corridor echo.
+/datum/element/footstep/proc/tile_step_echo_environment(mob/living/carbon/human/source, soundin)
+	if(!(soundin in GLOB.footstep[FOOTSTEP_FLOOR][1]))
+		return null
+	var/turf/open/step_turf = get_turf(source)
+	if(!istype(step_turf))
+		return null
+	var/blocked_sides = 0
+	for(var/direction in GLOB.cardinals)
+		var/turf/adjacent = get_step(step_turf, direction)
+		if(!adjacent || isclosedturf(adjacent))
+			blocked_sides++
+	return blocked_sides >= 2 ? SOUND_ENVIRONMENT_STONE_CORRIDOR : null
 
 /datum/element/footstep/proc/play_simplestep(mob/living/source, atom/oldloc, direction, forced, list/old_locs, momentum_change)
 	SIGNAL_HANDLER
@@ -246,6 +264,7 @@
 	var/picked_sound = pick(footstep_sounds[1])
 	var/picked_volume = footstep_sounds[2] * volume * volume_multiplier
 	var/picked_range = footstep_sounds[3] + e_range + range_adjustment
+	var/forced_environment = tile_step_echo_environment(source, picked_sound)
 
 	heard_clients = playsound(
 		source = source,
@@ -254,6 +273,7 @@
 		vary = sound_vary,
 		extrarange = picked_range,
 		falloff_distance = 1,
+		forced_environment = forced_environment,
 	)
 
 	if(heard_clients)

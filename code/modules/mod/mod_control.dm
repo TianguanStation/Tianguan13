@@ -764,7 +764,7 @@
 			part.slowdown = max(part.slowdown, 0)
 		if(istype(part, /obj/item/clothing/shoes/mod))
 			var/obj/item/clothing/shoes/mod/shoe_part = part
-			shoe_part.update_footstep_sounds()
+			shoe_part.update_footstep_sounds(src)
 	wearer?.update_equipment_speed_mods()
 
 /obj/item/mod/control/proc/power_off()

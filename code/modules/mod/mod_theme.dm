@@ -38,6 +38,8 @@
 	var/charge_drain = DEFAULT_CHARGE_DRAIN
 	/// Slowdown of the MOD when all of its pieces are deployed.
 	var/slowdown_deployed = 0.75
+	/// Optional boot footstep sound override used while this MOD's boots are deployed.
+	var/deployed_footstep_sound
 	/// How long this MOD takes each part to seal.
 	var/activation_step_time = MOD_ACTIVATION_STEP_TIME
 	/// Theme used by the MOD TGUI.

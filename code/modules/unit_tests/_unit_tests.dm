@@ -443,6 +443,8 @@
 #include "~tianguan\command_announcement.dm"
 #include "~tianguan\food_health.dm"
 #include "~tianguan\thirst.dm"
+#include "~tianguan\borg_footsteps.dm"
+#include "~tianguan\uar_marine_footsteps.dm"
 // TIANGUAN EDIT END
 // END_INCLUDE
 #ifdef REFERENCE_TRACKING_DEBUG //Don't try and parse this file if ref tracking isn't turned on. IE: don't parse ref tracking please mr linter

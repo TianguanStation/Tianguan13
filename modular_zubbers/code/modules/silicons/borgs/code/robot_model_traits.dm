@@ -21,20 +21,9 @@
 // Cyborg foot step traits
 /obj/item/robot_model/proc/update_footsteps()
 	var/mob/living/silicon/robot/cyborg = robot || loc
-	if (!istype(robot))
+	if (!istype(cyborg))
 		return
-
-	if (model_features)
-		// This is ugly but there is unironically not a better way
-		if (TRAIT_R_SQUADRUPED in model_features)
-			cyborg.AddElement(/datum/element/footstep, FOOTSTEP_ROBOT_SMALL, 6, -6, sound_vary = TRUE)
-		else
-			cyborg.RemoveElement(/datum/element/footstep, FOOTSTEP_ROBOT_SMALL, 6, -6, sound_vary = TRUE)
-
-		if ((TRAIT_R_TALL in model_features) || (TRAIT_R_BIG in model_features))
-			cyborg.AddElement(/datum/element/footstep, FOOTSTEP_MOB_SHOE, 2, -6, sound_vary = TRUE)
-		else
-			cyborg.RemoveElement(/datum/element/footstep, FOOTSTEP_MOB_SHOE, 2, -6, sound_vary = TRUE)
+	cyborg.update_borg_footsteps()
 
 //Cyborg resting trait for cyborgs that have a resting state
 /obj/item/robot_model/proc/update_robot_rest()
