@@ -76,7 +76,23 @@
 		stop_autofiring() //Let's stop shooting to avoid issues.
 		return
 	if(user.is_holding(parent))
-		autofire_on(user.client)
+		if(!QDELETED(user.client))
+			autofire_on(user.client)
+		else
+			wait_for_login(user)
+	else if(shooter)
+		autofire_off(source)
+
+/// Tracks a clientless holder until they receive a client (e.g. quickicspawn, ghost role, roundstart, SSD reconnect).
+/datum/component/automatic_fire/proc/wait_for_login(mob/user)
+	if(QDELETED(user))
+		return
+	if(shooter && shooter != user)
+		UnregisterSignal(shooter, list(COMSIG_MOB_LOGIN, COMSIG_MOB_LOGOUT, COMSIG_QDELETING))
+	shooter = user
+	RegisterSignal(shooter, COMSIG_MOB_LOGIN, PROC_REF(on_client_login), override = TRUE)
+	RegisterSignal(shooter, COMSIG_QDELETING, PROC_REF(autofire_off), override = TRUE)
+	RegisterSignals(parent, list(COMSIG_QDELETING, COMSIG_ITEM_DROPPED), PROC_REF(autofire_off), override = TRUE)
 
 // There is a gun and there is a user wielding it. The component now waits for the mouse click.
 /datum/component/automatic_fire/proc/autofire_on(client/usercli)
@@ -84,22 +100,36 @@
 
 	if(autofire_stat != AUTOFIRE_STAT_IDLE)
 		return
+	if(QDELETED(usercli) || QDELETED(usercli.mob))
+		return
+	if(shooter && shooter != usercli.mob)
+		UnregisterSignal(shooter, list(COMSIG_MOB_LOGIN, COMSIG_MOB_LOGOUT, COMSIG_QDELETING))
 	autofire_stat = AUTOFIRE_STAT_ALERT
-	if(!QDELETED(usercli))
-		clicker = usercli
-		shooter = clicker.mob
-		RegisterSignal(clicker, COMSIG_CLIENT_MOUSEDOWN, PROC_REF(on_mouse_down))
-	if(!QDELETED(shooter))
-		RegisterSignal(shooter, COMSIG_MOB_LOGOUT, PROC_REF(autofire_off))
-		UnregisterSignal(shooter, COMSIG_MOB_LOGIN)
-	RegisterSignals(parent, list(COMSIG_QDELETING, COMSIG_ITEM_DROPPED), PROC_REF(autofire_off))
+	clicker = usercli
+	shooter = clicker.mob
+	RegisterSignal(clicker, COMSIG_CLIENT_MOUSEDOWN, PROC_REF(on_mouse_down))
+	RegisterSignal(shooter, COMSIG_MOB_LOGOUT, PROC_REF(on_client_logout), override = TRUE)
+	RegisterSignal(shooter, COMSIG_QDELETING, PROC_REF(autofire_off), override = TRUE)
+	UnregisterSignal(shooter, COMSIG_MOB_LOGIN)
+	RegisterSignals(parent, list(COMSIG_QDELETING, COMSIG_ITEM_DROPPED), PROC_REF(autofire_off), override = TRUE)
 	parent.RegisterSignal(src, COMSIG_AUTOFIRE_ONMOUSEDOWN, TYPE_PROC_REF(/obj/item/gun/, autofire_bypass_check))
 	parent.RegisterSignal(parent, COMSIG_AUTOFIRE_SHOT, TYPE_PROC_REF(/obj/item/gun/, do_autofire))
 
+/datum/component/automatic_fire/proc/on_client_logout(mob/source)
+	SIGNAL_HANDLER
+	var/mob/logged_out = source
+	autofire_off(source)
+	if(!QDELETED(logged_out) && !QDELETED(parent) && logged_out.is_holding(parent))
+		wait_for_login(logged_out)
 
 /datum/component/automatic_fire/proc/autofire_off(datum/source)
 	SIGNAL_HANDLER
 	if(autofire_stat == AUTOFIRE_STAT_IDLE)
+		if(shooter)
+			UnregisterSignal(shooter, list(COMSIG_MOB_LOGIN, COMSIG_MOB_LOGOUT, COMSIG_QDELETING))
+			shooter = null
+		if(parent)
+			UnregisterSignal(parent, list(COMSIG_QDELETING, COMSIG_ITEM_DROPPED))
 		return
 	if(autofire_stat == AUTOFIRE_STAT_FIRING)
 		stop_autofiring()
@@ -110,20 +140,22 @@
 		UnregisterSignal(clicker, list(COMSIG_CLIENT_MOUSEDOWN, COMSIG_CLIENT_MOUSEUP, COMSIG_CLIENT_MOUSEDRAG))
 	mouse_status = AUTOFIRE_MOUSEUP //In regards to the component there's no click anymore to care about.
 	clicker = null
-	if(!QDELETED(shooter))
-		RegisterSignal(shooter, COMSIG_MOB_LOGIN, PROC_REF(on_client_login))
-		UnregisterSignal(shooter, COMSIG_MOB_LOGOUT)
-	UnregisterSignal(parent, list(COMSIG_QDELETING, COMSIG_ITEM_DROPPED))
-	shooter = null
-	parent.UnregisterSignal(parent, COMSIG_AUTOFIRE_SHOT)
-	parent.UnregisterSignal(src, COMSIG_AUTOFIRE_ONMOUSEDOWN)
+	if(shooter)
+		UnregisterSignal(shooter, list(COMSIG_MOB_LOGIN, COMSIG_MOB_LOGOUT, COMSIG_QDELETING))
+		shooter = null
+	if(parent)
+		UnregisterSignal(parent, list(COMSIG_QDELETING, COMSIG_ITEM_DROPPED))
+		parent.UnregisterSignal(parent, COMSIG_AUTOFIRE_SHOT)
+		parent.UnregisterSignal(src, COMSIG_AUTOFIRE_ONMOUSEDOWN)
 
 /datum/component/automatic_fire/proc/on_client_login(mob/source)
 	SIGNAL_HANDLER
-	if(!source.client)
+	if(QDELETED(source) || QDELETED(source.client))
 		return
-	if(source.is_holding(parent))
+	if(!QDELETED(parent) && source.is_holding(parent))
 		autofire_on(source.client)
+	else
+		autofire_off(source)
 
 /datum/component/automatic_fire/proc/on_mouse_down(client/source, atom/_target, turf/location, control, params)
 	SIGNAL_HANDLER
