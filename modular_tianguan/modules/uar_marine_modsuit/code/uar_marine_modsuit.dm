@@ -39,6 +39,8 @@
 	hearing_protection = EAR_PROTECTION_NORMAL
 	/// 移速与死亡小队（秘典 apocryphal）一致：基础默认值 0.75，这里显式写出来，免得基类默认值哪天变了
 	slowdown_deployed = 0.75
+	/// 展开后的 UAR 精工重靴使用低沉厚重的脚步声
+	deployed_footstep_sound = 'modular_tianguan/modules/uar_marine_modsuit/sound/largethud.wav'
 	/// 与死亡小队/陆战队同档（默认 15 + 10）
 	complexity_max = DEFAULT_MAX_COMPLEXITY + 10
 	allowed_suit_storage = list(
