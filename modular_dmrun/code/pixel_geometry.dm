@@ -342,7 +342,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 
 /// Returns TRUE if atom A is a directional edge/border obstacle (thin 2px slab along A.dir).
 /proc/dmrun_is_directional_border(atom/A)
-	if(!ismovable(A))
+	if(!ismovable(A) || ismob(A))
 		return FALSE
 	if(istype(A, /obj/structure/window))
 		var/obj/structure/window/W = A
@@ -379,10 +379,8 @@ var/global/list/dmrun_nondense_blocker_typecache
 			return list(-15, tangent_y)
 	return null
 
-/// Returns TRUE if atom A is a non-dense movable whose CanPass/CanAllowThrough can still block movement.
-/proc/dmrun_is_nondense_blocker(atom/A)
-	if(!A)
-		return FALSE
+/// Lazily initializes and returns the non-dense blocker typecache for hot movement loops.
+/proc/dmrun_get_nondense_blocker_typecache()
 	if(!dmrun_nondense_blocker_typecache)
 		dmrun_nondense_blocker_typecache = typecacheof(list(
 			/obj/structure/plasticflaps,
@@ -397,7 +395,14 @@ var/global/list/dmrun_nondense_blocker_typecache
 			/obj/effect/path_blocker,
 			/obj/structure/puzzle_blockade/oneway,
 		))
-	return !!dmrun_nondense_blocker_typecache[A.type]
+	return dmrun_nondense_blocker_typecache
+
+/// Returns TRUE if atom A is a non-dense movable whose CanPass/CanAllowThrough can still block movement.
+/proc/dmrun_is_nondense_blocker(atom/A)
+	if(!A)
+		return FALSE
+	var/list/tc = dmrun_nondense_blocker_typecache || dmrun_get_nondense_blocker_typecache()
+	return !!tc[A.type]
 
 /// Returns TRUE if M is a non-identity /matrix transform.
 /proc/dmrun_transform_is_non_identity(matrix/M)

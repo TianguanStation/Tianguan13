@@ -833,6 +833,7 @@
 		var/max_tx = clamp(max(origin.x + 1, floor((scan_x2 + ICON_SIZE_X + 16) / ICON_SIZE_X) + 1), max(1, origin.x - 10), min(world.maxx, origin.x + 10))
 		var/max_ty = clamp(max(origin.y + 1, floor((scan_y2 + ICON_SIZE_Y + 16) / ICON_SIZE_Y) + 1), max(1, origin.y - 10), min(world.maxy, origin.y + 10))
 		var/list/nearby_turfs = block(min_tx, min_ty, origin.z, max_tx, max_ty, origin.z)
+		var/list/nondense_tc = dmrun_nondense_blocker_typecache || dmrun_get_nondense_blocker_typecache()
 		var/eps_axis = horizontal ? (positive ? min(1, axis_dx) : max(-1, axis_dx)) : (positive ? min(1, axis_dy) : max(-1, axis_dy))
 		var/bcx = (cur_box[1] + cur_box[3]) * 0.5
 		var/bcy = (cur_box[2] + cur_box[4]) * 0.5
@@ -904,7 +905,7 @@
 			for(var/atom/movable/M as anything in T.contents)
 				if(M == src)
 					continue
-				if(!M.density && !(M.flags_1 & ON_BORDER_1) && !dmrun_is_nondense_blocker(M))
+				if(!M.density && !(M.flags_1 & ON_BORDER_1) && !nondense_tc[M.type])
 					continue
 				if(buckled_mobs && (M in buckled_mobs))
 					continue
@@ -1035,7 +1036,7 @@
 					continue
 				if(OM.x >= min_tx && OM.x <= max_tx && OM.y >= min_ty && OM.y <= max_ty)
 					continue
-				if(!OM.density && !(OM.flags_1 & ON_BORDER_1) && !dmrun_is_nondense_blocker(OM))
+				if(!OM.density && !(OM.flags_1 & ON_BORDER_1) && !nondense_tc[OM.type])
 					continue
 				if(buckled_mobs && (OM in buckled_mobs))
 					continue
@@ -1407,6 +1408,7 @@
 
 		// Reject if a non-door directional border on T_from blocks exiting into T_goal,
 		// or (when sliding sideways into T_from != origin) if a border or dense obstacle on origin/T_from blocks the slide.
+		var/list/nondense_tc = dmrun_nondense_blocker_typecache || dmrun_get_nondense_blocker_typecache()
 		var/exit_blocked = FALSE
 		var/side_exit_dir = lane_off ? (lane_off > 0 ? perp_pos_dir : perp_neg_dir) : NONE
 		var/side_enter_dir = side_exit_dir ? turn(side_exit_dir, 180) : NONE
@@ -1444,7 +1446,7 @@
 				continue
 			if(!slide_box)
 				continue
-			if(!FM.density && !(FM.flags_1 & ON_BORDER_1) && !dmrun_is_nondense_blocker(FM))
+			if(!FM.density && !(FM.flags_1 & ON_BORDER_1) && !nondense_tc[FM.type])
 				continue
 			var/fm_can_pass = FM.CanPass(src, side_enter_dir || get_dir(FM, src))
 			if(fm_can_pass && !density && length(buckled_mobs))
@@ -1478,7 +1480,7 @@
 			for(var/atom/movable/GM as anything in T_goal.contents)
 				if(GM == src)
 					continue
-				if(!GM.density && !(GM.flags_1 & ON_BORDER_1) && !dmrun_is_nondense_blocker(GM))
+				if(!GM.density && !(GM.flags_1 & ON_BORDER_1) && !nondense_tc[GM.type])
 					continue
 				if(buckled_mobs && (GM in buckled_mobs))
 					continue
@@ -1994,6 +1996,7 @@
 	var/max_tx = clamp(max(cur_tx + 1, floor((box[3] + ICON_SIZE_X + 16) / ICON_SIZE_X) + 1), max(1, cur_tx - 10), min(world.maxx, cur_tx + 10))
 	var/max_ty = clamp(max(cur_ty + 1, floor((box[4] + ICON_SIZE_Y + 16) / ICON_SIZE_Y) + 1), max(1, cur_ty - 10), min(world.maxy, cur_ty + 10))
 	var/list/scan_turfs = block(min_tx, min_ty, z, max_tx, max_ty, z)
+	var/list/nondense_tc = dmrun_nondense_blocker_typecache || dmrun_get_nondense_blocker_typecache()
 	var/is_living_am = isliving(AM)
 	var/mob/living/L_am = is_living_am ? AM : null
 	var/mob/M_am = ismob(AM) ? AM : null
@@ -2028,7 +2031,7 @@
 		for(var/atom/movable/M as anything in T.contents)
 			if(M == AM || QDELETED(M))
 				continue
-			if(!M.density && !(M.flags_1 & ON_BORDER_1) && !dmrun_is_nondense_blocker(M))
+			if(!M.density && !(M.flags_1 & ON_BORDER_1) && !nondense_tc[M.type])
 				continue
 			if(AM.buckled_mobs && (M in AM.buckled_mobs))
 				continue
@@ -2091,7 +2094,7 @@
 				continue
 			if(OM.x >= min_tx && OM.x <= max_tx && OM.y >= min_ty && OM.y <= max_ty)
 				continue
-			if(!OM.density && !(OM.flags_1 & ON_BORDER_1) && !dmrun_is_nondense_blocker(OM))
+			if(!OM.density && !(OM.flags_1 & ON_BORDER_1) && !nondense_tc[OM.type])
 				continue
 			if(AM.buckled_mobs && (OM in AM.buckled_mobs))
 				continue

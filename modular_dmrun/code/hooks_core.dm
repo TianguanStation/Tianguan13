@@ -75,7 +75,7 @@
 		return FALSE
 	var/proj_pad = 2
 	var/matrix/proj_mat = transform
-	if(istype(proj_mat))
+	if(proj_mat && istype(proj_mat))
 		var/psx = sqrt(proj_mat.a * proj_mat.a + proj_mat.d * proj_mat.d)
 		var/psy = sqrt(proj_mat.b * proj_mat.b + proj_mat.e * proj_mat.e)
 		var/pscale = max(psx, psy)
@@ -137,6 +137,7 @@
 	var/seg_dy = y1 - y0
 	var/hit_anything = FALSE
 	var/safety = 0
+	var/list/blocked_map = dmrun_blocked_movables
 	while(!QDELETED(src) && !deletion_queued && safety++ < 16)
 		var/atom/best_target = null
 		var/best_t = INFINITY
@@ -144,13 +145,19 @@
 		var/best_hy = y1
 		var/best_nx = 0
 		var/best_ny = 0
+		var/has_impacted = length(impacted)
 		for(var/turf/T as anything in scan_turfs)
 			var/is_neighbor = (T != scan_turf)
 			for(var/atom/movable/M as anything in T)
-				if(M == src || QDELETED(M) || impacted[M.weak_reference])
+				if(M == src || QDELETED(M))
 					continue
 				var/is_direct = (M == original)
-				var/is_border = dmrun_is_directional_border(M)
+				var/was_blocked = blocked_map && blocked_map[M.weak_reference]
+				if(!M.density && !ismob(M) && !is_direct && !was_blocked)
+					continue
+				if(has_impacted && impacted[M.weak_reference])
+					continue
+				var/is_border = !ismob(M) && dmrun_is_directional_border(M)
 				var/list/hit
 				if(is_border)
 					if(!M.density && !is_direct)
@@ -168,10 +175,10 @@
 					if(!is_neighbor && hit[1] == 0 && (seg_dx * hit[4] + seg_dy * hit[5] > 0))
 						continue
 				else
-					var/is_oversized = dmrun_is_oversized_transform(M)
+					var/is_oversized = M.transform && dmrun_is_oversized_transform(M)
 					if(is_neighbor && !is_oversized && !M.step_x && !M.step_y && !M.pixel_x && !M.pixel_y && !M.pixel_w && !M.pixel_z && M.bound_width <= ICON_SIZE_X && M.bound_height <= ICON_SIZE_Y)
 						continue
-					var/was_blocked = !!LAZYACCESS(dmrun_blocked_movables, M.weak_reference)
+					was_blocked = !!was_blocked
 					if(!ismob(M) && !is_direct && !was_blocked)
 						if((!is_neighbor && !is_oversized) || !M.density)
 							continue
@@ -192,12 +199,17 @@
 
 		if(length(oversized_atoms))
 			for(var/atom/movable/M as anything in oversized_atoms)
-				if(M == src || QDELETED(M) || !isturf(M.loc) || M.z != scan_turf.z || impacted[M.weak_reference] || (M.loc in scan_turfs))
-					continue
-				if(dmrun_is_directional_border(M))
+				if(M == src || QDELETED(M) || !isturf(M.loc) || M.z != scan_turf.z)
 					continue
 				var/is_direct = (M == original)
-				var/was_blocked = !!LAZYACCESS(dmrun_blocked_movables, M.weak_reference)
+				var/was_blocked = blocked_map && blocked_map[M.weak_reference]
+				if(!M.density && !ismob(M) && !is_direct && !was_blocked)
+					continue
+				if((has_impacted && impacted[M.weak_reference]) || (M.loc in scan_turfs))
+					continue
+				if(!ismob(M) && dmrun_is_directional_border(M))
+					continue
+				was_blocked = !!was_blocked
 				if(!ismob(M) && !is_direct && !was_blocked)
 					if(!M.density || M.CanAllowThrough(src, get_dir(M, scan_turf)))
 						continue
@@ -895,6 +907,8 @@
 		for(var/atom/movable/obstacle as anything in T)
 			if(obstacle == AM || QDELETED(obstacle))
 				continue
+			if(!obstacle.density && obstacle != actual_target)
+				continue
 			if(obstacle == thrower && (!ismob(AM) || dmrun_px_travelled < thrower_grace))
 				continue
 			if(ismob(obstacle) && (AM.pass_flags & PASSMOB) && (obstacle != actual_target))
@@ -903,7 +917,7 @@
 				continue
 			if((obstacle in AM.buckled_mobs) || (AM in obstacle.buckled_mobs))
 				continue
-			var/is_border = dmrun_is_directional_border(obstacle)
+			var/is_border = !ismob(obstacle) && dmrun_is_directional_border(obstacle)
 			var/list/hit
 			var/hit_pad = pad
 			if(is_border)
@@ -921,7 +935,7 @@
 				if(!is_extra && hit[1] == 0 && (seg_dx * hit[4] + seg_dy * hit[5] > 0))
 					continue
 			else
-				var/is_oversized = dmrun_is_oversized_transform(obstacle)
+				var/is_oversized = obstacle.transform && dmrun_is_oversized_transform(obstacle)
 				var/is_fulltile = obstacle.density && fulltile_tc[obstacle.type]
 				if(is_extra && thrown_half <= 16 && !is_oversized && !is_fulltile && !obstacle.step_x && !obstacle.step_y && !obstacle.pixel_x && !obstacle.pixel_y && !obstacle.pixel_w && !obstacle.pixel_z && obstacle.bound_width <= ICON_SIZE_X && obstacle.bound_height <= ICON_SIZE_Y)
 					continue
