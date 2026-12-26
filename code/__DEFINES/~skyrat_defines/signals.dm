@@ -24,6 +24,8 @@
 #define COMSIG_BREACHING "breaching_signal_woop_woop"
 ///The gun has jammed.
 #define COMSIG_GUN_JAMMED "gun_jammed"
+/// When a gun's safety is toggled.
+#define COMSIG_GUN_SAFETY_TOGGLED "gun_safety_toggled" // TIANGUAN EDIT ADDITION - GUN_SAFETY
 
 //Mutant stuff
 ///When a mutant is cured of the virus

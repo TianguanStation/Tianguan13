@@ -39,6 +39,11 @@
 /obj/item/gun/energy/recharge/kinetic_accelerator/give_gun_safeties()
 	return
 
+// TIANGUAN EDIT ADDITION START - GUN_SAFETY
+/obj/item/gun/energy/recharge/fisher/give_gun_safeties()
+	return
+// TIANGUAN EDIT ADDITION END
+
 // Syringe Guns
 
 /obj/item/gun/syringe/blowgun/give_gun_safeties()
