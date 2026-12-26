@@ -160,17 +160,19 @@
 /datum/reagent/water
 	hydration = 10 * REAGENTS_METABOLISM
 
-/datum/reagent/water/metabolize_reagent(mob/living/carbon/M)
+/datum/reagent/water/metabolize_reagent(mob/living/carbon/M, seconds_per_tick, metabolized_volume)
 	. = ..()
-	M.adjust_thirst(hydration)
+	if(!QDELETED(M) && metabolized_volume)
+		M.adjust_thirst(hydration * REAGENTS_EFFECT_MULTIPLIER * metabolized_volume)
 
 /obj/item/organ/stomach/proc/handle_thirst(mob/living/carbon/human/H, seconds_per_tick, times_fired)
 	if(HAS_TRAIT(H, TRAIT_NOTHIRST))
 		return
 	var/thirst_rate = THIRST_FACTOR
 	thirst_rate *= GET_PHYSIOLOGY(H, "thirst_mod")
-	H.adjust_thirst(-thirst_rate)
+	H.adjust_thirst(-thirst_rate * seconds_per_tick)
 
-/datum/reagent/consumable/metabolize_reagent(mob/living/carbon/M)
+/datum/reagent/consumable/metabolize_reagent(mob/living/carbon/M, seconds_per_tick, metabolized_volume)
 	. = ..()
-	M.adjust_thirst(hydration)
+	if(!QDELETED(M) && metabolized_volume)
+		M.adjust_thirst(hydration * REAGENTS_EFFECT_MULTIPLIER * metabolized_volume)

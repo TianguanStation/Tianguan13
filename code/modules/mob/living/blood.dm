@@ -184,7 +184,7 @@
 					thirst_ratio = 0.8
 				else
 					thirst_ratio = 1
-			adjust_thirst(-thirst_ratio * THIRST_FACTOR)
+			adjust_thirst(-thirst_ratio * THIRST_FACTOR * seconds_per_tick)
 		// SPLURT ADDITION END - THIRST
 
 		var/blood_to_restore = BLOOD_REGEN_FACTOR * GET_PHYSIOLOGY(src, PHYS_COEFF_BLOOD_REGEN) * heart_blood_multiplier * nutrition_ratio * seconds_per_tick + (0.5 * thirst_ratio) // SPLURT EDIT - Added thirst ratio to blood restoration.
