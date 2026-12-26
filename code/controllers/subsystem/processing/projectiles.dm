@@ -1,5 +1,6 @@
 PROCESSING_SUBSYSTEM_DEF(projectiles)
 	name = "Projectiles"
+	priority = FIRE_PRIORITY_PROJECTILES
 	wait = 1
 	stat_tag = "PP"
 	ss_flags = SS_NO_INIT|SS_TICKER
