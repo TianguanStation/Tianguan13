@@ -60,6 +60,11 @@ SUBSYSTEM_DEF(server_maint)
 		if(cleanup_ticker >= amount_to_work * delay) //If we've already done a loop, reset
 			cleanup_ticker = 0
 
+		var/static/next_external_ban_poll = 0
+		if(world.time >= next_external_ban_poll)
+			next_external_ban_poll = world.time + 10 SECONDS
+			INVOKE_ASYNC(GLOBAL_PROC, GLOBAL_PROC_REF(poll_external_ban_events))
+
 	var/list/currentrun = src.currentrun
 	var/round_started = SSticker.HasRoundStarted()
 

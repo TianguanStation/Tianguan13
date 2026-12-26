@@ -1234,6 +1234,134 @@ GLOBAL_LIST_INIT(roleban_long_job_lists, list(
 			if(kick_banned_players && (!is_admin || (is_admin && applies_to_admins)))
 				qdel(other_player_client)
 
+/**
+ * Applies a single external ban synchronization event (originating from the
+ * Feedback Center via `ban_sync_events`). Runs completely inside TianGuan13
+ * without any engine-specific hooks: refreshes `ban_cache` asynchronously,
+ * updates pacification traits, notifies the player, and kicks them if requested.
+ */
+/proc/apply_external_ban_sync(target_ckey, action, kick_flag, roles_csv, reason, admin_ckey, expires_text, appeal_url)
+	var/norm_ckey = ckey(target_ckey)
+	if(!norm_ckey && !target_ckey)
+		return FALSE
+
+	var/client/player_client = GLOB.directory[target_ckey]
+	if(!player_client && norm_ckey)
+		player_client = GLOB.directory[norm_ckey]
+
+	var/actor = admin_ckey || "反馈中心"
+	var/roles_display = roles_csv || "Server"
+	var/action_label = action || "sync"
+	var/log_ckey = target_ckey || norm_ckey
+	var/log_msg = "[actor] 通过反馈中心同步了游戏封禁操作 ([action_label]) -> [log_ckey] | 范围: [roles_display][expires_text ? " | 到期: [expires_text]" : " | 永久"][reason ? " | 原因: [reason]" : ""]"
+	log_admin_private(log_msg)
+	message_admins(span_adminnotice("[log_msg]"))
+
+	if(!player_client || QDELETED(player_client))
+		return TRUE
+
+	var/list/role_list = roles_csv ? splittext(roles_csv, ",") : list()
+	var/resolved_appeal = appeal_url || CONFIG_GET(string/banappeals) || "请前往天关反馈中心提交申诉"
+
+	// Refresh ban_cache asynchronously so SQL I/O never stalls the server tick.
+	INVOKE_ASYNC(GLOBAL_PROC, GLOBAL_PROC_REF(build_ban_cache), player_client)
+
+	if(action == "unban")
+		if((BAN_PACIFICATION in role_list) && ismob(player_client.mob))
+			REMOVE_TRAIT(player_client.mob, TRAIT_PACIFISM, ROUNDSTART_TRAIT)
+		to_chat(player_client, span_boldannounce("管理员 [actor] 已通过反馈中心解除了你的游戏内封禁（范围：[roles_display]）。[reason ? "说明：[reason]" : ""]"), confidential = TRUE)
+		return TRUE
+
+	if(action == "update")
+		to_chat(player_client, span_boldannounce("管理员 [actor] 已通过反馈中心更新了你的游戏内封禁（范围：[roles_display]）。[expires_text ? "新到期时间：[expires_text]。" : "时长：永久。"][reason ? "原因：[reason]" : ""]"), confidential = TRUE)
+		return TRUE
+
+	if((BAN_PACIFICATION in role_list) && ismob(player_client.mob))
+		ADD_TRAIT(player_client.mob, TRAIT_PACIFISM, ROUNDSTART_TRAIT)
+
+	var/is_server_ban = (action == "ban") || ("Server" in role_list)
+	var/duration_desc = expires_text ? "到期时间：[expires_text]" : "永久封禁"
+	to_chat(player_client, span_boldannounce("你已被管理员 [actor] 通过反馈中心封禁（范围：[is_server_ban ? "全服封禁 (Server)" : roles_display]）。\n原因：[reason || "未填写"]\n[duration_desc]\n申诉地址：[resolved_appeal]"), confidential = TRUE)
+
+	if(kick_flag)
+		// Wait 0.5s so the ban notice flushes to the client before disconnect.
+		QDEL_IN(player_client, 5)
+	return TRUE
+
+/**
+ * Ultra-lightweight asynchronous poller for `ban_sync_events`, invoked at most
+ * once every 10 seconds from `SSserver_maint/fire()`.
+ *
+ * Performance guarantees:
+ * - Single-flight guard prevents overlapping DB queries.
+ * - Uses indexed `WHERE processed_at IS NULL ORDER BY id ASC LIMIT 20` on
+ *   `SSdbcore` background thread (`async = TRUE`), doing zero writes when empty.
+ * - Automatically disables itself if the table is not installed in this DB.
+ */
+/proc/poll_external_ban_events()
+	var/static/poll_in_flight = FALSE
+	var/static/retry_after = 0
+	if(poll_in_flight || world.time < retry_after)
+		return
+	if(!SSdbcore || !SSdbcore.IsConnected())
+		return
+
+	poll_in_flight = TRUE
+	var/table_name = format_table_name("ban_sync_events")
+	var/datum/db_query/query = SSdbcore.NewQuery(
+		"SELECT id, ckey, action, kick, roles, reason, admin_ckey, expires_text, appeal_url FROM [table_name] WHERE processed_at IS NULL ORDER BY id ASC LIMIT 20"
+	)
+	if(!query.Execute(async = TRUE, log_error = FALSE))
+		var/err = query.ErrorMsg()
+		qdel(query)
+		if(err && (findtext(err, "doesn't exist") || findtext(err, "1146") || findtext(err, "command denied")))
+			retry_after = world.time + 5 MINUTES
+		poll_in_flight = FALSE
+		return
+
+	var/list/event_ids = list()
+	var/list/events = list()
+	while(query.NextRow())
+		var/ev_id = text2num(query.item[1])
+		if(!ev_id)
+			continue
+		event_ids += "[ev_id]"
+		events += list(list(
+			"ckey" = query.item[2],
+			"action" = query.item[3],
+			"kick" = text2num(query.item[4]) ? TRUE : FALSE,
+			"roles" = query.item[5],
+			"reason" = query.item[6],
+			"admin_ckey" = query.item[7],
+			"expires_text" = query.item[8],
+			"appeal_url" = query.item[9],
+		))
+	qdel(query)
+
+	if(!length(event_ids))
+		poll_in_flight = FALSE
+		return
+
+	var/datum/db_query/mark_query = SSdbcore.NewQuery(
+		"UPDATE [table_name] SET processed_at = NOW() WHERE id IN ([event_ids.Join(",")])"
+	)
+	mark_query.Execute(async = TRUE, log_error = FALSE)
+	qdel(mark_query)
+
+	for(var/list/ev as anything in events)
+		apply_external_ban_sync(
+			ev["ckey"],
+			ev["action"],
+			ev["kick"],
+			ev["roles"],
+			ev["reason"],
+			ev["admin_ckey"],
+			ev["expires_text"],
+			ev["appeal_url"],
+		)
+
+	poll_in_flight = FALSE
+
 #undef MAX_ADMINBANS_PER_ADMIN
 #undef MAX_ADMINBANS_PER_HEADMIN
 #undef MAX_REASON_LENGTH
