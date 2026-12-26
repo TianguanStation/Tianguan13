@@ -440,6 +440,7 @@
 #include "~tianguan\star_jobs.dm"
 #include "~tianguan\radio_job_hud.dm"
 #include "~tianguan\zombie_outbreak.dm"
+#include "~tianguan\command_announcement.dm"
 // TIANGUAN EDIT END
 // END_INCLUDE
 #ifdef REFERENCE_TRACKING_DEBUG //Don't try and parse this file if ref tracking isn't turned on. IE: don't parse ref tracking please mr linter

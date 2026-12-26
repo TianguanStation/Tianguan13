@@ -24,6 +24,7 @@
 	var/random_names = TRUE
 	var/rip_and_tear = FALSE
 	var/equip_ert = TRUE
+	var/give_squad_communicator = TRUE
 	var/forge_objectives_for_ert = TRUE
 	/// Typepath indicating the kind of job datum this ert member will have.
 	var/ert_job_path = /datum/job/ert
@@ -57,6 +58,7 @@
 /datum/antagonist/ert/official
 	name = "CentCom Official"
 	show_name_in_check_antagonists = TRUE
+	give_squad_communicator = FALSE
 	var/datum/objective/mission
 	role = "Inspector"
 	random_names = FALSE
@@ -174,6 +176,7 @@
 
 /datum/antagonist/ert/intern
 	name = "CentCom Intern"
+	give_squad_communicator = FALSE
 	outfit = /datum/outfit/centcom/centcom_intern
 	plasmaman_outfit = /datum/outfit/plasmaman/centcom_intern
 	random_names = FALSE
@@ -263,6 +266,8 @@
 		var/obj/item/mod/control/our_modsuit = locate() in H.get_equipped_items()
 		if(our_modsuit)
 			our_modsuit.install(new /obj/item/mod/module/plasma_stabilizer)
+	if(give_squad_communicator)
+		give_squad_communicator(H, /obj/item/ert_squad_communicator)
 
 /datum/antagonist/ert/greet()
 	if(!ert_team)

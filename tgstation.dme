@@ -11464,4 +11464,5 @@
 #include "modular_tianguan\modules\zombie_infection_stage\code\zombie_ai.dm"
 #include "modular_tianguan\modules\zombie_infection_stage\code\zombie_hemorrhage.dm"
 #include "modular_tianguan\modules\zombie_infection_stage\code\zombie_blocker.dm"
+#include "modular_tianguan\modules\command_announcement\code\command_announcement.dm"
 // END_INCLUDE
