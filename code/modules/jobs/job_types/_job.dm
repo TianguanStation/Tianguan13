@@ -489,9 +489,11 @@
 
 	var/obj/item/modular_computer/pda/pda = equipped.get_item_by_slot(pda_slot)
 	if(pda && !istype(pda)) //we found something but it isn't a PDA, check if it's inside it instead.
-		pda = locate() in pda
+		pda = locate(/obj/item/modular_computer/pda) in pda.get_all_contents()
 
 	if(!istype(pda)) //We couldn't find a PDA at all.
+		if(equipped.dna?.species && (pda_slot & equipped.dna.species.no_equip_flags))
+			return
 		stack_trace("pda_slot was set but we couldn't find a PDA!")
 		return
 

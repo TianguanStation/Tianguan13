@@ -80,10 +80,7 @@
 	return default_deconstruction_screwdriver(user, tool)
 
 /obj/machinery/gbp_redemption/attackby(obj/item/attacking_item, mob/user, params)
-	if(default_pry_open(attacking_item, close_after_pry = TRUE))
-		return
-
-	if(default_deconstruction_crowbar(attacking_item))
+	if(default_pry_open(user, attacking_item, close_after_pry = TRUE, deconstruct_on_fail = TRUE))
 		return
 
 	if(istype(attacking_item, /obj/item/gbp_punchcard))

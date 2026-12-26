@@ -52,9 +52,13 @@
 		var/obj/item/ammo_casing/prototype = new ammo_type
 		var/list/new_materials = custom_materials?.Copy()
 		for(var/mat in prototype.custom_materials)
+			if(!new_materials[mat])
+				continue
 			new_materials[mat] -= prototype.custom_materials[mat] * max_ammo
+			if(new_materials[mat] <= 0)
+				new_materials -= mat
 		qdel(prototype)
-		set_custom_materials(new_materials)
+		set_custom_materials(length(new_materials) ? new_materials : null)
 
 	update_icon_state()
 
@@ -75,8 +79,12 @@
 	if(gone.custom_materials && custom_materials && !(item_flags & ABSTRACT))
 		var/list/new_materials = custom_materials?.Copy()
 		for(var/mat in gone.custom_materials)
+			if(!new_materials[mat])
+				continue
 			new_materials[mat] -= gone.custom_materials[mat]
-		set_custom_materials(new_materials)
+			if(new_materials[mat] <= 0)
+				new_materials -= mat
+		set_custom_materials(length(new_materials) ? new_materials : null)
 	update_appearance()
 
 /obj/item/ammo_box/add_weapon_description()
