@@ -225,6 +225,8 @@
 				return FALSE
 		return TRUE
 	var/actual_dir = get_dir(src, destination_turf)
+	if(pass_info.is_zombie && !zombie_tile_has_room(destination_turf))
+		return TRUE
 
 	/// These are generally cheaper than looping contents so they go first
 	switch(destination_turf.pathing_pass_method)
@@ -243,6 +245,8 @@
 	for(var/obj/border in src)
 		if(!directional_blocker_cache[border.type])
 			continue
+		if(pass_info.zombie_breaking && zombie_can_break_obstacle(border))
+			continue
 		if(!border.density && border.can_astar_pass == CANASTARPASS_DENSITY)
 			continue
 		if(!border.CanAStarPass(actual_dir, pass_info))
@@ -252,6 +256,8 @@
 	var/reverse_dir = get_dir(destination_turf, src)
 	for(var/obj/iter_object in destination_turf)
 		// This is an optimization because of the massive call count of this code
+		if(pass_info.zombie_breaking && zombie_can_break_obstacle(iter_object))
+			continue
 		if(!iter_object.density && iter_object.can_astar_pass == CANASTARPASS_DENSITY)
 			continue
 		if(!iter_object.CanAStarPass(reverse_dir, pass_info))
@@ -287,6 +293,10 @@
 	var/is_observer = FALSE
 	/// Are we a living mob?
 	var/is_living = FALSE
+	/// Is the requester a humanoid zombie that must avoid overcrowded turfs?
+	var/is_zombie = FALSE
+	/// Is a zombie actively chasing prey and allowed to path through destructible obstacles?
+	var/zombie_breaking = FALSE
 	/// Are we a bot?
 	var/is_bot = FALSE
 	/// Can we ventcrawl?
@@ -343,6 +353,9 @@
 	if(isliving(construct_from))
 		var/mob/living/living_construct = construct_from
 		src.is_living = TRUE
+		src.is_zombie = zombie_is_mob(living_construct)
+		if(src.is_zombie)
+			src.zombie_breaking = zombie_is_breaking_path(living_construct)
 		src.can_ventcrawl = HAS_TRAIT(living_construct, TRAIT_VENTCRAWLER_ALWAYS) || HAS_TRAIT(living_construct, TRAIT_VENTCRAWLER_NUDE)
 		src.mob_size = living_construct.mob_size
 		src.incorporeal_move = living_construct.incorporeal_move
