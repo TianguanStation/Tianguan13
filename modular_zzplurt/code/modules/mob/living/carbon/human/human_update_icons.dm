@@ -65,6 +65,7 @@
 			underwear_overlay.color = underwear_color
 			undies.color = underwear_color
 
+		apply_height(underwear_overlay, ENTIRE_BODY)
 		var/obj/item/bodypart/chest/my_chest = get_bodypart(BODY_ZONE_CHEST)
 		my_chest?.worn_underwear_offset?.apply_offset(underwear_overlay)
 
@@ -127,6 +128,7 @@
 			shirt_overlay.color = undershirt_color
 			undershirt.color = undershirt_color
 
+		apply_height(shirt_overlay, ENTIRE_BODY)
 		var/obj/item/bodypart/chest/my_chest = get_bodypart(BODY_ZONE_CHEST)
 		my_chest?.worn_shirt_offset?.apply_offset(shirt_overlay)
 
@@ -189,6 +191,7 @@
 			bra_overlay.color = bra_color
 			bra.color = bra_color
 
+		apply_height(bra_overlay, ENTIRE_BODY)
 		var/obj/item/bodypart/chest/my_chest = get_bodypart(BODY_ZONE_CHEST)
 		my_chest?.worn_shirt_offset?.apply_offset(bra_overlay)
 
@@ -213,6 +216,7 @@
 
 		var/mutable_appearance/wrists_overlay = wrists.build_worn_icon(default_layer = WRISTS_LAYER, default_icon_file = icon_file, override_file = mutant_override ? icon_file : null)
 
+		apply_height(wrists_overlay, ENTIRE_BODY)
 		overlays_standing[WRISTS_LAYER] = wrists_overlay
 	apply_overlay(WRISTS_LAYER)
 
@@ -239,6 +243,7 @@
 
 		var/mutable_appearance/ears_overlay = ears_extra.build_worn_icon(default_layer = EARS_EXTRA_LAYER, default_icon_file = icon_file, override_file = mutant_override ? icon_file : null)
 
+		apply_height(ears_overlay, UPPER_BODY)
 		if(!mutant_override)
 			my_head.worn_ears_offset?.apply_offset(ears_overlay)
 		overlays_standing[EARS_EXTRA_LAYER] = ears_overlay
@@ -308,6 +313,7 @@
 			worn_item.color = socks_color
 
 		socks_overlay.pixel_y += feature_y_offset
+		apply_height(socks_overlay, ENTIRE_BODY)
 		overlays_standing[SOCKS_LAYER] = socks_overlay
 
 	apply_overlay(SOCKS_LAYER)
@@ -374,8 +380,8 @@
 	update_body_parts()
 
 /mob/living/carbon/human/update_body(is_creating)
-	update_nails()
 	. = ..()
+	update_nails()
 
 /// Extra Inventory: never draw underwear prefs as BODY_LAYER accessory overlays.
 /mob/living/carbon/human/get_underwear_overlays()
@@ -457,6 +463,7 @@
 
 	var/mutable_appearance/nail_overlay = mutable_appearance('modular_zzplurt/icons/mobs/nails.dmi', "nails", -BODY_LAYER)
 	nail_overlay.color = nail_color
+	apply_height(nail_overlay, ENTIRE_BODY)
 	standing += nail_overlay
 	if(standing.len)
 		overlays_standing[BODY_LAYER] = standing
