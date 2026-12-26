@@ -238,6 +238,9 @@
 		if(TURF_PATHING_PASS_NO)
 			return TRUE
 
+	if(pass_info.is_zombie && !zombie_tile_has_room(destination_turf))
+		return TRUE
+
 	var/static/list/directional_blocker_cache = typecacheof(list(/obj/structure/window, /obj/machinery/door/window, /obj/structure/railing, /obj/machinery/door/firedoor/border_only))
 	// Source border object checks
 	for(var/obj/border in src)
@@ -246,6 +249,8 @@
 		if(!border.density && border.can_astar_pass == CANASTARPASS_DENSITY)
 			continue
 		if(!border.CanAStarPass(actual_dir, pass_info))
+			if(pass_info.zombie_breaking && zombie_can_break_obstacle(border))
+				continue
 			return TRUE
 
 	// Destination blockers check
@@ -255,6 +260,8 @@
 		if(!iter_object.density && iter_object.can_astar_pass == CANASTARPASS_DENSITY)
 			continue
 		if(!iter_object.CanAStarPass(reverse_dir, pass_info))
+			if(pass_info.zombie_breaking && zombie_can_break_obstacle(iter_object))
+				continue
 			return TRUE
 	return FALSE
 
@@ -287,6 +294,10 @@
 	var/is_observer = FALSE
 	/// Are we a living mob?
 	var/is_living = FALSE
+	/// Is the requester a humanoid zombie that must avoid overcrowded turfs?
+	var/is_zombie = FALSE
+	/// Is a zombie actively chasing prey and allowed to path through destructible obstacles?
+	var/zombie_breaking = FALSE
 	/// Are we a bot?
 	var/is_bot = FALSE
 	/// Can we ventcrawl?
@@ -343,6 +354,9 @@
 	if(isliving(construct_from))
 		var/mob/living/living_construct = construct_from
 		src.is_living = TRUE
+		src.is_zombie = zombie_is_mob(living_construct)
+		if(src.is_zombie)
+			src.zombie_breaking = zombie_is_breaking_path(living_construct)
 		src.can_ventcrawl = HAS_TRAIT(living_construct, TRAIT_VENTCRAWLER_ALWAYS) || HAS_TRAIT(living_construct, TRAIT_VENTCRAWLER_NUDE)
 		src.mob_size = living_construct.mob_size
 		src.incorporeal_move = living_construct.incorporeal_move
