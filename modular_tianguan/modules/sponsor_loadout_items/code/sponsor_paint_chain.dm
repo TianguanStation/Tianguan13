@@ -78,7 +78,7 @@
 /datum/loadout_item/toys/plush/ap
 	name = "AP娃娃"
 	item_path = /obj/item/toy/plush/tianguan/ap
-	ckeywhitelist = list("lv19874900")
+	ckeywhitelist = list("lv19874900", "apchan")
 	private_ckey_lock = TRUE
 
 /datum/loadout_item/toys/plush/wenyi
