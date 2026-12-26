@@ -906,6 +906,9 @@ GLOBAL_LIST_EMPTY(features_by_species)
 		else
 			miss_chance = clamp(UNARMED_MISS_CHANCE_BASE - limb_accuracy + (puncher_brute_and_burn / 2), 0, UNARMED_MISS_CHANCE_MAX) //Limb miss chance + various damage. capped at 80 so there is at least a chance to land a hit.
 
+	if(tianguan_malnutrition_symptomatic(user))
+		miss_chance = clamp(miss_chance + 30, 0, UNARMED_MISS_CHANCE_MAX)
+
 	if(!damage || !affecting || prob(miss_chance))//future-proofing for species that have 0 damage/weird cases where no zone is targeted
 		playsound(target.loc, attacking_bodypart.unarmed_miss_sound, 25, TRUE, -1)
 		target.visible_message(span_danger(LANG("datum.9177cc8ccae19492", list(user, atk_verb, target))), \

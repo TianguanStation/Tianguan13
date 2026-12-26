@@ -319,6 +319,12 @@
 	return ATTACK_FAILED
 
 /mob/living/attacked_by(obj/item/attacking_item, mob/living/user, list/modifiers, list/attack_modifiers)
+	if(user && user != src && ishuman(user) && tianguan_malnutrition_symptomatic(user) && prob(30))
+		user.visible_message(
+			span_warning("[user]因为虚弱手一抖，攻击落空了！"),
+			span_warning("你因为虚弱手一抖，攻击落空了！"),
+		)
+		return ATTACK_FAILED
 
 	var/targeting = check_zone(user.zone_selected)
 	if(user != src)

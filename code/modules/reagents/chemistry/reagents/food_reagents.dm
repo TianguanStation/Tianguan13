@@ -1135,6 +1135,9 @@
 	. = ..()
 	if(methods & INGEST)
 		exposed_mob.check_allergic_reaction(SUGAR, chance = reac_volume * 10, histamine_add = min(10, reac_volume * 2))
+		if(ishuman(exposed_mob))
+			var/mob/living/carbon/human/human = exposed_mob
+			human.tianguan_record_caramel_ingested(reac_volume)
 
 /datum/reagent/consumable/char
 	name = "Char"

@@ -589,6 +589,12 @@ GAME_VERB_SRC(/obj/item, move_to_top, oview(1), "移至顶部", null)
 			if(!do_after(user, 30 * grav_power, src))
 				return
 
+	var/datum/storage/backpack_storage = loc?.atom_storage
+	if(backpack_storage && istype(backpack_storage.parent, /obj/item/storage/backpack) && tianguan_malnutrition_symptomatic(user))
+		to_chat(user, span_notice("你虚弱地在背包里翻找了半天……"))
+		if(!do_after(user, 2 SECONDS, src) || QDELETED(src) || QDELETED(user) || loc?.atom_storage != backpack_storage)
+			return TRUE
+
 	//If the item is in a storage item, take it out
 	var/outside_storage = !loc.atom_storage
 	var/turf/storage_turf

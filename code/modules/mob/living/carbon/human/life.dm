@@ -36,6 +36,8 @@
 	if(stat == DEAD)
 		return FALSE
 
+	handle_tianguan_food_health(seconds_per_tick)
+
 	// Handle active mutations
 	for(var/datum/mutation/mutation as anything in dna.mutations)
 		mutation.on_life(seconds_per_tick)

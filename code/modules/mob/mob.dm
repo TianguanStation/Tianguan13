@@ -1518,6 +1518,8 @@ GAME_VERB_NATIVE(/mob, DisDblClick, ".dblclick", null, argu = null as anything, 
 
 ///Adjust the nutrition of a mob
 /mob/proc/adjust_nutrition(change, forced = FALSE) //Honestly FUCK the oldcoders for putting nutrition on /mob someone else can move it up because holy hell I'd have to fix SO many typechecks
+	if(ishuman(src) && !tianguan_food_player_online(src))
+		return
 	if(HAS_TRAIT(src, TRAIT_NOHUNGER) && !forced)
 		return
 	//Bubber edit BEGIN - Allow for people to get hungry faster

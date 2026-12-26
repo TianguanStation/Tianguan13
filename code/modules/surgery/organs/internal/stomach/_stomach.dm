@@ -62,6 +62,10 @@
 /obj/item/organ/stomach/on_life(seconds_per_tick)
 	. = ..()
 
+	// Players do not digest food or suffer food-related effects while logged out.
+	if(ishuman(owner) && !tianguan_food_player_online(owner))
+		return
+
 	//Manage species digestion
 	if(ishuman(owner))
 		var/mob/living/carbon/human/humi = owner
