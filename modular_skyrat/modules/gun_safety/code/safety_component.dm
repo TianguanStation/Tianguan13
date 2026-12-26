@@ -6,17 +6,20 @@
 	/// Holder for the toggle safety action
 	var/datum/action/item_action/gun_safety_toggle/toggle_safety_action
 
-/datum/component/gun_safety/Initialize(safety_currently_on = FALSE)
+/datum/component/gun_safety/Initialize() // TIANGUAN EDIT CHANGE - GUN_SAFETY: default safety ON instead of FALSE param
 	. = ..()
 
 	// Obviously gun safety should only apply to guns
 	if(!isgun(parent))
 		return COMPONENT_INCOMPATIBLE
 
-	src.safety_currently_on = safety_currently_on
-
 	var/obj/item/item_parent = parent
 	toggle_safety_action = item_parent.add_item_action(/datum/action/item_action/gun_safety_toggle)
+
+	// TIANGUAN EDIT ADDITION START - GUN_SAFETY
+	if(is_reserved_level(item_parent.z) && !istype(get_area(item_parent.loc), /area/shuttle))
+		src.safety_currently_on = FALSE
+	// TIANGUAN EDIT ADDITION END
 
 	update_action_button_state()
 
@@ -50,8 +53,7 @@
 			return
 
 	// they are actually trying to shoot something
-	user.balloon_alert(user, LANG("datum.b8eaa35ea7fced27", null))
-	toggle_safeties(user)
+	user.balloon_alert(user, LANG("datum.6860930daf630b7b", null)) // TIANGUAN EDIT CHANGE - GUN_SAFETY: keep safety engaged on fire attempt
 	return COMPONENT_CANCEL_GUN_FIRE
 
 /// Calls toggle_safeties if the action type for doing so is used
@@ -74,6 +76,8 @@
 		span_notice(LANG("datum.ed1c26f1cac7cbd2", list(user, parent, safety_currently_on ? "<font color='#00ff15'>ON</font>" : "<font color='#ff0000'>OFF</font>"))),
 		span_notice(LANG("datum.19865f2bd260c76a", list(parent, safety_currently_on ? "<font color='#00ff15'>ON</font>" : "<font color='#ff0000'>OFF</font>")))
 	)
+
+	SEND_SIGNAL(parent, COMSIG_GUN_SAFETY_TOGGLED) // TIANGUAN EDIT ADDITION - GUN_SAFETY
 
 /// Adds the gun safety's current status to the gun's examine
 /datum/component/gun_safety/proc/on_examine(obj/item/source, mob/examiner, list/examine_list)
