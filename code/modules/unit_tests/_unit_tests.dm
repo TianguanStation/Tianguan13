@@ -431,6 +431,7 @@
 // ZH EDIT END
 // TIANGUAN EDIT START
 #include "~tianguan\admin_id_editor.dm"
+#include "~tianguan\dmrun_ss14_25d_collision.dm"
 #include "~tianguan\sponsor_loadout.dm"
 #include "~tianguan\lanhongqiu_pet.dm"
 #include "~tianguan\battle_music.dm"

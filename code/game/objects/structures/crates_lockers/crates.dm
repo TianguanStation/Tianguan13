@@ -83,8 +83,10 @@
 			var/has_overlapping_crate = FALSE
 			var/on_closed_crate = FALSE
 			if(m_box)
+				var/pad = (HAS_TRAIT(mover, TRAIT_MOB_ELEVATED) || HAS_TRAIT(mover, TRAIT_ON_CLIMBABLE)) ? 4 : 0
+				var/list/check_box = pad ? list(m_box[1] - pad, m_box[2] - pad, m_box[3] + pad, m_box[4] + pad) : m_box
 				for(var/obj/structure/closet/crate/C in mover_turf)
-					if(dmrun_boxes_overlap(m_box, dmrun_nav_box(C)))
+					if(dmrun_boxes_overlap(check_box, dmrun_nav_box(C)))
 						has_overlapping_crate = TRUE
 						if(!C.opened)
 							on_closed_crate = TRUE

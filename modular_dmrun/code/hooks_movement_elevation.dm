@@ -239,8 +239,6 @@
 		if(M.density && M.anchored && fulltile_tc[M.type] && !M.CanPass(AM, rev_dir))
 			if(istype(M, /obj/machinery/disposal/delivery_chute) && M.dir == rev_dir && AM && AM.CanEnterDisposals())
 				continue
-			if(istype(M, /obj/machinery/power/supermatter_crystal))
-				continue
 			return TRUE
 	return FALSE
 
@@ -654,8 +652,20 @@
 			return TRUE
 	var/list/mover_dest_box = ctx[2]
 	if(mover_dest_box)
-		if((thing.density || (thing.flags_1 & ON_BORDER_1) || dmrun_is_nondense_blocker(thing)) && !dmrun_box_hits_atom(mover_dest_box, thing))
-			return TRUE
+		if(thing.density || (thing.flags_1 & ON_BORDER_1) || dmrun_is_nondense_blocker(thing))
+			var/dest_hits = dmrun_box_hits_atom(mover_dest_box, thing)
+			if(dest_hits && !is_pixel_thrown)
+				var/list/m_circ = dmrun_mob_circle(mover, ctx[6], ctx[7])
+				if(m_circ)
+					var/list/t_boxes = dmrun_pixel_boxes(thing)
+					if(t_boxes)
+						dest_hits = FALSE
+						for(var/list/tbox_c as anything in t_boxes)
+							if(dmrun_circle_overlaps_aabb(m_circ[1], m_circ[2], m_circ[3], tbox_c[1], tbox_c[2], tbox_c[3], tbox_c[4]))
+								dest_hits = TRUE
+								break
+			if(!dest_hits)
+				return TRUE
 		if(isliving(mover) && isliving(thing))
 			var/mob/living/L_mover = mover
 			var/mob/living/L_thing = thing
@@ -663,14 +673,17 @@
 				return TRUE
 		var/list/mover_orig_box = ctx[3]
 		if(!dmrun_is_directional_border(thing) && mover_orig_box && dmrun_box_hits_atom(mover_orig_box, thing))
-			var/tcx = dmrun_pixel_x(thing)
-			var/tcy = dmrun_pixel_y(thing)
-			if(!isnull(tcx) && !isnull(tcy))
-				var/orig_cx = ctx[4]
-				var/orig_cy = ctx[5]
-				var/dest_cx = ctx[6]
-				var/dest_cy = ctx[7]
-				if((orig_cx - tcx) * (dest_cx - orig_cx) + (orig_cy - tcy) * (dest_cy - orig_cy) >= 0)
+			var/list/tbox = dmrun_nav_box(thing)
+			var/orig_cx = ctx[4]
+			var/orig_cy = ctx[5]
+			var/dest_cx = ctx[6]
+			var/dest_cy = ctx[7]
+			if(tbox && !isnull(orig_cx) && !isnull(orig_cy) && !isnull(dest_cx) && !isnull(dest_cy))
+				var/mbx = (mover_orig_box[1] + mover_orig_box[3]) * 0.5
+				var/mby = (mover_orig_box[2] + mover_orig_box[4]) * 0.5
+				var/tbx = (tbox[1] + tbox[3]) * 0.5
+				var/tby = (tbox[2] + tbox[4]) * 0.5
+				if((mbx - tbx) * (dest_cx - orig_cx) + (mby - tby) * (dest_cy - orig_cy) >= 0)
 					return TRUE
 	return FALSE
 
@@ -778,12 +791,7 @@
 /obj/structure/table/proc/dmrun_can_bypass_table_exit(atom/movable/leaving)
 	if(isliving(leaving) && dmrun_mob_scale(leaving) >= dmrun_effective_scale(src) * 2.5)
 		return TRUE
-	if(leaving.dmrun_pixel_step_verified && leaving.dmrun_step_destination)
-		var/dest_cx = (leaving.dmrun_step_destination.x - 1) * ICON_SIZE_X + leaving.dmrun_step_x
-		var/dest_cy = (leaving.dmrun_step_destination.y - 1) * ICON_SIZE_Y + leaving.dmrun_step_y
-		if(!dmrun_box_hits_atom(dmrun_pixel_box(leaving, dest_cx, dest_cy), src))
-			return TRUE
-	return FALSE
+	return dmrun_border_exit_clear(leaving, src)
 
 /// Returns TRUE when mover's relative scale lets them step over or crawl under a table.
 /obj/structure/table/proc/dmrun_table_scale_allows_through(atom/movable/mover)

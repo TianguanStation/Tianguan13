@@ -123,10 +123,8 @@
 		return
 	var/mob/living/moving_mob = moving_atom
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled())
-		var/list/contact_box = (moving_mob.body_position == LYING_DOWN) ? dmrun_body_box(moving_mob) : dmrun_foot_box(moving_mob)
-		if(!contact_box || !dmrun_box_hits_hazard(contact_box, src, 10))
-			return
+	if(dmrun_cell_movement_enabled() && !dmrun_floor_hazard_contact(moving_mob, src, 10))
+		return
 	if(dmrun_mob_scale(moving_mob) <= 0.45 && dmrun_effective_scale(src) >= 1.0)
 		return
 #endif
