@@ -5,6 +5,8 @@
 /mob/proc/adjust_thirst(change, max = THIRST_LEVEL_THRESHOLD)
 	if(HAS_TRAIT(src, TRAIT_NOTHIRST))
 		return
+	if(is_food_thirst_paused())
+		return
 	water_level = clamp(water_level + change, 0, max)
 
 	if (!in_thirst_update)  // check update
@@ -22,7 +24,7 @@
 /mob/proc/set_thirst(change)
 	if(HAS_TRAIT(src, TRAIT_NOTHIRST))
 		return
-	water_level = max(0, change)
+	water_level = clamp(change, 0, THIRST_LEVEL_THRESHOLD)
 	if (!in_thirst_update)  // check update
 		in_thirst_update = TRUE
 		hud_used?.thirst?.update_appearance()

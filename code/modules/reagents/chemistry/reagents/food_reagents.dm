@@ -34,6 +34,9 @@
 
 /datum/reagent/consumable/expose_mob(mob/living/exposed_mob, methods=TOUCH, reac_volume)
 	. = ..()
+	if((methods & INGEST) && reac_volume > 0 && ishuman(exposed_mob))
+		var/mob/living/carbon/human/human = exposed_mob
+		human.tianguan_record_oral_intake()
 	if(!(methods & INGEST) || !quality || HAS_TRAIT(exposed_mob, TRAIT_AGEUSIA))
 		return
 	switch(quality)
@@ -1135,6 +1138,9 @@
 	. = ..()
 	if(methods & INGEST)
 		exposed_mob.check_allergic_reaction(SUGAR, chance = reac_volume * 10, histamine_add = min(10, reac_volume * 2))
+		if(ishuman(exposed_mob))
+			var/mob/living/carbon/human/human = exposed_mob
+			human.tianguan_record_caramel_ingested(reac_volume)
 
 /datum/reagent/consumable/char
 	name = "Char"

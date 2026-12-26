@@ -1516,8 +1516,14 @@ GAME_VERB_NATIVE(/mob, DisDblClick, ".dblclick", null, argu = null as anything, 
 	//Do not do parent's actions, as we *usually* do this differently.
 	fully_replace_character_name(real_name, new_name)
 
+/// Whether hunger/thirst/food digestion are paused for this mob (e.g. disconnected player).
+/mob/proc/is_food_thirst_paused()
+	return FALSE
+
 ///Adjust the nutrition of a mob
 /mob/proc/adjust_nutrition(change, forced = FALSE) //Honestly FUCK the oldcoders for putting nutrition on /mob someone else can move it up because holy hell I'd have to fix SO many typechecks
+	if(!forced && is_food_thirst_paused())
+		return
 	if(HAS_TRAIT(src, TRAIT_NOHUNGER) && !forced)
 		return
 	//Bubber edit BEGIN - Allow for people to get hungry faster

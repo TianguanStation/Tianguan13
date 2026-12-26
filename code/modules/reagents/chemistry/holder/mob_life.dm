@@ -33,6 +33,9 @@
 
 	var/list/reagents_metabolized = list()
 	for(var/datum/reagent/reagent as anything in cached_reagents)
+		// Do not process food/drink/water consumables for a disconnected player while they are logged out.
+		if(owner && owner.is_food_thirst_paused() && (istype(reagent, /datum/reagent/water) || (istype(reagent, /datum/reagent/consumable) && !istype(reagent, /datum/reagent/consumable/ethanol))))
+			continue
 		var/datum/reagent/toxin/toxin
 		if(istype(reagent, /datum/reagent/toxin))
 			toxin = reagent
