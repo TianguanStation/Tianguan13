@@ -2001,6 +2001,7 @@
 	var/primary_dot = -1
 	var/primary_hit_kind = 0
 	var/primary_is_door = FALSE
+	var/primary_is_border = FALSE
 	var/last_hit_nx = 0
 	var/last_hit_ny = 0
 	var/out_nx = 0
@@ -2027,6 +2028,7 @@
 			var/best_ny = 0
 			var/best_opp = -1
 			var/best_hit_kind = 0
+			var/best_is_border = FALSE
 			var/atom/best_atom = null
 
 			for(var/list/obs as anything in obs_list)
@@ -2098,6 +2100,7 @@
 				var/opp = -(rem_dx * nx + rem_dy * ny)
 				if(opp <= 0.0001)
 					continue
+				var/obs_is_border = !!obs[8]
 				var/is_better = FALSE
 				if(!best_atom || toi < best_toi - 0.0001)
 					is_better = TRUE
@@ -2107,12 +2110,16 @@
 					else if(abs(opp - best_opp) <= 0.001)
 						if((hkind == 0 && best_hit_kind != 0) || (isturf(best_atom) && !isturf(obs_atom)))
 							is_better = TRUE
+						else if(hkind == best_hit_kind && !isturf(obs_atom) && !isturf(best_atom))
+							if((obs_is_border && !best_is_border) || (obs_is_border == best_is_border && obs_atom.layer > best_atom.layer))
+								is_better = TRUE
 				if(is_better)
 					best_toi = toi
 					best_nx = nx
 					best_ny = ny
 					best_opp = opp
 					best_hit_kind = hkind
+					best_is_border = obs_is_border
 					best_atom = obs_atom
 
 			if(!best_atom)
@@ -2142,6 +2149,8 @@
 				replace_primary = TRUE
 			else if(isturf(primary_blocker) && !isturf(best_atom) && hit_dot >= primary_dot - 0.05)
 				replace_primary = TRUE
+			else if(!isturf(primary_blocker) && !isturf(best_atom) && best_atom.loc == primary_blocker.loc && abs(hit_dot - primary_dot) <= 0.05 && ((best_is_border && !primary_is_border) || (best_is_border == primary_is_border && best_atom.layer > primary_blocker.layer)))
+				replace_primary = TRUE
 			if(replace_primary)
 				primary_blocker = best_atom
 				primary_nx = best_nx
@@ -2149,6 +2158,7 @@
 				primary_dot = hit_dot
 				primary_hit_kind = best_hit_kind
 				primary_is_door = hit_is_door
+				primary_is_border = best_is_border
 
 			rem_dx *= (1 - best_toi)
 			rem_dy *= (1 - best_toi)
