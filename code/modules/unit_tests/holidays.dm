@@ -63,3 +63,8 @@
 	TEST_ASSERT(!festive.shouldCelebrate(25, DECEMBER, 2026, FRIDAY), "The 2026 festive season should be over after December 24")
 	TEST_ASSERT(!festive.shouldCelebrate(26, DECEMBER, 2026, SATURDAY), "The 2026 festive season should remain over on December 26")
 	TEST_ASSERT(festive.shouldCelebrate(26, DECEMBER, 2027, SUNDAY), "Future festive seasons should keep their normal schedule")
+
+	christmas.always_celebrate = TRUE
+	festive.always_celebrate = TRUE
+	TEST_ASSERT(christmas.shouldCelebrate(26, DECEMBER, 2026, SATURDAY), "always_celebrate should still force Christmas active")
+	TEST_ASSERT(festive.shouldCelebrate(26, DECEMBER, 2026, SATURDAY), "always_celebrate should still force Festive Season active")

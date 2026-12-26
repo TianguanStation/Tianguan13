@@ -843,7 +843,7 @@ GLOBAL_LIST_INIT(holiday_mail, list())
 
 /datum/holiday/festive_season/shouldCelebrate(dd, mm, yyyy, ddd)
 	// The 2026 holiday event was ended after December 24. Future years keep the normal schedule.
-	if(yyyy == 2026 && mm == DECEMBER && dd >= 25)
+	if(!always_celebrate && yyyy == 2026 && mm == DECEMBER && dd >= 25)
 		return FALSE
 	return ..()
 
@@ -910,7 +910,7 @@ GLOBAL_LIST_INIT(holiday_mail, list())
 
 /datum/holiday/xmas/shouldCelebrate(dd, mm, yyyy, ddd)
 	// The 2026 Christmas event was ended after December 24. Future years keep the normal schedule.
-	if(yyyy == 2026 && mm == DECEMBER && dd >= 25)
+	if(!always_celebrate && yyyy == 2026 && mm == DECEMBER && dd >= 25)
 		return FALSE
 	return ..()
 
