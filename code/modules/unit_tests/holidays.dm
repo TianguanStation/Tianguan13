@@ -46,3 +46,25 @@
 	for(var/date in missing_moths)
 		TEST_FAIL("[date] was not Moth Week")
 
+/// The 2026 Christmas and festive season events end after December 24 without changing future years.
+/datum/unit_test/end_2026_christmas_event
+
+/datum/unit_test/end_2026_christmas_event/Run()
+	var/datum/holiday/xmas/christmas = new
+	var/datum/holiday/festive_season/festive = new
+
+	TEST_ASSERT(christmas.shouldCelebrate(24, DECEMBER, 2026, THURSDAY), "Christmas should be active until December 24, 2026")
+	TEST_ASSERT(!christmas.shouldCelebrate(25, DECEMBER, 2026, FRIDAY), "The 2026 Christmas event should be over after December 24")
+	TEST_ASSERT(!christmas.shouldCelebrate(26, DECEMBER, 2026, SATURDAY), "The 2026 Christmas event should remain over on December 26")
+	TEST_ASSERT(!christmas.shouldCelebrate(27, DECEMBER, 2026, SUNDAY), "The 2026 Christmas event should remain over on December 27")
+	TEST_ASSERT(christmas.shouldCelebrate(26, DECEMBER, 2027, SUNDAY), "Future Christmas events should keep their normal schedule")
+
+	TEST_ASSERT(festive.shouldCelebrate(24, DECEMBER, 2026, THURSDAY), "The festive season should be active until December 24, 2026")
+	TEST_ASSERT(!festive.shouldCelebrate(25, DECEMBER, 2026, FRIDAY), "The 2026 festive season should be over after December 24")
+	TEST_ASSERT(!festive.shouldCelebrate(26, DECEMBER, 2026, SATURDAY), "The 2026 festive season should remain over on December 26")
+	TEST_ASSERT(festive.shouldCelebrate(26, DECEMBER, 2027, SUNDAY), "Future festive seasons should keep their normal schedule")
+
+	christmas.always_celebrate = TRUE
+	festive.always_celebrate = TRUE
+	TEST_ASSERT(christmas.shouldCelebrate(26, DECEMBER, 2026, SATURDAY), "always_celebrate should still force Christmas active")
+	TEST_ASSERT(festive.shouldCelebrate(26, DECEMBER, 2026, SATURDAY), "always_celebrate should still force Festive Season active")
