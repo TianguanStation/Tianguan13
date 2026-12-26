@@ -225,8 +225,6 @@
 				return FALSE
 		return TRUE
 	var/actual_dir = get_dir(src, destination_turf)
-	if(pass_info.is_zombie && !zombie_tile_has_room(destination_turf))
-		return TRUE
 
 	/// These are generally cheaper than looping contents so they go first
 	switch(destination_turf.pathing_pass_method)
@@ -240,27 +238,30 @@
 		if(TURF_PATHING_PASS_NO)
 			return TRUE
 
+	if(pass_info.is_zombie && !zombie_tile_has_room(destination_turf))
+		return TRUE
+
 	var/static/list/directional_blocker_cache = typecacheof(list(/obj/structure/window, /obj/machinery/door/window, /obj/structure/railing, /obj/machinery/door/firedoor/border_only))
 	// Source border object checks
 	for(var/obj/border in src)
 		if(!directional_blocker_cache[border.type])
 			continue
-		if(pass_info.zombie_breaking && zombie_can_break_obstacle(border))
-			continue
 		if(!border.density && border.can_astar_pass == CANASTARPASS_DENSITY)
 			continue
 		if(!border.CanAStarPass(actual_dir, pass_info))
+			if(pass_info.zombie_breaking && zombie_can_break_obstacle(border))
+				continue
 			return TRUE
 
 	// Destination blockers check
 	var/reverse_dir = get_dir(destination_turf, src)
 	for(var/obj/iter_object in destination_turf)
 		// This is an optimization because of the massive call count of this code
-		if(pass_info.zombie_breaking && zombie_can_break_obstacle(iter_object))
-			continue
 		if(!iter_object.density && iter_object.can_astar_pass == CANASTARPASS_DENSITY)
 			continue
 		if(!iter_object.CanAStarPass(reverse_dir, pass_info))
+			if(pass_info.zombie_breaking && zombie_can_break_obstacle(iter_object))
+				continue
 			return TRUE
 	return FALSE
 

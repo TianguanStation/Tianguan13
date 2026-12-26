@@ -40,6 +40,9 @@
 	var/repeating = FALSE
 
 /datum/sound_token/New(atom/_source, _sound, _range = 10, _volume = 50, _falloff_exponent = SOUND_FALLOFF_EXPONENT, _falloff_distance = SOUND_DEFAULT_FALLOFF_DISTANCE, _allowed_listeners, _sound_duration_override, _delete_on_end, _repeating)
+	if(QDELETED(_source))
+		qdel(src)
+		return
 	source = _source
 	RegisterSignal(source, COMSIG_QDELETING, PROC_REF(source_deleted))
 	RegisterSignal(source, COMSIG_MOVABLE_MOVED, PROC_REF(source_moved))
@@ -78,6 +81,8 @@
 
 ///Lets us update the sound to a new one.
 /datum/sound_token/proc/update_sound(_sound, start_playing = FALSE, _repeating = null)
+	if(QDELETED(src))
+		return
 	if(!isnull(_repeating))
 		repeating = _repeating
 	sound = sound(_sound)

@@ -152,4 +152,24 @@ GLOBAL_VAR_INIT(glide_size_multiplier, 1.0)
 #define DMRUN_PULL_MAX_PX 62
 /// Pixel movement tolerance before a do_after timed action is cancelled by walking.
 #define DMRUN_DO_AFTER_MOVE_PX 16
+
+/// SS14-modeled 2.5D collision archetypes (declarative, zero new /atom vars -> hot-reload safe).
+#define DMRUN_COLLIDER_NONE           0
+#define DMRUN_COLLIDER_FULL_TILE      1
+#define DMRUN_COLLIDER_BORDER         2
+#define DMRUN_COLLIDER_BASE_FOOTPRINT 3
+#define DMRUN_COLLIDER_MOB            4
+#define DMRUN_COLLIDER_FLOOR_TRIGGER  5
+
+/// SS14-modeled 10-bit collision channels (Layer & Mask bitmasks for O(1) broadphase + CanPass oracle).
+#define DMRUN_CH_OPAQUE      (1<<0)
+#define DMRUN_CH_IMPASSABLE  (1<<1)
+#define DMRUN_CH_MID         (1<<2)
+#define DMRUN_CH_HIGH        (1<<3)
+#define DMRUN_CH_LOW         (1<<4)
+#define DMRUN_CH_GHOST       (1<<5)
+#define DMRUN_CH_BULLET      (1<<6)
+#define DMRUN_CH_INTERACT    (1<<7)
+#define DMRUN_CH_DOOR_PASS   (1<<8)
+#define DMRUN_CH_DYNAMIC     (1<<9)
 #endif

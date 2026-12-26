@@ -752,7 +752,7 @@
 /obj/projectile/proc/scan_moved_turf()
 #ifdef DMRUN
 	// DMRUN HOOK
-	if(dmrun_pixel_step_bypass)
+	if(dmrun_pixel_step_bypass || dmrun_ray_active)
 		return
 #endif
 	// Optimally, we scan: mobs --> objs --> turf for impact

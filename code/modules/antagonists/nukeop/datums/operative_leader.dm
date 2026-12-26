@@ -8,6 +8,8 @@
 	var/title
 	/// The nuclear challenge remote we will spawn this player with.
 	var/challengeitem = /obj/item/nuclear_challenge
+	/// Squad communicator given to the leader after spawning.
+	var/squad_communicator_type = /obj/item/ert_squad_communicator/nuclear
 
 /datum/antagonist/nukeop/leader/memorize_code()
 	. = ..()
@@ -35,6 +37,8 @@
 
 /datum/antagonist/nukeop/leader/on_gain()
 	. = ..()
+	if(squad_communicator_type)
+		give_squad_communicator(owner.current, squad_communicator_type)
 	if(!CONFIG_GET(flag/disable_warops))
 		var/mob/living/carbon/human/leader = owner.current
 		var/obj/item/war_declaration = new challengeitem(leader.drop_location())

@@ -21,13 +21,15 @@
 
 /// Returns the item held in a mob's blackboard, if it has one
 /datum/element/ai_held_item/proc/get_held_item(mob/living/source)
+	if(!source.ai_controller)
+		return null
 	return source.ai_controller.blackboard[BB_SIMPLE_CARRY_ITEM]
 
 /// Someone's interacting with us by hand, if we have an item and like them we'll hand it over
 /datum/element/ai_held_item/proc/on_click(mob/living/source, mob/living/user)
 	SIGNAL_HANDLER
 
-	if (user.combat_mode)
+	if (user.combat_mode || !source.ai_controller)
 		return
 
 	if (!(user in source.ai_controller.blackboard[BB_FRIENDS_LIST]))
@@ -46,7 +48,7 @@
 
 	var/obj/item/carried_item = get_held_item(source)
 	if (carried_item == gone)
-		source.ai_controller.clear_blackboard_key(BB_SIMPLE_CARRY_ITEM)
+		source.ai_controller?.clear_blackboard_key(BB_SIMPLE_CARRY_ITEM)
 
 /// Report that we're holding an item.
 /datum/element/ai_held_item/proc/on_examined(mob/living/source, mob/user, list/examine_text)
@@ -67,4 +69,4 @@
 
 	ol_yeller.visible_message(span_danger(LANG("datum.03d288d8c16dcad8", list(ol_yeller, carried_item, ol_yeller.p_they(), ol_yeller.p_s()))))
 	carried_item.forceMove(ol_yeller.drop_location())
-	ol_yeller.ai_controller.clear_blackboard_key(BB_SIMPLE_CARRY_ITEM)
+	ol_yeller.ai_controller?.clear_blackboard_key(BB_SIMPLE_CARRY_ITEM)

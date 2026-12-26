@@ -40,19 +40,24 @@ GLOBAL_DATUM_INIT(communications_controller, /datum/communciations_controller, n
 	else
 		return FALSE
 
-/datum/communciations_controller/proc/make_announcement(mob/living/user, is_silicon, input, syndicate, list/players)
+/datum/communciations_controller/proc/make_announcement(mob/living/user, is_silicon, input, syndicate, list/players, command_style = FALSE, command_style_title = "中央指挥部")
 	if(!can_announce(user, is_silicon))
 		return FALSE
+	var/announcement_text
 	if(is_silicon)
-		minor_announce(html_decode(input), LANG("datum.c7600a37352acb03", list(user.name)), players = players, tts_speaker = user.voice) // ZH EDIT CHANGE - ADMIN - Player-authored announcement voice. ORIGINAL: minor_announce(html_decode(input),"[user.name] announces:", players = players)
+		announcement_text = html_decode(input)
+		minor_announce(announcement_text, LANG("datum.c7600a37352acb03", list(user.name)), players = players, tts_speaker = user.voice) // ZH EDIT CHANGE - ADMIN - Player-authored announcement voice. ORIGINAL: minor_announce(html_decode(input),"[user.name] announces:", players = players)
 		COOLDOWN_START(src, silicon_message_cooldown, COMMUNICATION_COOLDOWN_AI)
 	else
 		var/list/message_data = user.treat_message(input)
+		announcement_text = html_decode(message_data["message"])
 		if(syndicate)
-			priority_announce(html_decode(message_data["message"]), null, 'sound/announcer/announcement/announce_syndi.ogg', ANNOUNCEMENT_TYPE_SYNDICATE, has_important_message = TRUE, players = players, color_override = "red", tts_speaker = user.voice) // ZH EDIT CHANGE - ADMIN - Syndicate broadcast uses its speaker's selected voice.
+			priority_announce(announcement_text, null, 'sound/announcer/announcement/announce_syndi.ogg', ANNOUNCEMENT_TYPE_SYNDICATE, has_important_message = TRUE, players = players, color_override = "red", tts_speaker = user.voice) // ZH EDIT CHANGE - ADMIN - Syndicate broadcast uses its speaker's selected voice.
 		else
-			priority_announce(html_decode(message_data["message"]), null, ANNOUNCER_CAPTAIN, ANNOUNCEMENT_TYPE_CAPTAIN, has_important_message = TRUE, players = players, tts_speaker = user.voice) // ZH EDIT CHANGE - ADMIN - added tts_speaker. SKYRAT EDIT CHANGE - 'sound/misc/announce.ogg' to ANNOUNCER_CAPTAIN
+			priority_announce(announcement_text, null, ANNOUNCER_CAPTAIN, ANNOUNCEMENT_TYPE_CAPTAIN, has_important_message = TRUE, players = players, tts_speaker = user.voice) // ZH EDIT CHANGE - ADMIN - added tts_speaker. SKYRAT EDIT CHANGE - 'sound/misc/announce.ogg' to ANNOUNCER_CAPTAIN
 		COOLDOWN_START(src, nonsilicon_message_cooldown, COMMUNICATION_COOLDOWN)
+	if(command_style && !is_silicon && !syndicate && isliving(user) && SSsecurity_level.get_current_level_as_number() >= SEC_LEVEL_RED)
+		show_command_announcement_overlay(players || GLOB.player_list, user, announcement_text, command_style_title)
 	user.log_talk(input, LOG_SAY, tag="priority announcement")
 	message_admins("[ADMIN_LOOKUPFLW(user)] has made a priority announcement.")
 

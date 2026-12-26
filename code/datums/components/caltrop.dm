@@ -66,15 +66,8 @@
 /datum/component/caltrop/proc/on_entered(datum/source, atom/movable/arrived, atom/old_loc, list/atom/old_locs)
 	SIGNAL_HANDLER
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && ismovable(parent) && ismovable(arrived) && arrived.dmrun_can_pixel_move())
-		var/list/contact_box
-		if(isliving(arrived))
-			var/mob/living/arrived_living = arrived
-			contact_box = (arrived_living.body_position == LYING_DOWN) ? dmrun_body_box(arrived_living) : dmrun_foot_box(arrived_living)
-		else
-			contact_box = dmrun_nav_box(arrived)
-		if(!contact_box || !dmrun_box_hits_hazard(contact_box, parent, 12))
-			return
+	if(dmrun_cell_movement_enabled() && ismovable(parent) && ismovable(arrived) && arrived.dmrun_can_pixel_move() && !dmrun_floor_hazard_contact(arrived, parent, 12))
+		return
 #endif
 
 	if(!prob(probability))

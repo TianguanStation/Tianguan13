@@ -134,7 +134,8 @@
 	dmrun_set_cell_step(walker, 15, 0)
 	for(var/step_i in 1 to 10)
 		walker.dmrun_step_pixels(0, 8)
-	TEST_ASSERT(walker.y < t_a.y, "Human must NOT squeeze through the seam between two adjacent displaycases.")
+	var/list/walker_dc_box = dmrun_nav_box(walker)
+	TEST_ASSERT(walker.y <= t_a.y && walker_dc_box[4] <= dc1_box[2], "Human must NOT squeeze through the seam between two adjacent displaycases (ended at y=[walker.y], step_y=[walker.step_y], top=[walker_dc_box[4]] vs dc_south=[dc1_box[2]]).")
 	qdel(dc1)
 	qdel(dc2)
 #endif

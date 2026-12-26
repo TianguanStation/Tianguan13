@@ -8,8 +8,11 @@
 	abstract_type = /datum/loadout_item/belts
 
 /datum/loadout_item/belts/insert_path_into_outfit(datum/outfit/outfit, mob/living/carbon/human/equipper, visuals_only, loadout_placement_preference)
-	if(loadout_placement_preference != LOADOUT_OVERRIDE_JOB && outfit.belt)
+	if(outfit.belt && (loadout_placement_preference != LOADOUT_OVERRIDE_JOB || ispath(outfit.belt, /obj/item/modular_computer/pda)))
 		LAZYADD(outfit.backpack_contents, outfit.belt)
+		var/datum/outfit/job/job_outfit = istype(outfit, /datum/outfit/job) ? outfit : null
+		if(job_outfit?.pda_slot == ITEM_SLOT_BELT)
+			job_outfit.pda_slot = ITEM_SLOT_BACK
 	outfit.belt = item_path
 
 /datum/loadout_item/belts/fanny_pack_black

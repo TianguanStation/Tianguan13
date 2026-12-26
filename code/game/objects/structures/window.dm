@@ -168,11 +168,8 @@
 
 	if(direction == dir && density)
 #ifdef DMRUN
-		if(leaving.dmrun_pixel_step_verified && leaving.dmrun_step_destination)
-			var/dest_cx = (leaving.dmrun_step_destination.x - 1) * ICON_SIZE_X + leaving.dmrun_step_x
-			var/dest_cy = (leaving.dmrun_step_destination.y - 1) * ICON_SIZE_Y + leaving.dmrun_step_y
-			if(!dmrun_box_hits_atom(dmrun_pixel_box(leaving, dest_cx, dest_cy), src))
-				return
+		if(dmrun_border_exit_clear(leaving, src))
+			return
 #endif
 		leaving.Bump(src)
 		return COMPONENT_ATOM_BLOCK_EXIT
