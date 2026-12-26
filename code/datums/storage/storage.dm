@@ -1030,9 +1030,11 @@ GLOBAL_LIST_EMPTY(cached_storage_typecaches)
 			parent.balloon_alert(to_show, LANG("datum.7a1223de3b48e6d1", null))
 		return FALSE
 
-	if(istype(parent, /obj/item/storage/backpack) && tianguan_malnutrition_symptomatic(to_show))
-		to_chat(to_show, span_notice("你虚弱地摸索着背包的拉链……"))
-		if(!do_after(to_show, 2 SECONDS, parent))
+	if(istype(parent, /obj/item/storage/backpack) && !(to_show in is_using) && tianguan_malnutrition_symptomatic(to_show))
+		if(!DOING_INTERACTION_WITH_TARGET(to_show, parent))
+			to_chat(to_show, span_notice("你虚弱地摸索着背包的拉链……"))
+		var/backpack_do_after_flags = (parent.loc == to_show) ? IGNORE_USER_LOC_CHANGE : NONE
+		if(!do_after(to_show, 2 SECONDS, parent, timed_action_flags = backpack_do_after_flags))
 			return FALSE
 		if(QDELETED(src) || QDELETED(to_show) || QDELETED(parent) || locked || !(to_show.mobility_flags & MOBILITY_STORAGE))
 			return FALSE

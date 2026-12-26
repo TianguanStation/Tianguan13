@@ -900,7 +900,7 @@
 )
 	PROTECTED_PROC(TRUE)
 
-	if(crowbar.tool_behaviour != TOOL_CROWBAR)
+	if(!crowbar || crowbar.tool_behaviour != TOOL_CROWBAR)
 		return NONE
 	if(!can_crowbar_pry_open())
 		return deconstruct_on_fail ? default_deconstruction_crowbar(user, crowbar) : ITEM_INTERACT_BLOCKING
@@ -933,7 +933,7 @@
 /obj/machinery/proc/default_deconstruction_crowbar(mob/living/user, obj/item/crowbar)
 	PROTECTED_PROC(TRUE)
 
-	if(crowbar.tool_behaviour != TOOL_CROWBAR)
+	if(!crowbar || crowbar.tool_behaviour != TOOL_CROWBAR)
 		return NONE
 	if(!can_crowbar_deconstruct())
 		return ITEM_INTERACT_BLOCKING

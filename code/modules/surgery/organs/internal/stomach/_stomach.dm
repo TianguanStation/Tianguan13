@@ -62,12 +62,10 @@
 /obj/item/organ/stomach/on_life(seconds_per_tick)
 	. = ..()
 
-	// Players do not digest food or suffer food-related effects while logged out.
-	if(ishuman(owner) && !tianguan_food_player_online(owner))
-		return
+	var/food_paused = ishuman(owner) && owner.is_food_thirst_paused()
 
 	//Manage species digestion
-	if(ishuman(owner))
+	if(ishuman(owner) && !food_paused)
 		var/mob/living/carbon/human/humi = owner
 		if(!(organ_flags & ORGAN_FAILING))
 			handle_hunger(humi, seconds_per_tick)
@@ -77,6 +75,8 @@
 
 	// digest food, sent all reagents that can metabolize to the body
 	for(var/datum/reagent/bit as anything in reagents?.reagent_list)
+		if(food_paused && (istype(bit, /datum/reagent/consumable) || istype(bit, /datum/reagent/water)))
+			continue
 
 		// If the reagent does not metabolize then it will sit in the stomach
 		// This has an effect on items like plastic causing them to take up space in the stomach

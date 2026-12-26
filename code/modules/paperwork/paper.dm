@@ -533,6 +533,18 @@ GAME_VERB_SRC(/obj/item/paper, rename, usr, "重命名纸张", null)
 		return
 	ui = SStgui.try_update_ui(user, src, ui)
 	if(!ui)
+		var/list/writing_info = get_viewer_writing_implement_details(user)
+		if(writing_info)
+			add_writer(user, writing_info, update = FALSE)
+
+		ui = new(user, src, "PaperSheet", name)
+		if(!ui.open())
+			if(writing_info)
+				remove_writer(user, update = FALSE)
+			return
+		// please see the below comment if you want to re-enable autoupdate
+		ui.set_autoupdate(FALSE)
+
 		/**
 		 * these signals are for checking whether the ui viewer is holding a writing tool.
 		 * (whether they are holding a writing tool matters for the state of the ui)
@@ -541,20 +553,13 @@ GAME_VERB_SRC(/obj/item/paper, rename, usr, "重命名纸张", null)
 		 * because if we set this ui to autoupdate, it causes weird rendering issues.
 		 * rather than figure out why those are happening, it was easier to just turn off autoupdate.
 		 */
-		RegisterSignals(user, list(
-			COMSIG_MOB_UNEQUIPPED_ITEM,
-			COMSIG_MOB_EQUIPPED_ITEM,
-			COMSIG_MOB_SWAP_HANDS,
-			COMSIG_MOB_TRANSFORMING_ITEM, // specifically for pens
-		), PROC_REF(viewer_writing_state_change))
-		var/list/writing_info = get_viewer_writing_implement_details(user)
-		if(writing_info)
-			add_writer(user, writing_info, update = FALSE)
-
-		ui = new(user, src, "PaperSheet", name)
-		ui.open()
-		// please see the above comment if you want to re-enable autoupdate
-		ui.set_autoupdate(FALSE)
+		if(isliving(user))
+			RegisterSignals(user, list(
+				COMSIG_MOB_UNEQUIPPED_ITEM,
+				COMSIG_MOB_EQUIPPED_ITEM,
+				COMSIG_MOB_SWAP_HANDS,
+				COMSIG_MOB_TRANSFORMING_ITEM, // specifically for pens
+			), PROC_REF(viewer_writing_state_change), override = TRUE)
 
 /obj/item/paper/ui_close(mob/user)
 	. = ..()

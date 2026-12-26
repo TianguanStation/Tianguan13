@@ -5,7 +5,7 @@
 /mob/proc/adjust_thirst(change, max = THIRST_LEVEL_THRESHOLD)
 	if(HAS_TRAIT(src, TRAIT_NOTHIRST))
 		return
-	if(ishuman(src) && !tianguan_food_player_online(src))
+	if(is_food_thirst_paused())
 		return
 	water_level = clamp(water_level + change, 0, max)
 

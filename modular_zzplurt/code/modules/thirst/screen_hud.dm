@@ -52,6 +52,11 @@
 	alpha = 0
 	update_appearance()
 
+/atom/movable/screen/thirst/Destroy()
+	QDEL_NULL(thirst_bar)
+	food_image = null
+	return ..()
+
 /atom/movable/screen/thirst/proc/update_thirst_state()
 	var/mob/living/thirst = hud?.mymob
 	if(!istype(thirst))
@@ -94,11 +99,6 @@
 			animate(alpha = 0, time = 1.5 SECONDS)
 	else if(get_filter("thirst_outline"))
 		remove_filter("thirst_outline")
-
-	// Update color of the food
-	underlays -= food_image
-	food_image.color = state == THIRST_STATE_FAT ? COLOR_DARK : null
-	underlays += food_image
 
 /// A masked bar that fills according to the numeric water level, matching the hunger bar's rendering.
 /atom/movable/screen/thirst_bar
@@ -143,4 +143,4 @@
 		if(instant || isnull(old_bar_offset))
 			add_filter("thirst_bar_mask", 1, alpha_mask_filter(0, bar_offset, bar_mask))
 		else
-			transition_filter("thirst_bar_mask", alpha_mask_filter(0, bar_offset, bar_mask), 0.5 SECONDS)
+			transition_filter("thirst_bar_mask", alpha_mask_filter(0, bar_offset), 0.5 SECONDS)

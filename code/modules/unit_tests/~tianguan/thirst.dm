@@ -69,16 +69,23 @@
 	human.reagents.metabolize(human, 1)
 	TEST_ASSERT(abs((human.water_level - before_default) - expected_default_gain) < 0.01, "补水应按实际代谢量缩放，而不是每次固定加成")
 
-	var/mob/living/carbon/human/consistent/fast_drinker = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
-	fast_drinker.tianguan_unit_test_online = TRUE
-	fast_drinker.metabolism_efficiency = 1
-	fast_drinker.water_level = 100
-	fast_drinker.reagents.add_reagent(/datum/reagent/consumable/sugar, 10, no_react = TRUE)
-	var/sugar_volume = min(5 * REAGENTS_METABOLISM * fast_drinker.metabolism_efficiency, 10)
-	var/expected_sugar_gain = (4 * REAGENTS_METABOLISM) * REAGENTS_EFFECT_MULTIPLIER * sugar_volume
-	var/before_sugar = fast_drinker.water_level
-	fast_drinker.reagents.metabolize(fast_drinker, 1)
-	TEST_ASSERT(abs((fast_drinker.water_level - before_sugar) - expected_sugar_gain) < 0.01, "消耗品补水也应按实际代谢量缩放")
+	var/mob/living/carbon/human/consistent/juice_drinker = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
+	juice_drinker.tianguan_unit_test_online = TRUE
+	juice_drinker.metabolism_efficiency = 1
+	juice_drinker.water_level = 100
+	juice_drinker.reagents.add_reagent(/datum/reagent/consumable/orangejuice, 10, no_react = TRUE)
+	var/juice_volume = min(REAGENTS_METABOLISM * juice_drinker.metabolism_efficiency, 10)
+	var/expected_juice_gain = (8 * REAGENTS_METABOLISM) * REAGENTS_EFFECT_MULTIPLIER * juice_volume
+	var/before_juice = juice_drinker.water_level
+	juice_drinker.reagents.metabolize(juice_drinker, 1)
+	TEST_ASSERT(abs((juice_drinker.water_level - before_juice) - expected_juice_gain) < 0.01, "饮品消耗品补水也应按实际代谢量缩放")
+
+	// 干糖不应带来反直觉的高倍补水。
+	var/before_sugar = juice_drinker.water_level
+	juice_drinker.reagents.clear_reagents()
+	juice_drinker.reagents.add_reagent(/datum/reagent/consumable/sugar, 10, no_react = TRUE)
+	juice_drinker.reagents.metabolize(juice_drinker, 1)
+	TEST_ASSERT_EQUAL(juice_drinker.water_level, before_sugar, "干糖不应增加口渴水分值")
 
 #undef TIANGUAN_TEST_THIRST_STATE_FULL
 #undef TIANGUAN_TEST_THIRST_STATE_FINE

@@ -184,13 +184,15 @@
 					thirst_ratio = 0.8
 				else
 					thirst_ratio = 1
-			adjust_thirst(-thirst_ratio * THIRST_FACTOR * seconds_per_tick)
 		// SPLURT ADDITION END - THIRST
 
-		var/blood_to_restore = BLOOD_REGEN_FACTOR * GET_PHYSIOLOGY(src, PHYS_COEFF_BLOOD_REGEN) * heart_blood_multiplier * nutrition_ratio * seconds_per_tick + (0.5 * thirst_ratio) // SPLURT EDIT - Added thirst ratio to blood restoration.
+		var/blood_to_restore = (BLOOD_REGEN_FACTOR * GET_PHYSIOLOGY(src, PHYS_COEFF_BLOOD_REGEN) * heart_blood_multiplier * nutrition_ratio + (0.25 * thirst_ratio)) * seconds_per_tick // SPLURT EDIT - Added thirst ratio to blood restoration.
 		var/blood_restored = adjust_blood_volume(blood_to_restore, maximum = BLOOD_VOLUME_NORMAL)
 		if (blood_restored > 0)
-			adjust_nutrition(-nutrition_ratio * HUNGER_FACTOR * seconds_per_tick * (blood_restored / blood_to_restore))
+			var/restored_fraction = blood_to_restore > 0 ? (blood_restored / blood_to_restore) : 0
+			adjust_nutrition(-nutrition_ratio * HUNGER_FACTOR * seconds_per_tick * restored_fraction)
+			if(thirst_ratio)
+				adjust_thirst(-thirst_ratio * THIRST_FACTOR * seconds_per_tick * restored_fraction)
 
 	var/bleed_rate = get_bleed_rate()
 

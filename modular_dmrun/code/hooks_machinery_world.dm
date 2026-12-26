@@ -31,8 +31,7 @@
 			step_towards(O, src)
 	for(var/mob/living/M in range(shock_r, src))
 		if(!M.mob_negates_gravity())
-			var/list/hbox = dmrun_mover_hazard_box(M)
-			if(hbox && dmrun_box_hits_hazard(hbox, src, 12))
+			if(dmrun_floor_hazard_contact(M, src, 12))
 				gravShock(M)
 	for(var/mob/living/M in orange(4, src))
 		if(!M.mob_negates_gravity())
@@ -52,8 +51,7 @@
 		if(O.anchored || HAS_TRAIT(O, TRAIT_UNDERFLOOR))
 			continue
 		if(O.loc != loc)
-			var/list/obox = dmrun_mover_hazard_box(O)
-			if(!obox || !dmrun_box_hits_hazard(obox, src, 12))
+			if(!dmrun_floor_hazard_contact(O, src, 12))
 				continue
 		var/mob/living/target = locate() in view(4, src)
 		if(target && !IS_UNCONSCIOUS_OR_CRIT(target) && prob(object_launch_prob))
@@ -150,7 +148,13 @@
 		var/key = REF(future_statistic)
 		if(LAZYACCESS(dmrun_roadkill_cd, key) > world.time)
 			continue
-		if(!dmrun_boxes_overlap(car_box, dmrun_body_box(future_statistic)))
+		var/list/target_box
+		if(isliving(future_statistic))
+			var/mob/living/victim = future_statistic
+			target_box = (victim.body_position == LYING_DOWN) ? dmrun_body_box(victim) : dmrun_foot_box(victim)
+		else
+			target_box = dmrun_nav_box(future_statistic)
+		if(!dmrun_boxes_overlap(car_box, target_box))
 			continue
 		LAZYSET(dmrun_roadkill_cd, key, world.time + 1 SECONDS)
 		Bump(future_statistic)
@@ -602,18 +606,31 @@
 	var/rel_y = rel_offset[2]
 	if(!rel_x && !rel_y)
 		return
-	var/half = dmrun_base_half(ROI)
-	var/max_off = max(0, 16 - half)
-	if(rel_x > 0 && get_step(dest, EAST)?.density)
-		rel_x = min(rel_x, max_off)
-	else if(rel_x < 0 && get_step(dest, WEST)?.density)
-		rel_x = max(rel_x, -max_off)
-	if(rel_y > 0 && get_step(dest, NORTH)?.density)
-		rel_y = min(rel_y, max_off)
-	else if(rel_y < 0 && get_step(dest, SOUTH)?.density)
-		rel_y = max(rel_y, -max_off)
+	var/cx0 = (dest.x - 1) * ICON_SIZE_X
+	var/cy0 = (dest.y - 1) * ICON_SIZE_Y
+	var/list/cbox = dmrun_composite_nav_box(ROI, cx0, cy0)
+	var/fallback_half = dmrun_base_half(ROI)
+	var/x_left = cbox ? max(0, cx0 - cbox[1]) : fallback_half
+	var/x_right = cbox ? max(0, cbox[3] - cx0) : fallback_half
+	var/y_bot = cbox ? max(0, cy0 - cbox[2]) : fallback_half
+	var/y_top = cbox ? max(0, cbox[4] - cy0) : fallback_half
+	var/turf/t_east = get_step(dest, EAST)
+	if(rel_x > 0 && (!t_east || t_east.density || !t_east.CanPass(ROI, WEST)))
+		rel_x = min(rel_x, max(0, floor(16 - x_right)))
+	else
+		var/turf/t_west = get_step(dest, WEST)
+		if(rel_x < 0 && (!t_west || t_west.density || !t_west.CanPass(ROI, EAST)))
+			rel_x = max(rel_x, -max(0, floor(16 - x_left)))
+	var/turf/t_north = get_step(dest, NORTH)
+	if(rel_y > 0 && (!t_north || t_north.density || !t_north.CanPass(ROI, SOUTH)))
+		rel_y = min(rel_y, max(0, floor(16 - y_top)))
+	else
+		var/turf/t_south = get_step(dest, SOUTH)
+		if(rel_y < 0 && (!t_south || t_south.density || !t_south.CanPass(ROI, NORTH)))
+			rel_y = max(rel_y, -max(0, floor(16 - y_bot)))
 	if(rel_x || rel_y)
 		dmrun_set_cell_step(ROI, rel_x, rel_y)
+		ROI.dmrun_sync_attachments()
 
 // ============================================================================
 // code/game/machinery/doors/door.dm
@@ -669,12 +686,7 @@
 
 /// Returns TRUE if a verified pixel step exits without hitting this windoor's border box.
 /obj/machinery/door/window/proc/dmrun_allow_pixel_exit(atom/movable/leaving)
-	if(leaving.dmrun_pixel_step_verified && leaving.dmrun_step_destination)
-		var/dest_cx = (leaving.dmrun_step_destination.x - 1) * ICON_SIZE_X + leaving.dmrun_step_x
-		var/dest_cy = (leaving.dmrun_step_destination.y - 1) * ICON_SIZE_Y + leaving.dmrun_step_y
-		if(!dmrun_box_hits_atom(dmrun_pixel_box(leaving, dest_cx, dest_cy), src))
-			return TRUE
-	return FALSE
+	return dmrun_border_exit_clear(leaving, src)
 
 /// Checks whether a safe windoor is blocked by pixel-overlapping atoms before closing.
 /obj/machinery/door/window/proc/dmrun_window_close_blocked()
@@ -997,10 +1009,8 @@
 		return
 	if(dmrun_mob_scale(L) < dmrun_effective_scale(src) * 3.0)
 		return
-	if(dmrun_cell_movement_enabled())
-		var/list/contact_box = (L.body_position == LYING_DOWN) ? dmrun_body_box(L) : dmrun_foot_box(L)
-		if(!contact_box || !dmrun_box_hits_hazard(contact_box, src, 8))
-			return
+	if(dmrun_cell_movement_enabled() && !dmrun_floor_hazard_contact(L, src, 8))
+		return
 	var/turf/hit_turf = get_turf(src)
 	L.visible_message(span_warning("[L] squashes [src] underfoot!"), span_notice("You squash [src] underfoot."))
 	playsound(hit_turf, 'sound/effects/splat.ogg', 50, TRUE)

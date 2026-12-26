@@ -431,6 +431,7 @@
 // ZH EDIT END
 // TIANGUAN EDIT START
 #include "~tianguan\admin_id_editor.dm"
+#include "~tianguan\dmrun_ss14_25d_collision.dm"
 #include "~tianguan\sponsor_loadout.dm"
 #include "~tianguan\lanhongqiu_pet.dm"
 #include "~tianguan\battle_music.dm"
@@ -439,6 +440,7 @@
 #include "~tianguan\star_jobs.dm"
 #include "~tianguan\radio_job_hud.dm"
 #include "~tianguan\zombie_outbreak.dm"
+#include "~tianguan\command_announcement.dm"
 #include "~tianguan\food_health.dm"
 #include "~tianguan\thirst.dm"
 // TIANGUAN EDIT END

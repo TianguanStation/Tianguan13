@@ -135,9 +135,17 @@
 	var/list/atom/movable/oversized_atoms = dmrun_get_oversized_atoms(scan_turf.z, ov_min_tx, ov_min_ty, ov_max_tx, ov_max_ty, 0)
 	var/seg_dx = x1 - x0
 	var/seg_dy = y1 - y0
+	var/dir_dx = seg_dx
+	var/dir_dy = seg_dy
+	if(!dir_dx && !dir_dy && movement_vector)
+		dir_dx = movement_vector.pixel_x
+		dir_dy = movement_vector.pixel_y
+	var/ray_approach_dir = (dir_dx || dir_dy) ? ((abs(dir_dx) >= abs(dir_dy)) ? (dir_dx > 0 ? WEST : EAST) : (dir_dy > 0 ? SOUTH : NORTH)) : REVERSE_DIR(dir)
 	var/hit_anything = FALSE
 	var/safety = 0
 	var/list/blocked_map = dmrun_blocked_movables
+	var/list/fulltile_tc = dmrun_get_fulltile_typecache()
+	var/list/nondense_tc = dmrun_nondense_blocker_typecache || dmrun_get_nondense_blocker_typecache()
 	while(!QDELETED(src) && !deletion_queued && safety++ < 16)
 		var/atom/best_target = null
 		var/best_t = INFINITY
@@ -153,7 +161,8 @@
 					continue
 				var/is_direct = (M == original)
 				var/was_blocked = blocked_map && blocked_map[M.weak_reference]
-				if(!M.density && !ismob(M) && !is_direct && !was_blocked)
+				var/is_nondense_blocker = nondense_tc[M.type]
+				if(!M.density && !ismob(M) && !is_direct && !was_blocked && !is_nondense_blocker)
 					continue
 				if(has_impacted && impacted[M.weak_reference])
 					continue
@@ -176,19 +185,37 @@
 						continue
 				else
 					var/is_oversized = M.transform && dmrun_is_oversized_transform(M)
-					if(is_neighbor && !is_oversized && !M.step_x && !M.step_y && !M.pixel_x && !M.pixel_y && !M.pixel_w && !M.pixel_z && M.bound_width <= ICON_SIZE_X && M.bound_height <= ICON_SIZE_Y)
+					var/is_fulltile = !ismob(M) && (M.density || is_nondense_blocker) && fulltile_tc[M.type]
+					var/is_aligned_neighbor = is_neighbor && !is_oversized && !M.step_x && !M.step_y && !M.pixel_x && !M.pixel_y && !M.pixel_w && !M.pixel_z && M.bound_width <= ICON_SIZE_X && M.bound_height <= ICON_SIZE_Y
+					if(is_aligned_neighbor && !was_blocked && !is_fulltile)
 						continue
 					was_blocked = !!was_blocked
+					var/raw_bdir = get_dir(M, scan_turf)
+					var/ray_border_dir = (raw_bdir && !ISDIAGONALDIR(raw_bdir)) ? raw_bdir : ray_approach_dir
 					if(!ismob(M) && !is_direct && !was_blocked)
-						if((!is_neighbor && !is_oversized) || !M.density)
+						if((movement_type & PHASING) || (!is_neighbor && !is_oversized && scan_turf != starting && blocked_map) || (!M.density && !is_nondense_blocker))
 							continue
-						if(M.CanAllowThrough(src, get_dir(M, scan_turf)))
+						if((LAZYACCESS(M._listen_lookup, COMSIG_ATOM_TRIED_PASS) && (SEND_SIGNAL(M, COMSIG_ATOM_TRIED_PASS, src, ray_border_dir) & COMSIG_COMPONENT_PERMIT_PASSAGE)) || M.CanAllowThrough(src, ray_border_dir))
 							continue
+						was_blocked = TRUE
 					if(!can_hit_target(M, is_direct, TRUE, was_blocked))
 						continue
-					hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, M, proj_pad, TRUE)
+					var/hit_pad = is_aligned_neighbor ? 0 : proj_pad
+					hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, M, hit_pad, TRUE)
 					if(!hit)
 						continue
+					if(is_aligned_neighbor)
+						// Only hit tile-aligned neighbor barriers when the ray genuinely enters their solid box
+						// (skip parallel grazes, receding edges, and zero-area open-doorway corner touches).
+						var/probe_step = max(abs(dir_dx), abs(dir_dy))
+						if(!probe_step)
+							continue
+						var/probe_eps = 0.01 / probe_step
+						var/probe_x = hit[2] + dir_dx * probe_eps
+						var/probe_y = hit[3] + dir_dy * probe_eps
+						var/list/m_box = is_fulltile ? dmrun_nav_box(M) : dmrun_visual_box(M)
+						if(!m_box || probe_x <= m_box[1] || probe_x >= m_box[3] || probe_y <= m_box[2] || probe_y >= m_box[4])
+							continue
 				if(hit[1] < best_t || (hit[1] == best_t && is_direct))
 					best_t = hit[1]
 					best_target = M
@@ -203,16 +230,20 @@
 					continue
 				var/is_direct = (M == original)
 				var/was_blocked = blocked_map && blocked_map[M.weak_reference]
-				if(!M.density && !ismob(M) && !is_direct && !was_blocked)
+				var/is_nondense_blocker = nondense_tc[M.type]
+				if(!M.density && !ismob(M) && !is_direct && !was_blocked && !is_nondense_blocker)
 					continue
 				if((has_impacted && impacted[M.weak_reference]) || (M.loc in scan_turfs))
 					continue
 				if(!ismob(M) && dmrun_is_directional_border(M))
 					continue
 				was_blocked = !!was_blocked
+				var/ov_raw_bdir = get_dir(M, scan_turf)
+				var/ov_border_dir = (ov_raw_bdir && !ISDIAGONALDIR(ov_raw_bdir)) ? ov_raw_bdir : ray_approach_dir
 				if(!ismob(M) && !is_direct && !was_blocked)
-					if(!M.density || M.CanAllowThrough(src, get_dir(M, scan_turf)))
+					if((movement_type & PHASING) || (!M.density && !is_nondense_blocker) || (LAZYACCESS(M._listen_lookup, COMSIG_ATOM_TRIED_PASS) && (SEND_SIGNAL(M, COMSIG_ATOM_TRIED_PASS, src, ov_border_dir) & COMSIG_COMPONENT_PERMIT_PASSAGE)) || M.CanAllowThrough(src, ov_border_dir))
 						continue
+					was_blocked = TRUE
 				if(!can_hit_target(M, is_direct, TRUE, was_blocked))
 					continue
 				var/list/hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, M, proj_pad, TRUE)
@@ -426,21 +457,108 @@
 			var/pre_step_x = x
 			var/pre_step_y = y
 			var/turf/open_flank = null
+			var/turf/blocked_corner_flank = null
 			dmrun_blocked_movables = null
-			dmrun_pixel_step_bypass = TRUE
 			if(x_shift && y_shift)
 				var/turf/flank_x = locate(x + x_shift, y, z)
 				var/turf/flank_y = locate(x, y + y_shift, z)
-				var/fx_blocked = !istype(flank_x) || flank_x.density
-				var/fy_blocked = !istype(flank_y) || flank_y.density
-				if(fx_blocked != fy_blocked)
+				var/x_dir = x_shift > 0 ? EAST : WEST
+				var/y_dir = y_shift > 0 ? NORTH : SOUTH
+				var/x_enter_dir = REVERSE_DIR(x_dir)
+				var/y_enter_dir = REVERSE_DIR(y_dir)
+				var/fx_blocked = !istype(flank_x)
+				var/fy_blocked = !istype(flank_y)
+				if(!(movement_type & PHASING))
+					var/list/fulltile_tc = dmrun_get_fulltile_typecache()
+					var/list/nondense_tc = dmrun_nondense_blocker_typecache || dmrun_get_nondense_blocker_typecache()
+					if(!fx_blocked)
+						if(flank_x.density && !flank_x.CanPass(src, x_enter_dir))
+							fx_blocked = TRUE
+						else
+							for(var/atom/movable/FM as anything in flank_x)
+								if(FM == src || QDELETED(FM) || impacted[FM.weak_reference])
+									continue
+								if(dmrun_is_directional_border(FM))
+									if(FM.density && (!FM.CanPass(src, x_enter_dir) || !FM.CanPass(src, y_dir)))
+										fx_blocked = TRUE
+										break
+									continue
+								if(!ismob(FM) && ((FM.density && fulltile_tc[FM.type]) || nondense_tc[FM.type]))
+									if(!FM.CanPass(src, x_enter_dir))
+										fx_blocked = TRUE
+										break
+					if(!fy_blocked)
+						if(flank_y.density && !flank_y.CanPass(src, y_enter_dir))
+							fy_blocked = TRUE
+						else
+							for(var/atom/movable/FM as anything in flank_y)
+								if(FM == src || QDELETED(FM) || impacted[FM.weak_reference])
+									continue
+								if(dmrun_is_directional_border(FM))
+									if(FM.density && (!FM.CanPass(src, y_enter_dir) || !FM.CanPass(src, x_dir)))
+										fy_blocked = TRUE
+										break
+									continue
+								if(!ismob(FM) && ((FM.density && fulltile_tc[FM.type]) || nondense_tc[FM.type]))
+									if(!FM.CanPass(src, y_enter_dir))
+										fy_blocked = TRUE
+										break
+				if(fx_blocked && fy_blocked)
+					// Sealed corner (0px gap between walls/airlocks/windows/forcefields):
+					// never bypass diagonally; collide directly with the head-on flank without bypass.
+					var/prefer_x = abs(movement_vector.pixel_x) > abs(movement_vector.pixel_y)
+					if(prefer_x && !istype(flank_x))
+						prefer_x = FALSE
+					else if(!prefer_x && !istype(flank_y))
+						prefer_x = TRUE
+					blocked_corner_flank = prefer_x ? flank_x : flank_y
+					if(istype(blocked_corner_flank))
+						var/saved_px = pixel_x
+						var/saved_py = pixel_y
+						if(hitscan)
+							pixel_x = clamp(next_wx - (cur_turf.x - 1) * ICON_SIZE_X, -ICON_SIZE_X / 2 + 0.5, ICON_SIZE_X / 2 - 0.5)
+							pixel_y = clamp(next_wy - (cur_turf.y - 1) * ICON_SIZE_Y, -ICON_SIZE_Y / 2 + 0.5, ICON_SIZE_Y / 2 - 0.5)
+						dmrun_ray_x0 = prev_wx
+						dmrun_ray_y0 = prev_wy
+						dmrun_ray_x1 = next_wx
+						dmrun_ray_y1 = next_wy
+						dmrun_ray_hit_x = next_wx
+						dmrun_ray_hit_y = next_wy
+						dmrun_ray_hit_nx = prefer_x ? -x_shift : 0
+						dmrun_ray_hit_ny = prefer_x ? 0 : -y_shift
+						dmrun_has_ray_hit = TRUE
+						dmrun_ray_active = TRUE
+						step_towards(src, blocked_corner_flank)
+						if(!QDELETED(src))
+							dmrun_ray_active = FALSE
+							if(hitscan && !deletion_queued && (loc == cur_turf || loc == blocked_corner_flank))
+								pixel_x = saved_px
+								pixel_y = saved_py
+							if(!deletion_queued && angle == pre_angle)
+								dmrun_has_ray_hit = FALSE
+								dmrun_ray_hit_nx = 0
+								dmrun_ray_hit_ny = 0
+					else
+						qdel(src)
+						return movements_done
+				else if(fx_blocked != fy_blocked)
+					dmrun_pixel_step_bypass = TRUE
 					open_flank = fx_blocked ? flank_y : flank_x
 					step_towards(src, open_flank)
 					if(!QDELETED(src) && !deletion_queued && loc == open_flank)
-						step_towards(src, new_turf)
+						dmrun_pixel_step_bypass = FALSE
+						dmrun_check_ray_hits(prev_wx, prev_wy, next_wx + movement_vector.pixel_x * 0.5, next_wy + movement_vector.pixel_y * 0.5, open_flank, FALSE)
+						if(QDELETED(src))
+							return movements_done
+						if(!deletion_queued && loc == open_flank && angle == pre_angle)
+							dmrun_blocked_movables = null
+							dmrun_pixel_step_bypass = TRUE
+							step_towards(src, new_turf)
 				else
+					dmrun_pixel_step_bypass = TRUE
 					step_towards(src, new_turf)
 			else
+				dmrun_pixel_step_bypass = TRUE
 				step_towards(src, new_turf)
 			if(!QDELETED(src))
 				dmrun_pixel_step_bypass = FALSE
@@ -448,9 +566,34 @@
 			if (QDELETED(src))
 				return movements_done
 			if (loc != new_turf)
-				if(open_flank && loc == open_flank)
+				var/turf/stepped_flank = (open_flank && loc == open_flank) ? open_flank : ((blocked_corner_flank && loc == blocked_corner_flank) ? blocked_corner_flank : null)
+				if(stepped_flank)
 					x_shift = loc.x - pre_step_x
 					y_shift = loc.y - pre_step_y
+					if(!deletion_queued && angle != pre_angle && dmrun_has_ray_hit)
+						var/flank_traveled = sqrt((dmrun_ray_hit_x - prev_wx) ** 2 + (dmrun_ray_hit_y - prev_wy) ** 2)
+						var/rico_fx = clamp(dmrun_ray_hit_x + dmrun_ray_hit_nx * 0.5 - (stepped_flank.x - 1) * ICON_SIZE_X, -ICON_SIZE_X / 2 + 0.5, ICON_SIZE_X / 2 - 0.5)
+						var/rico_fy = clamp(dmrun_ray_hit_y + dmrun_ray_hit_ny * 0.5 - (stepped_flank.y - 1) * ICON_SIZE_Y, -ICON_SIZE_Y / 2 + 0.5, ICON_SIZE_Y / 2 - 0.5)
+						pixel_x = rico_fx
+						pixel_y = rico_fy
+						dmrun_has_ray_hit = FALSE
+						dmrun_ray_hit_nx = 0
+						dmrun_ray_hit_ny = 0
+						if(!hitscan)
+							seg_accum_dist += flank_traveled
+							LAZYADD(visual_waypoints, list(list((stepped_flank.x - 1) * ICON_SIZE_X + rico_fx, (stepped_flank.y - 1) * ICON_SIZE_Y + rico_fy, seg_accum_dist)))
+							seg_accum_dist = 0
+							did_visual_move = TRUE
+						pixels_to_move -= max(1, flank_traveled)
+						pixels_moved_last_tile += flank_traveled
+						if(pixels_moved_last_tile >= ICON_SIZE_ALL)
+							reduce_range()
+							if(QDELETED(src))
+								return movements_done
+							if(deletion_queued && !hitscan)
+								delete_anim_final = TRUE
+						movements_done += 1
+						continue
 					if(!deletion_queued && (entry_x || entry_y))
 						entry_x = clamp(pixel_x + movement_vector.pixel_x * distance_to_move - x_shift * ICON_SIZE_X, -ICON_SIZE_X / 2 + 0.5, ICON_SIZE_X / 2 - 0.5)
 						entry_y = clamp(pixel_y + movement_vector.pixel_y * distance_to_move - y_shift * ICON_SIZE_Y, -ICON_SIZE_Y / 2 + 0.5, ICON_SIZE_Y / 2 - 0.5)
@@ -491,7 +634,10 @@
 				if(QDELETED(src))
 					return movements_done
 			if (deletion_queued && !hitscan)
-				delete_distance = distance_to_move + sqrt((impact_x - entry_x) ** 2 + (impact_y - entry_y) ** 2)
+				delete_distance = dmrun_has_ray_hit ? sqrt((dmrun_ray_hit_x - prev_wx) ** 2 + (dmrun_ray_hit_y - prev_wy) ** 2) : (distance_to_move + sqrt((impact_x - entry_x) ** 2 + (impact_y - entry_y) ** 2))
+			dmrun_has_ray_hit = FALSE
+			dmrun_ray_hit_nx = 0
+			dmrun_ray_hit_ny = 0
 
 		movements_done += 1
 		pixels_moved_last_tile += distance_to_move
@@ -889,6 +1035,7 @@
 	var/has_vel = (dmrun_vx || dmrun_vy)
 	var/inc_angle = has_vel ? delta_to_angle(-dmrun_vx, -dmrun_vy) : null
 	var/list/fulltile_tc = dmrun_get_fulltile_typecache()
+	var/list/nondense_tc = dmrun_nondense_blocker_typecache || dmrun_get_nondense_blocker_typecache()
 	for(var/turf/T as anything in scan_turfs)
 		if(T.density && T != T0 && thrown_half > 16)
 			if(!T.CanPass(AM, get_dir(T, T0) || REVERSE_DIR(init_dir)))
@@ -907,17 +1054,18 @@
 		for(var/atom/movable/obstacle as anything in T)
 			if(obstacle == AM || QDELETED(obstacle))
 				continue
-			if(!obstacle.density && obstacle != actual_target)
+			var/is_nondense_blocker = nondense_tc[obstacle.type]
+			if(!obstacle.density && !is_nondense_blocker && obstacle != actual_target)
 				continue
 			if(obstacle == thrower && (!ismob(AM) || dmrun_px_travelled < thrower_grace))
 				continue
 			if(ismob(obstacle) && (AM.pass_flags & PASSMOB) && (obstacle != actual_target))
 				continue
-			if(obstacle.pass_flags_self & LETPASSTHROW)
+			var/is_border = !ismob(obstacle) && dmrun_is_directional_border(obstacle)
+			if((obstacle.pass_flags_self & LETPASSTHROW) && (!is_border || obstacle.CanPass(AM, obstacle.dir)))
 				continue
 			if((obstacle in AM.buckled_mobs) || (AM in obstacle.buckled_mobs))
 				continue
-			var/is_border = !ismob(obstacle) && dmrun_is_directional_border(obstacle)
 			var/list/hit
 			var/hit_pad = pad
 			if(is_border)
@@ -940,7 +1088,7 @@
 				if(is_extra && thrown_half <= 16 && !is_oversized && !is_fulltile && !obstacle.step_x && !obstacle.step_y && !obstacle.pixel_x && !obstacle.pixel_y && !obstacle.pixel_w && !obstacle.pixel_z && obstacle.bound_width <= ICON_SIZE_X && obstacle.bound_height <= ICON_SIZE_Y)
 					continue
 				if(obstacle != actual_target)
-					if(!obstacle.density)
+					if(!obstacle.density && !is_nondense_blocker)
 						continue
 					if(obstacle.CanPass(AM, get_dir(obstacle, AM) || REVERSE_DIR(init_dir)))
 						continue
@@ -972,6 +1120,9 @@
 		for(var/atom/movable/obstacle as anything in oversized_atoms)
 			if(obstacle == AM || QDELETED(obstacle) || !isturf(obstacle.loc) || obstacle.z != T0.z || (obstacle.loc in scan_turfs))
 				continue
+			var/is_nondense_blocker = nondense_tc[obstacle.type]
+			if(!obstacle.density && !is_nondense_blocker && obstacle != actual_target)
+				continue
 			if(obstacle == thrower && (!ismob(AM) || dmrun_px_travelled < thrower_grace))
 				continue
 			if(ismob(obstacle) && (AM.pass_flags & PASSMOB) && (obstacle != actual_target))
@@ -983,7 +1134,7 @@
 			if((obstacle in AM.buckled_mobs) || (AM in obstacle.buckled_mobs))
 				continue
 			if(obstacle != actual_target)
-				if(!obstacle.density)
+				if(!obstacle.density && !is_nondense_blocker)
 					continue
 				if(obstacle.CanPass(AM, get_dir(obstacle, AM) || REVERSE_DIR(init_dir)))
 					continue
@@ -1113,7 +1264,7 @@
 		finalize(TRUE, hit_obs)
 		return
 	var/is_blocking = FALSE
-	if(hit_obs.density)
+	if(hit_obs.density || dmrun_is_nondense_blocker(hit_obs))
 		var/check_dir = dmrun_is_directional_border(hit_obs) ? hit_obs.dir : (get_dir(hit_obs, AM) || REVERSE_DIR(init_dir))
 		if(!hit_obs.CanPass(AM, check_dir))
 			is_blocking = TRUE

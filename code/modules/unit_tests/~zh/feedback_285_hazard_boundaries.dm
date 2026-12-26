@@ -242,6 +242,11 @@
 	H_sm_s.forceMove(t_sm_s)
 	H_sm_s.step_x = 0
 	H_sm_s.step_y = 6
+	// SS14 2.5D ground footprint ([-8,-14,+8,+4]): upper body/head hovering visually near SM at step_y=+10 stays safe;
+	// walking straight North until the ground footprint actually hits SM's +-13px base dusts immediately.
+	H_sm_s.dmrun_step_pixels(0, 4, update_direction = TRUE)
+	TEST_ASSERT(!QDELETED(H_sm_s) && H_sm_s.stat != DEAD, "SS14 2.5D SM: upper-body overhang south of SM (feet outside +-13px base) must stay safe")
+	H_sm_s.step_y = 14
 	H_sm_s.dmrun_step_pixels(0, 4, update_direction = TRUE)
 	TEST_ASSERT(QDELETED(H_sm_s) || H_sm_s.stat == DEAD, "Scheme A SM: walking straight North into +-13px base must dust immediately")
 	var/mob/living/carbon/human/consistent/H_sm_w = EASY_ALLOCATE()

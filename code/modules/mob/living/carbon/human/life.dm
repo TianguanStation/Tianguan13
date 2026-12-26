@@ -29,11 +29,13 @@
 	// Body temperature stability and damage
 	dna.species.handle_body_temperature(src, seconds_per_tick)
 	if(HAS_TRAIT(src, TRAIT_STASIS))
+		tianguan_pause_food_timers(seconds_per_tick)
 		for(var/datum/wound/iter_wound as anything in all_wounds)
 			iter_wound.on_stasis(seconds_per_tick)
 		return stat != DEAD
 
 	if(stat == DEAD)
+		tianguan_pause_food_timers(seconds_per_tick)
 		return FALSE
 
 	handle_tianguan_food_health(seconds_per_tick)

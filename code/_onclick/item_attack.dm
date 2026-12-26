@@ -240,6 +240,16 @@
 		to_chat(user, span_warning(LANG("obj.c2a13fcc69a895f5", null)))
 		return FALSE
 
+	if(user && target_mob != user && (final_force > 0 || user.combat_mode) && ishuman(user) && tianguan_malnutrition_symptomatic(user) && prob(30))
+		if(get(src, /mob/living) == user)
+			user.do_attack_animation(target_mob)
+		playsound(src, 'sound/items/weapons/punchmiss.ogg', 25, TRUE, -1)
+		user.visible_message(
+			span_warning("[user]因为虚弱手一抖，攻击落空了！"),
+			span_warning("你因为虚弱手一抖，攻击落空了！"),
+		)
+		return TRUE
+
 	if(!LAZYACCESS(attack_modifiers, SILENCE_HITSOUND))
 		if(!final_force && !HAS_TRAIT(src, TRAIT_CUSTOM_TAP_SOUND))
 			playsound(src, 'sound/items/weapons/tap.ogg', get_clamped_volume(), TRUE, -1)
@@ -319,12 +329,6 @@
 	return ATTACK_FAILED
 
 /mob/living/attacked_by(obj/item/attacking_item, mob/living/user, list/modifiers, list/attack_modifiers)
-	if(user && user != src && ishuman(user) && tianguan_malnutrition_symptomatic(user) && prob(30))
-		user.visible_message(
-			span_warning("[user]因为虚弱手一抖，攻击落空了！"),
-			span_warning("你因为虚弱手一抖，攻击落空了！"),
-		)
-		return ATTACK_FAILED
 
 	var/targeting = check_zone(user.zone_selected)
 	if(user != src)

@@ -1,4 +1,4 @@
-/// Regression coverage for nutrition diseases and food fatigue.
+/// Regression coverage for nutrition diseases, food fatigue, nutrition supplement safety, and offline pause.
 /datum/unit_test/tianguan_food_health
 
 /datum/unit_test/tianguan_food_health/Run()
@@ -24,6 +24,13 @@
 	malnutrition.on_examine(human, human, examine_lines)
 	TEST_ASSERT(findtext(jointext(examine_lines, ""), "面黄肌瘦"), "营养不良的角色应能被检视出面黄肌瘦")
 	var/obj/item/gun/energy/laser/test_gun = allocate(/obj/item/gun/energy/laser, run_loc_floor_bottom_left)
+	TEST_ASSERT(tianguan_is_weapon(test_gun), "枪械应被识别为武器")
+	ADD_TRAIT(test_gun, TRAIT_NODROP, "tianguan_unit_test")
+	TEST_ASSERT(!tianguan_is_weapon(test_gun), "带 NODROP 的物品不应被营养不良强行掉落")
+	REMOVE_TRAIT(test_gun, TRAIT_NODROP, "tianguan_unit_test")
+	var/obj/item/wrench/test_wrench = allocate(/obj/item/wrench, run_loc_floor_bottom_left)
+	TEST_ASSERT(!tianguan_is_weapon(test_wrench), "普通低伤害工具不应被当作武器掉落")
+
 	var/list/bonus_spread_values = list(0, 0)
 	SEND_SIGNAL(human, COMSIG_MOB_FIRED_GUN, test_gun, human, null, null, bonus_spread_values)
 	TEST_ASSERT(bonus_spread_values[MIN_BONUS_SPREAD_INDEX] > 0, "营养不良应提高枪械射击散布（降低命中率）")
@@ -46,6 +53,14 @@
 	malnutrition.stage_act(0.5)
 	TEST_ASSERT_NULL(tianguan_get_disease(human, /datum/disease/malnutrition), "保持饱食度60%以上十分钟应治愈营养不良")
 
+	// fully_heal 治愈后应重置计时，避免下一 tick 立刻复发。
+	human.tianguan_last_handmade_food_at = world.time - (30 MINUTES + 1)
+	human.handle_tianguan_food_health(0.5)
+	TEST_ASSERT_NOTNULL(tianguan_get_disease(human, /datum/disease/malnutrition), "复发前应先患上营养不良")
+	human.fully_heal()
+	human.handle_tianguan_food_health(0.5)
+	TEST_ASSERT_NULL(tianguan_get_disease(human, /datum/disease/malnutrition), "fully_heal 后不应在下一 tick 立刻重新患上营养不良")
+
 /datum/unit_test/tianguan_food_health/proc/test_caramel_trigger_and_food_fatigue()
 	var/mob/living/carbon/human/consistent/human = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
 	human.tianguan_unit_test_online = TRUE
@@ -65,12 +80,27 @@
 	eater.tianguan_record_food_fatigue(plain, edible)
 	var/simple_gain = eater.tianguan_food_fatigue[plain.type]
 	TEST_ASSERT(simple_gain > 0, "吃食物应累计对这类食物的吃腻程度")
+
+	// 吃完整份多口食物累计吃腻度不应因剩余体积缩小而呈调和级数倍增（每份应约 <= 45）。
 	eater.tianguan_food_fatigue.Cut()
+	plain.reagents.clear_reagents()
+	plain.reagents.add_reagent(/datum/reagent/consumable/nutriment, 20, no_react = TRUE)
+	edible.bite_consumption = 2
+	edible.bitecount = 0
+	for(var/bite in 1 to 10)
+		eater.tianguan_record_food_fatigue(plain, edible)
+		plain.reagents.remove_all(2)
+		edible.bitecount++
+	TEST_ASSERT(eater.tianguan_food_fatigue[plain.type] <= 45, "吃完一整份 10 口普通食物不应一次就累计接近满值吃腻度")
+
+	eater.tianguan_food_fatigue.Cut()
+	plain.reagents.add_reagent(/datum/reagent/consumable/nutriment, 20, no_react = TRUE)
+	edible.bitecount = 0
 	edible.handmade_complexity = FOOD_COMPLEXITY_5
 	ADD_TRAIT(plain, TRAIT_HANDMADE, "tianguan_unit_test")
 	eater.tianguan_record_food_fatigue(plain, edible)
 	var/complex_gain = eater.tianguan_food_fatigue[plain.type]
-	TEST_ASSERT(complex_gain < simple_gain, "高复杂度食物应更不容易吃腻")
+	TEST_ASSERT(complex_gain < simple_gain, "高复杂度手工食物应更不容易吃腻")
 
 	eater.tianguan_food_fatigue[plain.type] = 100
 	var/attempt_result = SEND_SIGNAL(eater, COMSIG_CARBON_ATTEMPT_EAT, plain)
@@ -97,7 +127,8 @@
 	TEST_ASSERT(findtext(healthscan(human, human, tochat = FALSE), "胃穿孔"), "健康扫描仪应检测出胃穿孔")
 
 	perforation.stage_act(0.5)
-	TEST_ASSERT(human.staminaloss >= human.max_stamina, "胃穿孔应清空耐力")
+	TEST_ASSERT(human.staminaloss >= 85, "胃穿孔应导致严重耐力透支")
+	TEST_ASSERT_NULL(human.has_status_effect(/datum/status_effect/incapacitating/stamcrit), "胃穿孔不应把患者永久锁死在耐力昏迷中导致无法进食或卧床")
 	var/obj/item/organ/stomach/stomach = human.get_organ_slot(ORGAN_SLOT_STOMACH)
 	TEST_ASSERT(istype(stomach), "角色应有胃器官")
 	perforation.onset_at = world.time - (5 MINUTES + 1)
@@ -106,24 +137,33 @@
 	TEST_ASSERT(stomach.damage > initial_damage, "未治疗超过五分钟应开始下降胃耐久")
 
 	var/obj/structure/bed/bed = allocate(/obj/structure/bed, run_loc_floor_bottom_left)
-	TEST_ASSERT(bed.buckle_mob(human, TRUE, FALSE), "患者应能卧床")
-	TEST_ASSERT_EQUAL(human.body_position, LYING_DOWN, "卧床患者应保持躺下")
+	human.forceMove(get_turf(bed))
+	human.set_body_position(LYING_DOWN)
 	perforation.food_treatment = TRUE
 	perforation.stage_act(1)
-	TEST_ASSERT(perforation.treatment_started_at > 0, "卧床并进食应开始治疗")
+	TEST_ASSERT(perforation.treatment_started_at > 0, "躺在床上并进食应开始治疗（无需强制系绑）")
 	perforation.treatment_started_at = world.time - (5 MINUTES + 1)
 	perforation.stage_act(0.5)
 	TEST_ASSERT_NULL(tianguan_get_disease(human, /datum/disease/stomach_perforation), "持续卧床和进食应治愈胃穿孔")
 	TEST_ASSERT_EQUAL(stomach.damage, 0, "治愈胃穿孔后胃耐久应恢复")
+	TEST_ASSERT_EQUAL(human.staminaloss, 0, "治愈胃穿孔后应恢复耐力")
 
 /datum/unit_test/tianguan_food_health/proc/test_nutrition_supplement_recipe_and_treatment()
 	TEST_ASSERT_NOTNULL(GLOB.chemical_reactions_list[/datum/chemical_reaction/tianguan_nutrition_supplement], "营养补充剂合成配方应被化学反应系统注册")
+
+	// 普通食物（如含糖+营养+维生素的果冻甜甜圈）和常温烧杯都不应自发反应成营养补充剂。
+	var/obj/item/food/donut/jelly/donut = allocate(/obj/item/food/donut/jelly, run_loc_floor_bottom_left)
+	TEST_ASSERT(!donut.reagents.has_reagent(/datum/reagent/consumable/nutrition_supplement), "含糖、营养与维生素的现成食物不应被配方劫持转化为营养补充剂")
+
 	var/obj/item/reagent_containers/cup/beaker/beaker = allocate(/obj/item/reagent_containers/cup/beaker, run_loc_floor_bottom_left)
 	beaker.reagents.add_reagent(/datum/reagent/consumable/sugar, 1, no_react = TRUE)
 	beaker.reagents.add_reagent(/datum/reagent/consumable/nutriment, 1, no_react = TRUE)
 	beaker.reagents.add_reagent(/datum/reagent/consumable/nutriment/vitamin, 1, no_react = TRUE)
 	beaker.reagents.handle_reactions()
-	TEST_ASSERT_EQUAL(round(beaker.reagents.get_reagent_amount(/datum/reagent/consumable/nutrition_supplement), 0.01), 3, "1u糖、1u营养、1u维生素应合成3u营养补充剂")
+	TEST_ASSERT_EQUAL(beaker.reagents.get_reagent_amount(/datum/reagent/consumable/nutrition_supplement), 0, "常温混合不应自发合成营养补充剂")
+
+	beaker.reagents.expose_temperature(380, coeff = 1)
+	TEST_ASSERT_EQUAL(round(beaker.reagents.get_reagent_amount(/datum/reagent/consumable/nutrition_supplement), 0.01), 3, "烧杯内加热至370K以上时 1u糖+1u营养+1u维生素应合成3u营养补充剂")
 
 	var/mob/living/carbon/human/consistent/human = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
 	human.tianguan_unit_test_online = TRUE
@@ -136,7 +176,9 @@
 	human.tianguan_caramel_since_handmade = 19
 	var/datum/reagent/consumable/nutrition_supplement/supplement = new
 	supplement.expose_mob(human, INJECT, 1)
-	TEST_ASSERT(malnutrition.recovery_started_at > 0, "营养补充剂应替代手工食物并启动营养不良缓解")
+	TEST_ASSERT_EQUAL(malnutrition.recovery_started_at, 0, "微量 1u 营养补充剂不应直接替代整顿手工食物")
+	supplement.expose_mob(human, INJECT, 4)
+	TEST_ASSERT(malnutrition.recovery_started_at > 0, "累计 5u 营养补充剂应替代手工食物并启动营养不良缓解")
 	TEST_ASSERT_EQUAL(human.tianguan_caramel_since_handmade, 0, "营养补充剂应清零焦糖累计")
 	TEST_ASSERT(world.time - human.tianguan_last_handmade_food_at < 1 SECONDS, "营养补充剂应重置缺少手工食物的计时")
 
@@ -159,13 +201,28 @@
 	stomach.on_life(1)
 	TEST_ASSERT_EQUAL(human.nutrition, nutrition_before, "下线期间胃不应消耗饱食度")
 
+	// 下线期间口服药物（非食物）仍应正常从胃转移到血液，但食物与水保持暂停。
+	stomach.reagents.add_reagent(/datum/reagent/medicine/salbutamol, 5, no_react = TRUE)
+	stomach.on_life(1)
+	TEST_ASSERT(human.reagents.has_reagent(/datum/reagent/medicine/salbutamol), "下线期间胃内口服药物仍应正常吸收进入血液")
+
 	human.reagents.add_reagent(/datum/reagent/consumable/nutriment, 1, no_react = TRUE)
+	human.reagents.add_reagent(/datum/reagent/water, 1, no_react = TRUE)
 	var/nutriment_before = human.reagents.get_reagent_amount(/datum/reagent/consumable/nutriment)
+	var/water_before = human.reagents.get_reagent_amount(/datum/reagent/water)
 	human.reagents.metabolize(human, 1)
 	TEST_ASSERT_EQUAL(human.reagents.get_reagent_amount(/datum/reagent/consumable/nutriment), nutriment_before, "下线期间血液里的营养不应继续代谢")
+	TEST_ASSERT_EQUAL(human.reagents.get_reagent_amount(/datum/reagent/water), water_before, "下线期间血液里的水分也不应空耗")
 	TEST_ASSERT_EQUAL(human.nutrition, nutrition_before, "下线期间营养代谢不应改变饱食度")
 	human.adjust_nutrition(-100)
-	TEST_ASSERT_EQUAL(human.nutrition, nutrition_before, "下线期间任何来源的营养调整都不应改变饱食度")
+	TEST_ASSERT_EQUAL(human.nutrition, nutrition_before, "下线期间非强制营养调整不应改变饱食度")
+	human.adjust_nutrition(-10, forced = TRUE)
+	TEST_ASSERT_EQUAL(human.nutrition, nutrition_before - 10, "forced = TRUE 的营养调整应仍生效")
+	human.nutrition = nutrition_before
+
+	// 从未有玩家操控的 NPC/假人不应被误判为“玩家下线”。
+	var/mob/living/carbon/human/consistent/npc_human = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
+	TEST_ASSERT(!npc_human.is_food_thirst_paused(), "无玩家归属的 NPC/测试假人不应冻结消化系统")
 
 	human.tianguan_unit_test_online = TRUE
 	human.tianguan_last_handmade_food_at = world.time - (30 MINUTES + 1)
@@ -198,5 +255,5 @@
 	stomach_human.tianguan_unit_test_online = FALSE
 	perforation.stage_act(1)
 	TEST_ASSERT_EQUAL(stomach_organ.damage, stomach_damage_before, "下线期间胃穿孔不应继续损耗胃耐久")
-	TEST_ASSERT_EQUAL(stomach_human.staminaloss, 0, "下线期间不应出现胃穿孔的耐力清空症状")
+	TEST_ASSERT_EQUAL(stomach_human.staminaloss, 0, "下线期间不应出现胃穿孔的耐力损耗症状")
 	TEST_ASSERT_EQUAL(perforation.onset_at, onset_before + 1 SECONDS, "下线期间应暂停胃穿孔发病计时")

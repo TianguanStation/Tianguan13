@@ -3,7 +3,7 @@
 #define TIANGUAN_MALNUTRITION_HANDMADE_GRACE (30 MINUTES)
 #define TIANGUAN_MALNUTRITION_CARAMEL_LIMIT 20
 #define TIANGUAN_MALNUTRITION_RECOVERY_TIME (10 MINUTES)
-#define TIANGUAN_MALNUTRITION_RECOVERY_FULLNESS (NUTRITION_LEVEL_FAT * 0.6)
+#define TIANGUAN_MALNUTRITION_RECOVERY_FULLNESS (NUTRITION_LEVEL_FULL * 0.6)
 #define TIANGUAN_MALNUTRITION_SLOWDOWN 0.3
 #define TIANGUAN_MALNUTRITION_WEAPON_DROP_INTERVAL (3 SECONDS)
 #define TIANGUAN_MALNUTRITION_WEAPON_DROP_CHANCE 10
@@ -13,16 +13,21 @@
 #define TIANGUAN_STOMACH_PERFORATION_TREATMENT_TIME (5 MINUTES)
 #define TIANGUAN_STOMACH_PERFORATION_DAMAGE_PER_SECOND 1
 #define TIANGUAN_STOMACH_PERFORATION_HEAL_PER_SECOND (100 / (TIANGUAN_STOMACH_PERFORATION_TREATMENT_TIME / (1 SECONDS)))
+/// Severe stamina exhaustion kept just below stamcrit threshold (100) so the patient can still crawl to a bed and eat.
+#define TIANGUAN_STOMACH_PERFORATION_STAMINA_FLOOR 85
 
 #define TIANGUAN_FOOD_FATIGUE_LIMIT 100
 #define TIANGUAN_FOOD_FATIGUE_GAIN_PER_MEAL 30
 #define TIANGUAN_FOOD_FATIGUE_DECAY_PER_SECOND 0.05
 
+#define TIANGUAN_NUTRITION_SUPPLEMENT_MIN_DOSE 5
+#define TIANGUAN_NUTRITION_SUPPLEMENT_NOTICE_COOLDOWN (10 SECONDS)
+
 /datum/movespeed_modifier/tianguan_malnutrition
 	multiplicative_slowdown = TIANGUAN_MALNUTRITION_SLOWDOWN
 
 /mob/living/carbon/human
-	/// Last time this person ate a handmade food item or took a nutrition supplement.
+	/// Last time this person ate a handmade food item or took a full nutrition supplement dose.
 	var/tianguan_last_handmade_food_at
 	/// Tick on which a handmade bite was actually counted, to ignore caramel contained in it.
 	var/tianguan_last_handmade_bite_at = -1
@@ -30,15 +35,26 @@
 	var/tianguan_last_food_at
 	/// Caramel volume ingested since the last handmade meal.
 	var/tianguan_caramel_since_handmade = 0
+	/// Accumulated nutrition supplement volume toward a full therapeutic dose.
+	var/tianguan_supplement_ingested = 0
+	/// Next world.time when healthy nutrition supplement feedback may be shown.
+	var/tianguan_next_supplement_notice = 0
 	/// Food typepath -> accumulated fatigue (0 to TIANGUAN_FOOD_FATIGUE_LIMIT).
 	var/list/tianguan_food_fatigue
 	var/tianguan_food_signals_registered = FALSE
+	/// Set TRUE once a player has controlled this human (so NPCs, monkeys, and unit-test dummies are never offline-frozen).
+	var/tianguan_has_player_owner = FALSE
 #ifdef UNIT_TESTS
 	/// Lets unit tests exercise player-online behavior without a real client connection.
 	var/tianguan_unit_test_online = FALSE
 #endif
 
-/// Food processing is paused for player-owned humans while they are logged out.
+/mob/living/carbon/human/Initialize(mapload)
+	. = ..()
+	if(!isdummy(src))
+		tianguan_ensure_food_state()
+
+/// Returns TRUE when a player is actively online in this mob.
 /proc/tianguan_food_player_online(mob/living/target)
 	if(!istype(target))
 		return FALSE
@@ -46,9 +62,22 @@
 	if(ishuman(target))
 		var/mob/living/carbon/human/human_target = target
 		if(human_target.tianguan_unit_test_online)
+			human_target.tianguan_has_player_owner = TRUE
 			return TRUE
 #endif
-	return !isnull(target.client)
+	if(!isnull(target.client))
+		if(ishuman(target))
+			var/mob/living/carbon/human/human_target = target
+			human_target.tianguan_has_player_owner = TRUE
+		return TRUE
+	return FALSE
+
+/// Only humans owned by a disconnected player pause hunger/thirst/food digestion.
+/// Monkeys, NPC humans, and uncliented test dummies continue normal metabolism.
+/mob/living/carbon/human/is_food_thirst_paused()
+	if(tianguan_food_player_online(src))
+		return FALSE
+	return tianguan_has_player_owner
 
 /// Find an active disease of the requested type on this mob.
 /proc/tianguan_get_disease(mob/living/target, disease_path)
@@ -63,12 +92,19 @@
 	var/datum/disease/malnutrition/malnutrition = tianguan_get_disease(target, /datum/disease/malnutrition)
 	return !isnull(malnutrition) && !malnutrition.recovery_started_at && tianguan_food_player_online(target)
 
+/// Matches actual weapons (guns, melee weapons, or heavy non-tool combat items), excluding everyday tools/utensils.
 /proc/tianguan_is_weapon(obj/item/item)
 	if(!istype(item))
 		return FALSE
-	return istype(item, /obj/item/gun) || istype(item, /obj/item/melee) || item.force > 0
+	if((item.item_flags & ABSTRACT) || HAS_TRAIT(item, TRAIT_NODROP))
+		return FALSE
+	if(istype(item, /obj/item/gun) || istype(item, /obj/item/melee))
+		return TRUE
+	return item.force >= 10 && !item.tool_behaviour
 
 /mob/living/carbon/human/proc/tianguan_ensure_food_state()
+	if(tianguan_food_player_online(src))
+		tianguan_has_player_owner = TRUE
 	if(isnull(tianguan_last_food_at))
 		tianguan_last_food_at = world.time
 	if(isnull(tianguan_last_handmade_food_at))
@@ -80,6 +116,48 @@
 	tianguan_food_signals_registered = TRUE
 	RegisterSignal(src, COMSIG_LIVING_EAT_FOOD, PROC_REF(tianguan_on_eat_food))
 	RegisterSignal(src, COMSIG_CARBON_ATTEMPT_EAT, PROC_REF(tianguan_on_attempt_eat))
+	RegisterSignal(src, COMSIG_LIVING_POST_FULLY_HEAL, PROC_REF(tianguan_on_fully_heal))
+	RegisterSignal(src, COMSIG_MOB_LOGIN, PROC_REF(tianguan_on_player_login))
+
+/mob/living/carbon/human/proc/tianguan_on_player_login(datum/source)
+	SIGNAL_HANDLER
+	tianguan_has_player_owner = TRUE
+
+/mob/living/carbon/human/proc/tianguan_on_fully_heal(datum/source, heal_flags)
+	SIGNAL_HANDLER
+	tianguan_last_food_at = world.time
+	tianguan_last_handmade_food_at = world.time
+	tianguan_caramel_since_handmade = 0
+	tianguan_supplement_ingested = 0
+
+/// Shifts food & disease timers forward while paused (logged out, in stasis, or dead).
+/mob/living/carbon/human/proc/tianguan_pause_food_timers(seconds_per_tick)
+	var/pause_delta = seconds_per_tick * (1 SECONDS)
+	if(!isnull(tianguan_last_food_at))
+		tianguan_last_food_at += pause_delta
+	if(!isnull(tianguan_last_handmade_food_at))
+		tianguan_last_handmade_food_at += pause_delta
+	var/datum/disease/malnutrition/malnutrition = tianguan_get_disease(src, /datum/disease/malnutrition)
+	if(malnutrition)
+		if(malnutrition.recovery_started_at)
+			malnutrition.recovery_started_at += pause_delta
+		malnutrition.next_weapon_drop_check += pause_delta
+	var/datum/disease/stomach_perforation/perforation = tianguan_get_disease(src, /datum/disease/stomach_perforation)
+	if(perforation)
+		perforation.onset_at += pause_delta
+		if(perforation.treatment_started_at)
+			perforation.treatment_started_at += pause_delta
+		perforation.next_pain_message += pause_delta
+
+/// Called when drinking or ingesting consumable reagents (cups, drinks, pills, food).
+/mob/living/carbon/human/proc/tianguan_record_oral_intake()
+	if(HAS_TRAIT(src, TRAIT_NOHUNGER) || stat == DEAD)
+		return
+	tianguan_ensure_food_state()
+	tianguan_last_food_at = world.time
+	var/datum/disease/stomach_perforation/perforation = tianguan_get_disease(src, /datum/disease/stomach_perforation)
+	if(perforation)
+		perforation.food_treatment = TRUE
 
 /mob/living/carbon/human/proc/tianguan_on_eat_food(datum/source, atom/consumed, foodtypes)
 	SIGNAL_HANDLER
@@ -110,9 +188,16 @@
 	tianguan_record_food_fatigue(consumed, edible)
 
 /mob/living/carbon/human/proc/tianguan_record_food_fatigue(obj/item/food/food, datum/component/edible/edible)
-	var/fraction = clamp(edible.bite_consumption / max(food.reagents.total_volume, 1), 0, 1)
+	// Use reconstructed initial meal volume so all bites sum to ~1.0 instead of harmonic H_n over-accumulation.
+	var/remaining_volume = max(food.reagents.total_volume, 0)
+	var/bite_volume = min(edible.bite_consumption, remaining_volume)
+	if(bite_volume <= 0)
+		return
+	var/estimated_initial_volume = max(remaining_volume + edible.bitecount * edible.bite_consumption, remaining_volume, 1)
+	var/fraction = clamp(bite_volume / estimated_initial_volume, 0, 1)
+
 	var/complexity = clamp(edible.get_recipe_complexity(), FOOD_COMPLEXITY_0, FOOD_COMPLEXITY_5)
-	if(!complexity)
+	if(!complexity && HAS_TRAIT(food, TRAIT_HANDMADE))
 		complexity = clamp(edible.handmade_complexity, FOOD_COMPLEXITY_0, FOOD_COMPLEXITY_5)
 	var/liked_types = edible.count_matching_foodtypes(edible.foodtypes, get_liked_foodtypes())
 	var/disliked_types = edible.count_matching_foodtypes(edible.foodtypes, get_disliked_foodtypes())
@@ -161,7 +246,7 @@
 	return BLOCK_EAT_ATTEMPT
 
 /mob/living/carbon/human/proc/tianguan_record_caramel_ingested(amount)
-	if(HAS_TRAIT(src, TRAIT_NOHUNGER) || stat == DEAD || amount <= 0)
+	if(HAS_TRAIT(src, TRAIT_NOHUNGER) || stat == DEAD || amount <= 0 || !tianguan_food_player_online(src))
 		return
 	tianguan_ensure_food_state()
 	// Caramel that is part of the handmade meal itself is covered by that meal.
@@ -173,18 +258,28 @@
 	tianguan_caramel_since_handmade = 0
 	tianguan_contract_food_disease(/datum/disease/malnutrition)
 
-/// A nutrition supplement substitutes for handmade food for malnutrition prevention and recovery.
+/// A nutrition supplement substitutes for handmade food once a meaningful dose (5u) is taken.
 /mob/living/carbon/human/proc/tianguan_record_supplement_ingested(amount)
 	if(HAS_TRAIT(src, TRAIT_NOHUNGER) || stat == DEAD || amount <= 0)
 		return
 	tianguan_ensure_food_state()
+	tianguan_last_food_at = world.time
+	var/datum/disease/stomach_perforation/perforation = tianguan_get_disease(src, /datum/disease/stomach_perforation)
+	if(perforation)
+		perforation.food_treatment = TRUE
+
+	tianguan_supplement_ingested += amount
+	if(tianguan_supplement_ingested < TIANGUAN_NUTRITION_SUPPLEMENT_MIN_DOSE)
+		return
+	tianguan_supplement_ingested = 0
 	tianguan_last_handmade_food_at = world.time
 	tianguan_caramel_since_handmade = 0
 	var/datum/disease/malnutrition/malnutrition = tianguan_get_disease(src, /datum/disease/malnutrition)
 	if(malnutrition && !malnutrition.recovery_started_at)
 		malnutrition.recovery_started_at = world.time
 		to_chat(src, span_notice("营养补充剂替代了手工食物，你的营养不良开始缓解。"))
-	else
+	else if(world.time >= tianguan_next_supplement_notice)
+		tianguan_next_supplement_notice = world.time + TIANGUAN_NUTRITION_SUPPLEMENT_NOTICE_COOLDOWN
 		to_chat(src, span_notice("营养补充剂补足了你所需的营养。"))
 
 /mob/living/carbon/human/proc/tianguan_contract_food_disease(disease_path)
@@ -200,11 +295,12 @@
 	if(QDELETED(src) || stat == DEAD || HAS_TRAIT(src, TRAIT_NOHUNGER))
 		return
 	if(!tianguan_food_player_online(src))
-		var/pause_delta = seconds_per_tick * (1 SECONDS)
-		if(!isnull(tianguan_last_food_at))
-			tianguan_last_food_at += pause_delta
-		if(!isnull(tianguan_last_handmade_food_at))
-			tianguan_last_handmade_food_at += pause_delta
+		if(tianguan_has_player_owner)
+			var/pause_delta = seconds_per_tick * (1 SECONDS)
+			if(!isnull(tianguan_last_food_at))
+				tianguan_last_food_at += pause_delta
+			if(!isnull(tianguan_last_handmade_food_at))
+				tianguan_last_handmade_food_at += pause_delta
 		return
 	tianguan_ensure_food_state()
 	tianguan_decay_food_fatigue(seconds_per_tick)
@@ -225,18 +321,20 @@
 	form = "营养性疾病"
 	agent = "长期缺乏手工制作食物"
 	spread_text = "非传染性"
-	cure_text = "食用手工制作食物，并保持饱食度不低于60%达十分钟"
+	cure_text = "食用手工制作食物（或 5u 营养补充剂），并保持饱食度不低于60%达十分钟"
 	severity = DISEASE_SEVERITY_MEDIUM
 	max_stages = 1
 	infectivity = 0
 	spreading_modifier = 0
 	spread_flags = DISEASE_SPREAD_NON_CONTAGIOUS
+	visibility_flags = HIDDEN_PANDEMIC | HIDDEN_BOOK
 	viable_mobtypes = list(/mob/living/carbon/human)
 	infectable_biotypes = MOB_ORGANIC
 	bypasses_immunity = TRUE
 	disease_flags = NONE
 	var/recovery_started_at = 0
 	var/next_weapon_drop_check = 0
+	var/applied_drowsiness = FALSE
 
 /datum/disease/malnutrition/after_add()
 	. = ..()
@@ -245,6 +343,13 @@
 	var/mob/living/carbon/human/human = affected_mob
 	next_weapon_drop_check = world.time + TIANGUAN_MALNUTRITION_WEAPON_DROP_INTERVAL
 	to_chat(human, span_warning("你觉得四肢发软、提不起精神……"))
+
+/datum/disease/malnutrition/cure(add_resistance = TRUE)
+	if(ishuman(affected_mob))
+		var/mob/living/carbon/human/human = affected_mob
+		human.tianguan_last_handmade_food_at = world.time
+		human.tianguan_caramel_since_handmade = 0
+	return ..(add_resistance)
 
 /datum/disease/malnutrition/register_disease_signals()
 	. = ..()
@@ -260,6 +365,9 @@
 		if(ishuman(affected_mob))
 			var/mob/living/carbon/human/human = affected_mob
 			human.remove_movespeed_modifier(/datum/movespeed_modifier/tianguan_malnutrition)
+			if(applied_drowsiness)
+				human.remove_status_effect(/datum/status_effect/drowsiness)
+				applied_drowsiness = FALSE
 	return ..()
 
 /datum/disease/malnutrition/get_cure_text_for_display()
@@ -283,7 +391,9 @@
 			recovery_started_at += pause_delta
 		next_weapon_drop_check += pause_delta
 		human.remove_movespeed_modifier(/datum/movespeed_modifier/tianguan_malnutrition)
-		human.remove_status_effect(/datum/status_effect/drowsiness)
+		if(applied_drowsiness)
+			human.remove_status_effect(/datum/status_effect/drowsiness)
+			applied_drowsiness = FALSE
 		return
 
 	if(recovery_started_at)
@@ -297,11 +407,15 @@
 
 	if(recovery_started_at)
 		human.remove_movespeed_modifier(/datum/movespeed_modifier/tianguan_malnutrition)
+		if(applied_drowsiness)
+			human.remove_status_effect(/datum/status_effect/drowsiness)
+			applied_drowsiness = FALSE
 		return
 
 	human.add_movespeed_modifier(/datum/movespeed_modifier/tianguan_malnutrition)
 	if(!human.has_status_effect(/datum/status_effect/drowsiness))
 		human.apply_status_effect(/datum/status_effect/drowsiness, 12 SECONDS)
+		applied_drowsiness = TRUE
 
 	if(world.time >= next_weapon_drop_check)
 		next_weapon_drop_check = world.time + TIANGUAN_MALNUTRITION_WEAPON_DROP_INTERVAL
@@ -312,8 +426,8 @@
 					weapons += held_item
 			if(length(weapons))
 				var/obj/item/dropped_weapon = pick(weapons)
-				human.dropItemToGround(dropped_weapon, TRUE)
-				to_chat(human, span_warning("你的手臂一阵酸软，失手丢下了[dropped_weapon.name]。"))
+				if(human.dropItemToGround(dropped_weapon, force = FALSE))
+					to_chat(human, span_warning("你的手臂一阵酸软，失手丢下了[dropped_weapon.name]。"))
 
 /datum/disease/malnutrition/proc/on_mob_fired_gun(mob/user, obj/item/gun/gun_fired, target, params, zone_override, list/bonus_spread_values)
 	SIGNAL_HANDLER
@@ -344,16 +458,17 @@
 /// Stomach perforation: 30 minutes without food while completely empty.
 /datum/disease/stomach_perforation
 	name = "胃穿孔"
-	desc = "长期空腹造成的胃壁穿孔性病变。伴随剧烈腹痛和耐力耗竭，未及时治疗会导致胃器质性衰竭。"
+	desc = "长期空腹造成的胃壁穿孔性病变。伴随剧烈腹痛和严重耐力透支，未及时治疗会导致胃器质性衰竭。"
 	form = "消化系统疾病"
 	agent = "长时间空腹与胃壁穿孔"
 	spread_text = "非传染性"
-	cure_text = "卧床休息并进食；未治疗超过五分钟后胃耐久会持续下降"
+	cure_text = "卧床休息（躺卧在床或休眠舱内）并进食；未治疗超过五分钟后胃耐久会持续下降"
 	severity = DISEASE_SEVERITY_DANGEROUS
 	max_stages = 1
 	infectivity = 0
 	spreading_modifier = 0
 	spread_flags = DISEASE_SPREAD_NON_CONTAGIOUS
+	visibility_flags = HIDDEN_PANDEMIC | HIDDEN_BOOK
 	viable_mobtypes = list(/mob/living/carbon/human)
 	infectable_biotypes = MOB_ORGANIC
 	bypasses_immunity = TRUE
@@ -370,6 +485,14 @@
 	if(ishuman(affected_mob))
 		to_chat(affected_mob, span_userdanger("你的胃部传来一阵撕裂般的剧痛！"))
 
+/datum/disease/stomach_perforation/cure(add_resistance = TRUE)
+	if(ishuman(affected_mob))
+		var/mob/living/carbon/human/human = affected_mob
+		human.tianguan_last_food_at = world.time
+		if(human.staminaloss > 0)
+			human.set_stamina_loss(0, updating_stamina = TRUE, forced = TRUE)
+	return ..(add_resistance)
+
 /datum/disease/stomach_perforation/get_cure_text_for_display()
 	if(!ishuman(affected_mob))
 		return cure_text
@@ -381,7 +504,7 @@
 	if(treatment_started_at)
 		var/remaining = max(0, TIANGUAN_STOMACH_PERFORATION_TREATMENT_TIME - (world.time - treatment_started_at))
 		return "正在治疗：胃耐久[durability]%，继续卧床并保持进食，还需[DisplayTimeText(remaining)]"
-	return "胃耐久[durability]%。卧床休息并进食；未治疗超过五分钟后胃耐久会持续下降至0"
+	return "胃耐久[durability]%。卧床休息（躺卧在床或休眠舱内）并进食；未治疗超过五分钟后胃耐久会持续下降至0"
 
 /datum/disease/stomach_perforation/stage_act(seconds_per_tick)
 	if(!ishuman(affected_mob))
@@ -403,16 +526,7 @@
 		cure(add_resistance = FALSE)
 		return
 
-	human.set_stamina_loss(human.max_stamina, updating_stamina = TRUE, forced = TRUE)
-	human.set_jitter_if_lower(8 SECONDS)
-	human.set_eye_blur_if_lower(3 SECONDS)
-	if(world.time >= next_pain_message)
-		next_pain_message = world.time + rand(10 SECONDS, 20 SECONDS)
-		human.visible_message(span_danger("[human]痛苦地弯下腰，死死按住腹部。"), span_userdanger("你的胃像被刀割一样剧痛！"))
-		if(prob(35))
-			human.emote("scream")
-
-	var/in_bed = human.body_position == LYING_DOWN && istype(human.buckled, /obj/structure/bed)
+	var/in_bed = istype(human.loc, /obj/machinery/sleeper) || (human.body_position == LYING_DOWN && (istype(human.buckled, /obj/structure/bed) || (locate(/obj/structure/bed) in get_turf(human))))
 	if(food_treatment && in_bed)
 		if(!treatment_started_at)
 			treatment_started_at = world.time
@@ -429,6 +543,19 @@
 		if(treatment_started_at)
 			to_chat(human, span_warning("你停止了卧床治疗，穿孔的胃部又疼了起来。"))
 		treatment_started_at = 0
+		if(human.get_fullness(only_consumable = TRUE) <= 0)
+			food_treatment = FALSE
+
+		// Keep stamina severely drained without triggering permanent stamcrit incapacitation softlock.
+		if(human.staminaloss < TIANGUAN_STOMACH_PERFORATION_STAMINA_FLOOR)
+			human.set_stamina_loss(TIANGUAN_STOMACH_PERFORATION_STAMINA_FLOOR, updating_stamina = TRUE, forced = TRUE)
+		human.set_jitter_if_lower(8 SECONDS)
+		human.set_eye_blur_if_lower(3 SECONDS)
+		if(world.time >= next_pain_message)
+			next_pain_message = world.time + rand(10 SECONDS, 20 SECONDS)
+			human.visible_message(span_danger("[human]痛苦地弯下腰，死死按住腹部。"), span_userdanger("你的胃像被刀割一样剧痛！"))
+			if(prob(35))
+				human.emote("scream")
 
 	if(!treatment_started_at && world.time - onset_at >= TIANGUAN_STOMACH_PERFORATION_UNTREATED_TIME)
 		if(stomach.damage < stomach.maxHealth)
@@ -437,9 +564,9 @@
 /// Complete nutritional substitute for handmade food; used to prevent and treat malnutrition.
 /datum/reagent/consumable/nutrition_supplement
 	name = "营养补充剂"
-	description = "A balanced blend of sugar, nutrients, and vitamins. It can stand in for a handmade meal when fresh food is unavailable."
+	description = "由糖、营养与维生素加热调制而成的均衡补剂，在缺乏现做餐食时可替代手工制作食物。"
 	color = "#e7b85a"
-	taste_description = "sweet vitamins"
+	taste_description = "微甜的维生素"
 	nutriment_factor = 15
 	chemical_flags = REAGENT_CAN_BE_SYNTHESIZED
 
@@ -456,12 +583,14 @@
 		/datum/reagent/consumable/nutriment = 1,
 		/datum/reagent/consumable/nutriment/vitamin = 1,
 	)
+	required_container = /obj/item/reagent_containers/cup
+	required_container_accepts_subtypes = TRUE
+	mob_react = FALSE
+	required_temp = 370
+	optimal_temp = 380
+	overheat_temp = 600
 	reaction_tags = REACTION_TAG_EASY | REACTION_TAG_OTHER
-	mix_message = "The sugar, nutrients, and vitamins blend into a pale golden nutritional supplement."
-
-/// Called from the human Life loop so food timers always run while a player is alive.
-/mob/living/carbon/human/proc/tianguan_tick_food_health(seconds_per_tick)
-	handle_tianguan_food_health(seconds_per_tick)
+	mix_message = "糖、营养和维生素在加热后融合成了淡金色的营养补充剂。"
 
 #undef TIANGUAN_MALNUTRITION_HANDMADE_GRACE
 #undef TIANGUAN_MALNUTRITION_CARAMEL_LIMIT
@@ -475,6 +604,9 @@
 #undef TIANGUAN_STOMACH_PERFORATION_TREATMENT_TIME
 #undef TIANGUAN_STOMACH_PERFORATION_DAMAGE_PER_SECOND
 #undef TIANGUAN_STOMACH_PERFORATION_HEAL_PER_SECOND
+#undef TIANGUAN_STOMACH_PERFORATION_STAMINA_FLOOR
 #undef TIANGUAN_FOOD_FATIGUE_LIMIT
 #undef TIANGUAN_FOOD_FATIGUE_GAIN_PER_MEAL
 #undef TIANGUAN_FOOD_FATIGUE_DECAY_PER_SECOND
+#undef TIANGUAN_NUTRITION_SUPPLEMENT_MIN_DOSE
+#undef TIANGUAN_NUTRITION_SUPPLEMENT_NOTICE_COOLDOWN

@@ -12,6 +12,8 @@
 	test_romero_and_hnz1_lifecycle_and_stamina_immunity()
 	test_modsuit_limb_coverage_and_healthscan()
 	test_zombie_ai_retaliation_escort_and_skills()
+	test_zombie_tile_crowding_limits()
+	test_zombie_fire_standing_and_route_breaking()
 
 /datum/unit_test/tianguan_zombie_outbreak/proc/test_blocker_and_stage_progression()
 	// 1. 合成公式：3u 阿托品 + 2u 水杨酸 + 5u 太空西林 -> 1u 阻滞剂
@@ -221,4 +223,116 @@
 	qdel(stage3_victim)
 	qdel(prey)
 	qdel(leader)
+	qdel(zombie)
+
+/datum/unit_test/tianguan_zombie_outbreak/proc/test_zombie_tile_crowding_limits()
+	var/turf/origin = run_loc_floor_bottom_left
+	var/turf/neighbor = get_step(origin, EAST)
+	TEST_ASSERT(isopenturf(origin) && isopenturf(neighbor), "测试房间应有相邻的开放格子用于验证尸群分散")
+	TEST_ASSERT_EQUAL(zombie_tile_occupancy(origin, TRUE), 0, "前序测试结束后原点不应残留僵尸")
+
+	var/list/zombies = list()
+	for(var/i in 1 to 6)
+		var/mob/living/carbon/human/consistent/new_zombie = allocate(/mob/living/carbon/human/consistent, origin)
+		new_zombie.apply_status_effect(/datum/status_effect/zombie)
+		zombies += new_zombie
+	TEST_ASSERT_EQUAL(zombie_tile_occupancy(origin, TRUE), 6, "重叠站立的六只僵尸都应计入格子占用")
+
+	var/turf/relief = get_zombie_overcrowding_relief_turf(zombies[1])
+	TEST_ASSERT_NOTNULL(relief, "超过上限的僵尸应找到一个相邻的疏散格")
+	TEST_ASSERT_NOTEQUAL(relief, origin, "疏散格不能是当前已经过载的格子")
+	TEST_ASSERT(zombie_tile_occupancy(relief, TRUE) < 4, "疏散格必须仍有容量")
+
+	for(var/i in 1 to 4)
+		zombies[i].forceMove(relief)
+	TEST_ASSERT_EQUAL(zombie_tile_occupancy(relief, TRUE), 4, "相邻格应能站满四只僵尸")
+	TEST_ASSERT(!zombies[5].can_mobswap_with(zombies[1]), "满四只的格子不应允许第五只 AI 僵尸穿过")
+	TEST_ASSERT(!zombies[1].CanAllowThrough(zombies[5], WEST), "满四只的格子应阻挡另外的僵尸进入")
+
+	// 即使格内僵尸倒地，满四只的格子也必须继续阻挡第五只僵尸进入。
+	zombies[1].set_body_position(LYING_DOWN)
+	TEST_ASSERT(!zombies[1].CanAllowThrough(zombies[5], WEST), "倒地僵尸不应让满四只的格子被第五只僵尸穿透")
+	zombies[1].set_body_position(STANDING_UP)
+
+	var/datum/can_pass_info/zombie_path_info = new(zombies[5])
+	TEST_ASSERT(zombie_path_info.is_zombie, "僵尸寻路信息应带有分散规则标记")
+	TEST_ASSERT(origin.LinkBlockedWithAccess(relief, zombie_path_info), "僵尸寻路应将已满四只的格子视为不可进入")
+
+	zombies[4].forceMove(origin)
+	TEST_ASSERT(zombies[5].can_mobswap_with(zombies[1]), "未满的格子应允许僵尸穿过同类")
+	TEST_ASSERT(zombies[1].CanAllowThrough(zombies[5], WEST), "未满的格子应允许僵尸通过同类")
+	TEST_ASSERT(!origin.LinkBlockedWithAccess(relief, zombie_path_info), "未满的格子不应阻挡僵尸寻路")
+
+	for(var/mob/living/carbon/human/zombie_to_clean as anything in zombies)
+		qdel(zombie_to_clean)
+
+/datum/unit_test/tianguan_zombie_outbreak/proc/test_zombie_fire_standing_and_route_breaking()
+	var/turf/origin = run_loc_floor_bottom_left
+	var/turf/neighbor = get_step(origin, EAST)
+	var/turf/target_turf = get_step(neighbor, EAST)
+	TEST_ASSERT(isopenturf(origin) && isopenturf(neighbor) && isopenturf(target_turf), "测试房间应有连续三个开放格子")
+	TEST_ASSERT_EQUAL(zombie_tile_occupancy(origin, TRUE), 0, "前序拥挤测试结束后不应残留僵尸")
+
+	var/mob/living/carbon/human/consistent/zombie = allocate(/mob/living/carbon/human/consistent, origin)
+	zombie.apply_status_effect(/datum/status_effect/zombie)
+	var/datum/ai_controller/zombie/controller = zombie.ai_controller
+	TEST_ASSERT(istype(controller), "僵尸应挂载僵尸 AI 控制器")
+
+	// 健康着火时会自动打滚；打滚期间重伤应立即中止打滚并清除打滚击倒。
+	zombie.set_fire_stacks(10)
+	zombie.ignite_mob(TRUE)
+	TEST_ASSERT(zombie.on_fire, "测试前僵尸应处于着火状态")
+	TEST_ASSERT(controller.try_zombie_fire_roll_response(zombie), "健康僵尸着火后应主动打滚灭火")
+	TEST_ASSERT_NOTNULL(zombie.has_status_effect(/datum/status_effect/stop_drop_roll), "主动灭火应进入 stop_drop_roll 状态")
+	TEST_ASSERT(controller.try_zombie_stand_up(zombie), "打滚期间不应继续执行移动或攻击")
+	TEST_ASSERT_EQUAL(zombie.body_position, LYING_DOWN, "打滚期间僵尸应保持倒地")
+
+	zombie.health = zombie.maxHealth * 0.25
+	TEST_ASSERT(!controller.try_zombie_fire_roll_response(zombie), "打滚期间降到重伤应立刻中止打滚并返回继续行动")
+	TEST_ASSERT_NULL(zombie.has_status_effect(/datum/status_effect/stop_drop_roll), "重伤中止后应移除 stop_drop_roll 状态")
+	TEST_ASSERT(!zombie.IsKnockdown(), "重伤中止打滚后应清除残留打滚击倒")
+	controller.try_zombie_stand_up(zombie)
+	TEST_ASSERT_EQUAL(zombie.body_position, STANDING_UP, "能行动时僵尸应站起来")
+
+	// 重伤僵尸不会重新停下灭火。
+	TEST_ASSERT(!controller.try_zombie_fire_roll_response(zombie), "重伤僵尸不应停下来打滚灭火")
+	TEST_ASSERT_NULL(zombie.has_status_effect(/datum/status_effect/stop_drop_roll), "重伤僵尸不应进入打滚状态")
+	zombie.extinguish_mob()
+	zombie.health = zombie.maxHealth
+
+	// 无腿（永久 TRAIT_FLOORED）的僵尸不应在 try_zombie_stand_up 中永久僵直。
+	ADD_TRAIT(zombie, TRAIT_FLOORED, LACKING_LOCOMOTION_APPENDAGES_TRAIT)
+	zombie.set_body_position(LYING_DOWN)
+	TEST_ASSERT(!controller.try_zombie_stand_up(zombie), "无腿僵尸不应被起身逻辑永久冻结")
+	REMOVE_TRAIT(zombie, TRAIT_FLOORED, LACKING_LOCOMOTION_APPENDAGES_TRAIT)
+	controller.try_zombie_stand_up(zombie)
+	TEST_ASSERT_EQUAL(zombie.body_position, STANDING_UP, "恢复腿部能力后僵尸应能正常站起")
+
+	// 追击目标时，可破坏的路径障碍会被寻路视作可穿越，而不可破的高减伤/隐形障碍不会被误判。
+	var/mob/living/carbon/human/consistent/prey = allocate(/mob/living/carbon/human/consistent, target_turf)
+	controller.attack_target = WEAKREF(prey)
+	var/datum/can_pass_info/breaking_info = new(zombie)
+	TEST_ASSERT(breaking_info.zombie_breaking, "正在追击目标且未邻接的僵尸应开启破障寻路")
+	var/obj/structure/grille/obstacle = allocate(/obj/structure/grille, neighbor)
+	TEST_ASSERT(zombie_can_break_obstacle(obstacle), "完整格栅应被识别为可破坏路径障碍")
+	TEST_ASSERT(!origin.LinkBlockedWithAccess(neighbor, breaking_info), "追击中的僵尸寻路应穿过可破坏格栅")
+	controller.attack_target = null
+	var/datum/can_pass_info/normal_info = new(zombie)
+	TEST_ASSERT(!normal_info.zombie_breaking, "未追击目标时不应启用破障寻路")
+	TEST_ASSERT(origin.LinkBlockedWithAccess(neighbor, normal_info), "普通寻路仍应被格栅阻挡")
+	controller.attack_target = WEAKREF(prey)
+	TEST_ASSERT(controller.try_break_obstacles(zombie, prey, break_any = TRUE), "格栅挡路时僵尸应攻击路径上的可破坏物")
+
+	var/obj/machinery/door/poddoor/blast_door = allocate(/obj/machinery/door/poddoor, neighbor)
+	var/obj/structure/fluff/airlock_filler/filler = allocate(/obj/structure/fluff/airlock_filler, neighbor)
+	var/obj/structure/window/reinforced/plasma/plastitanium/plasti_win = allocate(/obj/structure/window/reinforced/plasma/plastitanium, neighbor)
+	TEST_ASSERT(!zombie_can_break_obstacle(blast_door), "防爆门高减伤不可破坏，不应被破障寻路当成可穿越障碍")
+	TEST_ASSERT(!zombie_can_break_obstacle(filler), "双门隐形填充体不应被破障寻路当成可穿越障碍")
+	TEST_ASSERT(!zombie_can_break_obstacle(plasti_win), "高耐久高护甲塑钛窗不应被破障寻路当成零代价通行")
+
+	qdel(plasti_win)
+	qdel(filler)
+	qdel(blast_door)
+	qdel(obstacle)
+	qdel(prey)
 	qdel(zombie)

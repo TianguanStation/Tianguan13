@@ -157,6 +157,9 @@
 /datum/reagent/consumable/ethanol
 	hydration = 4 * REAGENTS_METABOLISM
 
+/datum/reagent/consumable/sugar
+	hydration = 0
+
 /datum/reagent/water
 	hydration = 10 * REAGENTS_METABOLISM
 

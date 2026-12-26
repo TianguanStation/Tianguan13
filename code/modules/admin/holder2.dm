@@ -267,6 +267,7 @@ GLOBAL_PROTECT(href_token)
 	))
 
 	if (!query.Execute())
+		qdel(query)
 		if (verify_admin_from_local_cache(client) || (client.ckey in GLOB.protected_admins))
 			return VALID_2FA_CONNECTION
 		return list(FALSE, null)

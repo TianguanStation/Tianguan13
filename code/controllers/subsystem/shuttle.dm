@@ -325,6 +325,8 @@ SUBSYSTEM_DEF(shuttle)
 	emergency_no_recall = FALSE
 
 /datum/controller/subsystem/shuttle/proc/getShuttle(id)
+	if(!id)
+		return null
 	for(var/obj/docking_port/mobile/M in mobile_docking_ports)
 		if(M.shuttle_id == id)
 			return M

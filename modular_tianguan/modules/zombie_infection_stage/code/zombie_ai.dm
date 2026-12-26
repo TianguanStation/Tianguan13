@@ -15,6 +15,10 @@
 #define ZOMBIE_ESCORT_SCAN_RADIUS 9
 #define ZOMBIE_ESCORT_DONE_RADIUS 2
 #define ZOMBIE_ESCORT_DEST_SCAN_DELAY (2 SECONDS)
+#define ZOMBIE_TILE_OCCUPANCY_LIMIT 4
+#define ZOMBIE_FIRE_ROLL_MIN_HEALTH_FRACTION 0.5
+#define ZOMBIE_BREAK_MAX_DEFLECTION 21
+#define ZOMBIE_BREAK_MAX_EFFECTIVE_HP 1200
 
 GLOBAL_LIST_INIT(zombie_breakable_obstacles, typecacheof(list(
 	/obj/structure/window,
@@ -28,6 +32,103 @@ GLOBAL_LIST_EMPTY(zombie_crowd_hotspot_cache)
 GLOBAL_LIST_EMPTY(zombie_infected_hotspot_cache)
 /// Every active zombie AI controller, used to spread attackers between targets.
 GLOBAL_LIST_EMPTY(zombie_ai_controllers)
+
+/// Number of living humanoid zombies currently occupying a turf.
+/// Pathfinding calls this very frequently, so the count is cached for the current tick.
+/proc/zombie_tile_occupancy(turf/tile, ignore_cache = FALSE)
+	if(!tile)
+		return 0
+	var/static/list/occupancy_cache = list()
+	var/static/cache_tick = -1
+	if(cache_tick != world.time)
+		occupancy_cache.Cut()
+		cache_tick = world.time
+	if(!ignore_cache)
+		var/cached = occupancy_cache[tile]
+		if(!isnull(cached))
+			return cached
+
+	var/occupancy = 0
+	for(var/atom/movable/occupant as anything in tile.contents)
+		if(!isliving(occupant))
+			continue
+		var/mob/living/living_occupant = occupant
+		if(living_occupant.stat == DEAD)
+			continue
+		if(zombie_is_mob(living_occupant))
+			occupancy++
+	occupancy_cache[tile] = occupancy
+	return occupancy
+
+/// Whether another AI zombie may enter this turf without exceeding the tile cap.
+/proc/zombie_tile_has_room(turf/tile)
+	return zombie_tile_occupancy(tile) < ZOMBIE_TILE_OCCUPANCY_LIMIT
+
+/// Returns TRUE when a zombie can realistically smash through this obstacle via melee.
+/// Filters out invisible fillers, high-deflection barriers (blast doors, reinforced airlocks,
+/// prison gates, safes), 100% melee armor objects, and ultra-fortified glazing.
+/proc/zombie_can_break_obstacle(obj/obstacle)
+	if(!istype(obstacle) || !obstacle.uses_integrity || (obstacle.resistance_flags & INDESTRUCTIBLE))
+		return FALSE
+	if(istype(obstacle, /obj/structure/fluff/airlock_filler) || obstacle.invisibility > SEE_INVISIBLE_LIVING)
+		return FALSE
+	var/integrity = obstacle.get_integrity()
+	if(integrity <= 0)
+		return FALSE
+	if(obstacle.damage_deflection > ZOMBIE_BREAK_MAX_DEFLECTION)
+		return FALSE
+	var/melee_armor = obstacle.get_armor_rating(MELEE)
+	if(melee_armor >= 100)
+		return FALSE
+	var/effective_hp = integrity / max(1 - (melee_armor / 100), 0.01)
+	return effective_hp <= ZOMBIE_BREAK_MAX_EFFECTIVE_HP
+
+/// Attackers with a valid target may path through destructible obstacles and smash the quickest route.
+/proc/zombie_is_breaking_path(mob/living/requester)
+	if(!zombie_is_mob(requester))
+		return FALSE
+	var/datum/ai_controller/zombie/controller = requester.ai_controller
+	if(!istype(controller))
+		return FALSE
+	var/mob/living/attack_target = controller.attack_target?.resolve()
+	return !isnull(attack_target) && zombie_can_target(requester, attack_target) && !requester.Adjacent(attack_target)
+
+/// Zombies in combat mode should not body-block one another, except when their destination tile is full.
+/mob/living/can_mobswap_with(mob/other)
+	if(isliving(other) && isliving(src))
+		var/mob/living/other_living = other
+		if(zombie_is_mob(src) && zombie_is_mob(other_living))
+			var/turf/destination = get_turf(other_living)
+			if(destination && destination != get_turf(src) && zombie_tile_occupancy(destination, TRUE) >= ZOMBIE_TILE_OCCUPANCY_LIMIT)
+				return FALSE
+			if(HAS_TRAIT(other_living, TRAIT_NOMOBSWAP) || HAS_TRAIT(src, TRAIT_NOMOBSWAP))
+				return FALSE
+			var/too_strong = other_living.move_resist > move_force
+#ifdef DMRUN
+			too_strong = dmrun_mobswap_scale_too_strong(other_living, too_strong)
+#endif
+			if(!(other_living.mobility_flags & MOBILITY_MOVE))
+				return !too_strong
+			if(other_living.pulledby == src && !too_strong)
+				return TRUE
+			if(!isnull(other_living.client) && !isnull(client) && client.intended_direction == other_living.client.intended_direction)
+				return cached_multiplicative_slowdown < other_living.cached_multiplicative_slowdown
+			return TRUE
+	return ..()
+
+/// Let zombies pass through other zombies (even in combat mode), while strictly enforcing the tile cap
+/// even when occupants or movers are lying down or otherwise undense.
+/mob/living/CanAllowThrough(atom/movable/mover, border_dir)
+	if(isliving(mover) && zombie_is_mob(src))
+		var/mob/living/living_mover = mover
+		if(zombie_is_mob(living_mover))
+			var/turf/blocker_turf = get_turf(src)
+			var/turf/mover_turf = get_turf(living_mover)
+			if(blocker_turf && blocker_turf != mover_turf && zombie_tile_occupancy(blocker_turf, TRUE) >= ZOMBIE_TILE_OCCUPANCY_LIMIT)
+				return FALSE
+			if(!HAS_TRAIT(src, TRAIT_NOMOBSWAP) && !HAS_TRAIT(living_mover, TRAIT_NOMOBSWAP) && !buckled)
+				return TRUE
+	return ..()
 
 /// Returns TRUE for the humanoid zombie types created by the infection systems.
 /proc/zombie_is_mob(mob/living/target)
@@ -214,9 +315,19 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 		if(!has_outside_neighbor)
 			interior += candidate
 
-	if(!length(interior))
+	var/list/open_interior = list()
+	var/best_occupancy = ZOMBIE_TILE_OCCUPANCY_LIMIT
+	for(var/turf/candidate as anything in interior)
+		var/occupancy = zombie_tile_occupancy(candidate)
+		if(occupancy >= ZOMBIE_TILE_OCCUPANCY_LIMIT || occupancy > best_occupancy)
+			continue
+		if(occupancy < best_occupancy)
+			best_occupancy = occupancy
+			open_interior.Cut()
+		open_interior += candidate
+	if(!length(open_interior))
 		return null
-	return pick(interior)
+	return pick(open_interior)
 
 /// A random safe destination on the same Z-level, avoiding space and open holes.
 /proc/zombie_pick_roam_turf(mob/living/carbon/human/zombie)
@@ -231,8 +342,35 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 			continue
 		if(candidate.is_blocked_turf(exclude_mobs = TRUE, source_atom = zombie))
 			continue
+		if(!zombie_tile_has_room(candidate))
+			continue
 		return candidate
 	return null
+
+/// Picks the least crowded, step-reachable adjacent turf for a zombie escaping an overcrowded tile.
+/proc/get_zombie_overcrowding_relief_turf(mob/living/carbon/human/zombie)
+	var/turf/origin = get_turf(zombie)
+	if(!origin || zombie_tile_occupancy(origin, TRUE) <= ZOMBIE_TILE_OCCUPANCY_LIMIT)
+		return null
+	var/datum/can_pass_info/step_info = new(zombie)
+	step_info.zombie_breaking = FALSE
+	var/list/best_turfs = list()
+	var/best_occupancy = ZOMBIE_TILE_OCCUPANCY_LIMIT
+	for(var/turf/candidate in orange(1, origin))
+		if(candidate == origin || !isopenturf(candidate) || is_space_or_openspace(candidate))
+			continue
+		if(candidate.is_blocked_turf(exclude_mobs = TRUE, source_atom = zombie))
+			continue
+		var/occupancy = zombie_tile_occupancy(candidate, TRUE)
+		if(occupancy >= ZOMBIE_TILE_OCCUPANCY_LIMIT || occupancy > best_occupancy)
+			continue
+		if(origin.LinkBlockedWithAccess(candidate, step_info))
+			continue
+		if(occupancy < best_occupancy)
+			best_occupancy = occupancy
+			best_turfs.Cut()
+		best_turfs += candidate
+	return length(best_turfs) ? pick(best_turfs) : null
 
 /// Marks a living creature that attacked a zombie so living zombies will retaliate.
 /datum/status_effect/zombie_retaliation
@@ -261,6 +399,7 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 	var/next_target_scan = 0
 	var/next_attack_time = 0
 	var/next_obstacle_attack = 0
+	var/next_fire_roll_attempt = 0
 	var/next_move_retry = 0
 	var/current_min_distance = 1
 
@@ -307,6 +446,11 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 		attack_target = null
 		return
 
+	if(try_zombie_fire_roll_response(zombie))
+		return
+	if(try_zombie_stand_up(zombie))
+		return
+
 	var/mob/living/current_investigate_target = investigate_target?.resolve()
 	if(!current_investigate_target || world.time > investigate_until || !zombie_can_target(zombie, current_investigate_target))
 		investigate_target = null
@@ -321,16 +465,22 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 		if(current_attack_target && current_attack_target != previous_target)
 			zombie_announce_attack_target(zombie, current_attack_target)
 
+	// Already in melee reach: never abandon biting an adjacent target just to spread tiles or smash furniture.
+	if(current_attack_target && zombie_attack_target_valid(zombie, current_attack_target) && zombie.Adjacent(current_attack_target))
+		release_escort()
+		stop_zombie_movement()
+		try_attack_adjacent(zombie, current_attack_target)
+		return
+
+	if(try_zombie_spread_from_overcrowded_turf(zombie))
+		return
+
 	// A follower breaks off as soon as it has a target. The target is kept while
 	// it remains within loss range so the zombie does not abandon a wounded prey.
 	if(current_attack_target && zombie_attack_target_valid(zombie, current_attack_target))
 		release_escort()
-		if(zombie.Adjacent(current_attack_target))
-			stop_zombie_movement()
-			try_attack_adjacent(zombie, current_attack_target)
-		else
-			start_zombie_movement(zombie, current_attack_target)
-			try_break_obstacles(zombie, current_attack_target)
+		start_zombie_movement(zombie, current_attack_target)
+		try_break_path_obstacles(zombie, current_attack_target)
 		return
 	attack_target = null
 
@@ -374,6 +524,70 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 		return
 	stop_zombie_movement()
 
+/// Moves zombies that started stacked beyond the tile cap toward a less occupied neighbor,
+/// keeping the chosen relief turf across ticks so 0.25s AI ticks do not cancel the 0.4s move loop.
+/datum/ai_controller/zombie/proc/try_zombie_spread_from_overcrowded_turf(mob/living/carbon/human/zombie)
+	var/turf/origin = get_turf(zombie)
+	if(!origin || zombie_tile_occupancy(origin, TRUE) <= ZOMBIE_TILE_OCCUPANCY_LIMIT)
+		return FALSE
+	var/turf/current_dest = ai_movement.moving_controllers[src]
+	if(isturf(current_dest) && current_dest != origin && get_dist(origin, current_dest) <= 1 && isopenturf(current_dest) && !is_space_or_openspace(current_dest) && zombie_tile_occupancy(current_dest, TRUE) < ZOMBIE_TILE_OCCUPANCY_LIMIT)
+		var/datum/can_pass_info/keep_info = new(zombie)
+		keep_info.zombie_breaking = FALSE
+		if(!origin.LinkBlockedWithAccess(current_dest, keep_info))
+			start_zombie_movement(zombie, current_dest, 0)
+			return TRUE
+	var/turf/destination = get_zombie_overcrowding_relief_turf(zombie)
+	if(!destination)
+		return FALSE
+	start_zombie_movement(zombie, destination, 0)
+	return TRUE
+
+/// Healthy zombies stop to roll out fires. Seriously injured zombies ignore the flames and keep attacking.
+/datum/ai_controller/zombie/proc/try_zombie_fire_roll_response(mob/living/carbon/human/zombie)
+	if(!zombie.on_fire || zombie.fire_stacks <= 0)
+		return FALSE
+	var/seriously_injured = zombie.health <= zombie.maxHealth * ZOMBIE_FIRE_ROLL_MIN_HEALTH_FRACTION
+	var/datum/status_effect/stop_drop_roll/rolling = zombie.has_status_effect(/datum/status_effect/stop_drop_roll)
+	if(rolling)
+		stop_zombie_movement()
+		if(seriously_injured)
+			qdel(rolling)
+			zombie.SetKnockdown(0)
+			return FALSE
+		return TRUE
+	if(seriously_injured || world.time < next_fire_roll_attempt)
+		return FALSE
+	if(zombie.buckled || HAS_TRAIT(zombie, TRAIT_IMMOBILIZED))
+		return FALSE
+	next_fire_roll_attempt = world.time + 1 SECONDS
+	if(!zombie.resist_fire())
+		return FALSE
+	stop_zombie_movement()
+	return TRUE
+
+/// AI zombies prefer to fight on their feet and wait out temporary knockdowns instead of crawling,
+/// while allowing permanently floored (legless), buckled, or aggressively grabbed zombies to keep acting.
+/datum/ai_controller/zombie/proc/try_zombie_stand_up(mob/living/carbon/human/zombie)
+	if(zombie.body_position == STANDING_UP)
+		return FALSE
+	if(zombie.has_status_effect(/datum/status_effect/stop_drop_roll))
+		stop_zombie_movement()
+		return TRUE
+	if(zombie.buckled || (zombie.pulledby && zombie.pulledby.grab_state) || !(zombie.mobility_flags & MOBILITY_REST))
+		return FALSE
+	if(HAS_TRAIT_FROM(zombie, TRAIT_FLOORED, LACKING_LOCOMOTION_APPENDAGES_TRAIT))
+		return FALSE
+	if(zombie.IsKnockdown() || HAS_TRAIT(zombie, TRAIT_FLOORED))
+		stop_zombie_movement()
+		return TRUE
+	stop_zombie_movement()
+	if(zombie.resting)
+		zombie.set_resting(FALSE, TRUE, TRUE)
+	else
+		zombie.get_up(instant = TRUE)
+	return FALSE
+
 /// Handles the emergency shuttle: board when docked, stay aboard after departure.
 /datum/ai_controller/zombie/proc/try_zombie_evacuation(mob/living/carbon/human/zombie)
 	if(!SSshuttle || !SSshuttle.emergency)
@@ -382,7 +596,7 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 	var/evac_active = evac.mode == SHUTTLE_DOCKED || evac.mode == SHUTTLE_IGNITING
 	if(evac_active)
 		release_escort()
-		if(QDELETED(evac_target) || evac_target.z != zombie.z)
+		if(QDELETED(evac_target) || evac_target.z != zombie.z || (!zombie.Adjacent(evac_target) && !zombie_tile_has_room(evac_target)))
 			evac_target = get_zombie_evac_target(zombie)
 		if(!evac_target)
 			if(zombie_is_on_evac_shuttle(zombie))
@@ -570,16 +784,62 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 	escort_target = null
 	escort_destination = null
 
-/// Attacks doors, windows, and grilles that block the chosen route.
-/datum/ai_controller/zombie/proc/try_break_obstacles(mob/living/carbon/human/zombie, atom/target)
+/// Returns TRUE when an obstacle is an unlocked, powered public airlock that opens on bump.
+/proc/zombie_airlock_opens_on_bump(mob/living/carbon/human/zombie, obj/obstacle)
+	if(!istype(obstacle, /obj/machinery/door/airlock))
+		return FALSE
+	var/obj/machinery/door/airlock/door = obstacle
+	return door.hasPower() && !door.locked && !door.welded && door.allowed(zombie)
+
+/// Returns the first visible, dense, destructible object blocking a step in this direction.
+/datum/ai_controller/zombie/proc/find_zombie_breakable_blocker(mob/living/carbon/human/zombie, turf/origin, direction, break_any = TRUE)
+	if(!zombie || !origin || !direction)
+		return null
+	var/is_diag = ISDIAGONALDIR(direction)
+	if(!is_diag)
+		for(var/obj/obstacle in origin.contents)
+			if(!(obstacle.flags_1 & ON_BORDER_1) || obstacle.dir != direction)
+				continue
+			if(!break_any && !is_type_in_typecache(obstacle, GLOB.zombie_breakable_obstacles))
+				continue
+			if(!zombie_can_break_obstacle(obstacle) || !obstacle.density || obstacle.IsObscured() || zombie.see_invisible < obstacle.invisibility)
+				continue
+			if(zombie_airlock_opens_on_bump(zombie, obstacle))
+				continue
+			return obstacle
+
+	var/turf/next_turf = get_step(origin, direction)
+	if(!next_turf)
+		return null
+	var/reverse_dir = turn(direction, 180)
+	for(var/obj/obstacle in next_turf.contents)
+		if(obstacle.flags_1 & ON_BORDER_1)
+			if(is_diag || obstacle.dir != reverse_dir)
+				continue
+		if(!break_any && !is_type_in_typecache(obstacle, GLOB.zombie_breakable_obstacles))
+			continue
+		if(!zombie_can_break_obstacle(obstacle) || !obstacle.density || obstacle.IsObscured() || zombie.see_invisible < obstacle.invisibility)
+			continue
+		if(zombie_airlock_opens_on_bump(zombie, obstacle))
+			continue
+		return obstacle
+	return null
+
+/datum/ai_controller/zombie/proc/attack_zombie_obstacle(obj/obstacle)
+	next_obstacle_attack = world.time + 1 SECONDS
+	INVOKE_ASYNC(src, TYPE_PROC_REF(/datum/ai_controller, ai_interact), obstacle, TRUE)
+
+/// Attacks blocking obstacles along the heading toward target (restricted to doors/windows/grilles
+/// unless break_any is TRUE, and skipping steps that are already passable without breaking).
+/datum/ai_controller/zombie/proc/try_break_obstacles(mob/living/carbon/human/zombie, atom/target, break_any = FALSE)
 	if(world.time < next_obstacle_attack)
-		return
+		return FALSE
 	var/turf/zombie_turf = get_turf(zombie)
 	if(!zombie_turf)
-		return
+		return FALSE
 	var/direction = get_dir(zombie, target)
 	if(!direction)
-		return
+		return FALSE
 	var/list/directions = list(direction)
 	if(ISDIAGONALDIR(direction))
 		directions = list()
@@ -587,35 +847,62 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 			if(cardinal & direction)
 				directions += cardinal
 
+	var/datum/can_pass_info/normal_info = new(zombie)
+	normal_info.zombie_breaking = FALSE
 	for(var/direction_to_check as anything in directions)
-		// First check directional border obstacles (windows/windoors) on the zombie's own turf.
-		for(var/obj/obstacle in zombie_turf.contents)
-			if(!(obstacle.flags_1 & ON_BORDER_1) || obstacle.dir != direction_to_check)
-				continue
-			if(!is_type_in_typecache(obstacle, GLOB.zombie_breakable_obstacles))
-				continue
-			if(!obstacle.density || obstacle.IsObscured() || zombie.see_invisible < obstacle.invisibility)
-				continue
-			next_obstacle_attack = world.time + 1 SECONDS
-			INVOKE_ASYNC(src, TYPE_PROC_REF(/datum/ai_controller, ai_interact), obstacle, TRUE)
-			return
+		var/turf/next_turf = get_step(zombie_turf, direction_to_check)
+		if(next_turf && !zombie_turf.LinkBlockedWithAccess(next_turf, normal_info))
+			continue
+		var/obj/obstacle = find_zombie_breakable_blocker(zombie, zombie_turf, direction_to_check, break_any)
+		if(obstacle)
+			attack_zombie_obstacle(obstacle)
+			return TRUE
+	return FALSE
 
-		var/turf/next_turf = get_step(zombie, direction_to_check)
-		if(!next_turf)
+/// Chasing zombies may path through destructible obstacles and smash each blocker along that fastest route.
+/datum/ai_controller/zombie/proc/try_break_path_obstacles(mob/living/carbon/human/zombie, atom/target)
+	if(world.time < next_obstacle_attack)
+		return
+	var/turf/zombie_turf = get_turf(zombie)
+	if(!zombie_turf)
+		return
+	var/datum/move_loop/has_target/jps/path_loop = GLOB.move_manager.processing_on(zombie, SSai_movement)
+	if(!istype(path_loop) || !length(path_loop.movement_path))
+		try_break_obstacles(zombie, target, break_any = TRUE)
+		return
+
+	var/turf/next_turf
+	for(var/turf/path_turf as anything in path_loop.movement_path)
+		if(path_turf == zombie_turf)
 			continue
-		if(!next_turf.is_blocked_turf(exclude_mobs = TRUE, source_atom = zombie) && get_step_to(zombie, next_turf))
-			continue
-		var/reverse_dir = turn(direction_to_check, 180)
-		for(var/obj/obstacle in next_turf.contents)
-			if(!is_type_in_typecache(obstacle, GLOB.zombie_breakable_obstacles))
-				continue
-			if((obstacle.flags_1 & ON_BORDER_1) && obstacle.dir != reverse_dir)
-				continue
-			if(!obstacle.density || obstacle.IsObscured() || zombie.see_invisible < obstacle.invisibility)
-				continue
-			next_obstacle_attack = world.time + 1 SECONDS
-			INVOKE_ASYNC(src, TYPE_PROC_REF(/datum/ai_controller, ai_interact), obstacle, TRUE)
+		next_turf = path_turf
+		break
+	if(!next_turf)
+		try_break_obstacles(zombie, target, break_any = TRUE)
+		return
+	var/datum/can_pass_info/normal_info = new(zombie)
+	normal_info.zombie_breaking = FALSE
+	if(get_dist(zombie_turf, next_turf) <= 1 && !zombie_turf.LinkBlockedWithAccess(next_turf, normal_info))
+		return
+	var/direction = get_dir(zombie_turf, next_turf)
+	if(!direction)
+		return
+
+	var/list/directions = list(direction)
+	if(ISDIAGONALDIR(direction))
+		directions = list()
+		for(var/cardinal in GLOB.cardinals)
+			if(cardinal & direction)
+				directions += cardinal
+	for(var/direction_to_check as anything in directions)
+		var/obj/obstacle = find_zombie_breakable_blocker(zombie, zombie_turf, direction_to_check, break_any = TRUE)
+		if(obstacle)
+			attack_zombie_obstacle(obstacle)
 			return
+	if(ISDIAGONALDIR(direction))
+		var/obj/diagonal_obstacle = find_zombie_breakable_blocker(zombie, zombie_turf, direction, break_any = TRUE)
+		if(diagonal_obstacle)
+			attack_zombie_obstacle(diagonal_obstacle)
 
 /proc/find_zombie_escort_target(mob/living/carbon/human/zombie)
 	var/mob/living/best_target
@@ -918,3 +1205,7 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 #undef ZOMBIE_ESCORT_SCAN_RADIUS
 #undef ZOMBIE_ESCORT_DONE_RADIUS
 #undef ZOMBIE_ESCORT_DEST_SCAN_DELAY
+#undef ZOMBIE_TILE_OCCUPANCY_LIMIT
+#undef ZOMBIE_FIRE_ROLL_MIN_HEALTH_FRACTION
+#undef ZOMBIE_BREAK_MAX_DEFLECTION
+#undef ZOMBIE_BREAK_MAX_EFFECTIVE_HP

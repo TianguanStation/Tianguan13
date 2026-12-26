@@ -25,6 +25,7 @@
 	icon_state = "310_box_ap"
 
 	ammo_type = /obj/item/ammo_casing/strilka310/ap
+	custom_materials = list(/datum/material/iron = SHEET_MATERIAL_AMOUNT * 15, /datum/material/titanium = SMALL_MATERIAL_AMOUNT * 4)
 
 // AMR bullet
 
