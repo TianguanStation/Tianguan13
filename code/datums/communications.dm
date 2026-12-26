@@ -56,8 +56,8 @@ GLOBAL_DATUM_INIT(communications_controller, /datum/communciations_controller, n
 		else
 			priority_announce(announcement_text, null, ANNOUNCER_CAPTAIN, ANNOUNCEMENT_TYPE_CAPTAIN, has_important_message = TRUE, players = players, tts_speaker = user.voice) // ZH EDIT CHANGE - ADMIN - added tts_speaker. SKYRAT EDIT CHANGE - 'sound/misc/announce.ogg' to ANNOUNCER_CAPTAIN
 		COOLDOWN_START(src, nonsilicon_message_cooldown, COMMUNICATION_COOLDOWN)
-	if(command_style && !syndicate && SSsecurity_level.get_current_level_as_number() >= SEC_LEVEL_RED)
-		show_command_announcement_overlay(players, user, announcement_text, command_style_title)
+	if(command_style && !is_silicon && !syndicate && isliving(user) && SSsecurity_level.get_current_level_as_number() >= SEC_LEVEL_RED)
+		show_command_announcement_overlay(players || GLOB.player_list, user, announcement_text, command_style_title)
 	user.log_talk(input, LOG_SAY, tag="priority announcement")
 	message_admins("[ADMIN_LOOKUPFLW(user)] has made a priority announcement.")
 

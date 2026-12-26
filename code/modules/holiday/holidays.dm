@@ -841,6 +841,12 @@ GLOBAL_LIST_INIT(holiday_mail, list())
 /datum/holiday/festive_season/greet()
 	return "Have a nice festive season!"
 
+/datum/holiday/festive_season/shouldCelebrate(dd, mm, yyyy, ddd)
+	// The 2026 holiday event was ended after December 24. Future years keep the normal schedule.
+	if(!always_celebrate && yyyy == 2026 && mm == DECEMBER && dd >= 25)
+		return FALSE
+	return ..()
+
 /datum/holiday/human_rights
 	name = "Human-Rights Day"
 	begin_day = 10
@@ -901,6 +907,12 @@ GLOBAL_LIST_INIT(holiday_mail, list())
 
 /datum/holiday/xmas/greet()
 	return "Have a merry Christmas!"
+
+/datum/holiday/xmas/shouldCelebrate(dd, mm, yyyy, ddd)
+	// The 2026 Christmas event was ended after December 24. Future years keep the normal schedule.
+	if(!always_celebrate && yyyy == 2026 && mm == DECEMBER && dd >= 25)
+		return FALSE
+	return ..()
 
 /datum/holiday/xmas/celebrate()
 	. = ..()

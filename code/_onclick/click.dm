@@ -193,13 +193,13 @@
 	if(isnull(click_loc))
 		return FALSE
 #ifdef DMRUN
-	var/list/my_box = dmrun_cell_movement_enabled() ? dmrun_pixel_box(src) : null
+	var/list/my_box = dmrun_cell_movement_enabled() ? dmrun_visual_box(src) : null
 #endif
 	for(var/atom/movable/blocker as anything in click_loc)
 		if(!blocker.density || !(blocker.flags_1 & PREVENT_CLICK_UNDER_1))
 			continue
 #ifdef DMRUN
-		if(my_box && !dmrun_boxes_overlap(my_box, dmrun_pixel_box(blocker)))
+		if(my_box && !dmrun_boxes_overlap(my_box, dmrun_visual_box(blocker)))
 			continue
 #endif
 		if(COMPARE_LAYERS(blocker.layer, src.layer))

@@ -184,7 +184,8 @@
 		var/key = REF(victim)
 		if(LAZYACCESS(dmrun_roadkill_cd, key) > world.time)
 			continue
-		if(!dmrun_boxes_overlap(cart_box, dmrun_body_box(victim)))
+		var/list/victim_box = (victim.body_position == LYING_DOWN) ? dmrun_body_box(victim) : dmrun_foot_box(victim)
+		if(!dmrun_boxes_overlap(cart_box, victim_box))
 			continue
 		LAZYSET(dmrun_roadkill_cd, key, world.time + 1 SECONDS)
 		run_over(victim)

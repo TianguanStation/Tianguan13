@@ -99,13 +99,13 @@
 	if(jammed)
 		to_chat(user, span_warning(LANG("obj.6fe3570a833c5aa9", null)))
 		return
-	if(!shuttle_port && !SSshuttle.getShuttle(shuttleId))
+	if(!shuttle_port && (!shuttleId || !SSshuttle.getShuttle(shuttleId)))
 		to_chat(user,span_warning(LANG("obj.f92ae59e14450656", null)))
 		return
 	return ..()
 
 /obj/machinery/computer/camera_advanced/shuttle_docker/CreateEye()
-	shuttle_port = SSshuttle.getShuttle(shuttleId)
+	shuttle_port = shuttleId ? SSshuttle.getShuttle(shuttleId) : null
 	if(QDELETED(shuttle_port))
 		shuttle_port = null
 		return

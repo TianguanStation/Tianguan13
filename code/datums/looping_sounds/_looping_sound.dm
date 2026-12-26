@@ -193,11 +193,19 @@
 /datum/looping_sound/proc/play(soundfile, volume_override, repeat_sound = FALSE, delete_when_finished = FALSE)
 
 	if(use_sound_tokens)
-		if(sound_token_instance)
+		if(QDELETED(parent))
+			QDEL_NULL(sound_token_instance)
+			return
+		if(!QDELETED(sound_token_instance) && !sound_token_instance.delete_on_end)
 			sound_token_instance.set_volume(volume_override || volume, FALSE) // Don't update, we'll do that after
 			sound_token_instance.update_sound(soundfile, TRUE, repeat_sound)
 		else
+			QDEL_NULL(sound_token_instance)
 			sound_token_instance = new /datum/sound_token(parent, soundfile, SOUND_RANGE + extra_range, volume_override || volume, falloff_exponent, falloff_distance, _delete_on_end = delete_when_finished, _repeating = repeat_sound)
+			if(QDELETED(sound_token_instance))
+				sound_token_instance = null
+			else
+				RegisterSignal(sound_token_instance, COMSIG_QDELETING, PROC_REF(on_sound_token_del))
 		return
 	var/sound/sound_to_play = sound(soundfile)
 	sound_to_play.channel = sound_channel || SSsounds.random_available_channel()
@@ -320,3 +328,9 @@
 /datum/looping_sound/proc/handle_parent_del(datum/source)
 	SIGNAL_HANDLER
 	set_parent(null)
+
+/// Clears the cached sound token reference when the token self-deletes (e.g. delete_on_end or source deletion).
+/datum/looping_sound/proc/on_sound_token_del(datum/source)
+	SIGNAL_HANDLER
+	if(sound_token_instance == source)
+		sound_token_instance = null

@@ -886,7 +886,7 @@ GLOBAL_VAR_INIT(cops_arrived, FALSE)
 		)
 
 	var/list/players = get_communication_players()
-	var/announcement_overlay = !syndicate && !(obj_flags & EMAGGED)
+	var/announcement_overlay = !is_ai && !syndicate && !(obj_flags & EMAGGED)
 	var/announcement_style_title = is_centcom_level(z) ? "中央指挥部" : "指挥部"
 	GLOB.communications_controller.make_announcement(user, is_ai, input, syndicate || (obj_flags & EMAGGED), players, announcement_overlay, announcement_style_title)
 	deadchat_broadcast(" made a priority announcement from [span_name("[get_area_name(user, TRUE)]")].", span_name("[user.real_name]"), user, message_type=DEADCHAT_ANNOUNCEMENT)

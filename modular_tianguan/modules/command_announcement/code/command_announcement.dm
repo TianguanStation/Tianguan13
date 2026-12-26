@@ -1,154 +1,219 @@
-#define COMMAND_ANNOUNCEMENT_WIDTH 360
-#define COMMAND_ANNOUNCEMENT_HEIGHT 90
+#define COMMAND_ANNOUNCEMENT_HEIGHT 96
 #define COMMAND_ANNOUNCEMENT_PORTRAIT_LEFT 12
 #define COMMAND_ANNOUNCEMENT_PORTRAIT_TOP 17
 #define COMMAND_ANNOUNCEMENT_PORTRAIT_WIDTH 58
 #define COMMAND_ANNOUNCEMENT_PORTRAIT_HEIGHT 58
-#define COMMAND_ANNOUNCEMENT_TEXT_X 76
-#define COMMAND_ANNOUNCEMENT_TEXT_TOP 8
+#define COMMAND_ANNOUNCEMENT_PORTRAIT_BOTTOM (COMMAND_ANNOUNCEMENT_HEIGHT - COMMAND_ANNOUNCEMENT_PORTRAIT_TOP - COMMAND_ANNOUNCEMENT_PORTRAIT_HEIGHT)
+#define COMMAND_ANNOUNCEMENT_TEXT_X (COMMAND_ANNOUNCEMENT_PORTRAIT_WIDTH + 6)
+#define COMMAND_ANNOUNCEMENT_TEXT_Y (6 - COMMAND_ANNOUNCEMENT_PORTRAIT_BOTTOM)
 #define COMMAND_ANNOUNCEMENT_TEXT_WIDTH 278
+#define COMMAND_ANNOUNCEMENT_TEXT_HEIGHT 96
 #define COMMAND_ANNOUNCEMENT_MAX_LENGTH 80
 #define COMMAND_ANNOUNCEMENT_EDGE_MARGIN 8
+#define COMMAND_ANNOUNCEMENT_PORTRAIT_REFRESH_INTERVAL (1 SECONDS)
+#define COMMAND_ANNOUNCEMENT_MIN_HOLD (7 SECONDS)
+#define COMMAND_ANNOUNCEMENT_MAX_HOLD (16 SECONDS)
 
-#define COMMAND_ANNOUNCEMENT_FONT "font-family: \"Fusion Pixel 12px Mono zh_hans\";"
+#define COMMAND_ANNOUNCEMENT_FONT_12 "font-family: \"Fusion Pixel 12px Mono zh_hans\";"
+#define COMMAND_ANNOUNCEMENT_FONT_10 "font-family: \"Fusion Pixel 10px Mono zh_hans\";"
 
-/**
- * Holds the generated image and maptext for a command announcement.
- *
- * The actual display is an /image anchored to each client's eye (see below).
- * DMRun 0.1.70 corrupts the whole frame when a HUD /atom/movable/screen has
- * maptext, so the HUD object is only used as a data container and never added
- * to a client's screen list. World-rendered images containing the same
- * maptext do not trigger that renderer bug.
- */
-/atom/movable/screen/command_announcement_overlay
-	icon = null
-	icon_state = null
-	mouse_opacity = MOUSE_OPACITY_TRANSPARENT
-	plane = ABOVE_HUD_PLANE
-	layer = ADMIN_POPUP_LAYER
-	screen_loc = "LEFT,TOP"
-	maptext_x = COMMAND_ANNOUNCEMENT_TEXT_X
-	maptext_y = 6
-	maptext_width = COMMAND_ANNOUNCEMENT_TEXT_WIDTH
-	maptext_height = COMMAND_ANNOUNCEMENT_HEIGHT - COMMAND_ANNOUNCEMENT_TEXT_TOP
-	appearance_flags = APPEARANCE_UI_IGNORE_ALPHA
-
-	var/announcement_title = "中央指挥部"
-	var/announcement_speaker = "未知人员"
-	var/announcement_role = "未知职务"
-	var/announcement_title_color = "#45b7ff"
-	var/announcement_line_color = "#237fb6"
-	var/announcement_body_color = "#d7efff"
-	var/announcement_signature_color = "#70bfe0"
-	var/announcement_outline_color = "#001019"
-
-/atom/movable/screen/command_announcement_overlay/proc/update_body(visible_body, visible_signature)
-	var/header = html_encode(announcement_title)
-	var/body = html_encode(visible_body)
-	body = replacetext(body, "\n", "<br>")
-	var/signature = html_encode("— [announcement_speaker]，[announcement_role]")
-	if(!isnull(visible_signature))
-		signature = html_encode(visible_signature)
-	maptext = {"<span style='[COMMAND_ANNOUNCEMENT_FONT] font-size: 12pt; color: [announcement_title_color]; -dm-text-outline: 1px [announcement_outline_color];'>&gt;&gt; [header] &lt;&lt;</span><br><span style='[COMMAND_ANNOUNCEMENT_FONT] font-size: 7pt; color: [announcement_line_color];'>──────────────────────────</span><br><span style='[COMMAND_ANNOUNCEMENT_FONT] font-size: 9pt; color: [announcement_body_color]; -dm-text-outline: 1px [announcement_outline_color];'>[body]</span><br><span style='[COMMAND_ANNOUNCEMENT_FONT] font-size: 7pt; color: [announcement_signature_color];'>[signature]</span>"}
+/// Active top-left command announcement image per client (client -> /image/command_announcement).
+GLOBAL_LIST_EMPTY(active_command_announcement_overlays)
 
 /// An image used to display a command announcement in the world rendering pass.
+/// Anchored to each client's eye rather than client.screen to avoid DMRun 0.1.70
+/// HUD maptext blur while still displaying above the HUD plane.
 /image/command_announcement
 	mouse_opacity = MOUSE_OPACITY_TRANSPARENT
 	layer = ADMIN_POPUP_LAYER
 	appearance_flags = APPEARANCE_UI_IGNORE_ALPHA
 	var/image/command_announcement_scanline/scanline_overlay
+	var/last_view
+	var/last_client_px = 0
+	var/last_client_py = 0
+	var/last_client_pz = 0
 
-/// A small render layer of moving CRT scanlines drawn over the hologram.
+/// A small render layer of moving CRT scanlines drawn over the portrait interior.
 /image/command_announcement_scanline
 	mouse_opacity = MOUSE_OPACITY_TRANSPARENT
 	layer = ADMIN_POPUP_LAYER + 1
 	appearance_flags = APPEARANCE_UI_IGNORE_ALPHA
-	var/base_pixel_x = 0
-	var/base_pixel_y = 0
 
-/proc/command_announcement_anchor_image(image/command_announcement/overlay_image, client/recipient_client)
+/// Formats the maptext markup for the holographic announcement header, body, and signature.
+/proc/build_command_announcement_maptext(title, visible_body, visible_signature, red_text = FALSE)
+	var/title_color = red_text ? "#ff5a5a" : "#45b7ff"
+	var/line_color = red_text ? "#a33b45" : "#237fb6"
+	var/body_color = red_text ? "#ffd4d4" : "#d7efff"
+	var/signature_color = red_text ? "#ff9ca0" : "#70bfe0"
+	var/outline_color = red_text ? "#180205" : "#001019"
+
+	var/header = html_encode(title || "中央指挥部")
+	var/body = html_encode(visible_body || "")
+	body = replacetext(body, "\n", "<br>")
+	var/signature = html_encode(visible_signature || "")
+	return {"<span style='[COMMAND_ANNOUNCEMENT_FONT_12] font-size: 9pt; color: [title_color]; -dm-text-outline: 1px [outline_color];'>&gt;&gt; [header] &lt;&lt;</span><br><span style='[COMMAND_ANNOUNCEMENT_FONT_10] font-size: 7.5pt; color: [line_color];'>──────────────────────────</span><br><span style='[COMMAND_ANNOUNCEMENT_FONT_12] font-size: 9pt; color: [body_color]; -dm-text-outline: 1px [outline_color];'>[body]</span><br><span style='[COMMAND_ANNOUNCEMENT_FONT_10] font-size: 7.5pt; color: [signature_color];'>[signature]</span>"}
+
+/// Computes the reading hold duration (in deciseconds) based on character count.
+/proc/command_announcement_hold_duration(total_chars)
+	return clamp(5 SECONDS + round(total_chars * 1.4), COMMAND_ANNOUNCEMENT_MIN_HOLD, COMMAND_ANNOUNCEMENT_MAX_HOLD)
+
+/// Anchors both the portrait+maptext image and its scanline image to the top-left of the client's view.
+/proc/command_announcement_anchor_image(image/command_announcement/overlay_image, client/recipient_client, force = FALSE)
 	if(!overlay_image || !recipient_client?.eye)
-		return
-	var/list/view_size = getviewsize(recipient_client.view)
+		return FALSE
+	var/atom/eye_atom = recipient_client.eye
+	if(!istype(eye_atom))
+		return FALSE
+	var/current_view = recipient_client.view
+	var/cpx = recipient_client.pixel_x
+	var/cpy = recipient_client.pixel_y
+	var/cpz = recipient_client.pixel_z
+	if(!force && overlay_image.loc == eye_atom && overlay_image.last_view == current_view && overlay_image.last_client_px == cpx && overlay_image.last_client_py == cpy && overlay_image.last_client_pz == cpz)
+		return TRUE
+
+	var/list/view_size = getviewsize(current_view)
 	if(length(view_size) < 2)
+		return FALSE
+
+	// Offset from the viewport center to the top-left corner, compensating for
+	// client camera shifts (peering, screen shake, DMRun scaled-mob pixel_z).
+	var/half_view_px_x = round((view_size[1] - 1) * ICON_SIZE_X / 2)
+	var/half_view_px_y = round((view_size[2] - 1) * ICON_SIZE_Y / 2)
+	var/panel_origin_x = -half_view_px_x + COMMAND_ANNOUNCEMENT_EDGE_MARGIN + cpx
+	var/panel_origin_y = half_view_px_y + ICON_SIZE_Y - COMMAND_ANNOUNCEMENT_HEIGHT - COMMAND_ANNOUNCEMENT_EDGE_MARGIN + cpy + cpz
+
+	overlay_image.loc = eye_atom
+	overlay_image.pixel_x = panel_origin_x + COMMAND_ANNOUNCEMENT_PORTRAIT_LEFT
+	overlay_image.pixel_y = panel_origin_y + COMMAND_ANNOUNCEMENT_PORTRAIT_BOTTOM
+	SET_PLANE_EXPLICIT(overlay_image, ABOVE_HUD_PLANE, eye_atom)
+
+	overlay_image.last_view = current_view
+	overlay_image.last_client_px = cpx
+	overlay_image.last_client_py = cpy
+	overlay_image.last_client_pz = cpz
+
+	var/image/command_announcement_scanline/scanline = overlay_image.scanline_overlay
+	if(scanline)
+		scanline.loc = eye_atom
+		scanline.pixel_x = overlay_image.pixel_x + 2
+		scanline.pixel_y = overlay_image.pixel_y + 2
+		SET_PLANE_EXPLICIT(scanline, ABOVE_HUD_PLANE, eye_atom)
+	return TRUE
+
+/// Removes any active command announcement (and its scanline overlay) from a client.
+/proc/clear_command_announcement_for_client(client/target_client)
+	if(!target_client)
 		return
+	var/image/command_announcement/existing = GLOB.active_command_announcement_overlays[target_client]
+	GLOB.active_command_announcement_overlays -= target_client
+	if(!existing)
+		return
+	var/image/command_announcement_scanline/scanline = existing.scanline_overlay
+	existing.scanline_overlay = null
+	if(scanline)
+		target_client.images -= scanline
+		scanline.loc = null
+	target_client.images -= existing
+	existing.loc = null
 
-	// The image is attached to the eye, then pushed to the top-left corner of
-	// the client's view. The margin keeps it visually separate from the edge.
-	var/horizontal_center = round((view_size[1] - 1) / 2)
-	var/vertical_center = round((view_size[2] - 1) / 2)
-	var/overlay_tiles = COMMAND_ANNOUNCEMENT_HEIGHT / ICON_SIZE_Y
-	overlay_image.loc = recipient_client.eye
-	overlay_image.pixel_x = -horizontal_center * ICON_SIZE_X + COMMAND_ANNOUNCEMENT_EDGE_MARGIN
-	overlay_image.pixel_y = (vertical_center - overlay_tiles + 1) * ICON_SIZE_Y - COMMAND_ANNOUNCEMENT_EDGE_MARGIN
-
-/proc/build_command_announcement_icon(mob/living/speaker)
+/// Builds a compact 58x58 framed CRT portrait icon for the speaker.
+/proc/build_command_announcement_icon(mob/living/speaker, red_text = FALSE)
+	var/width = COMMAND_ANNOUNCEMENT_PORTRAIT_WIDTH
+	var/height = COMMAND_ANNOUNCEMENT_PORTRAIT_HEIGHT
 	var/icon/panel = icon('icons/effects/alphacolors.dmi', "white")
-	panel.Scale(COMMAND_ANNOUNCEMENT_WIDTH, COMMAND_ANNOUNCEMENT_HEIGHT)
-	panel.DrawBox(null, 1, 1, COMMAND_ANNOUNCEMENT_WIDTH, COMMAND_ANNOUNCEMENT_HEIGHT)
+	panel.Scale(width, height)
+	panel.DrawBox(null, 1, 1, width, height)
 
-	var/portrait_left = COMMAND_ANNOUNCEMENT_PORTRAIT_LEFT
-	var/portrait_top = COMMAND_ANNOUNCEMENT_PORTRAIT_TOP
-	var/portrait_width = COMMAND_ANNOUNCEMENT_PORTRAIT_WIDTH
-	var/portrait_height = COMMAND_ANNOUNCEMENT_PORTRAIT_HEIGHT
-	var/portrait_right = portrait_left + portrait_width - 1
-	var/portrait_bottom = COMMAND_ANNOUNCEMENT_HEIGHT - portrait_top - portrait_height
-	var/portrait_top_y = portrait_bottom + portrait_height - 1
+	var/border_color = red_text ? rgb(238, 85, 85, 255) : rgb(75, 175, 238, 255)
+	var/backdrop_color = red_text ? rgb(26, 5, 9, 250) : rgb(4, 16, 26, 250)
+	var/tint_color = red_text ? rgb(255, 165, 165) : rgb(150, 215, 255)
 
-	// The character has its own small CRT status screen. The surrounding
-	// announcement has no box or fill; only this framed status display remains.
-	panel.DrawBox(rgb(75, 175, 238, 255), portrait_left, portrait_bottom, portrait_right, portrait_top_y)
-	panel.DrawBox(rgb(4, 16, 26, 250), portrait_left + 2, portrait_bottom + 2, portrait_right - 2, portrait_top_y - 2)
+	panel.DrawBox(border_color, 1, 1, width, height)
+	panel.DrawBox(backdrop_color, 3, 3, width - 2, height - 2)
 
 	if(speaker?.appearance)
 		var/mutable_appearance/portrait_appearance = new(speaker.appearance)
 		portrait_appearance.dir = SOUTH
 		var/icon/portrait = getFlatIcon(portrait_appearance, no_anim = TRUE)
 		if(portrait && portrait.Width() && portrait.Height())
-			portrait.Blend(rgb(150, 215, 255), ICON_MULTIPLY)
-			var/max_width = portrait_width - 12
-			var/max_height = portrait_height - 12
+			portrait.Blend(tint_color, ICON_MULTIPLY)
+			var/max_width = width - 12
+			var/max_height = height - 12
 			var/scale = min(max_width / portrait.Width(), max_height / portrait.Height())
 			portrait.Scale(max(1, round(portrait.Width() * scale)), max(1, round(portrait.Height() * scale)))
 
-			var/draw_left = portrait_left + round((portrait_width - portrait.Width()) / 2)
-			var/draw_top = portrait_top + round((portrait_height - portrait.Height()) / 2)
-			var/draw_bottom = COMMAND_ANNOUNCEMENT_HEIGHT - draw_top - portrait.Height()
+			var/draw_left = 1 + round((width - portrait.Width()) / 2)
+			var/draw_bottom = 1 + round((height - portrait.Height()) / 2)
 			panel.Blend(portrait, ICON_OVERLAY, draw_left, draw_bottom)
 
 	return panel
 
-/proc/build_command_announcement_scanline_icon(frame)
+/// Builds a single 54x54 CRT scanline frame using 1-based BYOND icon coordinates.
+/proc/build_command_announcement_scanline_icon(frame, red_text = FALSE)
 	var/width = COMMAND_ANNOUNCEMENT_PORTRAIT_WIDTH - 4
 	var/height = COMMAND_ANNOUNCEMENT_PORTRAIT_HEIGHT - 4
 	var/icon/scanlines = icon('icons/effects/alphacolors.dmi', "white")
 	scanlines.Scale(width, height)
 	scanlines.DrawBox(null, 1, 1, width, height)
-	for(var/scan_y = frame % 3; scan_y < height; scan_y += 3)
-		scanlines.DrawBox(rgb(125, 220, 255, 60), 1, scan_y, width, scan_y)
-	var/bright_y = (frame * 17 + 9) % height
-	scanlines.DrawBox(rgb(200, 245, 255, 155), 1, bright_y, width, bright_y)
-	var/bright_y2 = (bright_y + round(height / 2)) % height
-	scanlines.DrawBox(rgb(175, 235, 255, 85), 1, bright_y2, width, bright_y2)
+
+	var/base_band = red_text ? rgb(255, 130, 130, 60) : rgb(125, 220, 255, 60)
+	var/bright_band = red_text ? rgb(255, 205, 205, 155) : rgb(200, 245, 255, 155)
+	var/secondary_band = red_text ? rgb(255, 175, 175, 85) : rgb(175, 235, 255, 85)
+
+	for(var/scan_y = (frame % 3) + 1; scan_y <= height; scan_y += 3)
+		scanlines.DrawBox(base_band, 1, scan_y, width, scan_y)
+	var/bright_y = ((frame * 17 + 9) % height) + 1
+	scanlines.DrawBox(bright_band, 1, bright_y, width, bright_y)
+	var/bright_y2 = (((bright_y - 1) + round(height / 2)) % height) + 1
+	scanlines.DrawBox(secondary_band, 1, bright_y2, width, bright_y2)
 	return scanlines
 
-/proc/animate_command_announcement_scanlines(list/overlay_images, list/scanline_icons, animation_tick)
-	for(var/image/command_announcement/world_overlay as anything in overlay_images)
-		var/image/command_announcement_scanline/scanline = world_overlay.scanline_overlay
-		if(!scanline)
-			continue
-		scanline.icon = scanline_icons[(animation_tick % length(scanline_icons)) + 1]
-		scanline.pixel_x = scanline.base_pixel_x + pick(-1, 0, 1)
-		scanline.pixel_y = scanline.base_pixel_y + pick(-1, 0, 1)
-		scanline.alpha = pick(170, 225, 255)
+/// Returns the cached 3-frame scanline icon list for the blue or red theme.
+/proc/get_command_announcement_scanline_icons(red_text = FALSE)
+	var/static/list/blue_scanlines
+	var/static/list/red_scanlines
+	if(red_text)
+		if(!red_scanlines)
+			red_scanlines = list(
+				build_command_announcement_scanline_icon(0, TRUE),
+				build_command_announcement_scanline_icon(1, TRUE),
+				build_command_announcement_scanline_icon(2, TRUE),
+			)
+		return red_scanlines
+	if(!blue_scanlines)
+		blue_scanlines = list(
+			build_command_announcement_scanline_icon(0, FALSE),
+			build_command_announcement_scanline_icon(1, FALSE),
+			build_command_announcement_scanline_icon(2, FALSE),
+		)
+	return blue_scanlines
 
-/proc/refresh_command_announcement_portrait(list/overlay_images, mob/living/speaker)
-	if(!speaker || QDELETED(speaker))
+/// Prunes disconnected or superseded clients, keeps anchors synced, and animates scanlines.
+/proc/step_command_announcement_overlays(list/client_overlays, list/scanline_icons, animation_tick)
+	var/list/stale_clients = list()
+	var/icon/frame_icon = scanline_icons[(animation_tick % length(scanline_icons)) + 1]
+	var/frame_alpha = pick(170, 225, 255)
+	for(var/client/recipient_client as anything in client_overlays)
+		var/image/command_announcement/overlay_image = client_overlays[recipient_client]
+		if(QDELETED(recipient_client) || GLOB.active_command_announcement_overlays[recipient_client] != overlay_image)
+			stale_clients += recipient_client
+			continue
+		command_announcement_anchor_image(overlay_image, recipient_client)
+		var/image/command_announcement_scanline/scanline = overlay_image.scanline_overlay
+		if(scanline)
+			scanline.icon = frame_icon
+			scanline.alpha = frame_alpha
+	for(var/stale_client as anything in stale_clients)
+		client_overlays -= stale_client
+
+/proc/refresh_command_announcement_portrait(list/client_overlays, mob/living/speaker, red_text = FALSE)
+	if(!speaker || QDELETED(speaker) || !length(client_overlays))
 		return
-	var/icon/snapshot = build_command_announcement_icon(speaker)
-	for(var/image/command_announcement/world_overlay as anything in overlay_images)
-		world_overlay.icon = snapshot
+	var/icon/snapshot = build_command_announcement_icon(speaker, red_text)
+	for(var/client/recipient_client as anything in client_overlays)
+		var/image/command_announcement/world_overlay = client_overlays[recipient_client]
+		if(world_overlay)
+			world_overlay.icon = snapshot
 
 /**
  * Shows the top-left holo-announcement to the given mobs.
@@ -161,7 +226,7 @@
 /proc/show_command_announcement_overlay(list/mob/recipients, mob/living/speaker, text, title = "中央指挥部", red_text = FALSE)
 	set waitfor = FALSE
 
-	if(!speaker || !length(text))
+	if(!speaker || !length(text) || !length(recipients))
 		return
 
 	var/list/client/recipient_clients = list()
@@ -176,135 +241,125 @@
 	if(length_char(display_text) > COMMAND_ANNOUNCEMENT_MAX_LENGTH)
 		display_text = copytext_char(display_text, 1, COMMAND_ANNOUNCEMENT_MAX_LENGTH + 1) + "……"
 
-	var/atom/movable/screen/command_announcement_overlay/overlay = new
-	overlay.announcement_title = title
-	overlay.announcement_speaker = speaker.real_name || speaker.name || "未知人员"
+	var/speaker_name = speaker.real_name || speaker.name || "未知人员"
 	var/job_title = speaker.mind?.assigned_role?.title
-	overlay.announcement_role = job_title ? lang_reverse_text(job_title) : "未知职务"
-	if(red_text)
-		overlay.announcement_title_color = "#ff5a5a"
-		overlay.announcement_line_color = "#a33b45"
-		overlay.announcement_body_color = "#ffd4d4"
-		overlay.announcement_signature_color = "#ff9ca0"
-		overlay.announcement_outline_color = "#180205"
-	overlay.icon = build_command_announcement_icon(speaker)
-	overlay.update_body("", "")
-	overlay.alpha = 255
+	var/speaker_role = job_title ? lang_localize_job_title(job_title) : "未知职务"
+	var/full_signature = "— [speaker_name]，[speaker_role]"
 
-	var/list/scanline_icons = list(
-		build_command_announcement_scanline_icon(0),
-		build_command_announcement_scanline_icon(1),
-		build_command_announcement_scanline_icon(2),
-	)
-	var/list/overlay_images = list()
-	var/list/overlay_clients = list()
+	var/icon/initial_portrait = build_command_announcement_icon(speaker, red_text)
+	var/initial_maptext = build_command_announcement_maptext(title, "", "", red_text)
+	var/list/scanline_icons = get_command_announcement_scanline_icons(red_text)
+
+	var/list/client_overlays = list()
 	for(var/client/recipient_client as anything in recipient_clients)
 		if(!recipient_client.eye)
 			continue
-		var/list/stale_images = list()
-		for(var/image/stale_image as anything in recipient_client.images)
-			if(istype(stale_image, /image/command_announcement))
-				stale_images += stale_image
-		for(var/image/command_announcement/stale as anything in stale_images)
-			recipient_client.images -= stale
+		clear_command_announcement_for_client(recipient_client)
 
 		var/image/command_announcement/overlay_image = new
-		overlay_image.icon = overlay.icon
-		overlay_image.maptext = overlay.maptext
-		overlay_image.maptext_x = overlay.maptext_x
-		overlay_image.maptext_y = overlay.maptext_y
-		overlay_image.maptext_width = overlay.maptext_width
-		overlay_image.maptext_height = overlay.maptext_height
-		overlay_image.layer = overlay.layer
-		SET_PLANE_EXPLICIT(overlay_image, ABOVE_HUD_PLANE, recipient_client.eye)
-		command_announcement_anchor_image(overlay_image, recipient_client)
-		recipient_client.images += overlay_image
+		overlay_image.icon = initial_portrait
+		overlay_image.maptext = initial_maptext
+		overlay_image.maptext_x = COMMAND_ANNOUNCEMENT_TEXT_X
+		overlay_image.maptext_y = COMMAND_ANNOUNCEMENT_TEXT_Y
+		overlay_image.maptext_width = COMMAND_ANNOUNCEMENT_TEXT_WIDTH
+		overlay_image.maptext_height = COMMAND_ANNOUNCEMENT_TEXT_HEIGHT
 
 		var/image/command_announcement_scanline/scanline_image = new
 		scanline_image.icon = scanline_icons[1]
-		scanline_image.loc = recipient_client.eye
-		scanline_image.pixel_x = overlay_image.pixel_x + COMMAND_ANNOUNCEMENT_PORTRAIT_LEFT + 2
-		scanline_image.pixel_y = overlay_image.pixel_y + COMMAND_ANNOUNCEMENT_HEIGHT - COMMAND_ANNOUNCEMENT_PORTRAIT_TOP - COMMAND_ANNOUNCEMENT_PORTRAIT_HEIGHT + 2
-		scanline_image.base_pixel_x = scanline_image.pixel_x
-		scanline_image.base_pixel_y = scanline_image.pixel_y
-		SET_PLANE_EXPLICIT(scanline_image, ABOVE_HUD_PLANE, recipient_client.eye)
-		recipient_client.images += scanline_image
 		overlay_image.scanline_overlay = scanline_image
 
-		overlay_images += overlay_image
-		overlay_clients += recipient_client
-	if(!length(overlay_images))
-		qdel(overlay)
+		if(!command_announcement_anchor_image(overlay_image, recipient_client, force = TRUE))
+			overlay_image.scanline_overlay = null
+			continue
+
+		GLOB.active_command_announcement_overlays[recipient_client] = overlay_image
+		recipient_client.images += overlay_image
+		recipient_client.images += scanline_image
+		client_overlays[recipient_client] = overlay_image
+
+	if(!length(client_overlays))
 		return
 
 	var/total_chars = length_char(display_text)
-	var/full_signature = "— [overlay.announcement_speaker]，[overlay.announcement_role]"
 	var/signature_chars = length_char(full_signature)
 	var/reveal_chars_total = total_chars + signature_chars
 	var/reveal_steps = clamp(ceil(reveal_chars_total / 3), 4, 24)
 	var/animation_tick = 0
+	var/next_portrait_refresh = world.time + COMMAND_ANNOUNCEMENT_PORTRAIT_REFRESH_INTERVAL
+
 	for(var/step in 1 to reveal_steps)
-		if(QDELETED(overlay))
+		if(!length(client_overlays))
 			return
 		var/revealed_total = ceil(reveal_chars_total * step / reveal_steps)
 		var/body_shown = min(total_chars, revealed_total)
 		var/signature_shown = max(0, revealed_total - total_chars)
-		overlay.update_body(copytext_char(display_text, 1, body_shown + 1), copytext_char(full_signature, 1, signature_shown + 1))
-		for(var/image/overlay_image in overlay_images)
-			overlay_image.maptext = overlay.maptext
+		var/step_maptext = build_command_announcement_maptext(
+			title,
+			copytext_char(display_text, 1, body_shown + 1),
+			copytext_char(full_signature, 1, signature_shown + 1),
+			red_text,
+		)
+		for(var/client/recipient_client as anything in client_overlays)
+			var/image/command_announcement/overlay_image = client_overlays[recipient_client]
+			if(overlay_image)
+				overlay_image.maptext = step_maptext
 		animation_tick++
-		animate_command_announcement_scanlines(overlay_images, scanline_icons, animation_tick)
-		if(animation_tick % 2 == 0)
-			refresh_command_announcement_portrait(overlay_images, speaker)
+		step_command_announcement_overlays(client_overlays, scanline_icons, animation_tick)
+		if(world.time >= next_portrait_refresh)
+			next_portrait_refresh = world.time + COMMAND_ANNOUNCEMENT_PORTRAIT_REFRESH_INTERVAL
+			refresh_command_announcement_portrait(client_overlays, speaker, red_text)
 		sleep(1)
-	if(QDELETED(overlay))
+
+	if(!length(client_overlays))
 		return
-	overlay.update_body(display_text, full_signature)
-	for(var/image/overlay_image in overlay_images)
-		overlay_image.maptext = overlay.maptext
-	refresh_command_announcement_portrait(overlay_images, speaker)
+
+	var/final_maptext = build_command_announcement_maptext(title, display_text, full_signature, red_text)
+	for(var/client/recipient_client as anything in client_overlays)
+		var/image/command_announcement/overlay_image = client_overlays[recipient_client]
+		if(overlay_image)
+			overlay_image.maptext = final_maptext
+	refresh_command_announcement_portrait(client_overlays, speaker, red_text)
+	next_portrait_refresh = world.time + COMMAND_ANNOUNCEMENT_PORTRAIT_REFRESH_INTERVAL
 
 	// Hold the complete text for long enough to read after the left-to-right reveal.
-	var/read_ticks = clamp(round(total_chars * 0.12), 7 SECONDS, 16 SECONDS)
-	for(var/tick in 1 to read_ticks)
-		if(QDELETED(overlay))
-			return
+	var/hold_until = world.time + command_announcement_hold_duration(total_chars)
+	while(world.time < hold_until && length(client_overlays))
 		animation_tick++
-		animate_command_announcement_scanlines(overlay_images, scanline_icons, animation_tick)
-		if(animation_tick % 2 == 0)
-			refresh_command_announcement_portrait(overlay_images, speaker)
+		step_command_announcement_overlays(client_overlays, scanline_icons, animation_tick)
+		if(world.time >= next_portrait_refresh)
+			next_portrait_refresh = world.time + COMMAND_ANNOUNCEMENT_PORTRAIT_REFRESH_INTERVAL
+			refresh_command_announcement_portrait(client_overlays, speaker, red_text)
 		sleep(1)
-	if(QDELETED(overlay))
-		return
-	for(var/client/overlay_client in overlay_clients)
-		for(var/image/command_announcement/overlay_image as anything in overlay_images)
-			overlay_client.images -= overlay_image
-			if(overlay_image.scanline_overlay)
-				overlay_client.images -= overlay_image.scanline_overlay
-	for(var/image/command_announcement/overlay_image as anything in overlay_images)
-		if(overlay_image.scanline_overlay)
-			qdel(overlay_image.scanline_overlay)
-		qdel(overlay_image)
-	qdel(overlay)
 
-/// Returns the command team of the given player, if they belong to an ERT or nuclear operative squad.
-/proc/get_command_announcement_team_for_mob(mob/user)
+	for(var/client/overlay_client as anything in client_overlays)
+		if(QDELETED(overlay_client))
+			GLOB.active_command_announcement_overlays -= overlay_client
+			continue
+		if(GLOB.active_command_announcement_overlays[overlay_client] == client_overlays[overlay_client])
+			clear_command_announcement_for_client(overlay_client)
+
+/// Returns the command team of the given player, optionally restricted to a specific team type.
+/proc/get_command_announcement_team_for_mob(mob/user, required_team_type = null)
 	if(!user?.mind)
 		return null
 	for(var/datum/antagonist/antag_datum as anything in user.mind.antag_datums)
 		if(istype(antag_datum, /datum/antagonist/ert))
 			var/datum/antagonist/ert/ert_datum = antag_datum
-			if(ert_datum.ert_team)
+			if(ert_datum.ert_team && (!required_team_type || istype(ert_datum.ert_team, required_team_type)))
 				return ert_datum.ert_team
 		if(istype(antag_datum, /datum/antagonist/nukeop))
 			var/datum/antagonist/nukeop/nuke_datum = antag_datum
-			if(nuke_datum.nuke_team)
+			if(nuke_datum.nuke_team && (!required_team_type || istype(nuke_datum.nuke_team, required_team_type)))
 				return nuke_datum.nuke_team
 	return null
 
 /// Equips an ERT member or nuclear operative leader with a squad communicator.
 /proc/give_squad_communicator(mob/living/carbon/human/recipient, communicator_type = /obj/item/ert_squad_communicator)
-	if(!istype(recipient) || !get_command_announcement_team_for_mob(recipient))
+	if(!istype(recipient))
+		return
+	var/obj/item/ert_squad_communicator/template_type = communicator_type
+	var/required_team = initial(template_type.required_team_type)
+	if(!get_command_announcement_team_for_mob(recipient, required_team))
 		return
 	var/obj/item/ert_squad_communicator/communicator = new communicator_type(get_turf(recipient))
 	if(recipient.equip_to_storage(communicator, ITEM_SLOT_BACK, indirect_action = TRUE))
@@ -329,6 +384,8 @@
 	custom_materials = list(/datum/material/iron = SMALL_MATERIAL_AMOUNT * 0.75, /datum/material/glass = SMALL_MATERIAL_AMOUNT * 0.25)
 	var/announcement_title = "紧急响应小队"
 	var/red_text = FALSE
+	var/required_team_type = /datum/team/ert
+	var/announcement_in_use = FALSE
 	COOLDOWN_DECLARE(squad_announcement_cooldown)
 
 /obj/item/ert_squad_communicator/examine(mob/user)
@@ -336,20 +393,49 @@
 	. += span_notice("点击可向所属小队发送带全息投影的公告。")
 
 /obj/item/ert_squad_communicator/attack_self(mob/user, modifiers)
-	var/datum/team/team = get_command_announcement_team_for_mob(user)
+	. = ..()
+	if(.)
+		return
+	if(!isliving(user))
+		return
+	var/mob/living/living_user = user
+	if(announcement_in_use)
+		to_chat(living_user, span_warning("你正在使用这个通话器输入公告。"))
+		return
+	var/datum/team/team = get_command_announcement_team_for_mob(living_user, required_team_type)
 	if(!team)
-		to_chat(user, span_warning("只有所属小队的成员才能使用这个通话器。"))
+		to_chat(living_user, span_warning("只有所属小队的成员才能使用这个通话器。"))
 		return
 	if(!COOLDOWN_FINISHED(src, squad_announcement_cooldown))
 		var/time_left = DisplayTimeText(COOLDOWN_TIMELEFT(src, squad_announcement_cooldown), 1)
-		to_chat(user, span_warning("通话器正在冷却，[time_left] 后才能再次使用。"))
+		to_chat(living_user, span_warning("通话器正在冷却，[time_left] 后才能再次使用。"))
 		return
 
-	var/message = tgui_input_text(user, "输入要发送给所属小队的公告。", name, max_length = MAX_MESSAGE_LEN)
-	if(!message)
+	announcement_in_use = TRUE
+	var/message = tgui_input_text(living_user, "输入要发送给所属小队的公告。", name, max_length = MAX_MESSAGE_LEN)
+	announcement_in_use = FALSE
+	if(!message || QDELETED(src) || QDELETED(living_user))
 		return
-	var/list/message_data = user.treat_message(message)
-	message = html_decode(message_data["message"])
+	if(IS_UNCONSCIOUS_OR_CRIT(living_user) || living_user.incapacitated || !living_user.is_holding(src))
+		to_chat(living_user, span_warning("你现在无法使用这个通话器。"))
+		return
+	if(!COOLDOWN_FINISHED(src, squad_announcement_cooldown))
+		var/time_left = DisplayTimeText(COOLDOWN_TIMELEFT(src, squad_announcement_cooldown), 1)
+		to_chat(living_user, span_warning("通话器正在冷却，[time_left] 后才能再次使用。"))
+		return
+	team = get_command_announcement_team_for_mob(living_user, required_team_type)
+	if(!team || QDELETED(team))
+		to_chat(living_user, span_warning("只有所属小队的成员才能使用这个通话器。"))
+		return
+
+	message = trim(message)
+	if(!length(message))
+		return
+	if(!living_user.try_speak(message))
+		to_chat(living_user, span_warning("你现在发不出声音。"))
+		return
+	var/list/message_data = living_user.treat_message(message)
+	message = trim(html_decode(message_data["message"]))
 	if(!length(message))
 		return
 
@@ -359,30 +445,36 @@
 			continue
 		recipients |= member.current
 	if(!length(recipients))
-		to_chat(user, span_warning("当前没有可以接收公告的小队成员。"))
+		to_chat(living_user, span_warning("当前没有可以接收公告的小队成员。"))
 		return
 
 	COOLDOWN_START(src, squad_announcement_cooldown, 30 SECONDS)
-	minor_announce(message, "[announcement_title]公告", players = recipients, tts_speaker = user.voice, color_override = (red_text ? "red" : null))
-	show_command_announcement_overlay(recipients, user, message, announcement_title, red_text)
-	user.log_talk(message, LOG_SAY, tag="squad announcement")
-	message_admins("[ADMIN_LOOKUPFLW(user)] has made a [announcement_title] announcement.")
+	minor_announce(message, "[announcement_title]公告", players = recipients, tts_speaker = living_user.voice, color_override = (red_text ? "red" : null))
+	show_command_announcement_overlay(recipients, living_user, message, announcement_title, red_text)
+	living_user.log_talk(message, LOG_SAY, tag="squad announcement")
+	message_admins("[ADMIN_LOOKUPFLW(living_user)] has made a [announcement_title] announcement.")
 
 /obj/item/ert_squad_communicator/nuclear
 	name = "核特工队长通话器"
 	desc = "配发给核特工队长的红色加密通话器。点击可向所属核特工小队发送带红色全息投影的公告。"
 	announcement_title = "核特工小队"
 	red_text = TRUE
+	required_team_type = /datum/team/nuclear
 
-#undef COMMAND_ANNOUNCEMENT_WIDTH
 #undef COMMAND_ANNOUNCEMENT_HEIGHT
 #undef COMMAND_ANNOUNCEMENT_PORTRAIT_LEFT
 #undef COMMAND_ANNOUNCEMENT_PORTRAIT_TOP
 #undef COMMAND_ANNOUNCEMENT_PORTRAIT_WIDTH
 #undef COMMAND_ANNOUNCEMENT_PORTRAIT_HEIGHT
+#undef COMMAND_ANNOUNCEMENT_PORTRAIT_BOTTOM
 #undef COMMAND_ANNOUNCEMENT_TEXT_X
-#undef COMMAND_ANNOUNCEMENT_TEXT_TOP
+#undef COMMAND_ANNOUNCEMENT_TEXT_Y
 #undef COMMAND_ANNOUNCEMENT_TEXT_WIDTH
+#undef COMMAND_ANNOUNCEMENT_TEXT_HEIGHT
 #undef COMMAND_ANNOUNCEMENT_MAX_LENGTH
 #undef COMMAND_ANNOUNCEMENT_EDGE_MARGIN
-#undef COMMAND_ANNOUNCEMENT_FONT
+#undef COMMAND_ANNOUNCEMENT_PORTRAIT_REFRESH_INTERVAL
+#undef COMMAND_ANNOUNCEMENT_MIN_HOLD
+#undef COMMAND_ANNOUNCEMENT_MAX_HOLD
+#undef COMMAND_ANNOUNCEMENT_FONT_12
+#undef COMMAND_ANNOUNCEMENT_FONT_10

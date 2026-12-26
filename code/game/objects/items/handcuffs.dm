@@ -508,15 +508,8 @@
 /obj/item/restraints/legcuffs/beartrap/proc/trap_stepped_on(datum/source, atom/movable/entering, ...)
 	SIGNAL_HANDLER
 #ifdef DMRUN
-	if(dmrun_cell_movement_enabled() && ismovable(entering) && entering.dmrun_can_pixel_move())
-		var/list/contact_box
-		if(isliving(entering))
-			var/mob/living/entering_living = entering
-			contact_box = (entering_living.body_position == LYING_DOWN) ? dmrun_body_box(entering_living) : dmrun_foot_box(entering_living)
-		else
-			contact_box = dmrun_nav_box(entering)
-		if(!contact_box || !dmrun_box_hits_hazard(contact_box, src, 10))
-			return
+	if(dmrun_cell_movement_enabled() && ismovable(entering) && entering.dmrun_can_pixel_move() && !dmrun_floor_hazard_contact(entering, src, 10))
+		return
 #endif
 
 	spring_trap(entering)

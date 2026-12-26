@@ -16,6 +16,9 @@
 		else if((!outfit.belt || (outfit.belt::w_class <= WEIGHT_CLASS_NORMAL)) && (outfit.suit_store::slot_flags & ITEM_SLOT_BELT))
 			if(outfit.belt)
 				LAZYADD(outfit.backpack_contents, outfit.belt)
+				var/datum/outfit/job/job_outfit = istype(outfit, /datum/outfit/job) ? outfit : null
+				if(job_outfit?.pda_slot == ITEM_SLOT_BELT)
+					job_outfit.pda_slot = ITEM_SLOT_BACK
 			outfit.belt = outfit.suit_store
 		else if(!outfit.r_hand)
 			outfit.r_hand = outfit.suit_store

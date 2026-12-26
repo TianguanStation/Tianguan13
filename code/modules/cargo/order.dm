@@ -130,11 +130,11 @@
 	var/station_name = (manifest_paper.errors & MANIFEST_ERROR_NAME) ? new_station_name() : station_name()
 
 	// ZH EDIT ADDITION START - i18n - pack/packname 反查成已译箱名，让单据与实际箱子名对得上（否则单据英文、找不到对应箱子）
-	var/pack_name = lang_reverse_text(pack.name)
+	var/pack_name = pack ? lang_reverse_text(pack.name) : null
 	if(packname) // packname 是 pack datum 本身（见调用处），反查原样返回、显示时拼出英文名 → 直接用已译箱名
-		packname = pack_name
+		packname = pack_name || lang_reverse_text("[packname]")
 	// ZH EDIT ADDITION END
-	manifest_paper.name = "[lang_reverse_text("Shipping Manifest")] - [packname?"#[id] ([pack_name])":"([lang_reverse_text("Grouped Item Crate")])"]" // ZH EDIT CHANGE - i18n - ORIGINAL: manifest_paper.name = "shipping manifest - [packname?"#[id] ([pack.name])":"(Grouped Item Crate)"]"
+	manifest_paper.name = "[lang_reverse_text("Shipping Manifest")] - [packname?"#[id] ([packname])":"([lang_reverse_text("Grouped Item Crate")])"]" // ZH EDIT CHANGE - i18n - ORIGINAL: manifest_paper.name = "shipping manifest - [packname?"#[id] ([pack.name])":"(Grouped Item Crate)"]"
 
 	var/manifest_text = "<h2>[lang_reverse_text(command_name())] [lang_reverse_text("Shipping Manifest")]</h2>" // ZH EDIT - I18N - 单据标签反查（en locale no-op）
 	manifest_text += "<hr/>"

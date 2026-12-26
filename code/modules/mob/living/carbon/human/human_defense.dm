@@ -148,7 +148,7 @@
 	if(dmrun_cell_movement_enabled() && target.dmrun_can_pixel_move())
 		if(src == target || src == shover)
 			return
-		if(target.dmrun_last_pixel_blocker != src && !dmrun_boxes_overlap(dmrun_body_box(src), dmrun_body_box(target)))
+		if(target.dmrun_last_pixel_blocker != src && !dmrun_boxes_overlap(dmrun_nav_box(src), dmrun_nav_box(target)))
 			return
 #endif
 	return COMSIG_LIVING_ACT_SOLID
@@ -161,7 +161,7 @@
 	if(dmrun_cell_movement_enabled() && target.dmrun_can_pixel_move())
 		if(src == shover)
 			return
-		if(target.dmrun_last_pixel_blocker != src && !dmrun_boxes_overlap(dmrun_body_box(src), dmrun_body_box(target)))
+		if(target.dmrun_last_pixel_blocker != src && !dmrun_boxes_overlap(dmrun_nav_box(src), dmrun_nav_box(target)))
 			return
 #endif
 	if(!(shove_flags & SHOVE_KNOCKDOWN_BLOCKED))
