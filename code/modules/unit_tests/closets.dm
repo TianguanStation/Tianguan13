@@ -71,3 +71,58 @@
 
 	click_wrapper(placer, corpse_bag)
 	TEST_ASSERT(placing_tester in corpse_bag, "Closing a bodybag on an item did not move it within the bodybag")
+
+#ifdef DMRUN
+/// Verifies DMRun pixel-movement crates sharing a turf side-by-side can close without false obstruction,
+/// while overlapping crates or mobs standing directly on top still block opening/closing.
+/datum/unit_test/closet_dmrun_pixel_close
+
+/datum/unit_test/closet_dmrun_pixel_close/Run()
+	if(!dmrun_cell_movement_enabled())
+		return
+
+	var/turf/T = get_step(run_loc_floor_bottom_left, NORTHEAST)
+	var/obj/structure/closet/crate/crate_a = allocate(/obj/structure/closet/crate, T)
+	var/obj/structure/closet/crate/crate_b = allocate(/obj/structure/closet/crate, T)
+
+	crate_a.opened = TRUE
+	crate_a.update_appearance()
+
+	// Side-by-side horizontally on the same turf (24px wide crates at step_x = -12 and +12 -> 0px overlap).
+	crate_a.step_x = -12
+	crate_a.step_y = 0
+	crate_b.step_x = 12
+	crate_b.step_y = 0
+	TEST_ASSERT(crate_a.can_close(), "Non-overlapping side-by-side crate sharing a turf should not block closing")
+
+	// Side-by-side vertically on the same turf (22px tall crates at step_y = -11 and +11 -> 0px overlap).
+	crate_a.step_x = 0
+	crate_a.step_y = -11
+	crate_b.step_x = 0
+	crate_b.step_y = 11
+	TEST_ASSERT(crate_a.can_close(), "Non-overlapping north/south crate sharing a turf should not block closing")
+
+	// Stacked / overlapping on the same spot must still block closing.
+	crate_a.step_x = 0
+	crate_a.step_y = 0
+	crate_b.step_x = 0
+	crate_b.step_y = 0
+	TEST_ASSERT(!crate_a.can_close(), "Overlapping crate on the same spot must still block closing")
+
+	// Move crate_b away and check living mob standing beside vs on top of horizontal crate.
+	crate_b.forceMove(get_step(T, NORTH))
+	var/mob/living/carbon/human/consistent/standing_mob = allocate(/mob/living/carbon/human/consistent, T)
+	crate_a.step_x = -12
+	crate_a.step_y = 0
+	standing_mob.step_x = 12
+	standing_mob.step_y = 0
+	TEST_ASSERT(crate_a.can_close(), "Mob standing beside a horizontal crate on the same turf should not block closing")
+	crate_a.opened = FALSE
+	TEST_ASSERT(crate_a.can_open(), "Mob standing beside a horizontal crate on the same turf should not block opening")
+
+	standing_mob.step_x = -12
+	standing_mob.step_y = 0
+	TEST_ASSERT(!crate_a.can_open(), "Mob standing directly on top of a horizontal crate must still block opening")
+	crate_a.opened = TRUE
+	TEST_ASSERT(!crate_a.can_close(), "Mob standing directly on top of a horizontal crate must still block closing")
+#endif

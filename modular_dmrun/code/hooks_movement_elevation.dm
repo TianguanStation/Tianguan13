@@ -1209,6 +1209,31 @@
 		return list(step_x, step_y)
 	return null
 
+/// Returns TRUE when another closet sharing the same turf physically overlaps `src` enough to block closing.
+/// Adjacent side-by-side or barely grazing (<= 2px) crates under DMRun pixel movement should not falsely block closing.
+/obj/structure/closet/proc/dmrun_closet_blocks_close(obj/structure/closet/other)
+	if(!dmrun_cell_movement_enabled())
+		return TRUE
+	var/list/my_box = dmrun_nav_box(src, dmrun_pixel_x(src), dmrun_pixel_y(src))
+	var/list/other_box = dmrun_nav_box(other, dmrun_pixel_x(other), dmrun_pixel_y(other))
+	if(!my_box || !other_box)
+		return TRUE
+	var/overlap_x = min(my_box[3], other_box[3]) - max(my_box[1], other_box[1])
+	var/overlap_y = min(my_box[4], other_box[4]) - max(my_box[2], other_box[2])
+	return overlap_x > 2 && overlap_y > 2
+
+/// Returns TRUE when a living mob sharing the same turf physically overlaps `src` enough to block opening/closing.
+/obj/structure/closet/proc/dmrun_closet_mob_blocks(mob/living/L)
+	if(!dmrun_cell_movement_enabled())
+		return TRUE
+	var/list/my_box = dmrun_nav_box(src, dmrun_pixel_x(src), dmrun_pixel_y(src))
+	var/list/mob_box = dmrun_foot_box(L)
+	if(!my_box || !mob_box)
+		return TRUE
+	var/overlap_x = min(my_box[3], mob_box[3]) - max(my_box[1], mob_box[1])
+	var/overlap_y = min(my_box[4], mob_box[4]) - max(my_box[2], mob_box[2])
+	return overlap_x > 2 && overlap_y > 2
+
 /// Applies a captured dump step offset onto a newly dumped movable atom.
 /obj/structure/closet/proc/dmrun_apply_dump_step(atom/movable/AM, atom/L, list/saved_step)
 	if(!QDELETED(AM) && AM.loc == L && !AM.anchored)
