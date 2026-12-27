@@ -224,6 +224,15 @@
 	caramel_eater.tianguan_record_caramel_ingested(1)
 	TEST_ASSERT_NOTNULL(tianguan_get_disease(caramel_eater, /datum/disease/malnutrition), "热口袋饼不应阻止焦糖过量触发的营养不良")
 
+	var/mob/living/carbon/human/consistent/handmade_warm_eater = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
+	handmade_warm_eater.tianguan_unit_test_online = TRUE
+	handmade_warm_eater.tianguan_ensure_food_state()
+	handmade_warm_eater.tianguan_warm_donkpocket_grace_used = TRUE
+	var/obj/item/food/donkpocket/warm/handmade_warm = allocate(/obj/item/food/donkpocket/warm, run_loc_floor_bottom_left)
+	ADD_TRAIT(handmade_warm, TRAIT_HANDMADE, "tianguan_unit_test")
+	SEND_SIGNAL(handmade_warm_eater, COMSIG_LIVING_EAT_FOOD, handmade_warm, NONE)
+	TEST_ASSERT(!handmade_warm_eater.tianguan_warm_donkpocket_grace_used, "手工制作的热口袋饼开启新一轮计时时不应立即消耗本轮热口袋饼延长标记")
+
 /datum/unit_test/tianguan_food_health/proc/test_caramel_trigger_and_food_fatigue()
 	var/mob/living/carbon/human/consistent/human = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
 	human.tianguan_unit_test_online = TRUE

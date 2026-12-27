@@ -205,8 +205,7 @@
 				to_chat(src, span_notice("手工制作的食物让你的身体舒缓了一些，营养不良开始缓解。"))
 			else
 				to_chat(src, span_notice("这份品质极好的食物让你的身体舒缓了一些，营养不良开始缓解。"))
-
-	if(istype(consumed, /obj/item/food/donkpocket/warm))
+	else if(istype(consumed, /obj/item/food/donkpocket/warm))
 		tianguan_warm_donkpocket_grace_used = TRUE
 
 	var/datum/disease/stomach_perforation/perforation = tianguan_get_disease(src, /datum/disease/stomach_perforation)
