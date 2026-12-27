@@ -340,7 +340,19 @@ GLOBAL_VAR_INIT(nova_tgui_serial, 0)
 		if(islist(data))
 			lang_reverse_tree(data, null, i18n_overlay, translation_cache, miss_origin, "data")
 		if(islist(static_data))
-			lang_reverse_tree(static_data, null, i18n_overlay, translation_cache, miss_origin, "static_data")
+			var/list/static_visited
+			if(!miss_origin)
+				var/list/cached_i18n = src_object.ui_cached_static_i18n(user, static_data)
+				if(islist(cached_i18n))
+					static_visited = cached_i18n[1]
+					var/list/cached_overlay = cached_i18n[2]
+					if(islist(cached_overlay) && length(cached_overlay))
+						if(!length(i18n_overlay))
+							i18n_overlay = cached_overlay.Copy()
+						else
+							for(var/overlay_key in cached_overlay)
+								i18n_overlay[overlay_key] = cached_overlay[overlay_key]
+			lang_reverse_tree(static_data, static_visited, i18n_overlay, translation_cache, miss_origin, "static_data")
 		if(length(i18n_overlay))
 			json_data["i18n"] = i18n_overlay
 	// ZH EDIT ADDITION END

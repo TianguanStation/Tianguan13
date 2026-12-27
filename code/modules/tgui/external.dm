@@ -50,6 +50,16 @@
 /**
  * public
  *
+ * Optional hook for heavy UIs with cached static subtrees to return
+ * list(visited_set, overlay_map) so get_payload() can skip re-walking
+ * already-localized static lists in lang_reverse_tree().
+ */
+/datum/proc/ui_cached_static_i18n(mob/user, list/static_data)
+	return null
+
+/**
+ * public
+ *
  * Forces an update on static data. Should be done manually whenever something
  * happens to change static data.
  *

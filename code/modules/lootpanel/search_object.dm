@@ -69,7 +69,13 @@
 
 /// Generates the icon for the search object. This is the expensive part.
 /datum/search_object/proc/generate_icon(client/owner)
-	icon = costly_icon2html(item, owner, sourceonly = TRUE)
+	if(QDELETED(item) || !owner)
+		return
+	if(SSlag_switch.measures[DISABLE_USR_ICON2HTML] && usr && !HAS_TRAIT(usr, TRAIT_BYPASS_MEASURES))
+		return
+	// icon2html collapses to frame 1 / SOUTH anyway; skip blending extra animation frames in getFlatIcon.
+	var/icon/flat_icon = getFlatIcon(item, no_anim = TRUE)
+	icon = icon2html(flat_icon, owner, sourceonly = TRUE)
 
 
 /// Parent item has been altered, search object no longer valid

@@ -28,22 +28,37 @@
  * Returns boolean - whether this proc has finished the queue or not.
  */
 /datum/lootpanel/proc/process_images()
-	for(var/datum/search_object/index as anything in to_image)
-		to_image -= index
-
-		if(QDELETED(index) || index.icon)
-			continue
-
-		index.generate_icon(owner)
-
-		if(TICK_CHECK)
-			break
-
-	var/datum/tgui/window = SStgui.get_open_ui(owner.mob, src)
+	var/datum/tgui/window = owner?.mob ? SStgui.get_open_ui(owner.mob, src) : null
 	if(isnull(window))
 		reset_contents()
 		return TRUE
 
-	window.send_update()
+	var/generated_any = FALSE
+	while(length(to_image))
+		if(TICK_CHECK)
+			break
+
+		var/datum/search_object/index = to_image[length(to_image)]
+		to_image.len--
+
+		if(QDELETED(index) || QDELETED(index.item) || index.icon)
+			continue
+
+		index.generate_icon(owner)
+		generated_any = TRUE
+
+		if(TICK_CHECK)
+			break
+
+	if(QDELETED(src) || !owner?.mob)
+		return TRUE
+
+	window = SStgui.get_open_ui(owner.mob, src)
+	if(isnull(window))
+		reset_contents()
+		return TRUE
+
+	if(generated_any || !length(to_image))
+		window.send_update()
 
 	return !length(to_image)

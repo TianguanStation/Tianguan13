@@ -220,15 +220,44 @@
 	// Intra-tile storage reachability check with +12px hysteresis (prevents closing on small reach-edge wiggles).
 	if(ismob(src))
 		var/mob/M = src
-		if(M.active_storage && !M.active_storage.can_be_reached_by(M))
-			var/atom/storage_parent = M.active_storage.parent
-			var/keep_open = istype(storage_parent) && (isturf(storage_parent) || isturf(storage_parent.loc)) \
-				&& dmrun_in_pixel_reach(M, storage_parent, dmrun_reach_px(M) + 12, storage_parent, M)
-			if(!keep_open)
-				M.active_storage.hide_contents(M)
+		var/datum/storage/active_st = M.active_storage
+		if(active_st)
+			var/atom/storage_parent = active_st.parent
+			var/direct_ok = FALSE
+			if(storage_parent)
+				if(storage_parent == M || storage_parent == M.loc || storage_parent.loc == M)
+					direct_ok = TRUE
+				else if(isliving(M))
+					var/atom/st_cur = storage_parent.loc
+					var/st_hops = 0
+					while(st_cur && !isturf(st_cur) && !isarea(st_cur) && st_hops < 8)
+						if(st_cur == M)
+							direct_ok = TRUE
+							break
+						st_cur = st_cur.loc
+						st_hops++
+			if(!direct_ok)
+				var/keep_open = istype(storage_parent) && (isturf(storage_parent) || isturf(storage_parent.loc)) \
+					&& dmrun_in_pixel_reach(M, storage_parent, dmrun_reach_px(M) + 12, storage_parent, M)
+				if(!keep_open && !active_st.can_be_reached_by(M))
+					active_st.hide_contents(M)
 	if(length(atom_storage?.is_using))
+		var/atom/my_st_parent = atom_storage.parent
 		for(var/mob/viewer as anything in atom_storage.can_see_contents())
-			if(!atom_storage.can_be_reached_by(viewer) && !dmrun_in_pixel_reach(viewer, src, dmrun_reach_px(viewer) + 12, src, viewer))
+			var/viewer_direct = FALSE
+			if(my_st_parent)
+				if(my_st_parent == viewer || my_st_parent == viewer.loc || my_st_parent.loc == viewer)
+					viewer_direct = TRUE
+				else if(isliving(viewer))
+					var/atom/vst_cur = my_st_parent.loc
+					var/vst_hops = 0
+					while(vst_cur && !isturf(vst_cur) && !isarea(vst_cur) && vst_hops < 8)
+						if(vst_cur == viewer)
+							viewer_direct = TRUE
+							break
+						vst_cur = vst_cur.loc
+						vst_hops++
+			if(!viewer_direct && !dmrun_in_pixel_reach(viewer, src, dmrun_reach_px(viewer) + 12, src, viewer) && !atom_storage.can_be_reached_by(viewer))
 				atom_storage.hide_contents(viewer)
 	// Localized & cross-turf scaled floor hazard probe (exact transformed sprite pixels).
 	if(!isobserver(src) && isturf(T) && loc == T)
@@ -356,10 +385,8 @@
 		return
 	var/turf/T = loc
 	var/crossed_turf = (old_turf != T)
-	var/cur_cx = dmrun_pixel_x(src)
-	var/cur_cy = dmrun_pixel_y(src)
-	if(isnull(cur_cx) || isnull(cur_cy))
-		return
+	var/cur_cx = (T.x - 1) * ICON_SIZE_X + step_x
+	var/cur_cy = (T.y - 1) * ICON_SIZE_Y + step_y
 	var/list/prev_hbox = dmrun_mover_hazard_box(src, old_cx, old_cy)
 	var/list/cur_hbox = dmrun_mover_hazard_box(src, cur_cx, cur_cy)
 	if(!prev_hbox || !cur_hbox)
@@ -416,7 +443,9 @@
 	var/list/checked_refs
 	var/adj_rad = 1
 	var/mover_span = max(cur_hbox[3] - cur_hbox[1], cur_hbox[4] - cur_hbox[2]) * 0.5
-	if(mover_span > 16 || dmrun_is_oversized_transform(src))
+	var/src_oversized = transform ? dmrun_is_oversized_transform(src) : FALSE
+	var/mover_normal = (mover_span <= 16 && !src_oversized)
+	if(!mover_normal)
 		adj_rad = clamp(ceil(mover_span / ICON_SIZE_ALL), 1, 6)
 	var/list/adj_turfs = block(
 		max(1, T.x - adj_rad), max(1, T.y - adj_rad), T.z,
@@ -428,14 +457,16 @@
 		for(var/atom/movable/hazard as anything in AT.contents)
 			if(hazard == src)
 				continue
+			if(mover_normal && !hazard.step_x && !hazard.step_y && !hazard.pixel_x && !hazard.pixel_y && !hazard.pixel_w && !hazard.pixel_z && !hazard.transform && hazard.bound_width <= ICON_SIZE_X && hazard.bound_height <= ICON_SIZE_Y && !(hazard._datum_components && isliving(hazard)) && !istype(hazard, /obj/effect/mine))
+				continue
 			var/hazard_radius = dmrun_hazard_radius(hazard)
 			if(hazard_radius <= 0)
 				continue
-			var/oversized = dmrun_is_oversized_transform(hazard)
+			var/oversized = hazard.transform ? dmrun_is_oversized_transform(hazard) : FALSE
 			if(oversized && !dmrun_has_native_pixel_ops() && (!dmrun_scaled_atoms || !dmrun_scaled_atoms[REF(hazard)]))
 				dmrun_register_scaled_atom(hazard)
 			var/hazard_extends = oversized || dmrun_is_truly_oversized(hazard) || hazard.step_x || hazard.step_y || hazard.pixel_x || hazard.pixel_y || hazard.pixel_w || hazard.pixel_z
-			if(!hazard_extends && mover_span <= 16 && !dmrun_is_oversized_transform(src))
+			if(!hazard_extends && mover_normal)
 				if(istype(hazard, /obj/effect/mine))
 					var/obj/effect/mine/mine_exit_skip = hazard
 					if(mine_exit_skip.foot_on_mine && IS_WEAKREF_OF(src, mine_exit_skip.foot_on_mine))
@@ -453,7 +484,7 @@
 							return
 				continue
 			if(oversized || adj_rad > 1)
-				if(!dmrun_pixel_ray_clear(cur_cx, cur_cy, dmrun_pixel_x(hazard), dmrun_pixel_y(hazard), T.z, hazard, src, LETPASSTHROW | LETPASSCLICKS))
+				if(!dmrun_pixel_ray_clear(cur_cx, cur_cy, (AT.x - 1) * ICON_SIZE_X + hazard.step_x, (AT.y - 1) * ICON_SIZE_Y + hazard.step_y, T.z, hazard, src, LETPASSTHROW | LETPASSCLICKS))
 					continue
 			else if(!dmrun_turf_adj_clear(T, AT, hazard, src))
 				continue
@@ -1725,12 +1756,10 @@
 	if((!sub_dx && !sub_dy) || QDELETED(src) || !isturf(loc) || z != start_z)
 		return null
 	var/turf/origin = loc
-	var/list/mc = dmrun_mob_circle(src)
+	var/cur_ix = (origin.x - 1) * ICON_SIZE_X + step_x
+	var/cur_iy = (origin.y - 1) * ICON_SIZE_Y + step_y
+	var/list/mc = dmrun_mob_circle(src, cur_ix, cur_iy)
 	if(!mc)
-		return null
-	var/cur_ix = dmrun_pixel_x(src)
-	var/cur_iy = dmrun_pixel_y(src)
-	if(isnull(cur_ix) || isnull(cur_iy))
 		return null
 	var/ox = mc[1] - cur_ix
 	var/oy = mc[2] - cur_iy
@@ -1838,7 +1867,7 @@
 			if(M == moving_from_pull && M.pulling == src && (!density || !M.density))
 				continue
 			var/is_border = dmrun_is_directional_border(M)
-			var/list/other_circle = is_border ? null : dmrun_mob_circle(M)
+			var/list/other_circle = (!is_border && (isliving(M) || istype(M, /obj/vehicle/sealed/mecha))) ? dmrun_mob_circle(M, (T.x - 1) * ICON_SIZE_X + M.step_x, (T.y - 1) * ICON_SIZE_Y + M.step_y) : null
 			var/list/m_boxes = null
 			if(other_circle)
 				var/orad = other_circle[3]
@@ -1912,7 +1941,7 @@
 			if(OM == moving_from_pull && OM.pulling == src && (!density || !OM.density))
 				continue
 			var/om_is_border = dmrun_is_directional_border(OM)
-			var/list/om_circle = om_is_border ? null : dmrun_mob_circle(OM)
+			var/list/om_circle = (!om_is_border && (isliving(OM) || istype(OM, /obj/vehicle/sealed/mecha))) ? dmrun_mob_circle(OM) : null
 			var/list/om_boxes = null
 			if(om_circle)
 				var/omr = om_circle[3]
@@ -3129,7 +3158,7 @@
 				if(L_am.move_intent != MOVE_INTENT_WALK && !L_other.buckled && !L_other.has_buckled_mobs() && L_am.can_mobswap_with(L_other))
 					continue
 			var/is_border = dmrun_is_directional_border(M)
-			var/list/other_circle = (am_circle && !is_border) ? dmrun_mob_circle(M) : null
+			var/list/other_circle = (am_circle && !is_border && (isliving(M) || istype(M, /obj/vehicle/sealed/mecha))) ? dmrun_mob_circle(M, (T.x - 1) * ICON_SIZE_X + M.step_x, (T.y - 1) * ICON_SIZE_Y + M.step_y) : null
 			var/list/m_boxes = null
 			var/any_ov = FALSE
 			if(other_circle)
@@ -3272,7 +3301,7 @@
 				if(L_am.move_intent != MOVE_INTENT_WALK && !L_other_om.buckled && !L_other_om.has_buckled_mobs() && L_am.can_mobswap_with(L_other_om))
 					continue
 			var/om_is_border = dmrun_is_directional_border(OM)
-			var/list/om_circle = (am_circle && !om_is_border) ? dmrun_mob_circle(OM) : null
+			var/list/om_circle = (am_circle && !om_is_border && (isliving(OM) || istype(OM, /obj/vehicle/sealed/mecha))) ? dmrun_mob_circle(OM) : null
 			var/list/om_boxes = null
 			var/om_ov = FALSE
 			if(om_circle)

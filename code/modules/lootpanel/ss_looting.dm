@@ -27,14 +27,12 @@ SUBSYSTEM_DEF(looting)
 
 	while(length(processing))
 		var/datum/lootpanel/panel = processing[length(processing)]
+		processing.len--
 		if(QDELETED(panel) || !length(panel.to_image))
-			processing.len--
 			continue
 
 		if(!panel.process_images())
-			backlog += panel
+			backlog |= panel
 
 		if(MC_TICK_CHECK)
 			return
-
-		processing.len--

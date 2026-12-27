@@ -535,40 +535,43 @@
 
 	var/list/surroundings = get_surroundings(user)
 	var/list/craftability = list()
-	for(var/datum/crafting_recipe/recipe as anything in get_visible_recipes(user))
+	var/list/default_recipes = mode ? GLOB.cooking_recipes_default : GLOB.crafting_recipes_default
+	var/list/extra_recipes = mode ? user.mind?.learned_cooking_recipes : user.mind?.learned_crafting_recipes
+	var/list/visible_recipes = length(extra_recipes) ? get_visible_recipes(user) : default_recipes
+	for(var/datum/crafting_recipe/recipe as anything in visible_recipes)
 		if(check_contents(user, recipe, surroundings) && check_tools(user, recipe, surroundings))
 			craftability["[REF(recipe)]"] = TRUE
 
 	data["craftability"] = craftability
 	return data
 
-/datum/component/personal_crafting/ui_static_data(mob/user)
-	var/list/data = list()
-	var/list/material_occurences = list()
-
-	data["forced_mode"] = forced_mode
-	data["recipes"] = list()
-	data["categories"] = list()
-	data["foodtypes"] = FOOD_FLAGS
-
-	if(user.has_dna())
-		var/mob/living/carbon/carbon = user
-		data["diet"] = carbon.dna.species.get_species_diet()
-
-	for(var/datum/crafting_recipe/recipe as anything in get_visible_recipes(user))
-		if(recipe.category)
-			data["categories"] |= recipe.category
-
-		// Materials
-		for(var/req in recipe.reqs)
-			material_occurences[req] += 1
-		for(var/req in recipe.chem_catalysts)
-			material_occurences[req] += 1
-
-		data["recipes"] += list(build_crafting_data(recipe))
-
+/datum/component/personal_crafting/proc/get_cached_static_bundle()
+	var/locale = GLOB.i18n_server_locale || DEFAULT_UI_LOCALE
+	var/list/default_recipes = mode ? GLOB.cooking_recipes_default : GLOB.crafting_recipes_default
 	var/list/atoms = mode ? GLOB.cooking_recipes_atoms : GLOB.crafting_recipes_atoms
+	var/list/reverse_ref = (locale != DEFAULT_UI_LOCALE) ? GLOB.i18n_reverse[locale] : null
+	var/bundle_key = "[mode]|[locale]"
+	var/static/list/cached_bundles = list()
+	if(!islist(cached_bundles))
+		cached_bundles = list()
+	var/list/bundle = cached_bundles[bundle_key]
+	if(islist(bundle) && bundle["recipe_count"] == length(default_recipes) && bundle["atom_count"] == length(atoms) && bundle["reverse_ref"] == reverse_ref)
+		return bundle
+
 	var/list/atom_ids = get_atom_id_map()
+	var/list/base_recipes = list()
+	var/list/base_categories = list()
+	var/list/seen_categories = list()
+	var/list/material_counts = list()
+	for(var/datum/crafting_recipe/recipe as anything in default_recipes)
+		if(recipe.category && !seen_categories[recipe.category])
+			seen_categories[recipe.category] = TRUE
+			base_categories += recipe.category
+		for(var/req in recipe.reqs)
+			material_counts[req] += 1
+		for(var/req in recipe.chem_catalysts)
+			material_counts[req] += 1
+		base_recipes += list(build_crafting_data(recipe))
 
 	// Prepare atom data (static per mode; cached once atoms are populated)
 	var/static/list/sprite_sheets
@@ -600,18 +603,124 @@
 		cached_atom_data[mode_index] = mode_atom_data
 		cached_icon_data[mode_index] = mode_icon_data
 
-	data["atom_data"] = mode_atom_data
-	data["icon_data"] = mode_icon_data
+	var/list/base_material_occurences = list()
+	for(var/atom/mat_atom as anything in material_counts)
+		if(material_counts[mat_atom] == 1)
+			continue // Don't include materials that appear only once
+		var/id = atom_ids[mat_atom]
+		base_material_occurences += list(list(
+			"atom_id" = "[id]",
+			"occurences" = material_counts[mat_atom],
+		))
 
+	var/list/i18n_overlay
+	var/list/visited_base
+	var/list/visited_with_recipes
+	if(locale != DEFAULT_UI_LOCALE)
+		i18n_overlay = list()
+		var/list/translation_cache = list()
+		var/list/i18n_probe = list(
+			"recipes" = base_recipes,
+			"categories" = base_categories,
+			"atom_data" = mode_atom_data,
+			"material_occurences" = base_material_occurences,
+		)
+		lang_reverse_tree(i18n_probe, null, i18n_overlay, translation_cache)
+		visited_base = list()
+		visited_base[base_recipes] = TRUE
+		visited_base[base_categories] = TRUE
+		visited_base[mode_atom_data] = TRUE
+		visited_base[base_material_occurences] = TRUE
+		visited_with_recipes = list()
+		visited_with_recipes[mode_atom_data] = TRUE
+		for(var/list/recipe_entry as anything in base_recipes)
+			visited_with_recipes[recipe_entry] = TRUE
+		reverse_ref = GLOB.i18n_reverse[locale]
+
+	bundle = list(
+		"recipe_count" = length(default_recipes),
+		"atom_count" = length(atoms),
+		"reverse_ref" = reverse_ref,
+		"recipes" = base_recipes,
+		"categories" = base_categories,
+		"seen_categories" = seen_categories,
+		"material_counts" = material_counts,
+		"material_occurences" = base_material_occurences,
+		"atom_data" = mode_atom_data,
+		"icon_data" = mode_icon_data,
+		"i18n_overlay" = i18n_overlay,
+		"visited_base" = visited_base,
+		"visited_with_recipes" = visited_with_recipes,
+	)
+	cached_bundles[bundle_key] = bundle
+	return bundle
+
+/datum/component/personal_crafting/ui_cached_static_i18n(mob/user, list/static_data)
+	var/list/bundle = get_cached_static_bundle()
+	var/list/i18n_overlay = bundle["i18n_overlay"]
+	if(!islist(i18n_overlay))
+		return null
+	var/list/base_visited = (static_data["recipes"] == bundle["recipes"]) ? bundle["visited_base"] : bundle["visited_with_recipes"]
+	if(!islist(base_visited))
+		return null
+	return list(base_visited.Copy(), i18n_overlay)
+
+/datum/component/personal_crafting/ui_static_data(mob/user)
+	var/list/data = list()
+	var/list/bundle = get_cached_static_bundle()
+
+	data["forced_mode"] = forced_mode
+	data["foodtypes"] = FOOD_FLAGS
+
+	if(user.has_dna())
+		var/mob/living/carbon/carbon = user
+		data["diet"] = carbon.dna.species.get_species_diet()
+
+	data["atom_data"] = bundle["atom_data"]
+	data["icon_data"] = bundle["icon_data"]
+
+	var/list/extra_recipes = SANITIZE_LIST(mode ? user.mind?.learned_cooking_recipes : user.mind?.learned_crafting_recipes)
+	if(!length(extra_recipes))
+		data["recipes"] = bundle["recipes"]
+		data["categories"] = bundle["categories"]
+		if(length(bundle["material_occurences"]))
+			data["material_occurences"] = bundle["material_occurences"]
+		return data
+
+	var/list/recipes = bundle["recipes"].Copy()
+	var/list/categories = bundle["categories"].Copy()
+	var/list/seen_categories = bundle["seen_categories"].Copy()
+	var/list/material_occurences = bundle["material_counts"].Copy()
+
+	for(var/datum/crafting_recipe/recipe as anything in extra_recipes)
+		if(recipe.category && !seen_categories[recipe.category])
+			seen_categories[recipe.category] = TRUE
+			categories += recipe.category
+
+		// Materials
+		for(var/req in recipe.reqs)
+			material_occurences[req] += 1
+		for(var/req in recipe.chem_catalysts)
+			material_occurences[req] += 1
+
+		recipes += list(build_crafting_data(recipe))
+
+	data["recipes"] = recipes
+	data["categories"] = categories
+
+	var/list/atom_ids = get_atom_id_map()
+	var/list/materials_data = list()
 	// Prepare materials data
 	for(var/atom/atom as anything in material_occurences)
 		if(material_occurences[atom] == 1)
 			continue // Don't include materials that appear only once
 		var/id = atom_ids[atom]
-		data["material_occurences"] += list(list(
+		materials_data += list(list(
 				"atom_id" = "[id]",
 				"occurences" = material_occurences[atom]
 			))
+	if(length(materials_data))
+		data["material_occurences"] = materials_data
 
 	return data
 

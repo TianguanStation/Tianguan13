@@ -1269,6 +1269,12 @@ GLOBAL_LIST_EMPTY(i18n_reverse)
 /// 反查表的**归一化形态**表：`normalize(英文) → 可直接显示的译文`。
 GLOBAL_LIST_EMPTY(i18n_reverse_norm)
 
+#define I18N_REVERSE_MEMO_MAX 16384
+#define I18N_REVERSE_MEMO_MAX_LENGTH 512
+/// locale -> list(reverse_table_ref, alist(text -> translated_text | FALSE)).
+/// Memoizes non-exact hits (macro/normalized/span) and repeated misses in O(1) while preserving exact-hit counting.
+GLOBAL_LIST_EMPTY(i18n_reverse_memo)
+
 /// 反查用的归一化：把「同一句话的各种运行期形态」压到同一个键上。
 ///
 /// 每一条都对应一类**实测踩过的**形态差异（详见各自注释）：
@@ -1395,6 +1401,7 @@ GLOBAL_LIST_EMPTY(i18n_reverse_norm)
 	GLOB.i18n_reverse[locale] = reverse
 	GLOB.i18n_reverse_norm[locale] = reverse_norm
 	GLOB.i18n_reverse_norm_supplements[locale] = norm_from_supplement
+	GLOB.i18n_reverse_memo -= locale
 	return reverse
 
 /// 把一段英文整串反查为全服 locale 的译文；查不到/缺省 locale 时原样返回。
@@ -1421,7 +1428,7 @@ GLOBAL_LIST_EMPTY(i18n_reverse_norm)
 /// 从前它手写了一份「只查 exact 表」的查表，于是归一表那批键在聊天路径上永远查不到 —— 三条落地链
 /// 各写一遍同一件事的典型代价。
 /proc/lang_reverse_text_in(text, locale)
-	if(!text || locale == DEFAULT_UI_LOCALE)
+	if(!istext(text) || !length(text) || locale == DEFAULT_UI_LOCALE)
 		return text
 	var/list/reverse = GLOB.i18n_reverse[locale]
 	if(!islist(reverse))
@@ -1432,6 +1439,23 @@ GLOBAL_LIST_EMPTY(i18n_reverse_norm)
 	if(!isnull(.))
 		lang_count_layer_hit(I18N_LAYER_EXACT)
 		return lang_display_value(.)
+	var/list/memo_entry
+	var/list/memo
+	var/can_memo = (GLOB.i18n_reverse[locale] == reverse) && (length(text) <= I18N_REVERSE_MEMO_MAX_LENGTH)
+	if(can_memo)
+		memo_entry = GLOB.i18n_reverse_memo[locale]
+		if(!islist(memo_entry) || memo_entry[1] != reverse)
+			memo = alist()
+			memo_entry = list(reverse, memo)
+			GLOB.i18n_reverse_memo[locale] = memo_entry
+		else
+			memo = memo_entry[2]
+		var/memo_hit = memo[text]
+		if(!isnull(memo_hit))
+			if(isnum(memo_hit))
+				return text
+			lang_count_layer_hit(I18N_LAYER_NORMALIZED)
+			return memo_hit
 	// 运行期 name 里的 \improper/\proper 是编译期标记字节，目录反查表存的是源码字面形态
 	// （"\\improper Ash Walker" → "\\improper 灰烬行者"）。若无显式补充表覆盖，先还原字面宏前缀
 	// 查精确表，避免在归一表里被无宏同名条目或单字歧义覆盖。
@@ -1451,7 +1475,13 @@ GLOBAL_LIST_EMPTY(i18n_reverse_norm)
 				. = reverse["[macro_prefix][macro_bare]"]
 				if(!isnull(.))
 					lang_count_layer_hit(I18N_LAYER_EXACT)
-					return lang_display_value(.)
+					var/macro_result = lang_display_value(.)
+					if(memo)
+						if(length(memo) >= I18N_REVERSE_MEMO_MAX)
+							memo = alist()
+							memo_entry[2] = memo
+						memo[text] = macro_result
+					return macro_result
 	// 精确 miss → 归一化后再查一次。归一表把「同一句话的各种运行期形态」（文法宏 / 源码转义 /
 	// 续行空白 / 首尾空白 / 成对单引号 / capitalize 过的首字母）压到同一个键上；从前这里是五段
 	// 各自为政的重试、建表侧还有四条变体登记，且**变体之间不能组合**。
@@ -1480,6 +1510,7 @@ GLOBAL_LIST_EMPTY(i18n_reverse_norm)
 		lang_count_layer_hit(I18N_LAYER_NORMALIZED)
 		// 归一化会吃掉首尾空白：命中后按原串的首尾空白拼回（离子法则等下游拼接依赖那些空格）。
 		var/text_length = length(text)
+		var/norm_result = hit
 		if(text2ascii(text, 1) <= 32 || text2ascii(text, text_length) <= 32)
 			var/start_index = 1
 			while(start_index <= text_length && text2ascii(text, start_index) <= 32)
@@ -1487,8 +1518,13 @@ GLOBAL_LIST_EMPTY(i18n_reverse_norm)
 			var/end_index = text_length
 			while(end_index >= start_index && text2ascii(text, end_index) <= 32)
 				end_index--
-			return copytext(text, 1, start_index) + hit + copytext(text, end_index + 1)
-		return hit
+			norm_result = copytext(text, 1, start_index) + hit + copytext(text, end_index + 1)
+		if(memo)
+			if(length(memo) >= I18N_REVERSE_MEMO_MAX)
+				memo = alist()
+				memo_entry[2] = memo
+			memo[text] = norm_result
+		return norm_result
 	// 仍未命中：`desc = span_alert("…")` 类编译期包裹 → 运行时值带 <span> 外壳，目录存的是内层
 	// （抽取器解 span_* 宏）。剥单层 span 反查内层，命中**回包**（保留原样式）——所以它不能并进
 	// 归一化那条路：那条会把标签直接吃掉、配色就丢了。
@@ -1504,8 +1540,22 @@ GLOBAL_LIST_EMPTY(i18n_reverse_norm)
 				if(!isnull(inner_hit))
 					lang_count_layer_hit(I18N_LAYER_NORMALIZED)
 			if(!isnull(inner_hit))
-				return reverse_span_re.group[1] + lang_display_value(inner_hit) + reverse_span_re.group[3]
+				var/span_result = reverse_span_re.group[1] + lang_display_value(inner_hit) + reverse_span_re.group[3]
+				if(memo)
+					if(length(memo) >= I18N_REVERSE_MEMO_MAX)
+						memo = alist()
+						memo_entry[2] = memo
+					memo[text] = span_result
+				return span_result
+	if(memo)
+		if(length(memo) >= I18N_REVERSE_MEMO_MAX)
+			memo = alist()
+			memo_entry[2] = memo
+		memo[text] = FALSE
 	return text
+
+#undef I18N_REVERSE_MEMO_MAX
+#undef I18N_REVERSE_MEMO_MAX_LENGTH
 
 /// Localize keyboard and mouse shortcuts in examine hints.
 /proc/lang_examine_hint_text(text)

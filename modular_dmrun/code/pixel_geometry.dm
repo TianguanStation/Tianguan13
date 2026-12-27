@@ -63,6 +63,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 		dmrun_icon_cache -= "__dmrun_ghost_static_tc"
 		dmrun_icon_cache -= "__dmrun_subpx"
 		dmrun_icon_cache -= "__dmrun_generic_hazard_rad_cache"
+		dmrun_icon_cache -= "__dmrun_derived_spec_cache"
 		dmrun_nondense_blocker_typecache = null
 		dmrun_icon_cache["__dmrun_collider_ver"] = DMRUN_COLLIDER_CACHE_VER
 
@@ -390,62 +391,120 @@ var/global/list/dmrun_nondense_blocker_typecache
 
 /// Absolute pixel X coordinate of an atom's tile-center origin plus its carrier's step_x offset.
 /proc/dmrun_pixel_x(atom/A)
-	var/turf/T = get_turf(A)
+	if(!A)
+		return null
+	if(isturf(A))
+		return (A.x - 1) * ICON_SIZE_X
+	var/turf/T = A.loc
+	if(isturf(T) && ismovable(A))
+		var/atom/movable/M = A
+		return (T.x - 1) * ICON_SIZE_X + M.step_x
+	T = get_turf(A)
 	if(!T)
 		return null
 	var/atom/carrier = dmrun_pixel_carrier(A)
-	var/step_offset = 0
 	if(ismovable(carrier))
-		var/atom/movable/M = carrier
-		step_offset = M.step_x
-	return (T.x - 1) * ICON_SIZE_X + step_offset
+		var/atom/movable/MC = carrier
+		return (T.x - 1) * ICON_SIZE_X + MC.step_x
+	return (T.x - 1) * ICON_SIZE_X
 
 /// Absolute pixel Y coordinate of an atom's tile-center origin plus its carrier's step_y offset.
 /proc/dmrun_pixel_y(atom/A)
-	var/turf/T = get_turf(A)
+	if(!A)
+		return null
+	if(isturf(A))
+		return (A.y - 1) * ICON_SIZE_Y
+	var/turf/T = A.loc
+	if(isturf(T) && ismovable(A))
+		var/atom/movable/M = A
+		return (T.y - 1) * ICON_SIZE_Y + M.step_y
+	T = get_turf(A)
 	if(!T)
 		return null
 	var/atom/carrier = dmrun_pixel_carrier(A)
-	var/step_offset = 0
 	if(ismovable(carrier))
-		var/atom/movable/M = carrier
-		step_offset = M.step_y
-	return (T.y - 1) * ICON_SIZE_Y + step_offset
+		var/atom/movable/MC = carrier
+		return (T.y - 1) * ICON_SIZE_Y + MC.step_y
+	return (T.y - 1) * ICON_SIZE_Y
 
 /// Signed pixel X delta from atom A to atom B (0 if either has no turf or z-levels differ).
 /proc/dmrun_pixel_dx(atom/A, atom/B)
-	var/turf/TA = get_turf(A)
-	var/turf/TB = get_turf(B)
-	if(!TA || !TB || TA.z != TB.z)
+	if(!A || !B)
 		return 0
-	var/atom/CA = dmrun_pixel_carrier(A)
-	var/atom/CB = dmrun_pixel_carrier(B)
+	var/turf/TA
 	var/sa_x = 0
+	if(isturf(A))
+		TA = A
+	else if(isturf(A.loc) && ismovable(A))
+		TA = A.loc
+		var/atom/movable/MA_fast = A
+		sa_x = MA_fast.step_x
+	else
+		TA = get_turf(A)
+		if(!TA)
+			return 0
+		var/atom/CA = dmrun_pixel_carrier(A)
+		if(ismovable(CA))
+			var/atom/movable/MA = CA
+			sa_x = MA.step_x
+	var/turf/TB
 	var/sb_x = 0
-	if(ismovable(CA))
-		var/atom/movable/MA = CA
-		sa_x = MA.step_x
-	if(ismovable(CB))
-		var/atom/movable/MB = CB
-		sb_x = MB.step_x
+	if(isturf(B))
+		TB = B
+	else if(isturf(B.loc) && ismovable(B))
+		TB = B.loc
+		var/atom/movable/MB_fast = B
+		sb_x = MB_fast.step_x
+	else
+		TB = get_turf(B)
+		if(!TB)
+			return 0
+		var/atom/CB = dmrun_pixel_carrier(B)
+		if(ismovable(CB))
+			var/atom/movable/MB = CB
+			sb_x = MB.step_x
+	if(TA.z != TB.z)
+		return 0
 	return (TB.x - TA.x) * ICON_SIZE_X + sb_x - sa_x
 
 /// Signed pixel Y delta from atom A to atom B (0 if either has no turf or z-levels differ).
 /proc/dmrun_pixel_dy(atom/A, atom/B)
-	var/turf/TA = get_turf(A)
-	var/turf/TB = get_turf(B)
-	if(!TA || !TB || TA.z != TB.z)
+	if(!A || !B)
 		return 0
-	var/atom/CA = dmrun_pixel_carrier(A)
-	var/atom/CB = dmrun_pixel_carrier(B)
+	var/turf/TA
 	var/sa_y = 0
+	if(isturf(A))
+		TA = A
+	else if(isturf(A.loc) && ismovable(A))
+		TA = A.loc
+		var/atom/movable/MA_fast = A
+		sa_y = MA_fast.step_y
+	else
+		TA = get_turf(A)
+		if(!TA)
+			return 0
+		var/atom/CA = dmrun_pixel_carrier(A)
+		if(ismovable(CA))
+			var/atom/movable/MA = CA
+			sa_y = MA.step_y
+	var/turf/TB
 	var/sb_y = 0
-	if(ismovable(CA))
-		var/atom/movable/MA = CA
-		sa_y = MA.step_y
-	if(ismovable(CB))
-		var/atom/movable/MB = CB
-		sb_y = MB.step_y
+	if(isturf(B))
+		TB = B
+	else if(isturf(B.loc) && ismovable(B))
+		TB = B.loc
+		var/atom/movable/MB_fast = B
+		sb_y = MB_fast.step_y
+	else
+		TB = get_turf(B)
+		if(!TB)
+			return 0
+		var/atom/CB = dmrun_pixel_carrier(B)
+		if(ismovable(CB))
+			var/atom/movable/MB = CB
+			sb_y = MB.step_y
+	if(TA.z != TB.z)
+		return 0
 	return (TB.y - TA.y) * ICON_SIZE_Y + sb_y - sa_y
 
 /// Euclidean pixel distance between atoms A and B.
@@ -957,7 +1016,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 
 /// Returns TRUE if M is a non-identity /matrix transform.
 /proc/dmrun_transform_is_non_identity(matrix/M)
-	if(!istype(M))
+	if(!M || !istype(M))
 		return FALSE
 	return M.a != 1 || M.b != 0 || M.c != 0 || M.d != 0 || M.e != 1 || M.f != 0
 
@@ -966,7 +1025,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 	if(!A)
 		return FALSE
 	var/matrix/M = A.transform
-	if(!istype(M))
+	if(!M || !istype(M))
 		return FALSE
 	return (M.a * M.a + M.d * M.d > 1.5625) || (M.b * M.b + M.e * M.e > 1.5625) || abs(M.c) > 8 || abs(M.f) > 8
 
@@ -975,7 +1034,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 	if(!A || isturf(A))
 		return 1
 	var/matrix/M = A.transform
-	if(!dmrun_transform_is_non_identity(M))
+	if(!M || !dmrun_transform_is_non_identity(M))
 		return 1
 	var/sx = sqrt(M.a * M.a + M.d * M.d)
 	var/sy = sqrt(M.b * M.b + M.e * M.e)
@@ -1037,12 +1096,12 @@ var/global/list/dmrun_nondense_blocker_typecache
 
 /// Transforms a local box [lx1, ly1, lx2, ly2] centered around (cx, cy) through affine /matrix M into world-pixel AABB.
 /proc/dmrun_transform_aabb(cx, cy, lx1, ly1, lx2, ly2, matrix/M, max_half = 512)
+	if(!M || !dmrun_transform_is_non_identity(M))
+		return list(cx + lx1, cy + ly1, cx + lx2, cy + ly2)
 	var/lcx = (lx1 + lx2) * 0.5
 	var/lcy = (ly1 + ly2) * 0.5
 	var/lhw = (lx2 - lx1) * 0.5
 	var/lhh = (ly2 - ly1) * 0.5
-	if(!dmrun_transform_is_non_identity(M))
-		return list(cx + lx1, cy + ly1, cx + lx2, cy + ly2)
 	var/tcx = cx + M.a * lcx + M.b * lcy + M.c
 	var/tcy = cy + M.d * lcx + M.e * lcy + M.f
 	var/thw = min(max_half, max(1, abs(M.a) * lhw + abs(M.b) * lhh))
@@ -1052,7 +1111,8 @@ var/global/list/dmrun_nondense_blocker_typecache
 /// Lazily builds and caches the typecache of non-hazard scenery/conduits/decals/dedicated-handler atoms
 /// excluded from generic floor-trigger auto-discovery (stored in dmrun_icon_cache for hot-reload safety).
 /proc/dmrun_get_hazard_ignore_typecache()
-	dmrun_ensure_collider_cache_version()
+	if(!dmrun_icon_cache || dmrun_icon_cache["__dmrun_collider_ver"] != DMRUN_COLLIDER_CACHE_VER)
+		dmrun_ensure_collider_cache_version()
 	var/list/ignore_tc = dmrun_icon_cache["__dmrun_hazard_ignore_tc"]
 	if(!islist(ignore_tc))
 		ignore_tc = typecacheof(list(
@@ -1099,7 +1159,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 /// step-on listener on its current turf (via connect_loc, RegisterSignal, or a connect_loc_behalf component).
 /// Skips scenery/conduits/decals, stateful enter+exit turf trackers, and dedicated-handler atoms.
 /proc/dmrun_is_generic_floor_trigger(atom/movable/AM)
-	if(!AM || QDELETED(AM) || AM.density || isliving(AM) || !isturf(AM.loc))
+	if(!AM || QDELETED(AM) || AM.density || (!AM._signal_procs && !length(AM._datum_components)) || isliving(AM) || !isturf(AM.loc))
 		return FALSE
 	if((AM.flags_1 & ON_BORDER_1) || AM.invisibility > SEE_INVISIBLE_LIVING)
 		return FALSE
@@ -1111,7 +1171,9 @@ var/global/list/dmrun_nondense_blocker_typecache
 	var/listeners = LAZYACCESS(T._listen_lookup, COMSIG_ATOM_ENTERED)
 	if(!listeners)
 		return FALSE
-	var/list/ignore_tc = dmrun_get_hazard_ignore_typecache()
+	var/list/ignore_tc = dmrun_icon_cache?["__dmrun_hazard_ignore_tc"]
+	if(!islist(ignore_tc) || dmrun_icon_cache["__dmrun_collider_ver"] != DMRUN_COLLIDER_CACHE_VER)
+		ignore_tc = dmrun_get_hazard_ignore_typecache()
 	if(ignore_tc[AM.type])
 		return FALSE
 	var/list/am_sigs = LAZYACCESS(AM._signal_procs, T)
@@ -1140,7 +1202,8 @@ var/global/list/dmrun_nondense_blocker_typecache
 /// Lazily builds and caches the associative type -> base hazard radius table for O(1) lookup on pixel steps.
 /// Special sentinel values: -1 = /obj/item/assembly/mousetrap (armed check), -2 = /obj/item/assembly_holder.
 /proc/dmrun_get_hazard_radius_typecache()
-	dmrun_ensure_collider_cache_version()
+	if(!dmrun_icon_cache || dmrun_icon_cache["__dmrun_collider_ver"] != DMRUN_COLLIDER_CACHE_VER)
+		dmrun_ensure_collider_cache_version()
 	var/list/radius_tc = dmrun_icon_cache["__dmrun_hazard_radius_tc"]
 	if(!islist(radius_tc))
 		radius_tc = list()
@@ -1168,7 +1231,9 @@ var/global/list/dmrun_nondense_blocker_typecache
 /proc/dmrun_hazard_radius(atom/movable/hazard)
 	if(!hazard)
 		return 0
-	var/list/radius_tc = dmrun_get_hazard_radius_typecache()
+	var/list/radius_tc = dmrun_icon_cache?["__dmrun_hazard_radius_tc"]
+	if(!islist(radius_tc) || dmrun_icon_cache["__dmrun_collider_ver"] != DMRUN_COLLIDER_CACHE_VER)
+		radius_tc = dmrun_get_hazard_radius_typecache()
 	var/base_rad = radius_tc[hazard.type]
 	if(base_rad)
 		if(base_rad > 0)
@@ -1187,31 +1252,31 @@ var/global/list/dmrun_nondense_blocker_typecache
 			return 12
 		if(dc[/datum/component/slippery])
 			return 10
-	var/turf/T = hazard.loc
-	if(isturf(T) && LAZYACCESS(T._listen_lookup, COMSIG_ATOM_ENTERED) && dmrun_is_generic_floor_trigger(hazard))
-		dmrun_ensure_collider_cache_version()
-		var/list/gcache = dmrun_icon_cache["__dmrun_generic_hazard_rad_cache"]
-		if(!islist(gcache))
-			gcache = list()
-			dmrun_icon_cache["__dmrun_generic_hazard_rad_cache"] = gcache
-		var/cached_rad = gcache[hazard.type]
-		if(isnum(cached_rad))
-			return cached_rad
-		var/rad = 10
-		var/init_icon = initial(hazard.icon) || hazard.icon
-		var/init_state = initial(hazard.icon_state)
-		if(isnull(init_state) || init_state == "")
-			init_state = hazard.icon_state
-		if(init_icon && !isnull(init_state) && init_state != "")
-			var/list/abox = dmrun_icon_alpha_box(init_icon, init_state, SOUTH)
-			if(abox)
-				var/ow = abox[3] - abox[1] + 1
-				var/oh = abox[4] - abox[2] + 1
-				rad = clamp(round(min(ow, oh) * 0.4, 1), 6, 13)
-		if(length(gcache) >= 1024)
-			gcache.Cut()
-		gcache[hazard.type] = rad
-		return rad
+	if(!hazard.density && (hazard._signal_procs || length(dc)))
+		var/turf/T = hazard.loc
+		if(isturf(T) && LAZYACCESS(T._listen_lookup, COMSIG_ATOM_ENTERED) && dmrun_is_generic_floor_trigger(hazard))
+			var/list/gcache = dmrun_icon_cache["__dmrun_generic_hazard_rad_cache"]
+			if(!islist(gcache))
+				gcache = list()
+				dmrun_icon_cache["__dmrun_generic_hazard_rad_cache"] = gcache
+			var/cached_rad = gcache[hazard.type]
+			if(isnum(cached_rad))
+				return cached_rad
+			var/rad = 10
+			var/init_icon = initial(hazard.icon) || hazard.icon
+			var/init_state = initial(hazard.icon_state)
+			if(isnull(init_state) || init_state == "")
+				init_state = hazard.icon_state
+			if(init_icon && !isnull(init_state) && init_state != "")
+				var/list/abox = dmrun_icon_alpha_box(init_icon, init_state, SOUTH)
+				if(abox)
+					var/ow = abox[3] - abox[1] + 1
+					var/oh = abox[4] - abox[2] + 1
+					rad = clamp(round(min(ow, oh) * 0.4, 1), 6, 13)
+			if(length(gcache) >= 1024)
+				gcache.Cut()
+			gcache[hazard.type] = rad
+			return rad
 	return 0
 
 /// Registers or removes ANY oversized transformed movable in the unified global weakref registry
@@ -1523,7 +1588,8 @@ var/global/list/dmrun_nondense_blocker_typecache
 /proc/dmrun_derive_alpha_half(atom/A, min_half, max_half, is_mob = FALSE, fallback = 10)
 	if(!A)
 		return fallback
-	dmrun_ensure_collider_cache_version()
+	if(!dmrun_icon_cache || dmrun_icon_cache["__dmrun_collider_ver"] != DMRUN_COLLIDER_CACHE_VER)
+		dmrun_ensure_collider_cache_version()
 	var/list/half_cache = dmrun_icon_cache["__dmrun_half_cache"]
 	if(!islist(half_cache))
 		half_cache = list()
@@ -1575,7 +1641,8 @@ var/global/list/dmrun_nondense_blocker_typecache
 /// Lazily builds and caches the typecache of full-tile barrier/structural blockers (DMRUN_COLLIDER_FULL_TILE, +-16px)
 /// so adjacent barriers form continuous, zero-seam walls across shared turf boundaries for movement, bullets, and throws.
 /proc/dmrun_get_fulltile_typecache()
-	dmrun_ensure_collider_cache_version()
+	if(!dmrun_icon_cache || dmrun_icon_cache["__dmrun_collider_ver"] != DMRUN_COLLIDER_CACHE_VER)
+		dmrun_ensure_collider_cache_version()
 	var/list/fulltile_tc = dmrun_icon_cache["__dmrun_fulltile_tc"]
 	if(!islist(fulltile_tc))
 		fulltile_tc = typecacheof(list(
@@ -1630,7 +1697,8 @@ var/global/list/dmrun_nondense_blocker_typecache
 /// Maps type -> list(lx1, ly1, lx2, ly2, bridge_allowed, hurt_ly2) in centered tile-pixel coordinates (1 tile = 32px).
 /// Order: parent types before more specific subtypes so subtype specs override cleanly.
 /proc/dmrun_get_base_footprint_typecache()
-	dmrun_ensure_collider_cache_version()
+	if(!dmrun_icon_cache || dmrun_icon_cache["__dmrun_collider_ver"] != DMRUN_COLLIDER_CACHE_VER)
+		dmrun_ensure_collider_cache_version()
 	var/list/base_tc = dmrun_icon_cache["__dmrun_base_footprint_tc"]
 	if(!islist(base_tc))
 		base_tc = list()
@@ -1676,7 +1744,8 @@ var/global/list/dmrun_nondense_blocker_typecache
 /proc/dmrun_is_tall_1tile_sprite(atom/A)
 	if(!A || isturf(A))
 		return FALSE
-	dmrun_ensure_collider_cache_version()
+	if(!dmrun_icon_cache || dmrun_icon_cache["__dmrun_collider_ver"] != DMRUN_COLLIDER_CACHE_VER)
+		dmrun_ensure_collider_cache_version()
 	var/list/tall_cache = dmrun_icon_cache["__dmrun_tall_sprite_cache"]
 	if(!islist(tall_cache))
 		tall_cache = list()
@@ -1755,14 +1824,36 @@ var/global/list/dmrun_nondense_blocker_typecache
 	var/list/explicit = base_tc[A.type]
 	if(explicit)
 		return explicit
+	var/list/derived_cache = dmrun_icon_cache["__dmrun_derived_spec_cache"]
+	var/list/derived_cached = derived_cache?[A.type]
+	if(derived_cached)
+		return derived_cached
+	var/init_icon = initial(A.icon)
+	var/init_state = initial(A.icon_state)
+	var/can_cache_type = (init_icon && !isnull(init_state) && init_state != "")
 	if(istype(A, /obj/vehicle))
 		var/vh = dmrun_derive_alpha_half(A, 9, 13, FALSE, 12)
-		return list(-vh, -vh, vh, vh, FALSE, vh)
+		var/list/vspec = list(-vh, -vh, vh, vh, FALSE, vh)
+		if(can_cache_type)
+			if(!islist(derived_cache))
+				derived_cache = list()
+				dmrun_icon_cache["__dmrun_derived_spec_cache"] = derived_cache
+			if(length(derived_cache) < 2048)
+				derived_cache[A.type] = vspec
+		return vspec
 	if(istype(A, /obj/machinery) || istype(A, /obj/structure))
 		var/mh = dmrun_derive_alpha_half(A, 8, 13, FALSE, 12)
-		var/top_y = dmrun_is_tall_1tile_sprite(A) ? min(mh, 10) : mh
-		var/hurt_y = dmrun_is_tall_1tile_sprite(A) ? min(14, max(mh, 12)) : mh
-		return list(-mh, -mh, mh, top_y, TRUE, hurt_y)
+		var/is_tall = dmrun_is_tall_1tile_sprite(A)
+		var/top_y = is_tall ? min(mh, 10) : mh
+		var/hurt_y = is_tall ? min(14, max(mh, 12)) : mh
+		var/list/mspec = list(-mh, -mh, mh, top_y, TRUE, hurt_y)
+		if(can_cache_type)
+			if(!islist(derived_cache))
+				derived_cache = list()
+				dmrun_icon_cache["__dmrun_derived_spec_cache"] = derived_cache
+			if(length(derived_cache) < 2048)
+				derived_cache[A.type] = mspec
+		return mspec
 	return list(-8, -8, 8, 8, FALSE, 8)
 
 /// Returns TRUE if neighbor turf T holds a stationary solid blocker flush against the shared edge_dir boundary
@@ -1898,7 +1989,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 	var/ly2 = spec[4]
 	var/bridge_allowed = spec[5]
 	var/matrix/XM = A.transform
-	var/has_xf = dmrun_transform_is_non_identity(XM)
+	var/has_xf = XM && dmrun_transform_is_non_identity(XM)
 	if(!has_xf && bridge_allowed && isnull(cx_override) && isnull(cy_override) && ismovable(A))
 		var/atom/movable/AM_b = A
 		if(AM_b.density && AM_b.anchored && !AM_b.step_x && !AM_b.step_y && isturf(AM_b.loc))
@@ -1927,7 +2018,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 /// Standing 1x humans use list(cx, cy - 4.5, 9) (boots flush at south wall, head non-blocking in air, 14px corridor clearance).
 /// Lying/prone 1x humans use centered list(cx, cy, 9) so knockdown/standup never embeds into walls.
 /proc/dmrun_mob_circle(atom/A, cx_override = null, cy_override = null, ignore_buckled = FALSE)
-	if(!A || !ismovable(A))
+	if(!A || (!isliving(A) && !istype(A, /obj/vehicle/sealed/mecha)))
 		return null
 	var/atom/movable/AM = A
 	if(AM.bound_width > ICON_SIZE_X || AM.bound_height > ICON_SIZE_Y)
@@ -1941,7 +2032,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 	if(ishuman(AM))
 		var/mob/living/carbon/human/H = AM
 		var/matrix/HM = H.transform
-		var/has_xf = dmrun_transform_is_non_identity(HM)
+		var/has_xf = HM && dmrun_transform_is_non_identity(HM)
 		var/standing = (H.body_position == STANDING_UP && !H.lying_angle)
 		if(!has_xf)
 			return standing ? list(cx, cy - 4.5, 9) : list(cx, cy, 9)
@@ -1984,7 +2075,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 		var/mob/living/L = AM
 		var/base_r = dmrun_base_half(L)
 		var/matrix/LM = L.transform
-		if(!dmrun_transform_is_non_identity(LM))
+		if(!LM || !dmrun_transform_is_non_identity(LM))
 			return list(cx, cy, clamp(base_r, 3, 256))
 		var/lsx = sqrt(LM.a * LM.a + LM.d * LM.d)
 		var/lsy = sqrt(LM.b * LM.b + LM.e * LM.e)
@@ -2006,7 +2097,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 		return list(cx + LM.c, cy + l_oy, lr)
 	if(istype(AM, /obj/vehicle/sealed/mecha))
 		var/matrix/MM = AM.transform
-		if(!dmrun_transform_is_non_identity(MM))
+		if(!MM || !dmrun_transform_is_non_identity(MM))
 			return list(cx, cy, 12)
 		var/msx = sqrt(MM.a * MM.a + MM.d * MM.d)
 		var/msy = sqrt(MM.b * MM.b + MM.e * MM.e)
@@ -2145,7 +2236,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 	var/list/fulltile_tc = dmrun_get_fulltile_typecache()
 	if(fulltile_tc[A.type])
 		var/matrix/FTM = A.transform
-		if(!dmrun_transform_is_non_identity(FTM))
+		if(!FTM || !dmrun_transform_is_non_identity(FTM))
 			return list(cx - 16, cy - 16, cx + 16, cy + 16)
 		if(use_native)
 			return dmrun_native_atom_transform_box(A, -16, -16, 16, 16, 0, 512, cx, cy)
@@ -2962,7 +3053,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 		var/gpx = hazard.pixel_x + hazard.pixel_w
 		var/gpy = hazard.pixel_y + hazard.pixel_z
 		var/matrix/GM = hazard.transform
-		var/list/hbox = dmrun_transform_is_non_identity(GM) \
+		var/list/hbox = (GM && dmrun_transform_is_non_identity(GM)) \
 			? dmrun_transform_aabb(hx + gpx, hy + gpy, -radius_px, -radius_px, radius_px, radius_px, GM, 2048) \
 			: list(hx + gpx - radius_px, hy + gpy - radius_px, hx + gpx + radius_px, hy + gpy + radius_px)
 		var/ovx = min(mover_box[3], hbox[3]) - max(mover_box[1], hbox[1])
