@@ -350,14 +350,14 @@ GLOBAL_LIST_INIT(tianguan_guide_round_forced, list())
 		GLOB.tianguan_guide_button_icon_state = states[1]
 		return
 
-/// 玩家是否勾选了「在左上角显示指南按钮」（默认 FALSE = 默认隐藏）
+/// 玩家是否勾选了「在左上角显示指南按钮」（默认 TRUE = 每回合默认显示）
 /proc/tianguan_guide_wants_hud_button(client/player)
 	if(!player?.prefs)
 		return FALSE
 	return !!player.prefs.read_preference(/datum/preference/toggle/tianguan_guide_button)
 
 /// 当前左上角指南按钮是否应隐藏。
-/// 优先级：本局强制显示 > 本局临时隐藏 > 玩家设置（默认关闭）。
+/// 优先级：本局强制显示 > 本局临时隐藏 > 玩家设置（默认开启）。
 /proc/tianguan_guide_button_suppressed(client/player)
 	if(!player)
 		return TRUE
