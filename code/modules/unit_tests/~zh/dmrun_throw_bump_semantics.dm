@@ -148,4 +148,59 @@
 	qdel(ft_grille)
 	if(!QDELETED(ft_item))
 		qdel(ft_item)
+
+	// 7. Directional window (WEST) + co-located grille (grille spawned first):
+	//    - throwing from the West (glass-covered side) hits the directional window, not the grille;
+	//    - throwing from the East (exposed grille side) hits the grille.
+	last_impact_atom = null
+	var/obj/structure/grille/dir_grille = new(wg_mid)
+	var/obj/structure/window/reinforced/dir_window = new(wg_mid, WEST)
+	var/obj/item/crowbar/dir_item_w = new(wg_west)
+	RegisterSignal(dir_item_w, COMSIG_MOVABLE_IMPACT, PROC_REF(on_thrown_impact))
+	dir_item_w.throw_at(wg_east, 6, 2)
+	TEST_ASSERT(advance_throw(dir_item_w), "throw from West at WEST directional window + grille must terminate within max ticks")
+	TEST_ASSERT_EQUAL(last_impact_atom, dir_window, "item thrown from West at WEST directional window + grille must impact the window, not the grille")
+	UnregisterSignal(dir_item_w, COMSIG_MOVABLE_IMPACT)
+	if(!QDELETED(dir_item_w))
+		qdel(dir_item_w)
+
+	last_impact_atom = null
+	var/obj/item/crowbar/dir_item_e = new(wg_east)
+	RegisterSignal(dir_item_e, COMSIG_MOVABLE_IMPACT, PROC_REF(on_thrown_impact))
+	dir_item_e.throw_at(wg_west, 6, 2)
+	TEST_ASSERT(advance_throw(dir_item_e), "throw from East at WEST directional window + grille must terminate within max ticks")
+	TEST_ASSERT_EQUAL(last_impact_atom, dir_grille, "item thrown from uncovered East side at WEST directional window + grille must impact the grille")
+	UnregisterSignal(dir_item_e, COMSIG_MOVABLE_IMPACT)
+	qdel(dir_window)
+	qdel(dir_grille)
+	if(!QDELETED(dir_item_e))
+		qdel(dir_item_e)
+
+	// 8. Projectile raycast into fulltile window + grille and WEST directional window + grille (grille spawned first)
+	//    must hit the window before the grille when aimed past the tile.
+	var/obj/structure/grille/p_ft_grille = new(wg_mid)
+	var/obj/structure/window/reinforced/fulltile/p_ft_window = new(wg_mid)
+	var/obj/projectile/bullet/p_ft = new(wg_mid)
+	p_ft.original = wg_east
+	p_ft.setDir(EAST)
+	var/mid_cx = (wg_mid.x - 1) * ICON_SIZE_X
+	var/mid_cy = (wg_mid.y - 1) * ICON_SIZE_Y
+	p_ft.dmrun_check_ray_hits(mid_cx - 20, mid_cy, mid_cx + 4, mid_cy, wg_mid, FALSE)
+	TEST_ASSERT(p_ft.impacted[p_ft_window.weak_reference], "bullet raycast into fulltile window + grille must impact the window")
+	TEST_ASSERT(!p_ft.impacted[p_ft_grille.weak_reference], "bullet raycast into fulltile window + grille must NOT impact the grille")
+	qdel(p_ft)
+	qdel(p_ft_window)
+	qdel(p_ft_grille)
+
+	var/obj/structure/grille/p_dir_grille = new(wg_mid)
+	var/obj/structure/window/reinforced/p_dir_window = new(wg_mid, WEST)
+	var/obj/projectile/bullet/p_dir = new(wg_mid)
+	p_dir.original = wg_east
+	p_dir.setDir(EAST)
+	p_dir.dmrun_check_ray_hits(mid_cx - 20, mid_cy, mid_cx + 4, mid_cy, wg_mid, FALSE)
+	TEST_ASSERT(p_dir.impacted[p_dir_window.weak_reference], "bullet raycast from West into WEST directional window + grille must impact the window")
+	TEST_ASSERT(!p_dir.impacted[p_dir_grille.weak_reference], "bullet raycast from West into WEST directional window + grille must NOT impact the grille")
+	qdel(p_dir)
+	qdel(p_dir_window)
+	qdel(p_dir_grille)
 #endif

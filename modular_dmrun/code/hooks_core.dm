@@ -17,6 +17,23 @@
 			return cand.layer > best.layer
 	return !!cand_is_direct
 
+/// Ray-vs-AABB hit against a directional border atom, expanding each slab by `pad` along its normal axis only
+/// so border faces stay flush with co-located full-tile barriers without extending tangential doorway ends.
+/proc/dmrun_ray_hits_border_normal_pad(x0, y0, x1, y1, atom/target, pad = 0)
+	if(!target)
+		return null
+	var/list/target_boxes = dmrun_pixel_boxes(target)
+	if(!target_boxes)
+		return null
+	var/list/best_hit
+	for(var/list/tbox as anything in target_boxes)
+		var/px = ((tbox[3] - tbox[1]) <= 8) ? pad : 0
+		var/py = ((tbox[4] - tbox[2]) <= 8) ? pad : 0
+		var/list/bhit = dmrun_ray_aabb_hit_normal(x0, y0, x1, y1, tbox[1] - px, tbox[2] - py, tbox[3] + px, tbox[4] + py)
+		if(bhit && (!best_hit || bhit[1] < best_hit[1]))
+			best_hit = bhit
+	return best_hit
+
 // ============================================================================
 // 1. Projectiles (`code/modules/projectiles/projectile.dm`)
 // ============================================================================
@@ -215,7 +232,7 @@
 						was_blocked = TRUE
 					if(!can_hit_target(M, is_direct, TRUE, was_blocked))
 						continue
-					var/hit_pad = is_aligned_neighbor ? 0 : proj_pad
+					var/hit_pad = (is_aligned_neighbor || is_fulltile) ? 0 : proj_pad
 					hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, M, hit_pad, TRUE)
 					if(!hit)
 						continue
@@ -1093,8 +1110,12 @@
 						continue
 					if(obstacle.CanPass(AM, obstacle.dir))
 						continue
-				hit_pad = thrown_half > 16 ? thrown_half : 0
-				hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, obstacle, hit_pad, FALSE)
+				if(thrown_half > 16)
+					hit_pad = thrown_half
+					hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, obstacle, hit_pad, FALSE)
+				else
+					hit_pad = pad
+					hit = dmrun_ray_hits_border_normal_pad(x0, y0, x1, y1, obstacle, hit_pad)
 				if(!hit)
 					continue
 				if(is_extra && (hit[1] <= 0 || (seg_dx * hit[4] + seg_dy * hit[5] >= 0)))
