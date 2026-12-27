@@ -3,6 +3,8 @@
 
 /datum/unit_test/tianguan_food_health/Run()
 	test_malnutrition_onset_scan_and_recovery()
+	test_excellent_quality_food_substitute()
+	test_warm_donkpocket_extends_malnutrition_grace()
 	test_caramel_trigger_and_food_fatigue()
 	test_stomach_perforation_and_bed_treatment()
 	test_nutrition_supplement_recipe_and_treatment()
@@ -60,6 +62,94 @@
 	human.fully_heal()
 	human.handle_tianguan_food_health(0.5)
 	TEST_ASSERT_NULL(tianguan_get_disease(human, /datum/disease/malnutrition), "fully_heal 后不应在下一 tick 立刻重新患上营养不良")
+
+/datum/unit_test/tianguan_food_health/proc/test_excellent_quality_food_substitute()
+	var/mob/living/carbon/human/consistent/human = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
+	human.tianguan_unit_test_online = TRUE
+	human.tianguan_ensure_food_state()
+	human.nutrition = NUTRITION_LEVEL_FAT
+	human.tianguan_last_handmade_food_at = world.time - (30 MINUTES + 1)
+	human.handle_tianguan_food_health(0.5)
+	var/datum/disease/malnutrition/malnutrition = tianguan_get_disease(human, /datum/disease/malnutrition)
+	TEST_ASSERT_NOTNULL(malnutrition, "测试前角色应患有营养不良")
+
+	var/obj/item/food/bread/plain/excellent = allocate(/obj/item/food/bread/plain, run_loc_floor_bottom_left)
+	var/obj/item/food/bread/plain/excellent_ingredient = allocate(/obj/item/food/bread/plain, run_loc_floor_bottom_left)
+	excellent_ingredient.AddElement(/datum/element/quality_food_ingredient, FOOD_COMPLEXITY_5)
+	SEND_SIGNAL(excellent_ingredient, COMSIG_ITEM_USED_AS_INGREDIENT, excellent)
+	var/datum/component/edible/excellent_edible = IS_EDIBLE(excellent)
+	TEST_ASSERT_NOTNULL(excellent_edible, "测试用高品质食物应带有可食用组件")
+	TEST_ASSERT(!HAS_TRAIT(excellent, TRAIT_HANDMADE), "测试用高品质食物不应同时是手工制作食物")
+	TEST_ASSERT(excellent_edible.get_perceived_food_quality(human) >= FOOD_QUALITY_FANTASTIC, "测试食物的实际感知品质应达到极好")
+	human.tianguan_caramel_since_handmade = 19
+	SEND_SIGNAL(human, COMSIG_LIVING_EAT_FOOD, excellent, NONE)
+	TEST_ASSERT(malnutrition.recovery_started_at > 0, "吃下感知品质极好的非手工食物应开始缓解营养不良")
+	TEST_ASSERT(world.time - human.tianguan_last_handmade_food_at < 1 SECONDS, "极好品质的食物应重置缺少手工食物的计时")
+	TEST_ASSERT_EQUAL(human.tianguan_caramel_since_handmade, 0, "极好品质的食物应清零焦糖累计")
+
+	var/mob/living/carbon/human/consistent/very_good_eater = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
+	very_good_eater.tianguan_unit_test_online = TRUE
+	very_good_eater.tianguan_ensure_food_state()
+	very_good_eater.nutrition = NUTRITION_LEVEL_FAT
+	very_good_eater.tianguan_last_handmade_food_at = world.time - (30 MINUTES + 1)
+	very_good_eater.handle_tianguan_food_health(0.5)
+	var/datum/disease/malnutrition/very_good_malnutrition = tianguan_get_disease(very_good_eater, /datum/disease/malnutrition)
+	TEST_ASSERT_NOTNULL(very_good_malnutrition, "测试前第二位角色应患有营养不良")
+	var/obj/item/food/bread/plain/very_good = allocate(/obj/item/food/bread/plain, run_loc_floor_bottom_left)
+	var/obj/item/food/bread/plain/very_good_ingredient = allocate(/obj/item/food/bread/plain, run_loc_floor_bottom_left)
+	very_good_ingredient.AddElement(/datum/element/quality_food_ingredient, FOOD_COMPLEXITY_4)
+	SEND_SIGNAL(very_good_ingredient, COMSIG_ITEM_USED_AS_INGREDIENT, very_good)
+	var/datum/component/edible/very_good_edible = IS_EDIBLE(very_good)
+	TEST_ASSERT_NOTNULL(very_good_edible, "测试用普通高品质食物应带有可食用组件")
+	TEST_ASSERT(very_good_edible.get_perceived_food_quality(very_good_eater) < FOOD_QUALITY_FANTASTIC, "测试食物应低于极好品质")
+	very_good_eater.tianguan_caramel_since_handmade = 19
+	SEND_SIGNAL(very_good_eater, COMSIG_LIVING_EAT_FOOD, very_good, NONE)
+	TEST_ASSERT_EQUAL(very_good_malnutrition.recovery_started_at, 0, "低于极好品质的非手工食物不应开始缓解营养不良")
+	TEST_ASSERT_EQUAL(very_good_eater.tianguan_caramel_since_handmade, 19, "低于极好品质的非手工食物不应清零焦糖累计")
+
+/datum/unit_test/tianguan_food_health/proc/test_warm_donkpocket_extends_malnutrition_grace()
+	var/mob/living/carbon/human/consistent/human = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
+	human.tianguan_unit_test_online = TRUE
+	human.tianguan_ensure_food_state()
+	human.nutrition = NUTRITION_LEVEL_FAT
+	human.tianguan_last_handmade_food_at = world.time - (30 MINUTES + 1)
+	var/last_handmade_before = human.tianguan_last_handmade_food_at
+	var/obj/item/food/donkpocket/warm/warm = allocate(/obj/item/food/donkpocket/warm, run_loc_floor_bottom_left)
+	var/datum/component/edible/warm_edible = IS_EDIBLE(warm)
+	TEST_ASSERT_NOTNULL(warm_edible, "测试用热口袋饼应带有可食用组件")
+	TEST_ASSERT(warm_edible.get_perceived_food_quality(human) < FOOD_QUALITY_FANTASTIC, "测试用热口袋饼不应靠极好品质走替代食物逻辑")
+	SEND_SIGNAL(human, COMSIG_LIVING_EAT_FOOD, warm, NONE)
+	TEST_ASSERT(human.tianguan_last_warm_donkpocket_at > 0, "吃热口袋饼应记录延后营养不良的计时")
+	TEST_ASSERT_EQUAL(human.tianguan_last_handmade_food_at, last_handmade_before, "热口袋饼不应重置手工食物的替代计时")
+	human.handle_tianguan_food_health(0.5)
+	TEST_ASSERT_NULL(tianguan_get_disease(human, /datum/disease/malnutrition), "吃热口袋饼后一小时内不应因缺少手工食物患上营养不良")
+
+	human.tianguan_last_warm_donkpocket_at = world.time - (60 MINUTES - 1)
+	human.handle_tianguan_food_health(0.5)
+	TEST_ASSERT_NULL(tianguan_get_disease(human, /datum/disease/malnutrition), "热口袋饼的延长效果应持续到一小时之前")
+	human.tianguan_last_warm_donkpocket_at = world.time - (60 MINUTES + 1)
+	human.handle_tianguan_food_health(0.5)
+	TEST_ASSERT_NOTNULL(tianguan_get_disease(human, /datum/disease/malnutrition), "热口袋饼的一小时延长效果结束后应患上营养不良")
+
+	var/mob/living/carbon/human/consistent/cold_eater = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
+	cold_eater.tianguan_unit_test_online = TRUE
+	cold_eater.tianguan_ensure_food_state()
+	cold_eater.nutrition = NUTRITION_LEVEL_FAT
+	cold_eater.tianguan_last_handmade_food_at = world.time - (30 MINUTES + 1)
+	var/obj/item/food/donkpocket/cold = allocate(/obj/item/food/donkpocket, run_loc_floor_bottom_left)
+	SEND_SIGNAL(cold_eater, COMSIG_LIVING_EAT_FOOD, cold, NONE)
+	TEST_ASSERT_EQUAL(cold_eater.tianguan_last_warm_donkpocket_at, 0, "未加热的口袋饼不应延长营养不良产生时间")
+	cold_eater.handle_tianguan_food_health(0.5)
+	TEST_ASSERT_NOTNULL(tianguan_get_disease(cold_eater, /datum/disease/malnutrition), "超过三十分钟未吃替代食物且只吃冷口袋饼应患上营养不良")
+
+	var/mob/living/carbon/human/consistent/caramel_eater = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
+	caramel_eater.tianguan_unit_test_online = TRUE
+	caramel_eater.tianguan_ensure_food_state()
+	caramel_eater.nutrition = NUTRITION_LEVEL_FAT
+	SEND_SIGNAL(caramel_eater, COMSIG_LIVING_EAT_FOOD, warm, NONE)
+	caramel_eater.tianguan_record_caramel_ingested(19)
+	caramel_eater.tianguan_record_caramel_ingested(1)
+	TEST_ASSERT_NOTNULL(tianguan_get_disease(caramel_eater, /datum/disease/malnutrition), "热口袋饼不应阻止焦糖过量触发的营养不良")
 
 /datum/unit_test/tianguan_food_health/proc/test_caramel_trigger_and_food_fatigue()
 	var/mob/living/carbon/human/consistent/human = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
