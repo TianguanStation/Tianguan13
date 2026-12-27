@@ -1,7 +1,11 @@
 // Nutrition-related conditions and food fatigue.
 
-#define TIANGUAN_MALNUTRITION_HANDMADE_GRACE (30 MINUTES)
-#define TIANGUAN_MALNUTRITION_WARM_DONKPOCKET_GRACE (60 MINUTES)
+/// Normal time-based malnutrition onset: one and a half hours without handmade/equivalent food.
+#define TIANGUAN_MALNUTRITION_TIME_BASED_GRACE (90 MINUTES)
+/// A warm Donk-pocket can extend the current meal's time-based grace to three hours once.
+#define TIANGUAN_MALNUTRITION_WARM_DONKPOCKET_TIME_BASED_GRACE (TIANGUAN_MALNUTRITION_TIME_BASED_GRACE * 2)
+/// Time-based onset also requires fullness below 40% of the normal full value.
+#define TIANGUAN_MALNUTRITION_ONSET_FULLNESS (NUTRITION_LEVEL_FULL * 0.4)
 #define TIANGUAN_MALNUTRITION_CARAMEL_LIMIT 20
 #define TIANGUAN_MALNUTRITION_RECOVERY_TIME (10 MINUTES)
 #define TIANGUAN_MALNUTRITION_RECOVERY_FULLNESS (NUTRITION_LEVEL_FULL * 0.6)
@@ -30,8 +34,8 @@
 /mob/living/carbon/human
 	/// Last time this person ate a handmade or excellent-quality food item, or took a full nutrition supplement dose.
 	var/tianguan_last_handmade_food_at
-	/// Last time this person ate a warm Donk-pocket, which delays time-based malnutrition for one hour.
-	var/tianguan_last_warm_donkpocket_at = 0
+	/// Whether a warm Donk-pocket has already extended the time-based grace for this handmade/equivalent meal cycle.
+	var/tianguan_warm_donkpocket_grace_used = FALSE
 	/// Tick on which a handmade bite was actually counted, to ignore caramel contained in it.
 	var/tianguan_last_handmade_bite_at = -1
 	/// Last time this person ate or drank anything.
@@ -93,7 +97,20 @@
 
 /proc/tianguan_malnutrition_symptomatic(mob/living/target)
 	var/datum/disease/malnutrition/malnutrition = tianguan_get_disease(target, /datum/disease/malnutrition)
-	return !isnull(malnutrition) && !malnutrition.recovery_started_at && tianguan_food_player_online(target)
+	return !isnull(malnutrition) && !malnutrition.recovery_started_at && tianguan_food_player_online(target) && tianguan_requires_regular_food(target)
+
+/// Malnutrition only applies to species that normally need to eat food.
+/// Synthetic crew, plantpeople, plasma/other NO_HUNGER metabolisms, and mineral eaters are excluded.
+/proc/tianguan_requires_regular_food(mob/living/target)
+	if(!ishuman(target))
+		return FALSE
+	if(HAS_TRAIT(target, TRAIT_NOHUNGER) || HAS_TRAIT(target, TRAIT_SYNTHETIC) || HAS_TRAIT(target, TRAIT_ROCK_EATER))
+		return FALSE
+	var/mob/living/carbon/human/human_target = target
+	var/datum/species/species = human_target.dna?.species
+	if(isnull(species))
+		return FALSE
+	return !(species.inherent_biotypes & (MOB_PLANT | MOB_ROBOTIC))
 
 /// Matches actual weapons (guns, melee weapons, or heavy non-tool combat items), excluding everyday tools/utensils.
 /proc/tianguan_is_weapon(obj/item/item)
@@ -130,7 +147,7 @@
 	SIGNAL_HANDLER
 	tianguan_last_food_at = world.time
 	tianguan_last_handmade_food_at = world.time
-	tianguan_last_warm_donkpocket_at = 0
+	tianguan_warm_donkpocket_grace_used = FALSE
 	tianguan_caramel_since_handmade = 0
 	tianguan_supplement_ingested = 0
 
@@ -141,8 +158,6 @@
 		tianguan_last_food_at += pause_delta
 	if(!isnull(tianguan_last_handmade_food_at))
 		tianguan_last_handmade_food_at += pause_delta
-	if(tianguan_last_warm_donkpocket_at)
-		tianguan_last_warm_donkpocket_at += pause_delta
 	var/datum/disease/malnutrition/malnutrition = tianguan_get_disease(src, /datum/disease/malnutrition)
 	if(malnutrition)
 		if(malnutrition.recovery_started_at)
@@ -172,18 +187,17 @@
 	tianguan_ensure_food_state()
 	tianguan_last_food_at = world.time
 
-	if(istype(consumed, /obj/item/food/donkpocket/warm))
-		tianguan_last_warm_donkpocket_at = world.time
-
 	var/datum/component/edible/edible
 	if(istype(consumed, /obj/item/food))
 		edible = IS_EDIBLE(consumed)
 	var/is_handmade = HAS_TRAIT(consumed, TRAIT_HANDMADE)
-	var/is_excellent_quality = edible && edible.get_perceived_food_quality(src) >= FOOD_QUALITY_FANTASTIC
+	// Use the food's objective preparation quality, not taste preference or AGEUSIA-adjusted quality.
+	var/is_excellent_quality = edible && edible.get_recipe_complexity() >= FOOD_QUALITY_FANTASTIC
 	if(is_handmade || is_excellent_quality)
 		tianguan_last_handmade_food_at = world.time
 		tianguan_last_handmade_bite_at = world.time
 		tianguan_caramel_since_handmade = 0
+		tianguan_warm_donkpocket_grace_used = FALSE
 		var/datum/disease/malnutrition/malnutrition = tianguan_get_disease(src, /datum/disease/malnutrition)
 		if(malnutrition && !malnutrition.recovery_started_at)
 			malnutrition.recovery_started_at = world.time
@@ -191,6 +205,9 @@
 				to_chat(src, span_notice("手工制作的食物让你的身体舒缓了一些，营养不良开始缓解。"))
 			else
 				to_chat(src, span_notice("这份品质极好的食物让你的身体舒缓了一些，营养不良开始缓解。"))
+
+	if(istype(consumed, /obj/item/food/donkpocket/warm))
+		tianguan_warm_donkpocket_grace_used = TRUE
 
 	var/datum/disease/stomach_perforation/perforation = tianguan_get_disease(src, /datum/disease/stomach_perforation)
 	if(perforation)
@@ -259,7 +276,7 @@
 	return BLOCK_EAT_ATTEMPT
 
 /mob/living/carbon/human/proc/tianguan_record_caramel_ingested(amount)
-	if(HAS_TRAIT(src, TRAIT_NOHUNGER) || stat == DEAD || amount <= 0 || !tianguan_food_player_online(src))
+	if(HAS_TRAIT(src, TRAIT_NOHUNGER) || stat == DEAD || amount <= 0 || !tianguan_food_player_online(src) || !tianguan_requires_regular_food(src))
 		return
 	tianguan_ensure_food_state()
 	// Caramel that is part of the handmade meal itself is covered by that meal.
@@ -287,6 +304,7 @@
 	tianguan_supplement_ingested = 0
 	tianguan_last_handmade_food_at = world.time
 	tianguan_caramel_since_handmade = 0
+	tianguan_warm_donkpocket_grace_used = FALSE
 	var/datum/disease/malnutrition/malnutrition = tianguan_get_disease(src, /datum/disease/malnutrition)
 	if(malnutrition && !malnutrition.recovery_started_at)
 		malnutrition.recovery_started_at = world.time
@@ -296,6 +314,8 @@
 		to_chat(src, span_notice("营养补充剂补足了你所需的营养。"))
 
 /mob/living/carbon/human/proc/tianguan_contract_food_disease(disease_path)
+	if(disease_path == /datum/disease/malnutrition && !tianguan_requires_regular_food(src))
+		return FALSE
 	if(tianguan_get_disease(src, disease_path))
 		return FALSE
 	var/datum/disease/new_disease = new disease_path()
@@ -314,16 +334,15 @@
 				tianguan_last_food_at += pause_delta
 			if(!isnull(tianguan_last_handmade_food_at))
 				tianguan_last_handmade_food_at += pause_delta
-			if(tianguan_last_warm_donkpocket_at)
-				tianguan_last_warm_donkpocket_at += pause_delta
 		return
 	tianguan_ensure_food_state()
 	tianguan_decay_food_fatigue(seconds_per_tick)
 
 	var/datum/disease/malnutrition/malnutrition = tianguan_get_disease(src, /datum/disease/malnutrition)
-	var/handmade_grace_expired = world.time - tianguan_last_handmade_food_at >= TIANGUAN_MALNUTRITION_HANDMADE_GRACE
-	var/warm_donkpocket_grace_active = tianguan_last_warm_donkpocket_at && world.time - tianguan_last_warm_donkpocket_at < TIANGUAN_MALNUTRITION_WARM_DONKPOCKET_GRACE
-	if(!malnutrition && ((handmade_grace_expired && !warm_donkpocket_grace_active) || tianguan_caramel_since_handmade >= TIANGUAN_MALNUTRITION_CARAMEL_LIMIT))
+	var/time_based_grace = tianguan_warm_donkpocket_grace_used ? TIANGUAN_MALNUTRITION_WARM_DONKPOCKET_TIME_BASED_GRACE : TIANGUAN_MALNUTRITION_TIME_BASED_GRACE
+	var/time_based_grace_expired = world.time - tianguan_last_handmade_food_at >= time_based_grace
+	var/fullness_below_onset_threshold = get_fullness(only_consumable = TRUE) < TIANGUAN_MALNUTRITION_ONSET_FULLNESS
+	if(tianguan_requires_regular_food(src) && !malnutrition && ((time_based_grace_expired && fullness_below_onset_threshold) || tianguan_caramel_since_handmade >= TIANGUAN_MALNUTRITION_CARAMEL_LIMIT))
 		tianguan_caramel_since_handmade = 0
 		tianguan_contract_food_disease(/datum/disease/malnutrition)
 
@@ -331,8 +350,8 @@
 		if(get_fullness(only_consumable = TRUE) <= 0 && get_organ_slot(ORGAN_SLOT_STOMACH))
 			tianguan_contract_food_disease(/datum/disease/stomach_perforation)
 
-/// Malnutrition: 30 minutes without handmade or equivalent food, or 20u caramel since the last handmade food.
-/// A warm Donk-pocket delays the time-based onset for one hour.
+/// Malnutrition: 90 minutes without handmade or equivalent food while fullness is below 40%, or 20u caramel since the last handmade food.
+/// Only regular food-eating species can contract it. A warm Donk-pocket can once double that meal cycle's grace to three hours.
 /datum/disease/malnutrition
 	name = "营养不良"
 	desc = "长期缺乏手工制作食物或同等营养来源造成的营养失调。患者面黄肌瘦，容易嗜睡、疲惫，开门或持械时可能因虚弱而失手。"
@@ -367,6 +386,7 @@
 		var/mob/living/carbon/human/human = affected_mob
 		human.tianguan_last_handmade_food_at = world.time
 		human.tianguan_caramel_since_handmade = 0
+		human.tianguan_warm_donkpocket_grace_used = FALSE
 	return ..(add_resistance)
 
 /datum/disease/malnutrition/register_disease_signals()
@@ -399,7 +419,7 @@
 		cure(add_resistance = FALSE)
 		return
 	var/mob/living/carbon/human/human = affected_mob
-	if(HAS_TRAIT(human, TRAIT_NOHUNGER))
+	if(!tianguan_requires_regular_food(human))
 		cure(add_resistance = FALSE)
 		return
 
@@ -610,8 +630,9 @@
 	reaction_tags = REACTION_TAG_EASY | REACTION_TAG_OTHER
 	mix_message = "糖、营养和维生素在加热后融合成了淡金色的营养补充剂。"
 
-#undef TIANGUAN_MALNUTRITION_HANDMADE_GRACE
-#undef TIANGUAN_MALNUTRITION_WARM_DONKPOCKET_GRACE
+#undef TIANGUAN_MALNUTRITION_TIME_BASED_GRACE
+#undef TIANGUAN_MALNUTRITION_WARM_DONKPOCKET_TIME_BASED_GRACE
+#undef TIANGUAN_MALNUTRITION_ONSET_FULLNESS
 #undef TIANGUAN_MALNUTRITION_CARAMEL_LIMIT
 #undef TIANGUAN_MALNUTRITION_RECOVERY_TIME
 #undef TIANGUAN_MALNUTRITION_RECOVERY_FULLNESS

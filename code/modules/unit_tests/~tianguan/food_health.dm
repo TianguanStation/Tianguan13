@@ -3,6 +3,7 @@
 
 /datum/unit_test/tianguan_food_health/Run()
 	test_malnutrition_onset_scan_and_recovery()
+	test_malnutrition_species_eligibility()
 	test_excellent_quality_food_substitute()
 	test_warm_donkpocket_extends_malnutrition_grace()
 	test_caramel_trigger_and_food_fatigue()
@@ -17,10 +18,21 @@
 	human.nutrition = NUTRITION_LEVEL_FAT
 	TEST_ASSERT_NULL(tianguan_get_disease(human, /datum/disease/malnutrition), "新角色不应患有营养不良")
 
-	human.tianguan_last_handmade_food_at = world.time - (30 MINUTES + 1)
+	human.nutrition = NUTRITION_LEVEL_FULL * 0.4 - 1
+	human.tianguan_last_handmade_food_at = world.time - (90 MINUTES - 1)
+	human.handle_tianguan_food_health(0.5)
+	TEST_ASSERT_NULL(tianguan_get_disease(human, /datum/disease/malnutrition), "一个半小时内即使饱食度低于40%也不应患上营养不良")
+	human.nutrition = NUTRITION_LEVEL_FAT
+	human.tianguan_last_handmade_food_at = world.time - (90 MINUTES + 1)
+	human.handle_tianguan_food_health(0.5)
+	TEST_ASSERT_NULL(tianguan_get_disease(human, /datum/disease/malnutrition), "超过一个半小时但饱食度高于40%不应患上营养不良")
+	human.nutrition = NUTRITION_LEVEL_FULL * 0.4
+	human.handle_tianguan_food_health(0.5)
+	TEST_ASSERT_NULL(tianguan_get_disease(human, /datum/disease/malnutrition), "饱食度正好40%不应患上营养不良")
+	human.nutrition = NUTRITION_LEVEL_FULL * 0.4 - 1
 	human.handle_tianguan_food_health(0.5)
 	var/datum/disease/malnutrition/malnutrition = tianguan_get_disease(human, /datum/disease/malnutrition)
-	TEST_ASSERT_NOTNULL(malnutrition, "三十分钟未吃手工制作食物应患上营养不良")
+	TEST_ASSERT_NOTNULL(malnutrition, "超过一个半小时未吃手工制作食物且饱食度低于40%应患上营养不良")
 	TEST_ASSERT(findtext(healthscan(human, human, tochat = FALSE), "营养不良"), "健康扫描仪应检测出营养不良")
 	var/list/examine_lines = list()
 	malnutrition.on_examine(human, human, examine_lines)
@@ -56,19 +68,52 @@
 	TEST_ASSERT_NULL(tianguan_get_disease(human, /datum/disease/malnutrition), "保持饱食度60%以上十分钟应治愈营养不良")
 
 	// fully_heal 治愈后应重置计时，避免下一 tick 立刻复发。
-	human.tianguan_last_handmade_food_at = world.time - (30 MINUTES + 1)
+	human.nutrition = NUTRITION_LEVEL_FULL * 0.4 - 1
+	human.tianguan_last_handmade_food_at = world.time - (90 MINUTES + 1)
 	human.handle_tianguan_food_health(0.5)
 	TEST_ASSERT_NOTNULL(tianguan_get_disease(human, /datum/disease/malnutrition), "复发前应先患上营养不良")
 	human.fully_heal()
+	human.nutrition = NUTRITION_LEVEL_FULL * 0.4 - 1
 	human.handle_tianguan_food_health(0.5)
 	TEST_ASSERT_NULL(tianguan_get_disease(human, /datum/disease/malnutrition), "fully_heal 后不应在下一 tick 立刻重新患上营养不良")
+
+/datum/unit_test/tianguan_food_health/proc/test_malnutrition_species_eligibility()
+	var/mob/living/carbon/human/species/pod/podperson = allocate(/mob/living/carbon/human/species/pod, run_loc_floor_bottom_left)
+	TEST_ASSERT(!tianguan_requires_regular_food(podperson), "植物人不应属于需要常规食物的种族")
+	podperson.tianguan_unit_test_online = TRUE
+	podperson.tianguan_ensure_food_state()
+	podperson.nutrition = NUTRITION_LEVEL_FULL * 0.4 - 1
+	podperson.tianguan_last_handmade_food_at = world.time - (90 MINUTES + 1)
+	podperson.handle_tianguan_food_health(0.5)
+	TEST_ASSERT_NULL(tianguan_get_disease(podperson, /datum/disease/malnutrition), "植物人即使超时且低饱食也不应患上营养不良")
+	podperson.tianguan_record_caramel_ingested(20)
+	TEST_ASSERT_NULL(tianguan_get_disease(podperson, /datum/disease/malnutrition), "植物人不应因焦糖过量患上营养不良")
+
+	var/mob/living/carbon/human/species/plasma/plasmaman = allocate(/mob/living/carbon/human/species/plasma, run_loc_floor_bottom_left)
+	TEST_ASSERT(!tianguan_requires_regular_food(plasmaman), "等离子人不应属于需要常规食物的种族")
+	plasmaman.tianguan_unit_test_online = TRUE
+	plasmaman.tianguan_ensure_food_state()
+	plasmaman.nutrition = NUTRITION_LEVEL_FULL * 0.4 - 1
+	plasmaman.tianguan_last_handmade_food_at = world.time - (90 MINUTES + 1)
+	plasmaman.handle_tianguan_food_health(0.5)
+	TEST_ASSERT_NULL(tianguan_get_disease(plasmaman, /datum/disease/malnutrition), "等离子人即使超时且低饱食也不应患上营养不良")
+
+	var/mob/living/carbon/human/consistent/synthetic = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
+	synthetic.set_species(/datum/species/synthetic)
+	TEST_ASSERT(!tianguan_requires_regular_food(synthetic), "合成人不应属于需要常规食物的种族")
+	synthetic.tianguan_unit_test_online = TRUE
+	synthetic.tianguan_ensure_food_state()
+	synthetic.nutrition = NUTRITION_LEVEL_FULL * 0.4 - 1
+	synthetic.tianguan_last_handmade_food_at = world.time - (90 MINUTES + 1)
+	synthetic.handle_tianguan_food_health(0.5)
+	TEST_ASSERT_NULL(tianguan_get_disease(synthetic, /datum/disease/malnutrition), "合成人即使超时且低饱食也不应患上营养不良")
 
 /datum/unit_test/tianguan_food_health/proc/test_excellent_quality_food_substitute()
 	var/mob/living/carbon/human/consistent/human = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
 	human.tianguan_unit_test_online = TRUE
 	human.tianguan_ensure_food_state()
-	human.nutrition = NUTRITION_LEVEL_FAT
-	human.tianguan_last_handmade_food_at = world.time - (30 MINUTES + 1)
+	human.nutrition = NUTRITION_LEVEL_FULL * 0.4 - 1
+	human.tianguan_last_handmade_food_at = world.time - (90 MINUTES + 1)
 	human.handle_tianguan_food_health(0.5)
 	var/datum/disease/malnutrition/malnutrition = tianguan_get_disease(human, /datum/disease/malnutrition)
 	TEST_ASSERT_NOTNULL(malnutrition, "测试前角色应患有营养不良")
@@ -80,18 +125,23 @@
 	var/datum/component/edible/excellent_edible = IS_EDIBLE(excellent)
 	TEST_ASSERT_NOTNULL(excellent_edible, "测试用高品质食物应带有可食用组件")
 	TEST_ASSERT(!HAS_TRAIT(excellent, TRAIT_HANDMADE), "测试用高品质食物不应同时是手工制作食物")
-	TEST_ASSERT(excellent_edible.get_perceived_food_quality(human) >= FOOD_QUALITY_FANTASTIC, "测试食物的实际感知品质应达到极好")
+	TEST_ASSERT_EQUAL(excellent_edible.get_recipe_complexity(), FOOD_COMPLEXITY_5, "测试用高品质食物的客观复杂度应达到极好")
+	TEST_ASSERT(excellent_edible.get_perceived_food_quality(human) >= FOOD_QUALITY_FANTASTIC, "普通进食者的感知品质也应达到极好")
+	ADD_TRAIT(human, TRAIT_AGEUSIA, "tianguan_unit_test")
+	TEST_ASSERT(excellent_edible.get_perceived_food_quality(human) < FOOD_QUALITY_FANTASTIC, "失去味觉者的感知品质应为0，不能据此判断食物是否极好")
+	human.tianguan_warm_donkpocket_grace_used = TRUE
 	human.tianguan_caramel_since_handmade = 19
 	SEND_SIGNAL(human, COMSIG_LIVING_EAT_FOOD, excellent, NONE)
-	TEST_ASSERT(malnutrition.recovery_started_at > 0, "吃下感知品质极好的非手工食物应开始缓解营养不良")
+	TEST_ASSERT(malnutrition.recovery_started_at > 0, "吃下客观品质极好的非手工食物应开始缓解营养不良，即使进食者失去味觉")
 	TEST_ASSERT(world.time - human.tianguan_last_handmade_food_at < 1 SECONDS, "极好品质的食物应重置缺少手工食物的计时")
 	TEST_ASSERT_EQUAL(human.tianguan_caramel_since_handmade, 0, "极好品质的食物应清零焦糖累计")
+	TEST_ASSERT(!human.tianguan_warm_donkpocket_grace_used, "极好品质的食物开始新一轮计时应重置热口袋饼延长标记")
 
 	var/mob/living/carbon/human/consistent/very_good_eater = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
 	very_good_eater.tianguan_unit_test_online = TRUE
 	very_good_eater.tianguan_ensure_food_state()
-	very_good_eater.nutrition = NUTRITION_LEVEL_FAT
-	very_good_eater.tianguan_last_handmade_food_at = world.time - (30 MINUTES + 1)
+	very_good_eater.nutrition = NUTRITION_LEVEL_FULL * 0.4 - 1
+	very_good_eater.tianguan_last_handmade_food_at = world.time - (90 MINUTES + 1)
 	very_good_eater.handle_tianguan_food_health(0.5)
 	var/datum/disease/malnutrition/very_good_malnutrition = tianguan_get_disease(very_good_eater, /datum/disease/malnutrition)
 	TEST_ASSERT_NOTNULL(very_good_malnutrition, "测试前第二位角色应患有营养不良")
@@ -101,46 +151,69 @@
 	SEND_SIGNAL(very_good_ingredient, COMSIG_ITEM_USED_AS_INGREDIENT, very_good)
 	var/datum/component/edible/very_good_edible = IS_EDIBLE(very_good)
 	TEST_ASSERT_NOTNULL(very_good_edible, "测试用普通高品质食物应带有可食用组件")
-	TEST_ASSERT(very_good_edible.get_perceived_food_quality(very_good_eater) < FOOD_QUALITY_FANTASTIC, "测试食物应低于极好品质")
+	TEST_ASSERT_EQUAL(very_good_edible.get_recipe_complexity(), FOOD_COMPLEXITY_4, "测试食物客观复杂度应低于极好品质")
+	var/obj/item/organ/tongue/very_good_tongue = very_good_eater.get_organ_slot(ORGAN_SLOT_TONGUE)
+	TEST_ASSERT_NOTNULL(very_good_tongue, "测试用普通高品质食物进食者应有舌头")
+	very_good_tongue.liked_foodtypes = very_good_edible.foodtypes
+	TEST_ASSERT(very_good_edible.get_perceived_food_quality(very_good_eater) >= FOOD_QUALITY_FANTASTIC, "测试食物在喜好加成后的感知品质应达到极好，以验证不依赖感知品质")
 	very_good_eater.tianguan_caramel_since_handmade = 19
 	SEND_SIGNAL(very_good_eater, COMSIG_LIVING_EAT_FOOD, very_good, NONE)
-	TEST_ASSERT_EQUAL(very_good_malnutrition.recovery_started_at, 0, "低于极好品质的非手工食物不应开始缓解营养不良")
+	TEST_ASSERT_EQUAL(very_good_malnutrition.recovery_started_at, 0, "仅靠多标签喜好加成凑到极高感知品质的普通食物不应开始缓解营养不良")
 	TEST_ASSERT_EQUAL(very_good_eater.tianguan_caramel_since_handmade, 19, "低于极好品质的非手工食物不应清零焦糖累计")
 
 /datum/unit_test/tianguan_food_health/proc/test_warm_donkpocket_extends_malnutrition_grace()
 	var/mob/living/carbon/human/consistent/human = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
 	human.tianguan_unit_test_online = TRUE
 	human.tianguan_ensure_food_state()
-	human.nutrition = NUTRITION_LEVEL_FAT
-	human.tianguan_last_handmade_food_at = world.time - (30 MINUTES + 1)
+	human.nutrition = NUTRITION_LEVEL_FULL * 0.4 - 1
+	human.tianguan_last_handmade_food_at = world.time - (30 MINUTES)
 	var/last_handmade_before = human.tianguan_last_handmade_food_at
 	var/obj/item/food/donkpocket/warm/warm = allocate(/obj/item/food/donkpocket/warm, run_loc_floor_bottom_left)
 	var/datum/component/edible/warm_edible = IS_EDIBLE(warm)
 	TEST_ASSERT_NOTNULL(warm_edible, "测试用热口袋饼应带有可食用组件")
-	TEST_ASSERT(warm_edible.get_perceived_food_quality(human) < FOOD_QUALITY_FANTASTIC, "测试用热口袋饼不应靠极好品质走替代食物逻辑")
+	TEST_ASSERT(warm_edible.get_recipe_complexity() < FOOD_QUALITY_FANTASTIC, "测试用热口袋饼不应靠极好品质走替代食物逻辑")
 	SEND_SIGNAL(human, COMSIG_LIVING_EAT_FOOD, warm, NONE)
-	TEST_ASSERT(human.tianguan_last_warm_donkpocket_at > 0, "吃热口袋饼应记录延后营养不良的计时")
+	TEST_ASSERT(human.tianguan_warm_donkpocket_grace_used, "吃热口袋饼应设置本轮一次性延长标记")
 	TEST_ASSERT_EQUAL(human.tianguan_last_handmade_food_at, last_handmade_before, "热口袋饼不应重置手工食物的替代计时")
-	human.handle_tianguan_food_health(0.5)
-	TEST_ASSERT_NULL(tianguan_get_disease(human, /datum/disease/malnutrition), "吃热口袋饼后一小时内不应因缺少手工食物患上营养不良")
 
-	human.tianguan_last_warm_donkpocket_at = world.time - (60 MINUTES - 1)
+	// 热口袋饼将本轮 90 分钟宽限按同一轮计时延长到 180 分钟，不另起一个可无限刷新的窗口。
+	human.tianguan_last_handmade_food_at = world.time - (90 MINUTES + 1)
 	human.handle_tianguan_food_health(0.5)
-	TEST_ASSERT_NULL(tianguan_get_disease(human, /datum/disease/malnutrition), "热口袋饼的延长效果应持续到一小时之前")
-	human.tianguan_last_warm_donkpocket_at = world.time - (60 MINUTES + 1)
+	TEST_ASSERT_NULL(tianguan_get_disease(human, /datum/disease/malnutrition), "热口袋饼应把本轮时间型宽限从90分钟延长到180分钟")
+	human.tianguan_last_handmade_food_at = world.time - (180 MINUTES - 1)
 	human.handle_tianguan_food_health(0.5)
-	TEST_ASSERT_NOTNULL(tianguan_get_disease(human, /datum/disease/malnutrition), "热口袋饼的一小时延长效果结束后应患上营养不良")
+	TEST_ASSERT_NULL(tianguan_get_disease(human, /datum/disease/malnutrition), "热口袋饼延长后的时间型宽限应持续到三小时之前")
+	human.tianguan_last_handmade_food_at = world.time - (180 MINUTES + 1)
+	SEND_SIGNAL(human, COMSIG_LIVING_EAT_FOOD, warm, NONE)
+	TEST_ASSERT(human.tianguan_warm_donkpocket_grace_used, "重复吃热口袋饼不应清除本轮延长标记")
+	human.handle_tianguan_food_health(0.5)
+	TEST_ASSERT_NOTNULL(tianguan_get_disease(human, /datum/disease/malnutrition), "同一轮内重复吃热口袋饼不能再次刷新或叠加三小时时限")
+
+	var/mob/living/carbon/human/consistent/reset_eater = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
+	reset_eater.tianguan_unit_test_online = TRUE
+	reset_eater.tianguan_ensure_food_state()
+	reset_eater.nutrition = NUTRITION_LEVEL_FULL * 0.4 - 1
+	reset_eater.tianguan_last_handmade_food_at = world.time - (30 MINUTES)
+	SEND_SIGNAL(reset_eater, COMSIG_LIVING_EAT_FOOD, warm, NONE)
+	TEST_ASSERT(reset_eater.tianguan_warm_donkpocket_grace_used, "重置测试前应已设置热口袋饼延长标记")
+	var/obj/item/food/bread/plain/handmade = allocate(/obj/item/food/bread/plain, run_loc_floor_bottom_left)
+	ADD_TRAIT(handmade, TRAIT_HANDMADE, "tianguan_unit_test")
+	SEND_SIGNAL(reset_eater, COMSIG_LIVING_EAT_FOOD, handmade, NONE)
+	TEST_ASSERT(!reset_eater.tianguan_warm_donkpocket_grace_used, "吃手工食物开始新一轮计时应重置热口袋饼延长标记")
+	reset_eater.tianguan_last_handmade_food_at = world.time - (90 MINUTES + 1)
+	reset_eater.handle_tianguan_food_health(0.5)
+	TEST_ASSERT_NOTNULL(tianguan_get_disease(reset_eater, /datum/disease/malnutrition), "重置标记后的新轮只按新的90分钟时间型宽限发病")
 
 	var/mob/living/carbon/human/consistent/cold_eater = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
 	cold_eater.tianguan_unit_test_online = TRUE
 	cold_eater.tianguan_ensure_food_state()
-	cold_eater.nutrition = NUTRITION_LEVEL_FAT
-	cold_eater.tianguan_last_handmade_food_at = world.time - (30 MINUTES + 1)
+	cold_eater.nutrition = NUTRITION_LEVEL_FULL * 0.4 - 1
+	cold_eater.tianguan_last_handmade_food_at = world.time - (90 MINUTES + 1)
 	var/obj/item/food/donkpocket/cold = allocate(/obj/item/food/donkpocket, run_loc_floor_bottom_left)
 	SEND_SIGNAL(cold_eater, COMSIG_LIVING_EAT_FOOD, cold, NONE)
-	TEST_ASSERT_EQUAL(cold_eater.tianguan_last_warm_donkpocket_at, 0, "未加热的口袋饼不应延长营养不良产生时间")
+	TEST_ASSERT(!cold_eater.tianguan_warm_donkpocket_grace_used, "未加热的口袋饼不应延长营养不良产生时间")
 	cold_eater.handle_tianguan_food_health(0.5)
-	TEST_ASSERT_NOTNULL(tianguan_get_disease(cold_eater, /datum/disease/malnutrition), "超过三十分钟未吃替代食物且只吃冷口袋饼应患上营养不良")
+	TEST_ASSERT_NOTNULL(tianguan_get_disease(cold_eater, /datum/disease/malnutrition), "超过一个半小时未吃替代食物且只吃冷口袋饼应患上营养不良")
 
 	var/mob/living/carbon/human/consistent/caramel_eater = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
 	caramel_eater.tianguan_unit_test_online = TRUE
@@ -258,12 +331,13 @@
 	var/mob/living/carbon/human/consistent/human = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
 	human.tianguan_unit_test_online = TRUE
 	human.tianguan_ensure_food_state()
-	human.nutrition = NUTRITION_LEVEL_FAT
-	human.tianguan_last_handmade_food_at = world.time - (30 MINUTES + 1)
+	human.nutrition = NUTRITION_LEVEL_FULL * 0.4 - 1
+	human.tianguan_last_handmade_food_at = world.time - (90 MINUTES + 1)
 	human.handle_tianguan_food_health(0.5)
 	var/datum/disease/malnutrition/malnutrition = tianguan_get_disease(human, /datum/disease/malnutrition)
 	TEST_ASSERT_NOTNULL(malnutrition, "测试前角色应已患营养不良")
 	human.tianguan_caramel_since_handmade = 19
+	human.tianguan_warm_donkpocket_grace_used = TRUE
 	var/datum/reagent/consumable/nutrition_supplement/supplement = new
 	supplement.expose_mob(human, INJECT, 1)
 	TEST_ASSERT_EQUAL(malnutrition.recovery_started_at, 0, "微量 1u 营养补充剂不应直接替代整顿手工食物")
@@ -271,6 +345,7 @@
 	TEST_ASSERT(malnutrition.recovery_started_at > 0, "累计 5u 营养补充剂应替代手工食物并启动营养不良缓解")
 	TEST_ASSERT_EQUAL(human.tianguan_caramel_since_handmade, 0, "营养补充剂应清零焦糖累计")
 	TEST_ASSERT(world.time - human.tianguan_last_handmade_food_at < 1 SECONDS, "营养补充剂应重置缺少手工食物的计时")
+	TEST_ASSERT(!human.tianguan_warm_donkpocket_grace_used, "营养补充剂开始新一轮计时应重置热口袋饼延长标记")
 
 /datum/unit_test/tianguan_food_health/proc/test_offline_food_pause()
 	var/mob/living/carbon/human/consistent/human = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
@@ -278,7 +353,7 @@
 	human.tianguan_ensure_food_state()
 	human.nutrition = NUTRITION_LEVEL_FED
 
-	human.tianguan_last_handmade_food_at = world.time - (30 MINUTES + 5)
+	human.tianguan_last_handmade_food_at = world.time - (90 MINUTES + 5)
 	human.tianguan_unit_test_online = FALSE
 	var/handmade_timer_before = human.tianguan_last_handmade_food_at
 	human.handle_tianguan_food_health(1)
@@ -315,7 +390,9 @@
 	TEST_ASSERT(!npc_human.is_food_thirst_paused(), "无玩家归属的 NPC/测试假人不应冻结消化系统")
 
 	human.tianguan_unit_test_online = TRUE
-	human.tianguan_last_handmade_food_at = world.time - (30 MINUTES + 1)
+	human.reagents.clear_reagents()
+	human.nutrition = 0
+	human.tianguan_last_handmade_food_at = world.time - (90 MINUTES + 1)
 	human.handle_tianguan_food_health(0.5)
 	var/datum/disease/malnutrition/malnutrition = tianguan_get_disease(human, /datum/disease/malnutrition)
 	TEST_ASSERT_NOTNULL(malnutrition, "测试前角色应已患营养不良")
