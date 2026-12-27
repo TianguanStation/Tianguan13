@@ -366,6 +366,7 @@
 	if(joined_area)
 		joined_area.on_joining_game(new_character)
 	SEND_GLOBAL_SIGNAL(COMSIG_GLOB_CREWMEMBER_JOINED, new_character, new_character.mind.assigned_role.title)
+	new_character.tianguan_show_job_intro()
 	new_character = null
 	qdel(src)
 
