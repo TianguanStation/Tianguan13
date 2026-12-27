@@ -22,6 +22,7 @@
 	human.tianguan_last_handmade_food_at = world.time - (90 MINUTES - 1)
 	human.handle_tianguan_food_health(0.5)
 	TEST_ASSERT_NULL(tianguan_get_disease(human, /datum/disease/malnutrition), "一个半小时内即使饱食度低于40%也不应患上营养不良")
+	TEST_ASSERT_NOTNULL(human.mob_mood?.mood_events["tianguan_malnutrition"], "超过一小时未吃正餐时应出现嘴馋/提醒情绪事件")
 	human.nutrition = NUTRITION_LEVEL_FAT
 	human.tianguan_last_handmade_food_at = world.time - (90 MINUTES + 1)
 	human.handle_tianguan_food_health(0.5)
@@ -34,26 +35,33 @@
 	var/datum/disease/malnutrition/malnutrition = tianguan_get_disease(human, /datum/disease/malnutrition)
 	TEST_ASSERT_NOTNULL(malnutrition, "超过一个半小时未吃手工制作食物且饱食度低于40%应患上营养不良")
 	TEST_ASSERT(findtext(healthscan(human, human, tochat = FALSE), "营养不良"), "健康扫描仪应检测出营养不良")
+	TEST_ASSERT_NOTNULL(human.alerts["tianguan_malnutrition"], "营养不良应显示 HUD 警告图标")
+	TEST_ASSERT(istype(human.mob_mood?.mood_events["tianguan_malnutrition"], /datum/mood_event/tianguan_malnutrition), "营养不良应显示情绪事件提示")
 	var/list/examine_lines = list()
 	malnutrition.on_examine(human, human, examine_lines)
 	TEST_ASSERT(findtext(jointext(examine_lines, ""), "面黄肌瘦"), "营养不良的角色应能被检视出面黄肌瘦")
 	var/obj/item/gun/energy/laser/test_gun = allocate(/obj/item/gun/energy/laser, run_loc_floor_bottom_left)
-	TEST_ASSERT(tianguan_is_weapon(test_gun), "枪械应被识别为武器")
-	ADD_TRAIT(test_gun, TRAIT_NODROP, "tianguan_unit_test")
-	TEST_ASSERT(!tianguan_is_weapon(test_gun), "带 NODROP 的物品不应被营养不良强行掉落")
-	REMOVE_TRAIT(test_gun, TRAIT_NODROP, "tianguan_unit_test")
-	var/obj/item/wrench/test_wrench = allocate(/obj/item/wrench, run_loc_floor_bottom_left)
-	TEST_ASSERT(!tianguan_is_weapon(test_wrench), "普通低伤害工具不应被当作武器掉落")
+	// 开门不再触发无视免控倒地，避免矿工或前线角色暴毙
+	for(var/i in 1 to 20)
+		SEND_SIGNAL(human, COMSIG_MOB_OPENED_AIRLOCK, FALSE)
+	TEST_ASSERT(!human.IsKnockdown(), "营养不良时开关门不应触发倒地")
 
 	var/list/bonus_spread_values = list(0, 0)
 	SEND_SIGNAL(human, COMSIG_MOB_FIRED_GUN, test_gun, human, null, null, bonus_spread_values)
-	TEST_ASSERT(bonus_spread_values[MIN_BONUS_SPREAD_INDEX] > 0, "营养不良应提高枪械射击散布（降低命中率）")
+	TEST_ASSERT(bonus_spread_values[MIN_BONUS_SPREAD_INDEX] > 0, "营养不良应轻度提高枪械射击散布")
+
+	// 矿区烤歌利亚牛排与军粮也应被视为有效正餐
+	var/obj/item/food/meat/steak/goliath/goliath_steak = allocate(/obj/item/food/meat/steak/goliath, run_loc_floor_bottom_left)
+	TEST_ASSERT(tianguan_is_proper_meal(goliath_steak, IS_EDIBLE(goliath_steak)), "矿区烤歌利亚牛排应算作有效正餐")
+	var/obj/item/food/rationpack/ration = allocate(/obj/item/food/rationpack, run_loc_floor_bottom_left)
+	TEST_ASSERT(tianguan_is_proper_meal(ration, IS_EDIBLE(ration)), "野战军粮应算作有效正餐")
 
 	var/obj/item/food/bread/plain/handmade = allocate(/obj/item/food/bread/plain, run_loc_floor_bottom_left)
 	ADD_TRAIT(handmade, TRAIT_HANDMADE, "tianguan_unit_test")
 	SEND_SIGNAL(human, COMSIG_LIVING_EAT_FOOD, handmade, NONE)
 	TEST_ASSERT(malnutrition.recovery_started_at > 0, "吃手工制作食物应开始缓解营养不良")
 	TEST_ASSERT(!tianguan_malnutrition_symptomatic(human), "缓解期间主要症状应暂停")
+	TEST_ASSERT(istype(human.mob_mood?.mood_events["tianguan_malnutrition"], /datum/mood_event/tianguan_malnutrition_recovering), "缓解期间应切换为恢复中情绪提示")
 
 	human.nutrition = 0
 	malnutrition.stage_act(0.5)
@@ -107,6 +115,33 @@
 	synthetic.tianguan_last_handmade_food_at = world.time - (90 MINUTES + 1)
 	synthetic.handle_tianguan_food_health(0.5)
 	TEST_ASSERT_NULL(tianguan_get_disease(synthetic, /datum/disease/malnutrition), "合成人即使超时且低饱食也不应患上营养不良")
+
+	var/mob/living/carbon/human/consistent/flyperson = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
+	flyperson.set_species(/datum/species/fly)
+	TEST_ASSERT(!tianguan_requires_regular_food(flyperson), "苍蝇人不应属于需要常规固体食物的种族")
+	flyperson.tianguan_unit_test_online = TRUE
+	flyperson.tianguan_ensure_food_state()
+	flyperson.nutrition = 0
+	flyperson.tianguan_last_handmade_food_at = world.time - (90 MINUTES + 1)
+	flyperson.tianguan_last_food_at = world.time - (30 MINUTES + 1)
+	flyperson.handle_tianguan_food_health(0.5)
+	TEST_ASSERT_NULL(tianguan_get_disease(flyperson, /datum/disease/malnutrition), "苍蝇人不应患上营养不良")
+	TEST_ASSERT_NULL(tianguan_get_disease(flyperson, /datum/disease/stomach_perforation), "苍蝇人不应患上胃穿孔")
+
+	var/mob/living/carbon/human/consistent/mothperson = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
+	mothperson.set_species(/datum/species/moth)
+	TEST_ASSERT(!tianguan_requires_regular_food(mothperson), "飞蛾人（布料食性）不应属于需要常规固体正餐的种族")
+	mothperson.tianguan_unit_test_online = TRUE
+	mothperson.tianguan_ensure_food_state()
+	mothperson.nutrition = 0
+	mothperson.tianguan_last_handmade_food_at = world.time - (90 MINUTES + 1)
+	mothperson.handle_tianguan_food_health(0.5)
+	TEST_ASSERT_NULL(tianguan_get_disease(mothperson, /datum/disease/malnutrition), "飞蛾人不应患上营养不良")
+
+	podperson.nutrition = 0
+	podperson.tianguan_last_food_at = world.time - (30 MINUTES + 1)
+	podperson.handle_tianguan_food_health(0.5)
+	TEST_ASSERT_NULL(tianguan_get_disease(podperson, /datum/disease/stomach_perforation), "植物人不应患上胃穿孔")
 
 /datum/unit_test/tianguan_food_health/proc/test_excellent_quality_food_substitute()
 	var/mob/living/carbon/human/consistent/human = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
