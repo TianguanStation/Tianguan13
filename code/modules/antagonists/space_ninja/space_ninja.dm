@@ -9,6 +9,7 @@
 	show_to_ghosts = TRUE
 	antag_moodlet = /datum/mood_event/focused
 	suicide_cry = "FOR THE SPIDER CLAN!!"
+	stinger_sound = 'sound/music/antag/ninja_greeting.ogg'
 	preview_outfit = /datum/outfit/ninja_preview
 	can_assign_self_objectives = TRUE
 	ui_name = "AntagInfoNinja"
@@ -106,7 +107,6 @@
 
 /datum/antagonist/ninja/greet()
 	. = ..()
-	SEND_SOUND(owner.current, sound('sound/music/antag/ninja_greeting.ogg'))
 	to_chat(owner.current, span_danger(LANG("datum.6fb06062ced2f748", null)))
 	to_chat(owner.current, span_warning(LANG("datum.a797bbd7779de8aa", null)))
 	to_chat(owner.current, span_notice(LANG("datum.bfa95e0ed43a6088", list(dir2text(get_dir(owner.current, locate(world.maxx/2, world.maxy/2, owner.current.z)))))))

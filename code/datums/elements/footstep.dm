@@ -59,6 +59,10 @@
 			footstep_sounds = 'sound/effects/footstep/crawl1.ogg'
 		if(FOOTSTEP_ROBOT_SMALL)
 			footstep_sounds = 'sound/effects/servostep.ogg'
+		if(FOOTSTEP_ROBOT_BORG)
+			footstep_sounds = 'sound/mobs/non-humanoids/cyborg/borgwalk1.ogg'
+		if(FOOTSTEP_ROBOT_SYNDICATE)
+			footstep_sounds = 'sound/mobs/non-humanoids/cyborg/borgwalk3.ogg'
 		// BUBBER EDIT END
 	RegisterSignal(target, COMSIG_MOVABLE_MOVED, PROC_REF(play_simplestep))
 	steps_for_living[target] = 0
@@ -124,6 +128,20 @@
 		return null
 	return footstep_data
 
+/// Tile steps in a corridor walled in on at least two cardinal sides get a stone-corridor echo.
+/datum/element/footstep/proc/tile_step_echo_environment(mob/living/carbon/human/source, soundin)
+	if(!(soundin in GLOB.footstep[FOOTSTEP_FLOOR][1]))
+		return null
+	var/turf/open/step_turf = get_turf(source)
+	if(!istype(step_turf))
+		return null
+	var/blocked_sides = 0
+	for(var/direction in GLOB.cardinals)
+		var/turf/adjacent = get_step(step_turf, direction)
+		if(!adjacent || isclosedturf(adjacent))
+			blocked_sides++
+	return blocked_sides >= 2 ? SOUND_ENVIRONMENT_STONE_CORRIDOR : null
+
 /datum/element/footstep/proc/play_simplestep(mob/living/source, atom/oldloc, direction, forced, list/old_locs, momentum_change)
 	SIGNAL_HANDLER
 
@@ -141,15 +159,22 @@
 	if(isnull(prepared_steps))
 		return
 
+	var/volume_multiplier = 1
+	var/range_adjustment = 0
+	if(iscarbon(source) && source.move_intent == MOVE_INTENT_WALK)
+		volume_multiplier *= 0.45
+		range_adjustment -= 3
+
 	if(isfile(footstep_sounds) || istext(footstep_sounds))
 		/// the volume for this is defined on attach when the sound gets set footstep_sounds
-		playsound(source.loc, footstep_sounds, volume, falloff_distance = 1, vary = sound_vary)
+		playsound(source.loc, footstep_sounds, volume * volume_multiplier, vary = sound_vary, extrarange = max(e_range + range_adjustment, 2 - SOUND_RANGE), falloff_distance = 1)
 		return
 
 	var/turf_footstep = prepared_steps[footstep_type]
 	if(isnull(turf_footstep) || !footstep_sounds[turf_footstep])
 		return
-	playsound(source.loc, pick(footstep_sounds[turf_footstep][1]), footstep_sounds[turf_footstep][2] * volume, TRUE, footstep_sounds[turf_footstep][3] + e_range, falloff_distance = 1, vary = sound_vary)
+	var/picked_range = max(footstep_sounds[turf_footstep][3] + e_range + range_adjustment, 2 - SOUND_RANGE)
+	playsound(source.loc, pick(footstep_sounds[turf_footstep][1]), footstep_sounds[turf_footstep][2] * volume * volume_multiplier, vary = sound_vary, extrarange = picked_range, falloff_distance = 1)
 
 /datum/element/footstep/proc/play_humanstep(mob/living/carbon/human/source, atom/oldloc, direction, forced, list/old_locs, momentum_change)
 	SIGNAL_HANDLER
@@ -237,15 +262,20 @@
 	var/volume_multiplier = 1
 	var/range_adjustment = 0
 
+	if(source.move_intent == MOVE_INTENT_WALK)
+		volume_multiplier *= 0.45
+		range_adjustment -= 3
+
 	if(HAS_TRAIT(source, TRAIT_LIGHT_STEP))
-		volume_multiplier = 0.6
-		range_adjustment = -2
+		volume_multiplier *= 0.6
+		range_adjustment -= 2
 
 	// list returned by playsound() filled by client mobs who heard the footstep. given to play_fov_effect()
 	var/list/heard_clients
 	var/picked_sound = pick(footstep_sounds[1])
 	var/picked_volume = footstep_sounds[2] * volume * volume_multiplier
-	var/picked_range = footstep_sounds[3] + e_range + range_adjustment
+	var/picked_range = max(footstep_sounds[3] + e_range + range_adjustment, 2 - SOUND_RANGE)
+	var/forced_environment = tile_step_echo_environment(source, picked_sound)
 
 	heard_clients = playsound(
 		source = source,
@@ -254,6 +284,7 @@
 		vary = sound_vary,
 		extrarange = picked_range,
 		falloff_distance = 1,
+		forced_environment = forced_environment,
 	)
 
 	if(heard_clients)

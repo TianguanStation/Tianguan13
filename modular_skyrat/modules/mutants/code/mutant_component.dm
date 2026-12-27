@@ -164,7 +164,6 @@
 
 	host.do_jitter_animation(30)
 	host.visible_message(span_danger(LANG("datum.e2ac2f24fb1309ef", list(host, host.p_they(), stand_up ? " stagger to [host.p_their()] feet and" : "", host.p_their()))), span_alien(LANG("datum.18944b9a2169fca5", null)))
-	playsound(host.loc, 'sound/effects/hallucinations/far_noise.ogg', 50, TRUE)
 	if(is_species(host, /datum/species/mutant/infectious/fast))
 		to_chat(host, span_redtext(LANG("datum.797e17c9abfebe98", null)))
 	else

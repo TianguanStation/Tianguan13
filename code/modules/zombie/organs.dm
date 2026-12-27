@@ -152,7 +152,7 @@
 	if(new_zombie.client)
 		to_chat(new_zombie, span_alien(LANG("obj.18944b9a2169fca5", null)))
 		to_chat(new_zombie, span_alertalien(LANG("obj.284d8817664a3a99", null)))
-		playsound(new_zombie, 'sound/effects/hallucinations/far_noise.ogg', 50, 1)
+		new_zombie.playsound_local(get_turf(new_zombie), 'sound/music/antag/zombie_start.ogg', 100, FALSE, pressure_affected = FALSE, use_reverb = FALSE)
 
 	if(!instant)
 		new_zombie.do_jitter_animation(living_transformation_time)
