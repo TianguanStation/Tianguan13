@@ -626,9 +626,15 @@ multiple modular subtrees with behaviors
 /datum/ai_controller/proc/SelectBehaviors(seconds_per_tick)
 	SHOULD_NOT_SLEEP(TRUE)
 	cancelled_during_tick = FALSE
-	if(LAZYLEN(polling_observers))
+	var/observer_count = length(polling_observers)
+	if(observer_count == 1)
+		var/datum/bt_node/decorator/only_dec = polling_observers[1]
+		only_dec.poll_condition(src)
+	else if(observer_count > 1)
 		for(var/datum/bt_node/decorator/dec as anything in polling_observers.Copy())
 			dec.poll_condition(src)
+			if(cancelled_during_tick)
+				break
 	for(var/datum/bt_node/node as anything in behavior_nodes)
 		if(node.tick(src, seconds_per_tick) == BT_RUNNING)
 			break

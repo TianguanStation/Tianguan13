@@ -423,10 +423,10 @@ world
 		}
 
 	var/static/icon/flat_template = icon('icons/blanks/32x32.dmi', "nothing")
-	var/icon/flat = icon(flat_template)
+	var/static/list/dir_check_cache = list()
 
 	if(!appearance || appearance.alpha <= 0)
-		return flat
+		return icon(flat_template)
 
 	if(start)
 		if(!defdir)
@@ -453,126 +453,32 @@ world
 
 	var/base_icon_dir //We'll use this to get the icon state to display if not null BUT NOT pass it to overlays as the dir we have
 
-	if(render_icon)
-		//Try to remove/optimize this section if you can, it's a CPU hog.
-		//Determines if there're directionals.
-		if (curdir != SOUTH)
-			// icon states either have 1, 4 or 8 dirs. We only have to check
-			// one of NORTH, EAST or WEST to know that this isn't a 1-dir icon_state since they just have SOUTH.
-			if(!length(icon_states(icon(curicon, curstate, NORTH))))
-				base_icon_dir = SOUTH
-
-		var/list/icon_dimensions = get_icon_dimensions(curicon)
-		var/icon_width = icon_dimensions["width"]
-		var/icon_height = icon_dimensions["height"]
-		if(icon_width != 32 || icon_height != 32)
-			flat.Scale(icon_width, icon_height)
+	if(render_icon && curdir && curdir != SOUTH)
+		// icon states either have 1, 4 or 8 dirs. We only have to check
+		// one of NORTH, EAST or WEST to know that this isn't a 1-dir icon_state since they just have SOUTH.
+		var/has_north
+		if(istext(curicon) || (isfile(curicon) && length("[curicon]")))
+			var/dir_cache_key = "[curicon]|[curstate]"
+			has_north = dir_check_cache[dir_cache_key]
+			if(isnull(has_north))
+				if(length(dir_check_cache) >= 8192)
+					dir_check_cache.Cut()
+				has_north = length(icon_states(icon(curicon, curstate, NORTH))) > 0
+				dir_check_cache[dir_cache_key] = has_north
+		else
+			has_north = length(icon_states(icon(curicon, curstate, NORTH))) > 0
+		if(!has_north)
+			base_icon_dir = SOUTH
 
 	if(!base_icon_dir)
-		base_icon_dir = curdir
+		base_icon_dir = curdir || SOUTH
 
-	var/curblend = appearance.blend_mode || defblend
-
-	if(appearance.overlays.len || appearance.underlays.len)
-		// Layers will be a sorted list of icons/overlays, based on the order in which they are displayed
-		var/list/layers = list()
-		var/image/copy
-		// Add the atom's icon itself, without pixel_x/y offsets.
-		if(render_icon)
-			copy = image(icon=curicon, icon_state=curstate, layer=appearance.layer, dir=base_icon_dir)
-			copy.color = appearance.color
-			copy.alpha = appearance.alpha
-			copy.blend_mode = curblend
-			layers[copy] = appearance.layer
-
-		PROCESS_OVERLAYS_OR_UNDERLAYS(flat, appearance.underlays, 0)
-		PROCESS_OVERLAYS_OR_UNDERLAYS(flat, appearance.overlays, 1)
-
-		var/icon/add // Icon of overlay being added
-
-		var/flatX1 = 1
-		var/flatX2 = flat.Width()
-		var/flatY1 = 1
-		var/flatY2 = flat.Height()
-
-		var/addX1 = 0
-		var/addX2 = 0
-		var/addY1 = 0
-		var/addY2 = 0
-
-		if(appearance.color)
-			if(islist(appearance.color))
-				flat.MapColors(arglist(appearance.color))
-			else
-				flat.Blend(appearance.color, ICON_MULTIPLY)
-
-		if(parentcolor && !(appearance.appearance_flags & RESET_COLOR))
-			if(islist(parentcolor))
-				flat.MapColors(arglist(parentcolor))
-			else
-				flat.Blend(parentcolor, ICON_MULTIPLY)
-
-		var/next_parentcolor = appearance.color || parentcolor
-
-		for(var/image/layer_image as anything in layers)
-			if(layer_image.alpha == 0)
-				continue
-
-			if(layer_image == copy) // 'layer_image' is an /image based on the object being flattened.
-				curblend = BLEND_OVERLAY
-				add = icon(layer_image.icon, layer_image.icon_state, base_icon_dir)
-				if(appearance.color)
-					if(islist(appearance.color))
-						add.MapColors(arglist(appearance.color))
-					else
-						add.Blend(appearance.color, ICON_MULTIPLY)
-			else // 'I' is an appearance object.
-				add = getFlatIcon(image(layer_image), curdir, curicon, curstate, curblend, FALSE, no_anim, next_parentcolor)
-
-			if(!add)
-				continue
-
-			// Find the new dimensions of the flat icon to fit the added overlay
-			addX1 = min(flatX1, layer_image.pixel_x + layer_image.pixel_w + 1)
-			addX2 = max(flatX2, layer_image.pixel_x + layer_image.pixel_w + add.Width())
-			addY1 = min(flatY1, layer_image.pixel_y + layer_image.pixel_z + 1)
-			addY2 = max(flatY2, layer_image.pixel_y + layer_image.pixel_z + add.Height())
-
-			if (
-				addX1 != flatX1 \
-				&& addX2 != flatX2 \
-				&& addY1 != flatY1 \
-				&& addY2 != flatY2 \
-			)
-				// Resize the flattened icon so the new icon fits
-				flat.Crop(
-					addX1 - flatX1 + 1,
-					addY1 - flatY1 + 1,
-					addX2 - flatX1 + 1,
-					addY2 - flatY1 + 1
-				)
-
-				flatX1 = addX1
-				flatX2 = addX2
-				flatY1 = addY1
-				flatY2 = addY2
-
-			// Blend the overlay into the flattened icon
-			flat.Blend(add, blendMode2iconMode(curblend), layer_image.pixel_x + layer_image.pixel_w + 2 - flatX1, layer_image.pixel_y + layer_image.pixel_z + 2 - flatY1)
-
-
-		if(appearance.alpha < 255)
-			flat.Blend(rgb(255, 255, 255, appearance.alpha), ICON_MULTIPLY)
-
-		if(no_anim)
-			//Clean up repeated frames
-			var/icon/cleaned = new /icon()
-			cleaned.Insert(flat, "", SOUTH, 1, 0)
-			return cleaned
-		else
-			return icon(flat, "", SOUTH)
-	else if (render_icon) // There's no overlays.
-		var/icon/final_icon = icon(icon(curicon, curstate, base_icon_dir), "", SOUTH, no_anim ? TRUE : null)
+	// Leaf fast-path: skip allocating flat_template, get_icon_dimensions(), and flat.Scale()
+	// when there are no overlays or underlays to composite.
+	if(!length(appearance.overlays) && !length(appearance.underlays))
+		if(!render_icon)
+			return
+		var/icon/final_icon = icon(curicon, curstate, base_icon_dir, no_anim ? 1 : null)
 
 		if (appearance.alpha < 255)
 			final_icon.Blend(rgb(255,255,255, appearance.alpha), ICON_MULTIPLY)
@@ -584,6 +490,115 @@ world
 				final_icon.Blend(appearance.color, ICON_MULTIPLY)
 
 		return final_icon
+
+	var/icon/flat = icon(flat_template)
+
+	if(render_icon)
+		var/list/icon_dimensions = get_icon_dimensions(curicon)
+		var/icon_width = icon_dimensions["width"]
+		var/icon_height = icon_dimensions["height"]
+		if(icon_width != 32 || icon_height != 32)
+			flat.Scale(icon_width, icon_height)
+
+	var/curblend = appearance.blend_mode || defblend
+
+	// Layers will be a sorted list of icons/overlays, based on the order in which they are displayed
+	var/list/layers = list()
+	var/image/copy
+	// Add the atom's icon itself, without pixel_x/y offsets.
+	if(render_icon)
+		copy = image(icon=curicon, icon_state=curstate, layer=appearance.layer, dir=base_icon_dir)
+		copy.color = appearance.color
+		copy.alpha = appearance.alpha
+		copy.blend_mode = curblend
+		layers[copy] = appearance.layer
+
+	PROCESS_OVERLAYS_OR_UNDERLAYS(flat, appearance.underlays, 0)
+	PROCESS_OVERLAYS_OR_UNDERLAYS(flat, appearance.overlays, 1)
+
+	var/icon/add // Icon of overlay being added
+
+	var/flatX1 = 1
+	var/flatX2 = flat.Width()
+	var/flatY1 = 1
+	var/flatY2 = flat.Height()
+
+	var/addX1 = 0
+	var/addX2 = 0
+	var/addY1 = 0
+	var/addY2 = 0
+
+	if(appearance.color)
+		if(islist(appearance.color))
+			flat.MapColors(arglist(appearance.color))
+		else
+			flat.Blend(appearance.color, ICON_MULTIPLY)
+
+	if(parentcolor && !(appearance.appearance_flags & RESET_COLOR))
+		if(islist(parentcolor))
+			flat.MapColors(arglist(parentcolor))
+		else
+			flat.Blend(parentcolor, ICON_MULTIPLY)
+
+	var/next_parentcolor = appearance.color || parentcolor
+
+	for(var/image/layer_image as anything in layers)
+		if(layer_image.alpha == 0)
+			continue
+
+		if(layer_image == copy) // 'layer_image' is an /image based on the object being flattened.
+			curblend = BLEND_OVERLAY
+			add = icon(layer_image.icon, layer_image.icon_state, base_icon_dir, no_anim ? 1 : null)
+			if(appearance.color)
+				if(islist(appearance.color))
+					add.MapColors(arglist(appearance.color))
+				else
+					add.Blend(appearance.color, ICON_MULTIPLY)
+		else // 'I' is an appearance object.
+			add = getFlatIcon(image(layer_image), curdir, curicon, curstate, curblend, FALSE, no_anim, next_parentcolor)
+
+		if(!add)
+			continue
+
+		// Find the new dimensions of the flat icon to fit the added overlay
+		addX1 = min(flatX1, layer_image.pixel_x + layer_image.pixel_w + 1)
+		addX2 = max(flatX2, layer_image.pixel_x + layer_image.pixel_w + add.Width())
+		addY1 = min(flatY1, layer_image.pixel_y + layer_image.pixel_z + 1)
+		addY2 = max(flatY2, layer_image.pixel_y + layer_image.pixel_z + add.Height())
+
+		if (
+			addX1 != flatX1 \
+			&& addX2 != flatX2 \
+			&& addY1 != flatY1 \
+			&& addY2 != flatY2 \
+		)
+			// Resize the flattened icon so the new icon fits
+			flat.Crop(
+				addX1 - flatX1 + 1,
+				addY1 - flatY1 + 1,
+				addX2 - flatX1 + 1,
+				addY2 - flatY1 + 1
+			)
+
+			flatX1 = addX1
+			flatX2 = addX2
+			flatY1 = addY1
+			flatY2 = addY2
+
+		// Blend the overlay into the flattened icon
+		flat.Blend(add, blendMode2iconMode(curblend), layer_image.pixel_x + layer_image.pixel_w + 2 - flatX1, layer_image.pixel_y + layer_image.pixel_z + 2 - flatY1)
+
+
+	if(appearance.alpha < 255)
+		flat.Blend(rgb(255, 255, 255, appearance.alpha), ICON_MULTIPLY)
+
+	if(no_anim)
+		//Clean up repeated frames
+		var/icon/cleaned = new /icon()
+		cleaned.Insert(flat, "", SOUTH, 1, 0)
+		return cleaned
+	else
+		return icon(flat, "", SOUTH)
 
 	#undef PROCESS_OVERLAYS_OR_UNDERLAYS
 

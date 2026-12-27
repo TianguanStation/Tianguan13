@@ -36,6 +36,8 @@ SUBSYSTEM_DEF(ai_controllers)
 	var/list/summing_expensive = list()
 	/// Cheapest cost in summing_expensive once it's full; a controller must beat this to enter the list.
 	var/summing_expensive_cutoff = 0
+	/// When TRUE, measures per-controller SelectBehaviors() cost and tracks top-5 / worst controller stats. Off by default to avoid per-mob TICK_USAGE_REAL overhead; toggle via VV when profiling.
+	var/track_expensive_controllers = FALSE
 	/// List of all targeting_strategy singletons, key is the typepath while assigned value is a newly created instance of the typepath. See setup_targeting_strats()
 	var/list/targeting_strategies
 	/// List of all target_priority_strategy singletons, key is the typepath while assigned value is a newly created instance of the typepath. See setup_target_priority_strats()
@@ -78,13 +80,15 @@ SUBSYSTEM_DEF(ai_controllers)
 		currentrun = planning_list.Copy()
 		summing_cost = 0
 		summing_tick_gap = 0
-		summing_expensive = list()
-		summing_expensive_cutoff = 0
+		if(track_expensive_controllers)
+			summing_expensive = list()
+			summing_expensive_cutoff = 0
 		pass_started = world.time
 		pass_size = length(currentrun)
 
 	//cache for sanic speed (lists are references anyways)
 	var/list/current_run = src.currentrun
+	var/track_expensive = track_expensive_controllers
 	var/timer = TICK_USAGE_REAL
 	while(length(current_run))
 		var/datum/ai_controller/ai_controller = current_run[length(current_run)]
@@ -97,27 +101,30 @@ SUBSYSTEM_DEF(ai_controllers)
 			summing_tick_gap = max(summing_tick_gap, tick_gap)
 			seconds_per_tick = tick_gap * 0.1
 		ai_controller.last_bt_tick = world.time
-		var/controller_timer = TICK_USAGE_REAL
-		ai_controller.SelectBehaviors(seconds_per_tick)
+		if(track_expensive)
+			var/controller_timer = TICK_USAGE_REAL
+			ai_controller.SelectBehaviors(seconds_per_tick)
 
-		///Lets check if this is an expensive controller
-		var/tick_cost = TICK_DELTA_TO_MS(TICK_USAGE_REAL - controller_timer)
-		if(tick_cost > worst_controller_cost)
-			worst_controller_cost = tick_cost
-			worst_controller_name = "[ai_controller.pawn || ai_controller] [round(tick_cost, 0.01)]ms"
-		if(tick_cost > summing_expensive_cutoff)
-			summing_expensive[ai_controller] = tick_cost
-			if(length(summing_expensive) > AI_STAT_EXPENSIVE_TRACKED)
-				var/cheapest_cost = INFINITY
-				var/datum/ai_controller/cheapest
-				for(var/datum/ai_controller/candidate as anything in summing_expensive)
-					if(summing_expensive[candidate] < cheapest_cost)
-						cheapest_cost = summing_expensive[candidate]
-						cheapest = candidate
-				summing_expensive -= cheapest
-				summing_expensive_cutoff = INFINITY
-				for(var/datum/ai_controller/candidate as anything in summing_expensive)
-					summing_expensive_cutoff = min(summing_expensive_cutoff, summing_expensive[candidate])
+			///Lets check if this is an expensive controller
+			var/tick_cost = TICK_DELTA_TO_MS(TICK_USAGE_REAL - controller_timer)
+			if(tick_cost > worst_controller_cost)
+				worst_controller_cost = tick_cost
+				worst_controller_name = "[ai_controller.pawn || ai_controller] [round(tick_cost, 0.01)]ms"
+			if(tick_cost > summing_expensive_cutoff)
+				summing_expensive[ai_controller] = tick_cost
+				if(length(summing_expensive) > AI_STAT_EXPENSIVE_TRACKED)
+					var/cheapest_cost = INFINITY
+					var/datum/ai_controller/cheapest
+					for(var/datum/ai_controller/candidate as anything in summing_expensive)
+						if(summing_expensive[candidate] < cheapest_cost)
+							cheapest_cost = summing_expensive[candidate]
+							cheapest = candidate
+					summing_expensive -= cheapest
+					summing_expensive_cutoff = INFINITY
+					for(var/datum/ai_controller/candidate as anything in summing_expensive)
+						summing_expensive_cutoff = min(summing_expensive_cutoff, summing_expensive[candidate])
+		else
+			ai_controller.SelectBehaviors(seconds_per_tick)
 
 		if(MC_TICK_CHECK)
 			break
@@ -129,19 +136,24 @@ SUBSYSTEM_DEF(ai_controllers)
 	average_pass_time = MC_AVERAGE(average_pass_time, world.time - pass_started)
 	longest_tick_gap = summing_tick_gap
 
-	// Publish the pass's most expensive controllers as display strings, sorted most expensive first.
-	// Only a handful of entries, so a selection sort is fine.
-	var/list/expensive_entries = list()
-	while(length(summing_expensive))
-		var/costliest_cost = 0
-		var/datum/ai_controller/costliest
-		for(var/datum/ai_controller/candidate as anything in summing_expensive)
-			if(summing_expensive[candidate] >= costliest_cost)
-				costliest_cost = summing_expensive[candidate]
-				costliest = candidate
-		summing_expensive -= costliest
-		expensive_entries += "[costliest.pawn || costliest] [round(costliest_cost, 0.01)]ms"
-	most_expensive = expensive_entries
+	if(track_expensive)
+		// Publish the pass's most expensive controllers as display strings, sorted most expensive first.
+		// Only a handful of entries, so a selection sort is fine.
+		var/list/expensive_entries = list()
+		while(length(summing_expensive))
+			var/costliest_cost = 0
+			var/datum/ai_controller/costliest
+			for(var/datum/ai_controller/candidate as anything in summing_expensive)
+				if(summing_expensive[candidate] >= costliest_cost)
+					costliest_cost = summing_expensive[candidate]
+					costliest = candidate
+			summing_expensive -= costliest
+			expensive_entries += "[costliest.pawn || costliest] [round(costliest_cost, 0.01)]ms"
+		most_expensive = expensive_entries
+	else if(length(most_expensive))
+		most_expensive = list()
+		summing_expensive = list()
+		summing_expensive_cutoff = 0
 
 ///Called when the max Z level was changed, updating our coverage.
 /datum/controller/subsystem/ai_controllers/proc/on_max_z_changed()

@@ -214,15 +214,12 @@
 */
 /turf/proc/LinkBlockedWithAccess(turf/destination_turf, datum/can_pass_info/pass_info)
 	if(destination_turf.x != x && destination_turf.y != y) //diagonal
-		var/in_dir = get_dir(destination_turf,src) // eg. northwest (1+8) = 9 (00001001)
-		var/first_step_direction_a = in_dir & 3 // eg. north   (1+8)&3 (0000 0011) = 1 (0000 0001)
-		var/first_step_direction_b = in_dir & 12 // eg. west   (1+8)&12 (0000 1100) = 8 (0000 1000)
-
-		for(var/first_step_direction in list(first_step_direction_a,first_step_direction_b))
-			var/turf/midstep_turf = get_step(destination_turf,first_step_direction)
-			var/way_blocked = midstep_turf.density || LinkBlockedWithAccess(midstep_turf, pass_info) || midstep_turf.LinkBlockedWithAccess(destination_turf, pass_info)
-			if(!way_blocked)
-				return FALSE
+		var/turf/midstep_a = locate(destination_turf.x, y, z)
+		if(!midstep_a.density && !LinkBlockedWithAccess(midstep_a, pass_info) && !midstep_a.LinkBlockedWithAccess(destination_turf, pass_info))
+			return FALSE
+		var/turf/midstep_b = locate(x, destination_turf.y, z)
+		if(!midstep_b.density && !LinkBlockedWithAccess(midstep_b, pass_info) && !midstep_b.LinkBlockedWithAccess(destination_turf, pass_info))
+			return FALSE
 		return TRUE
 	var/actual_dir = get_dir(src, destination_turf)
 
@@ -243,26 +240,29 @@
 
 	var/static/list/directional_blocker_cache = typecacheof(list(/obj/structure/window, /obj/machinery/door/window, /obj/structure/railing, /obj/machinery/door/firedoor/border_only))
 	// Source border object checks
-	for(var/obj/border in src)
-		if(!directional_blocker_cache[border.type])
-			continue
-		if(!border.density && border.can_astar_pass == CANASTARPASS_DENSITY)
-			continue
-		if(!border.CanAStarPass(actual_dir, pass_info))
-			if(pass_info.zombie_breaking && zombie_can_break_obstacle(border))
+	if(length(contents))
+		for(var/atom/movable/border as anything in contents)
+			if(!directional_blocker_cache[border.type])
 				continue
-			return TRUE
+			if(!border.density && border.can_astar_pass == CANASTARPASS_DENSITY)
+				continue
+			if(!border.CanAStarPass(actual_dir, pass_info))
+				if(pass_info.zombie_breaking && zombie_can_break_obstacle(border))
+					continue
+				return TRUE
 
 	// Destination blockers check
-	var/reverse_dir = get_dir(destination_turf, src)
-	for(var/obj/iter_object in destination_turf)
-		// This is an optimization because of the massive call count of this code
-		if(!iter_object.density && iter_object.can_astar_pass == CANASTARPASS_DENSITY)
-			continue
-		if(!iter_object.CanAStarPass(reverse_dir, pass_info))
-			if(pass_info.zombie_breaking && zombie_can_break_obstacle(iter_object))
+	var/list/dest_contents = destination_turf.contents
+	if(length(dest_contents))
+		var/reverse_dir = REVERSE_DIR(actual_dir)
+		for(var/atom/movable/iter_object as anything in dest_contents)
+			// This is an optimization because of the massive call count of this code
+			if((!iter_object.density && iter_object.can_astar_pass == CANASTARPASS_DENSITY) || !isobj(iter_object))
 				continue
-			return TRUE
+			if(!iter_object.CanAStarPass(reverse_dir, pass_info))
+				if(pass_info.zombie_breaking && zombie_can_break_obstacle(iter_object))
+					continue
+				return TRUE
 	return FALSE
 
 // Could easily be a struct if/when we get that

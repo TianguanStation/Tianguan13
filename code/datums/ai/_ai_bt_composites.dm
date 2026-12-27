@@ -252,8 +252,13 @@
 	for(var/i in 1 to length(children))
 		var/datum/bt_node/child = children[i]
 
-		if(i > 1 && repeat_secondary && repeat_secondary_delay > 0 && LAZYACCESS(secondary_ready_at, i) > world.time)
-			continue // secondary child is waiting out its repeat delay
+		if(i > 1 && repeat_secondary)
+			if(repeat_secondary_delay > 0 && LAZYACCESS(secondary_ready_at, i) > world.time)
+				continue // secondary child is waiting out its repeat delay
+			if(istype(child, /datum/bt_node/ai_behavior))
+				var/datum/bt_node/ai_behavior/cooldown_behavior = child
+				if(!cooldown_behavior.running && cooldown_behavior.next_perform_time > world.time)
+					continue // leaf behavior is waiting out its perform cooldown
 
 		var/child_result = child.tick(controller, seconds_per_tick)
 		if(controller.cancelled_during_tick)
@@ -266,7 +271,12 @@
 			else if(child_result == BT_FAILURE)
 				failed++
 		else if(repeat_secondary && child_result != BT_RUNNING)
-			child.reset_tick_state()
+			if(istype(child, /datum/bt_node/ai_behavior))
+				var/datum/bt_node/ai_behavior/child_behavior = child
+				if(child_behavior.running || istype(child_behavior, /datum/bt_node/ai_behavior/wait))
+					child_behavior.reset_tick_state()
+			else
+				child.reset_tick_state()
 			if(repeat_secondary_delay > 0)
 				if(length(secondary_ready_at) < i)
 					LAZYSETLEN(secondary_ready_at, i)

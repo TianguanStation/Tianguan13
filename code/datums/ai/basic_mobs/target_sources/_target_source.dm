@@ -44,10 +44,14 @@
 /datum/target_source/hearers
 
 /datum/target_source/hearers/collect_candidates(mob/living/pawn, datum/ai_controller/controller, range)
-	var/list/candidates = hearers(range, get_turf(pawn)) - pawn
 	var/turf/mob_turf = get_turf(pawn)
+	var/list/candidates = hearers(range, mob_turf) - pawn
 	if(mob_turf?.z)
+		var/mx = mob_turf.x
+		var/my = mob_turf.y
 		for(var/atom/hostile_machine as anything in GLOB.hostile_machines_by_z[mob_turf.z])
+			if(isturf(hostile_machine.loc) && (abs(hostile_machine.x - mx) > range || abs(hostile_machine.y - my) > range))
+				continue
 			if(can_see(pawn, hostile_machine, range))
 				candidates += hostile_machine
 
