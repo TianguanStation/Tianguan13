@@ -3,6 +3,20 @@
 // files contain only thin `// DMRUN HOOK` call sites.
 #ifdef DMRUN
 
+/// Returns TRUE if candidate beats the current best ray/segment hit, applying same-turf
+/// directional-border and layer tie-breaking (matching turf/Enter and dmrun_circle_substep).
+/proc/dmrun_ray_hit_is_better(cand_t, atom/cand, cand_is_border, cand_is_direct, best_t, atom/best, best_is_border)
+	if(!best || cand_t < best_t)
+		return TRUE
+	if(cand_t > best_t)
+		return FALSE
+	if(!isturf(best) && cand.loc == best.loc)
+		if(cand_is_border != best_is_border)
+			return cand_is_border
+		if(cand.layer != best.layer)
+			return cand.layer > best.layer
+	return !!cand_is_direct
+
 // ============================================================================
 // 1. Projectiles (`code/modules/projectiles/projectile.dm`)
 // ============================================================================
@@ -153,6 +167,7 @@
 		var/best_hy = y1
 		var/best_nx = 0
 		var/best_ny = 0
+		var/best_is_border = FALSE
 		var/has_impacted = length(impacted)
 		for(var/turf/T as anything in scan_turfs)
 			var/is_neighbor = (T != scan_turf)
@@ -216,13 +231,14 @@
 						var/list/m_box = is_fulltile ? dmrun_nav_box(M) : dmrun_visual_box(M)
 						if(!m_box || probe_x <= m_box[1] || probe_x >= m_box[3] || probe_y <= m_box[2] || probe_y >= m_box[4])
 							continue
-				if(hit[1] < best_t || (hit[1] == best_t && is_direct))
+				if(dmrun_ray_hit_is_better(hit[1], M, is_border, is_direct, best_t, best_target, best_is_border))
 					best_t = hit[1]
 					best_target = M
 					best_hx = hit[2]
 					best_hy = hit[3]
 					best_nx = hit[4]
 					best_ny = hit[5]
+					best_is_border = is_border
 
 		if(length(oversized_atoms))
 			for(var/atom/movable/M as anything in oversized_atoms)
@@ -249,13 +265,14 @@
 				var/list/hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, M, proj_pad, TRUE)
 				if(!hit)
 					continue
-				if(hit[1] < best_t || (hit[1] == best_t && is_direct))
+				if(dmrun_ray_hit_is_better(hit[1], M, FALSE, is_direct, best_t, best_target, best_is_border))
 					best_t = hit[1]
 					best_target = M
 					best_hx = hit[2]
 					best_hy = hit[3]
 					best_nx = hit[4]
 					best_ny = hit[5]
+					best_is_border = FALSE
 
 		if(!best_target)
 			if(can_hit_turfs && scan_turf == original && can_hit_target(scan_turf, TRUE, FALSE))
@@ -1027,6 +1044,7 @@
 	var/best_hy = y1
 	var/best_nx = 0
 	var/best_ny = 0
+	var/best_is_border = FALSE
 	var/pad = max((x0 == x1 && y0 == y1) ? 3 : 2, thrown_half)
 	var/best_pad = pad
 	var/thrower_grace = max(16, thrown_half + 12)
@@ -1049,6 +1067,7 @@
 						best_nx = wall_hit[4]
 						best_ny = wall_hit[5]
 						best_pad = max(0, thrown_half - 2)
+						best_is_border = FALSE
 			continue
 		var/is_extra = (T != T0 && T != T1)
 		for(var/atom/movable/obstacle as anything in T)
@@ -1101,7 +1120,7 @@
 				hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, obstacle, obs_pad, !is_fulltile)
 				if(!hit)
 					continue
-			if(hit[1] < best_t || (hit[1] == best_t && obstacle == actual_target))
+			if(dmrun_ray_hit_is_better(hit[1], obstacle, is_border, obstacle == actual_target, best_t, best_obstacle, best_is_border))
 				best_t = hit[1]
 				best_obstacle = obstacle
 				best_hx = hit[2]
@@ -1109,6 +1128,7 @@
 				best_nx = hit[4]
 				best_ny = hit[5]
 				best_pad = hit_pad
+				best_is_border = is_border
 
 	var/ov_pad = pad + 6
 	var/ov_min_tx = min(T0.x, t1x, clamp(floor((min(x0, x1) - ov_pad + ICON_SIZE_X / 2) / ICON_SIZE_X) + 1, 1, world.maxx))
@@ -1146,7 +1166,7 @@
 			var/list/hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, obstacle, obs_pad, TRUE)
 			if(!hit)
 				continue
-			if(hit[1] < best_t || (hit[1] == best_t && obstacle == actual_target))
+			if(dmrun_ray_hit_is_better(hit[1], obstacle, FALSE, obstacle == actual_target, best_t, best_obstacle, best_is_border))
 				best_t = hit[1]
 				best_obstacle = obstacle
 				best_hx = hit[2]
@@ -1154,6 +1174,7 @@
 				best_nx = hit[4]
 				best_ny = hit[5]
 				best_pad = obs_pad
+				best_is_border = FALSE
 
 	if(best_obstacle)
 		return list(best_obstacle, best_t, best_hx, best_hy, best_nx, best_ny, best_pad)

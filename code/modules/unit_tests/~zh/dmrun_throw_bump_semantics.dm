@@ -26,10 +26,15 @@
 	SIGNAL_HANDLER
 	nondense_bumped_fired = TRUE
 
+/datum/unit_test/dmrun_throw_bump_semantics/proc/on_thrown_impact(datum/source, atom/hit_atom)
+	SIGNAL_HANDLER
+	last_impact_atom = hit_atom
+
 /datum/unit_test/dmrun_throw_bump_semantics
 	var/door_bumped_fired = FALSE
 	var/nondense_hitby_fired = FALSE
 	var/nondense_bumped_fired = FALSE
+	var/atom/last_impact_atom = null
 
 /datum/unit_test/dmrun_throw_bump_semantics/Run()
 	if(!dmrun_cell_movement_enabled())
@@ -125,4 +130,22 @@
 	qdel(ext_door)
 	if(!QDELETED(ext))
 		qdel(ext)
+
+	// 6. Throwing an item past a fulltile window + co-located grille (grille spawned first) must hit the window, not the grille.
+	last_impact_atom = null
+	var/turf/wg_west = locate(bx + 1, by + 2, bz)
+	var/turf/wg_mid = locate(bx + 3, by + 2, bz)
+	var/turf/wg_east = locate(bx + 5, by + 2, bz)
+	var/obj/structure/grille/ft_grille = new(wg_mid)
+	var/obj/structure/window/reinforced/fulltile/ft_window = new(wg_mid)
+	var/obj/item/crowbar/ft_item = new(wg_west)
+	RegisterSignal(ft_item, COMSIG_MOVABLE_IMPACT, PROC_REF(on_thrown_impact))
+	ft_item.throw_at(wg_east, 6, 2)
+	TEST_ASSERT(advance_throw(ft_item), "throw at fulltile window + grille must terminate within max ticks")
+	TEST_ASSERT_EQUAL(last_impact_atom, ft_window, "item thrown past fulltile window + grille must impact the window, not the grille")
+	UnregisterSignal(ft_item, COMSIG_MOVABLE_IMPACT)
+	qdel(ft_window)
+	qdel(ft_grille)
+	if(!QDELETED(ft_item))
+		qdel(ft_item)
 #endif
