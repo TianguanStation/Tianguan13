@@ -947,7 +947,7 @@
 		return FALSE
 	if(isliving(AM))
 		var/mob/living/L = AM
-		if(L.stat == DEAD || L.remote_control || L.incorporeal_move || L.buckled || L.has_buckled_mobs())
+		if(L.remote_control || L.incorporeal_move || L.buckled || L.has_buckled_mobs())
 			return FALSE
 	return TRUE
 

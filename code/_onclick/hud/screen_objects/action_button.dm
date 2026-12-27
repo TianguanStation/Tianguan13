@@ -20,12 +20,18 @@
 	/// A weakref of the last thing we hovered over
 	/// God I hate how dragging works
 	var/datum/weakref/last_hovored_ref
+	/// Weakref to the client carrying our one-shot mouseup drag cleanup signal
+	var/datum/weakref/drag_cleanup_client_ref
 	/// overlay for keybind maptext
 	var/mutable_appearance/keybind_maptext
 	/// if observers can trigger this action at any time
 	var/allow_observer_click = FALSE
 
 /atom/movable/screen/movable/action_button/Destroy()
+	clear_drag_cleanup()
+	if(last_hovored_ref)
+		last_hovored_ref = null
+		our_hud?.hide_landings()
 	if(our_hud)
 		var/mob/viewer = our_hud.mymob
 		our_hud.hide_action(src)
@@ -88,14 +94,38 @@
 		old_object = last_hovored_ref?.resolve()
 	else // If there's no current ref, we assume it was us. We also treat this as our "first go" location
 		old_object = src
-		var/datum/hud/our_hud = usr.hud_used
-		our_hud?.generate_landings(src)
+		var/datum/hud/hud = our_hud || usr?.hud_used
+		hud?.generate_landings(src)
+		var/client/drag_client = (usr ? GET_CLIENT(usr) : null) || (hud?.mymob ? GET_CLIENT(hud.mymob) : null)
+		if(drag_client)
+			clear_drag_cleanup()
+			RegisterSignal(drag_client, COMSIG_CLIENT_MOUSEUP, PROC_REF(on_drag_mouseup), override = TRUE)
+			drag_cleanup_client_ref = WEAKREF(drag_client)
 
 	if(old_object)
 		old_object.MouseExited(over_location, over_control, params)
 
 	last_hovored_ref = WEAKREF(over_object)
 	over_object?.MouseEntered(over_location, over_control, params)
+
+/atom/movable/screen/movable/action_button/proc/clear_drag_cleanup()
+	var/client/drag_client = drag_cleanup_client_ref?.resolve()
+	if(drag_client)
+		UnregisterSignal(drag_client, COMSIG_CLIENT_MOUSEUP)
+	drag_cleanup_client_ref = null
+
+/atom/movable/screen/movable/action_button/proc/on_drag_mouseup(datum/source, atom/object, turf/location, control, params)
+	SIGNAL_HANDLER
+
+	clear_drag_cleanup()
+	if(!last_hovored_ref)
+		return
+	last_hovored_ref = null
+	var/datum/hud/hud = our_hud
+	if(!hud && IS_CLIENT_OR_MOCK(source))
+		var/client/src_client = source
+		hud = src_client.mob?.hud_used
+	hud?.hide_landings()
 
 /// The linked action identifies the label producer. The screen button type is shared by all actions.
 /atom/movable/screen/movable/action_button/lang_localize_name_for_display(display_name)
@@ -113,40 +143,46 @@
 	return ..()
 
 /atom/movable/screen/movable/action_button/mouse_drop_dragged(atom/over_object, mob/user, src_location, over_location, params)
+	var/had_drag = !!last_hovored_ref
+	clear_drag_cleanup()
 	last_hovored_ref = null
-	if(!can_use(usr))
+	var/mob/acting_user = user || usr
+	var/datum/hud/hud = our_hud || acting_user?.hud_used
+	if(!acting_user || !can_use(acting_user))
+		if(had_drag)
+			hud?.hide_landings()
+		return
+	if(!hud)
 		return
 
-	var/datum/hud/our_hud = usr.hud_used
 	if(over_object == src)
-		our_hud.hide_landings()
+		hud.hide_landings()
 		return
 
 	if(istype(over_object, /atom/movable/screen/action_landing))
 		var/atom/movable/screen/action_landing/reserve = over_object
 		reserve.hit_by(src)
 		save_position()
-		our_hud.hide_landings()
+		hud.hide_landings()
 		return
 
 	if(istype(over_object, /atom/movable/screen/button_palette) || istype(over_object, /atom/movable/screen/palette_scroll))
-		our_hud.position_action(src, SCRN_OBJ_IN_PALETTE)
+		hud.position_action(src, SCRN_OBJ_IN_PALETTE)
 		save_position()
-		our_hud.hide_landings()
+		hud.hide_landings()
 		return
 
 	if(istype(over_object, /atom/movable/screen/movable/action_button))
 		var/atom/movable/screen/movable/action_button/button = over_object
-		our_hud.position_action_relative(src, button)
+		hud.position_action_relative(src, button)
 		save_position()
-		our_hud.hide_landings()
+		hud.hide_landings()
 		return
 
-	. = ..()
-
-	our_hud.position_action(src, screen_loc)
-	save_position()
-	our_hud.hide_landings()
+	if(..() && screen_loc)
+		hud.position_action(src, screen_loc)
+		save_position()
+	hud.hide_landings()
 
 /atom/movable/screen/movable/action_button/proc/save_position()
 	var/mob/user = our_hud.mymob

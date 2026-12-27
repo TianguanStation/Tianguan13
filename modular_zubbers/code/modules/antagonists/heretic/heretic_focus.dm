@@ -15,13 +15,13 @@
 	if(ismob(item_target.loc))
 		var/mob/wearer = item_target.loc
 		if(IS_HERETIC(wearer) && (!item_target.slot_flags || wearer.get_item_by_slot(item_target.slot_flags) == item_target))
-			ADD_TRAIT(wearer, TRAIT_ALLOW_HERETIC_CASTING, ELEMENT_TRAIT(target))
+			ADD_TRAIT(wearer, TRAIT_ALLOW_HERETIC_CASTING, ELEMENT_TRAIT(REF(target)))
 
 /datum/element/heretic_focus/Detach(obj/item/source)
 	. = ..()
 	UnregisterSignal(source, list(COMSIG_ATOM_EXAMINE, COMSIG_ITEM_EQUIPPED, COMSIG_ITEM_DROPPED))
 	if(isliving(source.loc))
-		REMOVE_TRAIT(source.loc, TRAIT_ALLOW_HERETIC_CASTING, ELEMENT_TRAIT(source))
+		REMOVE_TRAIT(source.loc, TRAIT_ALLOW_HERETIC_CASTING, ELEMENT_TRAIT(REF(source)))
 
 /datum/element/heretic_focus/proc/on_examine(obj/item/source, mob/user, list/examine_list)
 	SIGNAL_HANDLER
@@ -39,12 +39,12 @@
 	if(source.slot_flags && !(source.slot_flags & slot))
 		return
 
-	ADD_TRAIT(user, TRAIT_ALLOW_HERETIC_CASTING, ELEMENT_TRAIT(source))
+	ADD_TRAIT(user, TRAIT_ALLOW_HERETIC_CASTING, ELEMENT_TRAIT(REF(source)))
 
 /datum/element/heretic_focus/proc/on_drop(obj/item/source, mob/user)
 	SIGNAL_HANDLER
 
-	REMOVE_TRAIT(user, TRAIT_ALLOW_HERETIC_CASTING, ELEMENT_TRAIT(source))
+	REMOVE_TRAIT(user, TRAIT_ALLOW_HERETIC_CASTING, ELEMENT_TRAIT(REF(source)))
 
 /datum/antagonist/heretic/apply_innate_effects(mob/living/mob_override)
 	. = ..()
@@ -79,6 +79,10 @@
 	AddElement(/datum/element/heretic_focus)
 
 /obj/item/clothing/neck/eldritch_amulet/Initialize(mapload)
+	. = ..()
+	AddElement(/datum/element/heretic_focus)
+
+/obj/item/clothing/neck/moon_amulet/Initialize(mapload)
 	. = ..()
 	AddElement(/datum/element/heretic_focus)
 

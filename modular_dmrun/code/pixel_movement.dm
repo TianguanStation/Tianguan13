@@ -99,7 +99,7 @@
 	return isturf(loc) && !anchored && !throwing && !currently_z_moving && bound_x >= 0 && bound_y >= 0 && bound_x + bound_width <= ICON_SIZE_X && bound_y + bound_height <= ICON_SIZE_Y
 
 /mob/living/dmrun_can_pixel_move()
-	return ..() && stat != DEAD && !remote_control && !incorporeal_move && !buckled
+	return ..() && !remote_control && !incorporeal_move && !buckled
 
 /// Synchronizes pixel offsets of attached movables (buckled riders, trailers, etc.) sharing this atom's turf.
 /atom/movable/proc/dmrun_sync_attachments()
