@@ -40,6 +40,8 @@ export type AdvancedCanvasPropsBase = {
   border?: BorderStyleProps;
   background?: string | string[];
   backdropColor?: string;
+  /** View-only rotation in degrees (multiples of 90); never mutates pixel data. */
+  rotation?: number;
 } & Partial<BooleanStyleMap & StringStyleMap & InlineStyle>;
 
 type AdvancedCanvasProps = IncludeOrOmitEntireType<
@@ -80,11 +82,16 @@ export const AdvancedCanvas = (props: AdvancedCanvasProps) => {
     border: borderProps,
     background,
     backdropColor,
+    rotation = 0,
     ...rest
   } = extractBaseProps(props);
   const { onClick } = propsHaveClickHandler(props) ? props : {};
   const imageHeight = data.length;
   const imageWidth = data.at(0)?.length ?? 0;
+  const quarterTurns = ((Math.round(rotation / 90) % 4) + 4) % 4;
+  const swapped = quarterTurns % 2 === 1;
+  const displayWidth = swapped ? imageHeight : imageWidth;
+  const displayHeight = swapped ? imageWidth : imageHeight;
   const parentRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [parentWidth, parentHeight] = useDimensions(parentRef);
@@ -105,19 +112,19 @@ export const AdvancedCanvas = (props: AdvancedCanvasProps) => {
     const { width: parentWidth, height: parentHeight } =
       parent.getBoundingClientRect();
     const scalingFactor = Math.floor(
-      Math.min(parentWidth / imageWidth, parentHeight / imageHeight),
+      Math.min(parentWidth / displayWidth, parentHeight / displayHeight),
     );
     setCanvasDimensions([
-      imageWidth * scalingFactor,
-      imageHeight * scalingFactor,
+      displayWidth * scalingFactor,
+      displayHeight * scalingFactor,
     ]);
-  }, [imageWidth, imageHeight, parentWidth, parentHeight, parentRef]);
+  }, [displayWidth, displayHeight, parentWidth, parentHeight, parentRef]);
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) {
       return;
     }
-    const scalingFactor = canvasWidth / imageWidth;
+    const scalingFactor = canvasWidth / displayWidth;
     const context = canvas.getContext('2d')!;
     context.clearRect(0, 0, canvasWidth, canvasHeight);
     if (backdropColor) {
@@ -128,9 +135,28 @@ export const AdvancedCanvas = (props: AdvancedCanvasProps) => {
       row.forEach((pixel: string | EditorColor, x) => {
         context.fillStyle =
           typeof pixel === 'string' ? pixel : colorToCssString(pixel);
+        let destX: number;
+        let destY: number;
+        switch (quarterTurns) {
+          case 1:
+            destX = imageHeight - 1 - y;
+            destY = x;
+            break;
+          case 2:
+            destX = imageWidth - 1 - x;
+            destY = imageHeight - 1 - y;
+            break;
+          case 3:
+            destX = y;
+            destY = imageWidth - 1 - x;
+            break;
+          default:
+            destX = x;
+            destY = y;
+        }
         context.fillRect(
-          x * scalingFactor,
-          y * scalingFactor,
+          destX * scalingFactor,
+          destY * scalingFactor,
           scalingFactor,
           scalingFactor,
         );
@@ -150,6 +176,22 @@ export const AdvancedCanvas = (props: AdvancedCanvasProps) => {
       }
       context.stroke();
     }
+    // 视图旋转后，在原图底边所在的一侧画一条标记带，避免分不清方向。
+    if (quarterTurns !== 0 && canvasWidth > 0 && canvasHeight > 0) {
+      const marker = Math.max(3, Math.min(8, scalingFactor));
+      context.fillStyle = 'rgba(255, 196, 0, 0.75)';
+      switch (quarterTurns) {
+        case 1: // 顺时针 90°：原底边在左
+          context.fillRect(0, 0, marker, canvasHeight);
+          break;
+        case 2: // 180°：原底边在上
+          context.fillRect(0, 0, canvasWidth, marker);
+          break;
+        case 3: // 顺时针 270°：原底边在右
+          context.fillRect(canvasWidth - marker, 0, marker, canvasHeight);
+          break;
+      }
+    }
   }, [
     JSON.stringify(data),
     canvasWidth,
@@ -157,6 +199,8 @@ export const AdvancedCanvas = (props: AdvancedCanvasProps) => {
     canvasRef,
     showGrid,
     backdropColor,
+    displayWidth,
+    quarterTurns,
   ]);
   return (
     <div

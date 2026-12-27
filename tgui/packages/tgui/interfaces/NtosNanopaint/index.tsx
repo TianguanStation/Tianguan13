@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from 'react';
-import { Button, Stack } from 'tgui-core/components';
+import { Box, Button, Stack } from 'tgui-core/components';
 import { clamp } from 'tgui-core/math';
 import type { BooleanLike } from 'tgui-core/react';
 import { useBackend } from '../../backend';
@@ -57,6 +57,11 @@ export const NtosNanopaint = (props) => {
 
   const [showGrid, setShowGrid] = useState(false);
   const [zoom, setZoom] = useState(1);
+  const [rotation, setRotation] = useState(0);
+  const rotated = rotation % 180 !== 0;
+  const displayWidth = rotated ? height : width;
+  const displayHeight = rotated ? width : height;
+  const bottomArrow = ['↓', '←', '↑', '→'][(rotation / 90) % 4];
 
   let dialogNode: ReactNode;
   switch (dialog?.type) {
@@ -137,6 +142,27 @@ export const NtosNanopaint = (props) => {
                 </Stack.Item>
                 <Stack.Item>
                   <Button
+                    icon="rotate-left"
+                    tooltip="Rotate View"
+                    onClick={() => setRotation((rotation + 270) % 360)}
+                  />
+                </Stack.Item>
+                <Stack.Item>
+                  <Button
+                    icon="rotate-right"
+                    tooltip="Rotate View"
+                    onClick={() => setRotation((rotation + 90) % 360)}
+                  />
+                </Stack.Item>
+                {rotation !== 0 && (
+                  <Stack.Item>
+                    <Box inline textColor="label" opacity={0.85}>
+                      Bottom edge {bottomArrow}
+                    </Box>
+                  </Stack.Item>
+                )}
+                <Stack.Item>
+                  <Button
                     icon="search-minus"
                     tooltip="Zoom Out (Shift + Scroll Down)"
                     disabled={!workspaceOpen || zoom <= 1}
@@ -192,12 +218,13 @@ export const NtosNanopaint = (props) => {
                     overflow="scroll"
                   >
                     <SpriteEditor.Canvas
-                      height={`${height * zoom}px`}
-                      width={`${width * zoom}px`}
+                      height={`${displayHeight * zoom}px`}
+                      width={`${displayWidth * zoom}px`}
                       data={sprite!}
                       showGrid={showGrid}
+                      rotation={rotation}
                       position="relative"
-                      top={`max(50% - ${(height * zoom) / 2}px, 0px)`}
+                      top={`max(50% - ${(displayHeight * zoom) / 2}px, 0px)`}
                     />
                   </Stack.Item>
                   <Stack.Item height="100%">
