@@ -97,13 +97,34 @@ export const localizeCoords = (
   ref: React.RefObject<HTMLCanvasElement | null>,
   imageWidth: number,
   imageHeight: number,
+  rotation = 0,
 ) => {
   const { clientX, clientY } = ev;
   const { top, left, width, height } = ref.current!.getBoundingClientRect();
-  return [
-    lerp(0, imageWidth, invLerp(0, width, clientX - left)),
-    lerp(0, imageHeight, invLerp(0, height, clientY - top)),
-  ];
+  // View rotation in 90 degree steps; the canvas is drawn rotated and its
+  // bounding box is swapped for odd quarter turns.
+  const quarterTurns = ((Math.round(rotation / 90) % 4) + 4) % 4;
+  const swapped = quarterTurns % 2 === 1;
+  const dx = lerp(
+    0,
+    swapped ? imageHeight : imageWidth,
+    invLerp(0, width, clientX - left),
+  );
+  const dy = lerp(
+    0,
+    swapped ? imageWidth : imageHeight,
+    invLerp(0, height, clientY - top),
+  );
+  switch (quarterTurns) {
+    case 1:
+      return [dy, imageHeight - dx];
+    case 2:
+      return [imageWidth - dx, imageHeight - dy];
+    case 3:
+      return [imageWidth - dy, dx];
+    default:
+      return [dx, dy];
+  }
 };
 
 export const getDataPixel = (

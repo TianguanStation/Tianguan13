@@ -289,7 +289,7 @@ export namespace SpriteEditor {
   };
 
   export const Canvas = (props: CanvasProps) => {
-    const { data, disabled, ...rest } = props;
+    const { data, disabled, rotation = 0, ...rest } = props;
     const { width, height, backdrop } = data;
     const [currentColor, setCurrentColor] = useAtom(currentColorAtom);
     const currentTool = useAtomValue(currentToolAtom);
@@ -324,11 +324,12 @@ export namespace SpriteEditor {
           previewData,
         )}
         backdropColor={backdrop}
+        rotation={rotation}
         {...(disabled
           ? {}
           : {
               onMouseDown: (ev, ref) => {
-                const [x, y] = localizeCoords(ev, ref, width, height);
+                const [x, y] = localizeCoords(ev, ref, width, height, rotation);
                 if (
                   !currentTool.onMouseDown(
                     toolContext,
@@ -342,11 +343,11 @@ export namespace SpriteEditor {
                 }
               },
               onMouseMove: (ev, ref) => {
-                const [x, y] = localizeCoords(ev, ref, width, height);
+                const [x, y] = localizeCoords(ev, ref, width, height, rotation);
                 currentTool.onMouseMove?.(toolContext, data, x, y);
               },
               onMouseUp: (ev, ref) => {
-                const [x, y] = localizeCoords(ev, ref, width, height);
+                const [x, y] = localizeCoords(ev, ref, width, height, rotation);
                 currentTool.onMouseUp?.(toolContext, data, x, y);
               },
             })}
