@@ -1,8 +1,9 @@
 // 天关：第一届绘画接龙奖品（娃娃 + 时装）与「蓝红球」系列服装（墨镜 / 鞋 / 外套）
 //
 // 归属（按素材说明）：
-//   · AP娃娃 / 露琪亚卍解时装  → ckey 专属 lv19874900（获奖者 小度）
-//   · 文艺娃娃 / sage娃娃      → ckey 专属 wytbqn（获奖者 文艺）
+//   · AP娃娃                   → ckey 专属 lv19874900、apchan（获奖者 小度）
+//   · 露琪亚卍解时装            → ckey 专属 lv19874900（获奖者 小度）
+//   · 文艺娃娃 / sage娃娃      → 所有玩家开放（原获奖者 文艺 同意）
 //   · 蓝红球系列墨镜 / 鞋 / 外套 → 赞助者专属（donator_only）
 //
 // 私人限定用 private_ckey_lock 标记，避免 sponsor_loadout_items 的赞助者解锁把 ckeywhitelist 清空
@@ -78,20 +79,16 @@
 /datum/loadout_item/toys/plush/ap
 	name = "AP娃娃"
 	item_path = /obj/item/toy/plush/tianguan/ap
-	ckeywhitelist = list("lv19874900")
+	ckeywhitelist = list("lv19874900", "apchan")
 	private_ckey_lock = TRUE
 
 /datum/loadout_item/toys/plush/wenyi
 	name = "文艺娃娃"
 	item_path = /obj/item/toy/plush/tianguan/wenyi
-	ckeywhitelist = list("wytbqn")
-	private_ckey_lock = TRUE
 
 /datum/loadout_item/toys/plush/sage
 	name = "sage娃娃"
 	item_path = /obj/item/toy/plush/tianguan/sage
-	ckeywhitelist = list("wytbqn")
-	private_ckey_lock = TRUE
 
 /datum/loadout_item/suit/bankai_suit
 	name = "露琪亚卍解时装"
