@@ -1329,7 +1329,10 @@ GLOBAL_VAR_INIT(i18n_article_macro_regex, regex(@"\\(improper|proper|the|The|an|
 	if(updated > 0)
 		GLOB.i18n_arg_cache -= locale
 		GLOB.i18n_fallback_cache -= locale
+		GLOB.i18n_fallback_cache_gen -= locale
 		GLOB.i18n_fallback_html_cache -= locale
+		GLOB.i18n_tgui_phrase_cache -= locale
+		GLOB.i18n_reverse_memo -= locale
 	return updated
 
 /// Incrementally reloads any changed forward/manual-forward catalog JSON files from disk.
@@ -2240,8 +2243,8 @@ GLOBAL_LIST_INIT(i18n_appended_suffixes, list(
 	return lang_reverse_text(text)
 
 
-#define I18N_TGUI_PHRASE_CACHE_MAX 16384
-/// 跨 payload 复用精确/模板反查结果；有界且满后不淘汰，避免动态值造成持续分配。
+#define I18N_TGUI_PHRASE_CACHE_GEN_MAX 8192
+/// locale -> list(reverse_table_ref, curr_alist, prev_alist)；双代轮换有界短语缓存，避免长局写满后冻结。
 GLOBAL_LIST_EMPTY(i18n_tgui_phrase_cache)
 
 /// TGUI 负载专用本地化：返回该串的译文（**调用方决定**是就地改写还是记进 overlay，见 lang_reverse_tree）。
@@ -2257,29 +2260,66 @@ GLOBAL_LIST_EMPTY(i18n_tgui_phrase_cache)
 /proc/lang_reverse_phrase_tgui(text)
 	if(!istext(text) || length(text) < 2)
 		return text
+	var/locale = GLOB.i18n_server_locale || DEFAULT_UI_LOCALE
+	if(locale == DEFAULT_UI_LOCALE)
+		return text
+	// Check exact reverse table and reverse memo before running PCRE ascii_letter_regex so exact/cached hits skip regex completely.
+	var/list/reverse = GLOB.i18n_reverse[locale]
+	if(!islist(reverse))
+		reverse = lang_build_reverse(locale)
+	var/reverse_valid = islist(reverse) && (GLOB.i18n_reverse[locale] == reverse)
+	var/multiword = null
+	if(islist(reverse))
+		var/exact = reverse[text]
+		if(!isnull(exact))
+			lang_count_layer_hit(I18N_LAYER_EXACT)
+			return lang_display_value(exact)
+		if(reverse_valid)
+			var/list/memo_entry = GLOB.i18n_reverse_memo[locale]
+			if(islist(memo_entry) && memo_entry[1] == reverse)
+				var/list/memo = memo_entry[2]
+				var/memo_hit = memo[text]
+				if(!isnull(memo_hit))
+					if(!isnum(memo_hit))
+						lang_count_layer_hit(I18N_LAYER_NORMALIZED)
+						return memo_hit
+					multiword = findtext(text, " ")
+					if(!multiword)
+						return text
+	if(isnull(multiword))
+		multiword = findtext(text, " ")
+	var/list/phrase_entry
+	var/list/curr_cache
+	var/cache_ready = multiword && reverse_valid && islist(GLOB.i18n_tgui_phrase_cache) && lang_runtime_is_ready() && lang_catalog_locale_is_loaded(locale)
+	if(cache_ready)
+		phrase_entry = GLOB.i18n_tgui_phrase_cache[locale]
+		if(islist(phrase_entry) && phrase_entry[1] == reverse)
+			curr_cache = phrase_entry[2]
+			var/cached = curr_cache[text]
+			if(!isnull(cached))
+				return cached
+			var/list/prev_cache = phrase_entry[3]
+			if(islist(prev_cache))
+				cached = prev_cache[text]
+				if(!isnull(cached))
+					if(length(curr_cache) < I18N_TGUI_PHRASE_CACHE_GEN_MAX)
+						curr_cache[text] = cached
+					return cached
+		else
+			curr_cache = alist()
+			phrase_entry = list(reverse, curr_cache, null)
+			GLOB.i18n_tgui_phrase_cache[locale] = phrase_entry
 	// Already-localized Chinese, numeric values, and symbols cannot match English reverse keys.
 	var/static/regex/ascii_letter_regex = regex(@"[A-Za-z]")
 	if(!ascii_letter_regex)
 		ascii_letter_regex = regex(@"[A-Za-z]")
 	if(!ascii_letter_regex.Find(text, 1))
 		return text
-	var/multiword = findtext(text, " ")
-	var/locale = GLOB.i18n_server_locale || DEFAULT_UI_LOCALE
 	// Single-token payload values are overwhelmingly refs, enum values, icon states and other identifiers.
-	// The contract above says they only get an exact lookup, but the old implementation called
-	// lang_reverse_suffixed() and then lang_localize_chain(), causing two exact/normalized lookups plus suffix/
-	// article work for every miss. It also cached those effectively unbounded identifiers until they crowded
-	// useful multi-word results out of the fixed 4096-entry cache. Keep one exact/normalized lookup so existing
-	// catalog forms with quotes, grammar macros or source escapes retain their translations, but skip the
-	// suffix/template/AC chain and miss cache.
+	// Keep one exact/normalized lookup so existing catalog forms with quotes, grammar macros or source escapes
+	// retain their translations, but skip the suffix/template/AC chain and phrase cache.
 	if(!multiword)
 		return lang_reverse_text_in(text, locale)
-	var/list/phrase_cache = GLOB.i18n_tgui_phrase_cache
-	var/cache_ready = islist(phrase_cache) && lang_runtime_is_ready() && lang_catalog_locale_is_loaded(locale)
-	if(cache_ready)
-		var/cached = phrase_cache[text]
-		if(!isnull(cached))
-			return cached
 	// lang_reverse_suffixed 而非裸 lang_reverse_text：TGUI 负载里同样有「基础句 + 运行期追加
 	// 后缀」的值（赏金 description 加高优先级说明、手术 desc 加「每器官一次」），整串不是目录键，
 	// 精确反查会连基础句一起 miss。无后缀时它就是 lang_reverse_text，零行为变化。
@@ -2289,8 +2329,12 @@ GLOBAL_LIST_EMPTY(i18n_tgui_phrase_cache)
 		// 开头完整跑一遍，是 profiler 里 lang_reverse_text_in/lang_collapse_ws 重复翻倍的来源。
 		// 单词值在上面就 return 了，走到这里必定是多词，所以模板照常开。
 		. = lang_localize_chain(text, locale, allow_template = TRUE, exact_already_checked = TRUE)
-	if(cache_ready && length(phrase_cache) < I18N_TGUI_PHRASE_CACHE_MAX)
-		phrase_cache[text] = .
+	if(cache_ready)
+		if(length(curr_cache) >= I18N_TGUI_PHRASE_CACHE_GEN_MAX)
+			phrase_entry[3] = curr_cache
+			curr_cache = alist()
+			phrase_entry[2] = curr_cache
+		curr_cache[text] = .
 
 /// TGUI 负载里必须保持原值的标识符字段/子树，以及**既是显示又是 act() 回传标识符**的列表键。
 /// 这些 list 的字符串元素会原样回传给
@@ -2408,7 +2452,7 @@ GLOBAL_LIST_INIT(i18n_payload_prose_keys, build_i18n_policy_set("payload_prose_k
 				lang_payload_localize(data, i, key, overlay, FALSE, translation_cache, miss_origin, field)
 	return data
 
-#undef I18N_TGUI_PHRASE_CACHE_MAX
+#undef I18N_TGUI_PHRASE_CACHE_GEN_MAX
 #undef I18N_ARG_CACHE_MAX
 
 /// 职业描述本地化（偏好菜单职业 tab 的 tooltip）。antag_opt_in 模块把「opt-in 后缀句」拼到

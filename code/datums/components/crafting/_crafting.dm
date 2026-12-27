@@ -550,12 +550,13 @@
 	var/list/default_recipes = mode ? GLOB.cooking_recipes_default : GLOB.crafting_recipes_default
 	var/list/atoms = mode ? GLOB.cooking_recipes_atoms : GLOB.crafting_recipes_atoms
 	var/list/reverse_ref = (locale != DEFAULT_UI_LOCALE) ? GLOB.i18n_reverse[locale] : null
+	var/log_misses = !!GLOB.i18n_log_misses
 	var/bundle_key = "[mode]|[locale]"
 	var/static/list/cached_bundles = list()
 	if(!islist(cached_bundles))
 		cached_bundles = list()
 	var/list/bundle = cached_bundles[bundle_key]
-	if(islist(bundle) && bundle["recipe_count"] == length(default_recipes) && bundle["atom_count"] == length(atoms) && bundle["reverse_ref"] == reverse_ref)
+	if(islist(bundle) && bundle["recipe_count"] == length(default_recipes) && bundle["atom_count"] == length(atoms) && bundle["reverse_ref"] == reverse_ref && (!log_misses || bundle["logged_misses"]))
 		return bundle
 
 	var/list/atom_ids = get_atom_id_map()
@@ -625,7 +626,7 @@
 			"atom_data" = mode_atom_data,
 			"material_occurences" = base_material_occurences,
 		)
-		lang_reverse_tree(i18n_probe, null, i18n_overlay, translation_cache)
+		lang_reverse_tree(i18n_probe, null, i18n_overlay, translation_cache, log_misses ? "TGUI PersonalCrafting" : null, "static_data")
 		visited_base = list()
 		visited_base[base_recipes] = TRUE
 		visited_base[base_categories] = TRUE
@@ -641,6 +642,7 @@
 		"recipe_count" = length(default_recipes),
 		"atom_count" = length(atoms),
 		"reverse_ref" = reverse_ref,
+		"logged_misses" = log_misses,
 		"recipes" = base_recipes,
 		"categories" = base_categories,
 		"seen_categories" = seen_categories,

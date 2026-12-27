@@ -15,42 +15,68 @@
 /// `span_tooltip()` 拼出来的提示属性前缀。切块器唯一会去翻的属性（见 lang_localize_tooltip_attrs）。
 #define I18N_TOOLTIP_ATTR "data-content=\""
 
-/// locale -> (input -> translated)；有界、不淘汰，避免动态串在长局反复挤压缓存。
+/// locale -> current generation alist(input -> translated)；2-generation swap avoids freeze-on-full while preserving direct map access.
 GLOBAL_LIST_EMPTY(i18n_fallback_cache)
-/// locale -> list(reverse_table_ref, (html -> translated))；用于广播/无线电等同一 HTML 反复送达数十名听众的场景。
+/// locale -> list(reverse_table_ref, curr_cache_ref, prev_generation_alist) companion metadata for 2-generation swap & invalidation.
+GLOBAL_LIST_EMPTY(i18n_fallback_cache_gen)
+/// locale -> list(reverse_table_ref, curr_html_alist, prev_html_alist, curr_miss_alist, prev_miss_alist, logged_mode).
 GLOBAL_LIST_EMPTY(i18n_fallback_html_cache)
 /// 全中文输出不需要进模板引擎或 rust-g AC。
 GLOBAL_VAR_INIT(i18n_ascii_letter_regex, regex(@"[A-Za-z]"))
 
-/// 缓存无漏翻事件的短 HTML 片段输出，并绑定到当前 reverse 表引用以便测试/重载自动失效。
-/proc/lang_fallback_html_cache_store(locale, source_html, translated_html)
+/// 缓存短 HTML 片段输出（含漏翻事件的按 source_html 记下 miss 列表以便命中时补记），绑定到当前 reverse 表引用。
+/proc/lang_fallback_html_cache_store(locale, source_html, translated_html, list/recorded_misses = null)
 	var/list/reverse_ref = GLOB.i18n_reverse[locale]
 	if(!islist(reverse_ref))
 		return
 	if(!islist(GLOB.i18n_fallback_html_cache))
 		GLOB.i18n_fallback_html_cache = list()
+	var/logged_mode = !!GLOB.i18n_log_misses
 	var/list/entry = GLOB.i18n_fallback_html_cache[locale]
-	var/list/html_cache
-	if(islist(entry) && entry[1] == reverse_ref)
-		html_cache = entry[2]
+	var/list/curr_html
+	var/list/curr_miss
+	if(islist(entry) && entry[1] == reverse_ref && (!logged_mode || entry[6]))
+		curr_html = entry[2]
+		curr_miss = entry[4]
+		if(length(curr_html) >= I18N_FALLBACK_HTML_CACHE_MAX)
+			entry[3] = curr_html
+			entry[5] = curr_miss
+			curr_html = alist()
+			curr_miss = alist()
+			entry[2] = curr_html
+			entry[4] = curr_miss
 	else
-		html_cache = list()
-		GLOB.i18n_fallback_html_cache[locale] = list(reverse_ref, html_cache)
-	if(length(html_cache) >= I18N_FALLBACK_HTML_CACHE_MAX)
-		html_cache.Cut()
-	html_cache[source_html] = translated_html
+		curr_html = alist()
+		curr_miss = alist()
+		entry = list(reverse_ref, curr_html, null, curr_miss, null, logged_mode)
+		GLOB.i18n_fallback_html_cache[locale] = entry
+	curr_html[source_html] = translated_html
+	if(length(recorded_misses))
+		curr_miss[source_html] = recorded_misses
 
 /// 只缓存有界的完整输入。miss 采集开启时同样缓存：命中时按 i18n_miss_runs 补记次数。
+/// 满后执行双代轮换（alist），避免长局写满后永久冻结导致热路径回退。
 /proc/lang_fallback_cache_store(locale, source_text, translated_text)
 	if(length(source_text) > I18N_FALLBACK_CACHE_MAX_LENGTH)
 		return translated_text
+	var/list/reverse_ref = GLOB.i18n_reverse[locale]
 	var/list/cache = GLOB.i18n_fallback_cache[locale]
-	if(!islist(cache))
-		cache = list()
+	var/list/meta = GLOB.i18n_fallback_cache_gen[locale]
+	if(!islist(cache) || (islist(meta) && meta[2] == cache && meta[1] != reverse_ref))
+		cache = alist()
 		GLOB.i18n_fallback_cache[locale] = cache
-	// `cache[key]` 而不是 `key in cache`：后者对关联列表也是线性扫描。值一定是字符串。
-	if(length(cache) < I18N_FALLBACK_CACHE_MAX && isnull(cache[source_text]))
-		cache[source_text] = translated_text
+		meta = list(reverse_ref, cache, null)
+		GLOB.i18n_fallback_cache_gen[locale] = meta
+	else if(length(cache) >= I18N_FALLBACK_CACHE_MAX)
+		var/list/prev_cache = cache
+		cache = alist()
+		GLOB.i18n_fallback_cache[locale] = cache
+		meta = list(reverse_ref, cache, prev_cache)
+		GLOB.i18n_fallback_cache_gen[locale] = meta
+	else if(!islist(meta) || meta[2] != cache)
+		meta = list(reverse_ref, cache, null)
+		GLOB.i18n_fallback_cache_gen[locale] = meta
+	cache[source_text] = translated_text
 	return translated_text
 
 /// 对一段文本应用落地替换。locale 为 null 时用全服 locale；缺省 locale（英文）直接返回。
@@ -197,27 +223,31 @@ GLOBAL_VAR_INIT(i18n_ascii_letter_regex, regex(@"[A-Za-z]"))
 /proc/lang_reverse_composed_name(text, locale, depth = 0, template_checked = FALSE)
 	if(!istext(text) || depth > 2 || length(text) > 100 || findtext(text, "<"))
 		return null
-	var/static/regex/terminal_punct = regex(@"[.!?:;,]$")
-	if(terminal_punct.Find(text))
-		return null
-	// 空括号尾巴：身份卡没有职位时拼成 `silver identification card ()`。翻前半段、括号原样留下。
 	var/text_length = length(text)
+	if(!text_length)
+		return null
+	var/last_ch = text2ascii(text, text_length)
+	switch(last_ch)
+		if(46, 33, 63, 58, 59, 44) // . ! ? : ; ,
+			return null
+	// 空括号尾巴：身份卡没有职位时拼成 `silver identification card ()`。翻前半段、括号原样留下。
 	if(text_length > 3 && copytext(text, text_length - 2) == " ()")
 		var/head_piece = lang_composed_piece(copytext(text, 1, text_length - 2), locale, depth)
 		return head_piece && "[head_piece] ()"
 	// 支持嵌套括号（`Karl (Police Officer (Engineering))`）：找与末尾 `)` 配对的 ` (`。
 	var/paren_open = 0
-	if(text_length > 4 && text2ascii(text, text_length) == 41)
+	if(text_length > 4 && last_ch == 41)
 		var/cand_open = lang_matching_paren_open(text)
 		if(cand_open > 2 && text2ascii(text, cand_open - 1) == 32)
 			paren_open = cand_open
-	var/static/regex/possessive = regex(@"^(.+?)'s (.+)$")
 	var/dash = findtext(text, " - ")
+	var/poss_pos = findtextEx(text, "'s ")
+	var/has_poss = (poss_pos > 1 && poss_pos + 3 <= text_length && !findtext(text, "\n"))
 	var/has_single_pack = (text_length > 12 && copytext(text, text_length - 11) == " Single-Pack")
 	var/has_prefix = (findtext(text, "broken ") == 1 || findtextEx(text, "Intern ") == 1 || findtextEx(text, "vat-grown ") == 1 || findtextEx(text, "decayed ") == 1 || findtextEx(text, "tattered ") == 1)
-	var/has_paper_title = (text_length > 9 && findtextEx(text, "paper- '") == 1 && copytext(text, text_length) == "'")
+	var/has_paper_title = (text_length > 9 && last_ch == 39 && findtextEx(text, "paper- '") == 1)
 	var/has_paper_prefix = (findtextEx(text, "The paper- ") == 1 || findtextEx(text, "paper- ") == 1)
-	if(!paren_open && dash <= 1 && !possessive.Find(text) && !has_prefix && !has_single_pack && !has_paper_title && !has_paper_prefix)
+	if(!paren_open && dash <= 1 && !has_poss && !has_prefix && !has_single_pack && !has_paper_title && !has_paper_prefix)
 		return null
 	// 整条骨架（`{0} (Machine Board)`）比按段拆更具体：调用方没试过模板的（LANG 实参）先试一次。
 	// 捕获值会回到 lang_localize_arg，但它严格更短，必然收敛。
@@ -247,9 +277,9 @@ GLOBAL_VAR_INIT(i18n_ascii_letter_regex, regex(@"[A-Za-z]"))
 	if(dash > 1)
 		var/list/parts = lang_composed_pieces(list(copytext(text, 1, dash), copytext(text, dash + 3)), locale, depth)
 		return parts && "[parts[1]] - [parts[2]]"
-	if(possessive.Find(text))
-		var/owner = possessive.group[1]
-		var/thing = possessive.group[2]
+	if(has_poss)
+		var/owner = copytext(text, 1, poss_pos)
+		var/thing = copytext(text, poss_pos + 3)
 		// 个人物品的名字是小写类型名（`travel suitcase`、`lunchbox`）；Title Case 的「X's Y」多半是整个专名
 		// （区域 `Dentist's Office`、`Mind's Garden`），拆开只会得到「Dentist的办公室」这种半截译文。
 		var/thing_first = text2ascii(thing, 1)
@@ -441,13 +471,23 @@ GLOBAL_VAR_INIT(i18n_ascii_letter_regex, regex(@"[A-Za-z]"))
 	var/source_text = text
 	var/list/cache = GLOB.i18n_fallback_cache[locale]
 	if(length(text) <= I18N_FALLBACK_CACHE_MAX_LENGTH && islist(cache))
-		var/cached = cache[text]
-		if(!isnull(cached))
-			if(GLOB.i18n_log_misses)
-				var/list/miss_runs = GLOB.i18n_miss_runs["fallback"] // 内联：缓存命中是热路径
-				if(miss_runs?[text])
-					lang_log_miss_runs(miss_runs[text], "fallback")
-			return cached
+		var/list/reverse_ref = GLOB.i18n_reverse[locale]
+		var/list/meta = GLOB.i18n_fallback_cache_gen[locale]
+		var/meta_matches = islist(meta) && meta[2] == cache
+		if(!meta_matches || meta[1] == reverse_ref)
+			var/cached = cache[text]
+			if(isnull(cached) && meta_matches)
+				var/list/prev_cache = meta[3]
+				if(islist(prev_cache))
+					cached = prev_cache[text]
+					if(!isnull(cached) && length(cache) < I18N_FALLBACK_CACHE_MAX)
+						cache[text] = cached
+			if(!isnull(cached))
+				if(GLOB.i18n_log_misses)
+					var/list/miss_runs = GLOB.i18n_miss_runs["fallback"] // 内联：缓存命中是热路径
+					if(miss_runs?[text])
+						lang_log_miss_runs(miss_runs[text], "fallback")
+				return cached
 	// 剥掉 BYOND 文本宏 \improper / \proper（0xFF 起头的控制字节）：模板引擎的锚匹配走 rustg，
 	// 按 UTF-8 处理字符串，这些非 UTF-8 字节会被替换成 U+FFFD（显示为 ��，如「那是 ��space」）。中文无
 	// 大小写，这两个宏（控制后随单词首字母大小写）本就无意义 → 直接剥除。findtext 门控让无宏的
@@ -912,10 +952,30 @@ GLOBAL_LIST_INIT(i18n_inline_tags, list(
 	var/list/reverse_ref = GLOB.i18n_reverse[locale]
 	if(can_cache && islist(reverse_ref) && islist(GLOB.i18n_fallback_html_cache))
 		var/list/entry = GLOB.i18n_fallback_html_cache[locale]
-		if(islist(entry) && entry[1] == reverse_ref)
-			var/list/html_cache = entry[2]
-			var/cached = html_cache[source_html]
+		if(islist(entry) && entry[1] == reverse_ref && (!GLOB.i18n_log_misses || entry[6]))
+			var/list/curr_html = entry[2]
+			var/cached = curr_html[source_html]
+			var/list/hit_miss_map = null
 			if(!isnull(cached))
+				hit_miss_map = entry[4]
+			else
+				var/list/prev_html = entry[3]
+				if(islist(prev_html))
+					cached = prev_html[source_html]
+					if(!isnull(cached))
+						hit_miss_map = entry[5]
+						if(length(curr_html) < I18N_FALLBACK_HTML_CACHE_MAX)
+							curr_html[source_html] = cached
+							var/list/prev_recorded = hit_miss_map?[source_html]
+							if(islist(prev_recorded))
+								var/list/curr_miss = entry[4]
+								curr_miss[source_html] = prev_recorded
+			if(!isnull(cached))
+				if(GLOB.i18n_log_misses)
+					var/list/recorded = hit_miss_map?[source_html]
+					if(islist(recorded))
+						for(var/list/ev as anything in recorded)
+							lang_log_miss(ev[1], ev[2], null, ev[3], ev[4], ev[5])
 				return cached
 	// 可见文本无拉丁字母 → 零切块。必须在 inline-run / 整行模板 / 切块循环之前。
 	// 标签里的 class 名不算（否则带 span 的已译中文行永远走切块器）。
@@ -925,12 +985,24 @@ GLOBAL_LIST_INIT(i18n_inline_tags, list(
 		if(!has_tooltip_attr)
 			return html
 		if(!findtext(html, "<script") && !findtext(html, "<style") && !findtext(html, "<textarea"))
-			var/miss_before_fast = GLOB.i18n_log_misses ? GLOB.i18n_miss_total_events : 0
+			var/list/prev_capture_fast = GLOB.i18n_miss_capture_buf
+			var/list/fast_misses = null
+			if(can_cache && GLOB.i18n_log_misses)
+				fast_misses = list()
+				GLOB.i18n_miss_capture_buf = fast_misses
 			var/fast_result = lang_localize_tooltip_attrs_only(html, locale)
-			if(can_cache && (!GLOB.i18n_log_misses || GLOB.i18n_miss_total_events == miss_before_fast))
-				lang_fallback_html_cache_store(locale, source_html, fast_result)
+			if(fast_misses)
+				GLOB.i18n_miss_capture_buf = prev_capture_fast
+				if(islist(prev_capture_fast) && length(fast_misses))
+					prev_capture_fast += fast_misses
+			if(can_cache)
+				lang_fallback_html_cache_store(locale, source_html, fast_result, fast_misses)
 			return fast_result
-	var/miss_before = GLOB.i18n_log_misses ? GLOB.i18n_miss_total_events : 0
+	var/list/prev_capture = GLOB.i18n_miss_capture_buf
+	var/list/html_misses = null
+	if(can_cache && GLOB.i18n_log_misses)
+		html_misses = list()
+		GLOB.i18n_miss_capture_buf = html_misses
 	// 「整句被内联标签切开」的前置 pass。只对聊天行大小的片段做，且**跳过含原文本元素的文档**
 	// （script/style/textarea 的内容绝不能碰）——浏览器整页走原来的切块路径。
 	if(locale != DEFAULT_UI_LOCALE && length(html) <= I18N_INLINE_RUN_MAX_LENGTH \
@@ -1000,8 +1072,12 @@ GLOBAL_LIST_INIT(i18n_inline_tags, list(
 		output += copytext(html, closing_tag_start, closing_tag_end + 1)
 		cursor = closing_tag_end + 1
 	var/result = output.Join()
-	if(can_cache && (!GLOB.i18n_log_misses || GLOB.i18n_miss_total_events == miss_before))
-		lang_fallback_html_cache_store(locale, source_html, result)
+	if(html_misses)
+		GLOB.i18n_miss_capture_buf = prev_capture
+		if(islist(prev_capture) && length(html_misses))
+			prev_capture += html_misses
+	if(can_cache)
+		lang_fallback_html_cache_store(locale, source_html, result, html_misses)
 	return result
 
 #undef I18N_FALLBACK_CACHE_MAX
