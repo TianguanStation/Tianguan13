@@ -1,3 +1,4 @@
+// ZH EDIT - I18N CODEMOD - 玩家可见字符串已改写为 LANG()；请勿手改 key，见 modular_zh/modules/i18n/readme.md
 // Alternate PKC skins
 /datum/atom_skin/crusher_skin
 	abstract_type = /datum/atom_skin/crusher_skin
@@ -131,7 +132,7 @@
 	var/datum/atom_skin/crusher_skin/forced_skin
 
 /obj/item/crusher_trophy/retool_kit/effect_desc()
-	return "the crusher to have the appearance of \a [forced_skin::preview_name]"
+	return LANG("obj.7af34ded174c48af", list(forced_skin::preview_name))
 
 /obj/item/crusher_trophy/retool_kit/add_to(obj/item/kinetic_crusher/pkc, mob/user)
 	. = ..()
@@ -151,4 +152,4 @@
 	forced_skin = /datum/atom_skin/crusher_skin/locked/ashen_skull
 
 /obj/item/crusher_trophy/retool_kit/ashenskull/effect_desc()
-	return "the crusher to appear corrupted by infernal powers"
+	return LANG("obj.3552d87d975b76f6", null)

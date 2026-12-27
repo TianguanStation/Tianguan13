@@ -421,6 +421,7 @@
 	"client.732d0246e949d9da": "高级过程调用",
 	"client.733746528ce0fea0": "修改目标",
 	"client.735402e1641e3205": "删除所有指定类型的数据对象。",
+	"client.735c231ecd62f874": "重置按键状态",
 	"client.73b69e3d83b3411f": "标记物体",
 	"client.7403d36dbd8349a1": "显示机器人面板",
 	"client.742a2307d7247574": "解封面板",
@@ -470,6 +471,7 @@
 	"client.7d4c251377aa8356": "反派工单目前已禁用。",
 	"client.7d5ef419b6dc3426": "这只能用于 /mob/living/carbon/human。",
 	"client.7d8e2be7037a11df": "生成物体-生物",
+	"client.7d9a01794023bcf0": "角色偏好设置",
 	"client.7dad8d5b25fd6f1c": "移除此消息所需版本：{0}.{1} 或更高",
 	"client.7dca21c88bd361e5": "撤销某个 ckey 在指定轮次绕过 Discord 隔离区的权限。",
 	"client.7e0d474d43a5ab96": "查看并编辑冒险。",
@@ -800,6 +802,7 @@
 	"client.cddc30a2373a5852": "在你选择的 z 层触发指定天气。",
 	"client.ce91507bca9461cf": "抱歉，网页客户端仅限 BYOND 会员使用。",
 	"client.ce93b5ef143eba20": "撤销某个 ckey 在指定回合绕过恐慌掩体的权限。",
+	"client.ced320a9fcd33721": "游戏偏好设置",
 	"client.cf3796e486a7146e": "清除动态地格预留",
 	"client.cf76e60ab0688862": "标记数据对象",
 	"client.cfd597d9a2700682": "清除智能资源缓存",
@@ -990,6 +993,5 @@
 	"client.ff96a7879597b0c6": "发生了什么？大家都去哪儿了？",
 	"client.ffc8f0ffffb0fbe8": "查看所有奖杯。",
 	"client.fff8a34933248978": "风笛开始鸣响。你感到苏格兰自豪感涌上心头。",
-	"client.fff996c7a4625859": "<br><b>当前信息设置：</b>",
-	"client.735c231ecd62f874": "重置按键状态"
+	"client.fff996c7a4625859": "<br><b>当前信息设置：</b>"
 }

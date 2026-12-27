@@ -253,3 +253,35 @@
 	TEST_ASSERT(!lang_miss_value_candidate(":h"), "Radio channel token must be ignored by miss logger")
 	TEST_ASSERT(!lang_miss_value_candidate("ShiftF"), "Keybind chord token must be ignored by miss logger")
 	TEST_ASSERT(lang_miss_value_candidate("Untranslated button"), "Genuine multi-word UI string must still pass miss filter")
+
+	// Crusher trophies: every concrete subtype's effect_desc() and examine output must translate cleanly.
+	var/mob/living/carbon/human/trophy_examiner = allocate(/mob/living/carbon/human)
+	var/obj/item/crusher_trophy/watcher_wing/watcher_trophy = allocate(/obj/item/crusher_trophy/watcher_wing)
+	var/watcher_examine = watcher_trophy.examine(trophy_examiner).Join("\n")
+	TEST_ASSERT(findtext(watcher_examine, "附着在动能粉碎机上时，效果为：标记引爆会在 <b>0.5</b> 秒内阻止特定生物使用某些攻击。"), "Watcher wing examine must localize effect_desc(): [watcher_examine]")
+	TEST_ASSERT(!findtext(watcher_examine, "mark detonation"), "Watcher wing examine must not leave English effect_desc(): [watcher_examine]")
+
+	var/obj/item/kinetic_crusher/test_crusher = allocate(/obj/item/kinetic_crusher)
+	watcher_trophy.forceMove(test_crusher)
+	test_crusher.trophies += watcher_trophy
+	var/crusher_examine = test_crusher.examine(trophy_examiner).Join("\n")
+	TEST_ASSERT(findtext(crusher_examine, "它附带了守望者之翼，效果为：标记引爆会在 <b>0.5</b> 秒内阻止特定生物使用某些攻击。"), "Kinetic crusher examine must localize attached trophy name and effect_desc(): [crusher_examine]")
+
+	var/obj/item/crusher_trophy/lobster_claw/lobster_trophy = allocate(/obj/item/crusher_trophy/lobster_claw)
+	TEST_ASSERT_EQUAL(lobster_trophy.effect_desc(), "标记引爆会短暂震慑目标 1 秒", "Lobster claw effect_desc() must drop English plural slot cleanly")
+
+	var/obj/item/crusher_trophy/retool_kit/sword_kit = allocate(/obj/item/crusher_trophy/retool_kit)
+	sword_kit.forced_skin = /datum/atom_skin/crusher_skin/sword
+	TEST_ASSERT_EQUAL(sword_kit.effect_desc(), "使粉碎机呈现剑的外观", "Retool kit effect_desc() must localize preview_name argument")
+	TEST_ASSERT_EQUAL(lang_reverse_text("proto-kinetic sword"), "原型动能剑", "Crusher reskin new_name must translate")
+
+	var/static/regex/ascii_word_re = regex(@"[A-Za-z]{2,}")
+	for(var/trophy_path in subtypesof(/obj/item/crusher_trophy))
+		if(trophy_path == /obj/item/crusher_trophy/retool_kit)
+			continue
+		var/obj/item/crusher_trophy/trophy_instance = allocate(trophy_path)
+		var/effect_text = trophy_instance.effect_desc()
+		var/plain_effect = lang_strip_html_tags(effect_text)
+		TEST_ASSERT(lang_contains_cjk(plain_effect), "Crusher trophy [trophy_path] effect_desc() must translate: [effect_text]")
+		TEST_ASSERT(!findtext(effect_text, "{") && !findtext(effect_text, "\\"), "Crusher trophy [trophy_path] effect_desc() must not leak raw placeholders or escapes: [effect_text]")
+		TEST_ASSERT(!ascii_word_re.Find(plain_effect), "Crusher trophy [trophy_path] effect_desc() must not retain English words: [effect_text]")

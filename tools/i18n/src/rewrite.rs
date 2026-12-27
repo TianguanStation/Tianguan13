@@ -108,6 +108,7 @@ pub fn run(dme: &Path, filter: Option<&str>, dry_run: bool) -> Result<()> {
         cache: HashMap::new(),
         ident_proc: false,
         examine_proc: false,
+        rewrite_return: false,
         browse_ui: false,
     };
 
@@ -136,6 +137,7 @@ pub fn run(dme: &Path, filter: Option<&str>, dry_run: bool) -> Result<()> {
                 if let Some(block) = &proc_value.code {
                     rw.ident_proc = crate::extract::is_identifier_dot_proc(proc_name);
                     rw.examine_proc = crate::extract::is_examine_proc(proc_name);
+                    rw.rewrite_return = crate::extract::is_rewrite_return_proc(proc_name);
                     rw.browse_ui = proc_name == "ui_interact";
                     rw.visit_block(block, &ns);
                     // 物种特征(perk) proc：额外把 list 里 SPECIES_PERK_NAME/DESC 的字符串值改写为 LANG，
@@ -410,6 +412,8 @@ struct Rewriter<'a> {
     /// 当前 proc 是否为 examine 家族（见 extract::is_examine_proc）：体内**任何**具名累加器
     /// 收到的字面量都是 examine 输出，与白名单累加器同等改写为 LANG。
     examine_proc: bool,
+    /// 当前 proc 的多词 `return "..."` 字面量是否直接改写为 `LANG(...)`（见 extract::is_rewrite_return_proc）。
+    rewrite_return: bool,
     browse_ui: bool,
 }
 
@@ -436,7 +440,13 @@ impl<'a> Rewriter<'a> {
     fn visit_stmt(&mut self, stmt: &Statement, ns: &str) {
         match stmt {
             Statement::Expr(e) => self.visit_expr(e, ns),
-            Statement::Return(Some(e)) => self.visit_expr(e, ns),
+            Statement::Return(Some(e)) => {
+                if self.rewrite_return {
+                    self.try_rewrite_return(e, ns);
+                } else {
+                    self.visit_expr(e, ns);
+                }
+            }
             Statement::While { condition, block } => {
                 self.visit_expr(condition, ns);
                 self.visit_block(block, ns);
@@ -992,6 +1002,65 @@ impl<'a> Rewriter<'a> {
         }
     }
 
+    /// 将 `rewrite_return` proc（如 `effect_desc()`）中的多词 `return "..."` 字面量改写为 LANG。
+    /// 跳过单词兜底串（如基类的 `return "errors"`），与抽取端保持一致。
+    fn try_rewrite_return(&mut self, expr: &Expression, ns: &str) {
+        let mut nodes: Vec<&Spanned<Term>> = Vec::new();
+        collect_text_nodes(expr, &mut nodes);
+        if nodes.len() != 1 {
+            return;
+        }
+        let Some(template) = build_template(expr) else {
+            return;
+        };
+        if !strip_tags(&template).chars().any(char::is_whitespace) {
+            return;
+        }
+        let key = make_key(ns, &template);
+        let placeholders = placeholder_count(&template);
+        let loc = match expr {
+            Expression::Base { term, follow } if follow.is_empty() => term.location,
+            _ => return,
+        };
+        let path = self.context.file_path(loc.file).to_path_buf();
+        if let Some(filter) = self.filter {
+            if !path.to_string_lossy().contains(filter) {
+                return;
+            }
+        }
+        let Some(src) = self.source(&path) else {
+            return;
+        };
+        let Some(start) = line_col_to_byte(src, loc.line, loc.column) else {
+            return;
+        };
+        let line_end = logical_line_end(src, start);
+        let bytes = src.as_bytes();
+        let mut i = start;
+        while i < line_end && bytes[i] != b'"' {
+            i += 1;
+        }
+        if i >= line_end {
+            return;
+        }
+        let Some((qpos, qend, interp_args)) = scan_dm_string(src, i) else {
+            return;
+        };
+        if interp_args.len() != placeholders || in_preprocessor_directive(src, qpos) {
+            return;
+        }
+        let replacement = if interp_args.is_empty() {
+            format!("LANG(\"{key}\", null)")
+        } else {
+            format!("LANG(\"{key}\", list({}))", interp_args.join(", "))
+        };
+        self.edits.entry(path).or_default().push(Edit {
+            start: qpos,
+            end: qend,
+            replacement,
+        });
+    }
+
     /// 用 rhs 字符串字面量自身的 Location 定位、改写为 LANG（perk 值非 sink 调用、key 又是宏，
     /// 不能用 call/anchor 定位）。仅当 rhs 恰好一个文本节点（裸串/插值串）时改。
     fn try_rewrite_perk(&mut self, rhs: &Expression, ns: &str) {
@@ -1313,6 +1382,65 @@ mod cjk_gate {
         assert!(output.contains("\"choice_key\""), "{output}");
         assert!(output.contains("// Original: LANG(\"obj.abcdef1234567890\", null)"), "{output}");
         assert!(output.contains("title = LANG("), "{output}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn effect_desc_returns_are_extracted_and_rewritten_idempotently() {
+        let dir = std::env::temp_dir().join(format!("nova-i18n-effect-desc-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let dme = dir.join("test.dme");
+        let source = concat!(
+            "#define LANG(key, args) (lang_format(key, args))\n",
+            "/obj/item/crusher_trophy/proc/effect_desc()\n",
+            "\treturn \"errors\"\n",
+            "/obj/item/crusher_trophy/watcher_wing/effect_desc()\n",
+            "\treturn \"mark detonation to prevent certain creatures from using certain attacks for <b>[bonus_value*0.1]</b> second\\s\"\n",
+            "/obj/item/crusher_trophy/lobster_claw/effect_desc()\n",
+            "\treturn \"mark detonation to briefly rebuke the target for [bonus_value] second[bonus_value > 1 ? \"s\" : \"\"]\"\n",
+            "/obj/item/crusher_trophy/magma_wing/effect_desc()\n",
+            "\treturn \"attacks of marked enemies to cause mark detonation\"\n",
+        );
+        std::fs::write(&dme, source).unwrap();
+
+        let catalog = crate::extract::run(&dme, &dir.join("en"), true).unwrap();
+        let watcher_key = make_key(
+            "obj",
+            "mark detonation to prevent certain creatures from using certain attacks for <b>{0}</b> second\\s",
+        );
+        let lobster_key = make_key(
+            "obj",
+            "mark detonation to briefly rebuke the target for {0} second{1}",
+        );
+        let magma_key = make_key("obj", "attacks of marked enemies to cause mark detonation");
+        let errors_key = make_key("obj", "errors");
+
+        assert!(catalog.keys().any(|k| k == watcher_key));
+        assert!(catalog.keys().any(|k| k == lobster_key));
+        assert!(catalog.keys().any(|k| k == magma_key));
+        assert!(!catalog.keys().any(|k| k == errors_key), "single-word fallback must be skipped");
+
+        run(&dme, None, false).unwrap();
+        let output = std::fs::read_to_string(&dme).unwrap();
+        assert!(output.contains("\treturn \"errors\"\n"), "{output}");
+        assert!(
+            output.contains(&format!("\treturn LANG(\"{watcher_key}\", list(bonus_value*0.1))\n")),
+            "{output}"
+        );
+        assert!(
+            output.contains(&format!(
+                "\treturn LANG(\"{lobster_key}\", list(bonus_value, bonus_value > 1 ? \"s\" : \"\"))\n"
+            )),
+            "{output}"
+        );
+        assert!(
+            output.contains(&format!("\treturn LANG(\"{magma_key}\", null)\n")),
+            "{output}"
+        );
+
+        // Idempotent on second pass.
+        run(&dme, None, false).unwrap();
+        assert_eq!(std::fs::read_to_string(&dme).unwrap(), output);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

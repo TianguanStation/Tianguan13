@@ -116,6 +116,9 @@ const SINK_VARS: &[&str] = &[
     // 配装预览名（`preview_name = "Croptop Bomber Jacket Plain"`，363 处）：偏好菜单里逐件显示，
     // 漏翻采集在 tgui 那一侧大量命中。名字型短语过不了激进 pass 的整句闸门。
     "preview_name",
+    // 物品换肤后的显示名（`/datum/atom_skin/crusher_skin` 的 `new_name = "proto-kinetic sword"` 等）：
+    // 换肤后 apply_to.name 变为该值，须进目录才能在检查/悬浮提示中显示译名。
+    "new_name",
     // 物种复数名（`plural_form = "Flypeople"`）。它进 LANG 实参（物种 perk 描述、地面残留物
     // 检查）与偏好菜单，是纯显示串。没写的那些由 `"[name]\s"` 在运行期拼出来，那一类靠
     // lang_localize_arg 的复数回退落地（中文无复数，去词尾查单数）。
@@ -313,6 +316,8 @@ pub struct ProcCtx {
     pub ident: bool,
     /// 「显示描述符」proc：整个 proc 的 return 字面量都是给玩家看的短语。
     pub display_return: bool,
+    /// 可直接将 `return "..."` 原地改写为 `LANG(...)` 的显示短语 proc（如 `effect_desc`）。
+    pub rewrite_return: bool,
     /// examine 家族：proc 体内**任何**具名累加器收到的字面量都是给玩家看的 examine 行。
     /// 原来只认一张手写的变量名白名单（examine_list/combined_msg/…），于是
     /// `how_cool_are_your_threads += "[src]'s storage opens when…"` 这种局部名一路漏到
@@ -380,6 +385,14 @@ pub fn is_display_descriptor_proc(proc_name: &str) -> bool {
             // 返回，玩家每次检查伤者都会看到。同为 proc 返回值，抽取器够不着。
             | "get_wound_description"
     )
+}
+
+/// 返回玩家可见短语且可直接将 `return "..."` 改写为 `LANG(...)` 的 proc。
+/// 动能粉碎机战利品的 `effect_desc()` 返回带数值插值、HTML 与 `\s`/三元复数的效果短语，
+/// 靠输出边界反查无法可靠接通；直接 `LANG()` 化才能随 locale 精确翻译。
+/// 仅处理去标签后含空白的多词短语，跳过基类兜底 `return "errors"`（避免与标识符碰撞）。
+pub fn is_rewrite_return_proc(proc_name: &str) -> bool {
+    matches!(proc_name, "effect_desc")
 }
 
 /// 玩家可见的「显示字段」名：这些字段在 proc 里被 `+=` 追加时，追加内容一定是给玩家看的
@@ -2146,6 +2159,7 @@ pub fn run(dme: &Path, out: &Path, dry_run: bool) -> Result<Catalog> {
                     ident: false,
                     examine: false,
                     display_return: false,
+                    rewrite_return: false,
                     browse_ui: false,
                 };
                 visit_expr(expr, &var_scope, &mut catalog, suppress_aggressive, var_ctx);
@@ -2221,6 +2235,7 @@ pub fn run(dme: &Path, out: &Path, dry_run: bool) -> Result<Catalog> {
                         ident: is_identifier_dot_proc(proc_name),
                         examine: is_examine_proc(proc_name),
                         display_return: is_display_descriptor_proc(proc_name),
+                        rewrite_return: is_rewrite_return_proc(proc_name),
                         browse_ui: proc_name == "ui_interact",
                     };
                     visit_block(block, &proc_scope, &mut catalog, suppress_aggressive, ctx);
@@ -3108,17 +3123,23 @@ fn visit_stmt(stmt: &Statement, ns: &str, catalog: &mut Catalog, suppress: bool,
     match stmt {
         Statement::Expr(e) => visit_expr(e, ns, catalog, suppress, ctx),
         Statement::Return(Some(e)) => {
-            if ctx.display_return {
+            if ctx.display_return || ctx.rewrite_return {
                 if let Some(template) = build_template(e) {
-                    emit(catalog, ns, &template);
-                    // 整句作为模板进目录了，槽里的字面量也必须进 —— 模板逆匹配捕获到的正是它们。
-                    // `"You can also see [src] on the photo[受伤 ? ", looking a bit hurt" : ""]…"`
-                    // 即此：框架译好了，玩家看到「照片上你还可以看到 X, looking a bit hurt。」。
-                    let mut slots = Vec::new();
-                    collect_interp_slot_literals(e, &mut slots);
-                    for literal in slots {
-                        if is_lang_arg_text(&literal) {
-                            emit(catalog, ns, literal.trim());
+                    let allow = ctx.display_return
+                        || crate::template::strip_tags(&template)
+                            .chars()
+                            .any(char::is_whitespace);
+                    if allow {
+                        emit(catalog, ns, &template);
+                        // 整句作为模板进目录了，槽里的字面量也必须进 —— 模板逆匹配捕获到的正是它们。
+                        // `"You can also see [src] on the photo[受伤 ? ", looking a bit hurt" : ""]…"`
+                        // 即此：框架译好了，玩家看到「照片上你还可以看到 X, looking a bit hurt。」。
+                        let mut slots = Vec::new();
+                        collect_interp_slot_literals(e, &mut slots);
+                        for literal in slots {
+                            if is_lang_arg_text(&literal) {
+                                emit(catalog, ns, literal.trim());
+                            }
                         }
                     }
                 }
