@@ -259,9 +259,13 @@ GLOBAL_LIST_EMPTY(i18n_reverse_norm_supplements)
 		var/domain = config["domain"]
 		if(domain == I18N_DOMAIN_TGUI)
 			continue
-		var/list/decoded = json_decode(file2text("[dir][file_name]"))
+		var/file_path = "[dir][file_name]"
+		var/raw = file2text(file_path)
+		var/list/decoded = json_decode(raw)
 		if(!islist(decoded))
 			CRASH("i18n: [locale]/[file_name] must contain a JSON object")
+		if(domain == I18N_DOMAIN_FORWARD || domain == I18N_DOMAIN_MANUAL_FORWARD)
+			lang_hot_reload_file_hashes()[file_path] = md5(raw)
 		var/list/target
 		if(domain == I18N_DOMAIN_FORWARD)
 			target = forward
@@ -1218,12 +1222,137 @@ GLOBAL_VAR_INIT(i18n_article_macro_regex, regex(@"\\(improper|proper|the|The|an|
 	if(isnull(template) && locale != DEFAULT_UI_LOCALE)
 		template = lang_template(key, DEFAULT_UI_LOCALE) // 回退到英文源串
 
+	if(isnull(template) && GLOB?.i18n_runtime_state == I18N_RUNTIME_READY && istext(key))
+		var/dot = findtext(key, ".")
+		if(dot > 1)
+			var/file_name = "[copytext(key, 1, dot)].json"
+			var/static/list/miss_checked_at = list()
+			var/last_check = miss_checked_at[file_name]
+			if(isnull(last_check) || world.time - last_check >= 10 SECONDS)
+				miss_checked_at[file_name] = world.time
+				var/changed = 0
+				if(locale != DEFAULT_UI_LOCALE)
+					changed += lang_hot_reload_catalog_file(DEFAULT_UI_LOCALE, file_name)
+				changed += lang_hot_reload_catalog_file(locale, file_name)
+				if(changed > 0)
+					template = lang_template(key, locale)
+					if(isnull(template) && locale != DEFAULT_UI_LOCALE)
+						template = lang_template(key, DEFAULT_UI_LOCALE)
+
 	if(isnull(template))
 		return key // 兜底：返回 key，避免崩溃
 
 	. = lang_interpolate(template, args, key)
 	if(findtext(., "\\")) // 仅含反斜杠（文法宏/转义）时才处理，绝大多数消息直接返回
 		. = lang_process_text_escapes(.)
+
+/// Per-path content digests for incremental catalog hot-reload. Stored in a proc-static list
+/// so hot-reloading runtime.dm never requires adding a new var to GLOB.
+/proc/lang_hot_reload_file_hashes()
+	var/static/list/hashes = list()
+	return hashes
+
+/// Reloads one forward or manual-forward catalog file from disk if its md5 changed since last load.
+/// Returns the number of added or updated keys (0 if unchanged, missing, or invalid).
+/proc/lang_hot_reload_catalog_file(locale, file_name)
+	if(!GLOB || GLOB.i18n_runtime_state != I18N_RUNTIME_READY)
+		return 0
+	if(!istext(locale) || !length(locale) || !istext(file_name) || !length(file_name))
+		return 0
+	var/list/manifest_files = GLOB.i18n_catalog_manifest?["files"]
+	var/list/config = manifest_files?[file_name]
+	if(!islist(config))
+		return 0
+	var/domain = config["domain"]
+	var/bucket_key
+	if(domain == I18N_DOMAIN_FORWARD)
+		bucket_key = I18N_CATALOG_FORWARD_BUCKET
+	else if(domain == I18N_DOMAIN_MANUAL_FORWARD)
+		bucket_key = I18N_CATALOG_MANUAL_BUCKET
+	else
+		return 0
+	var/path = "[STRING_DIRECTORY]/[I18N_SUBDIRECTORY]/[locale]/[file_name]"
+	if(!fexists(path))
+		return 0
+	var/raw = file2text(path)
+	if(!istext(raw))
+		return 0
+	var/digest = md5(raw)
+	var/list/hashes = lang_hot_reload_file_hashes()
+	if(hashes[path] == digest)
+		return 0
+	var/list/decoded = json_decode(raw)
+	if(!islist(decoded))
+		return 0
+	var/list/by_locale = GLOB.i18n_catalogs?[bucket_key]
+	var/list/target = by_locale?[locale]
+	if(!islist(target))
+		return 0
+	var/updated = 0
+	var/list/en_forward = (locale != DEFAULT_UI_LOCALE && domain == I18N_DOMAIN_FORWARD) ? GLOB.i18n_catalogs?[I18N_CATALOG_FORWARD_BUCKET]?[DEFAULT_UI_LOCALE] : null
+	var/list/reverse = (locale != DEFAULT_UI_LOCALE && domain == I18N_DOMAIN_FORWARD) ? GLOB.i18n_reverse?[locale] : null
+	var/list/reverse_norm = (locale != DEFAULT_UI_LOCALE && domain == I18N_DOMAIN_FORWARD) ? GLOB.i18n_reverse_norm?[locale] : null
+	var/list/ambiguous = (locale != DEFAULT_UI_LOCALE && domain == I18N_DOMAIN_FORWARD) ? GLOB.i18n_reverse_ambiguities?[locale] : null
+	var/list/norm_ambiguous = (locale != DEFAULT_UI_LOCALE && domain == I18N_DOMAIN_FORWARD) ? GLOB.i18n_reverse_norm_ambiguities?[locale] : null
+	var/list/supplements = (locale != DEFAULT_UI_LOCALE && domain == I18N_DOMAIN_FORWARD) ? GLOB.i18n_reverse_supplements?[locale] : null
+	for(var/key in decoded)
+		var/value = decoded[key]
+		if(!istext(key) || !istext(value))
+			continue
+		if(target[key] == value)
+			continue
+		target[key] = value
+		updated++
+		if(islist(reverse) && islist(en_forward))
+			var/en_val = en_forward[key]
+			if(istext(en_val) && en_val != value && !findtext(en_val, "{") && !ambiguous?[en_val] && !supplements?[en_val])
+				reverse[en_val] = value
+				if(islist(reverse_norm))
+					var/norm_key = lang_normalize_lookup(en_val)
+					if(!norm_ambiguous?[norm_key])
+						reverse_norm[norm_key] = lang_display_value(value)
+	hashes[path] = digest
+	if(updated > 0)
+		GLOB.i18n_arg_cache -= locale
+		GLOB.i18n_fallback_cache -= locale
+		GLOB.i18n_fallback_html_cache -= locale
+	return updated
+
+/// Incrementally reloads any changed forward/manual-forward catalog JSON files from disk.
+/// Safe to invoke mid-round from DMRun hot-reload: yields between files unless sync = TRUE.
+/proc/lang_hot_reload_catalogs(sync = FALSE)
+	if(!GLOB || GLOB.i18n_runtime_state != I18N_RUNTIME_READY)
+		return 0
+	var/static/reloading = FALSE
+	if(reloading)
+		return 0
+	reloading = TRUE
+	var/total_updated = 0
+	var/changed_files = 0
+	var/list/manifest_files = GLOB.i18n_catalog_manifest?["files"]
+	if(islist(manifest_files))
+		var/list/locales = list(DEFAULT_UI_LOCALE)
+		var/active_locale = GLOB.i18n_server_locale
+		if(istext(active_locale) && length(active_locale) && active_locale != DEFAULT_UI_LOCALE)
+			locales += active_locale
+		// Load English before the active locale so newly added keys have their English source
+		// available when updating GLOB.i18n_reverse[active_locale].
+		for(var/locale in locales)
+			for(var/file_name in manifest_files)
+				var/list/config = manifest_files[file_name]
+				var/domain = config["domain"]
+				if(domain != I18N_DOMAIN_FORWARD && domain != I18N_DOMAIN_MANUAL_FORWARD)
+					continue
+				var/updated = lang_hot_reload_catalog_file(locale, file_name)
+				if(updated > 0)
+					total_updated += updated
+					changed_files++
+				if(!sync)
+					CHECK_TICK
+	reloading = FALSE
+	if(total_updated > 0)
+		log_world("i18n hot-reload: updated [total_updated] catalog entry(ies) across [changed_files] file(s)")
+	return total_updated
 
 /// 全服 locale 版本（广播类文本用）。见 LANG 宏。
 /proc/lang_format(key, list/args)

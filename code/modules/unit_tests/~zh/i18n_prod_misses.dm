@@ -285,3 +285,21 @@
 		TEST_ASSERT(lang_contains_cjk(plain_effect), "Crusher trophy [trophy_path] effect_desc() must translate: [effect_text]")
 		TEST_ASSERT(!findtext(effect_text, "{") && !findtext(effect_text, "\\"), "Crusher trophy [trophy_path] effect_desc() must not leak raw placeholders or escapes: [effect_text]")
 		TEST_ASSERT(!ascii_word_re.Find(plain_effect), "Crusher trophy [trophy_path] effect_desc() must not retain English words: [effect_text]")
+
+	// Incremental catalog hot-reload: unchanged files are a no-op; missing or stale forward keys recover from disk.
+	TEST_ASSERT_EQUAL(lang_hot_reload_catalogs(sync = TRUE), 0, "Unchanged catalogs must not re-decode on hot-reload")
+	var/list/en_forward = GLOB.i18n_catalogs[I18N_CATALOG_FORWARD_BUCKET][DEFAULT_UI_LOCALE]
+	var/list/zh_forward = GLOB.i18n_catalogs[I18N_CATALOG_FORWARD_BUCKET][locale]
+	var/saved_watcher_en = en_forward["obj.88a8fb3f26ce3615"]
+	var/saved_watcher_tpl = zh_forward["obj.88a8fb3f26ce3615"]
+	var/saved_wrapper_tpl = zh_forward["obj.52fd13ba2570b10a"]
+	en_forward -= "obj.88a8fb3f26ce3615"
+	zh_forward -= "obj.88a8fb3f26ce3615"
+	zh_forward["obj.52fd13ba2570b10a"] = "stale wrapper {0} {1}"
+	var/list/reload_hashes = lang_hot_reload_file_hashes()
+	reload_hashes -= "[STRING_DIRECTORY]/[I18N_SUBDIRECTORY]/[DEFAULT_UI_LOCALE]/obj.json"
+	reload_hashes -= "[STRING_DIRECTORY]/[I18N_SUBDIRECTORY]/[locale]/obj.json"
+	TEST_ASSERT_EQUAL(watcher_trophy.effect_desc(), "标记引爆会在 <b>0.5</b> 秒内阻止特定生物使用某些攻击", "lang_resolve miss must lazily hot-reload its namespace catalog")
+	TEST_ASSERT_EQUAL(en_forward["obj.88a8fb3f26ce3615"], saved_watcher_en, "Lazy namespace hot-reload must restore missing English forward key")
+	TEST_ASSERT_EQUAL(zh_forward["obj.88a8fb3f26ce3615"], saved_watcher_tpl, "Lazy namespace hot-reload must restore missing zh-Hans forward key")
+	TEST_ASSERT_EQUAL(zh_forward["obj.52fd13ba2570b10a"], saved_wrapper_tpl, "Hot-reload must also refresh updated existing templates in the same file")
