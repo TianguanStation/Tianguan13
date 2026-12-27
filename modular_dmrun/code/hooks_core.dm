@@ -2512,6 +2512,10 @@
 	var/list/initialized = list()
 	if(!GLOB)
 		return initialized
+#ifndef UNIT_TESTS
+	if(lang_runtime_is_ready())
+		INVOKE_ASYNC(GLOBAL_PROC, GLOBAL_PROC_REF(lang_hot_reload_catalogs))
+#endif
 	if(!islist(GLOB.gvars_datum_init_order))
 		GLOB.gvars_datum_init_order = list()
 	if(!islist(GLOB.gvars_datum_protected_varlist))
