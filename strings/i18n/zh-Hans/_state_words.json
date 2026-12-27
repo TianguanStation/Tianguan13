@@ -314,5 +314,9 @@
 	"Yes": "是",
 	"No": "否",
 	"by their hands": "拉着手",
-	"by your hands": "拉着手"
+	"by your hands": "拉着手",
+	"mild": "轻度",
+	"severe": "重度",
+	"CRITICAL": "危急",
+	"wound": "伤口"
 }

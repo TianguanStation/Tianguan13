@@ -303,3 +303,40 @@
 	TEST_ASSERT_EQUAL(en_forward["obj.88a8fb3f26ce3615"], saved_watcher_en, "Lazy namespace hot-reload must restore missing English forward key")
 	TEST_ASSERT_EQUAL(zh_forward["obj.88a8fb3f26ce3615"], saved_watcher_tpl, "Lazy namespace hot-reload must restore missing zh-Hans forward key")
 	TEST_ASSERT_EQUAL(zh_forward["obj.52fd13ba2570b10a"], saved_wrapper_tpl, "Hot-reload must also refresh updated existing templates in the same file")
+
+	// Scoped locale-only table (_state_words.json) hot-reload.
+	var/list/state_words_live = lang_state_words()
+	state_words_live -= "mild"
+	GLOB.i18n_catalogs[I18N_CATALOG_DIRECT_BUCKET][locale]["scoped:state_words"] -= "mild"
+	reload_hashes -= "[STRING_DIRECTORY]/[I18N_SUBDIRECTORY]/[locale]/_state_words.json"
+	TEST_ASSERT(lang_hot_reload_catalogs(sync = TRUE) >= 1, "Hot-reload must reload modified locale-only scoped files")
+	TEST_ASSERT_EQUAL(lang_state_words()["mild"], "轻度", "Hot-reload must refresh scoped:state_words entries")
+
+	// Wound scanner (simple + complex mode) and species bodypart labels.
+	var/mob/living/carbon/human/wound_patient = allocate(/mob/living/carbon/human)
+	var/obj/item/bodypart/patient_arm = wound_patient.get_bodypart(BODY_ZONE_L_ARM)
+	var/datum/wound/burn/flesh/moderate/burn_wound = new
+	burn_wound.apply_wound(patient_arm, silent = TRUE)
+	var/burn_simple = burn_wound.get_simple_scanner_description()
+	TEST_ASSERT(findtext(burn_simple, "检测到二度烧伤！"), "Simple wound scan must localize wound title: [burn_simple]")
+	TEST_ASSERT(findtext(burn_simple, "风险：中等烧伤 / 无感染!"), "Simple wound scan must localize Risk label: [burn_simple]")
+	TEST_ASSERT(findtext(burn_simple, "描述：患者皮肤烧伤"), "Simple wound scan must localize simple_desc: [burn_simple]")
+	TEST_ASSERT(findtext(burn_simple, "<i>治疗指南：药膏和再生网能加速恢复"), "Simple wound scan must localize simple_treat_text: [burn_simple]")
+	TEST_ASSERT(findtext(burn_simple, "<i>自制疗法：健康的茶会加速康复"), "Simple wound scan must localize homemade_treat_text: [burn_simple]")
+	TEST_ASSERT(!findtext(burn_simple, "detected!") && !findtext(burn_simple, "Treatment Guide:") && !findtext(burn_simple, "Homemade Remedies:"), "Simple wound scan must not leave English labels: [burn_simple]")
+	var/burn_complex = burn_wound.get_scanner_description()
+	TEST_ASSERT(findtext(burn_complex, "类型：二度烧伤") && findtext(burn_complex, "严重程度：") && findtext(burn_complex, "描述：") && findtext(burn_complex, "推荐治疗："), "Complex wound scan must localize all labels: [burn_complex]")
+	TEST_ASSERT(!findtext(burn_complex, "Type:") && !findtext(burn_complex, "Severity:") && !findtext(burn_complex, "Recommended Treatment:"), "Complex wound scan must not leave English labels: [burn_complex]")
+	burn_wound.strikes_to_lose_limb = 0
+	var/burn_sepsis = burn_wound.get_scanner_description()
+	TEST_ASSERT(findtext(burn_sepsis, "类型：二度烧伤") && findtext(burn_sepsis, "感染等级：") && findtext(burn_sepsis, "脓毒坏死"), "Septic burn scan must localize completely: [burn_sepsis]")
+	qdel(burn_wound)
+
+	var/datum/wound/bruised/bruise_wound = new
+	bruise_wound.apply_wound(patient_arm, silent = TRUE)
+	var/bruise_simple = bruise_wound.get_simple_scanner_description()
+	TEST_ASSERT(findtext(bruise_simple, "检测到淤青！") && findtext(bruise_simple, "患者皮肤出现淤青"), "Bruised wound scan must localize: [bruise_simple]")
+	qdel(bruise_wound)
+
+	var/obj/item/bodypart/arm/left/fly/fly_arm = allocate(/obj/item/bodypart/arm/left/fly)
+	TEST_ASSERT_EQUAL(lang_reverse_text("[fly_arm.limb_id] [fly_arm.plaintext_zone]"), "蝇人左臂", "Canonical species limb name must localize cleanly")

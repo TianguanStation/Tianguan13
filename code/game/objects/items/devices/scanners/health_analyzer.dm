@@ -668,7 +668,12 @@
 	var/advised = FALSE
 	for(var/limb in patient.get_wounded_bodyparts())
 		var/obj/item/bodypart/wounded_part = limb
-		render_list += LANG("_root.e5c30b2c62eb9546", list(LAZYLEN(wounded_part.wounds) > 1? "s" : "", wounded_part.name))
+		var/limb_label = wounded_part.name
+		if(GLOB.i18n_server_locale != DEFAULT_UI_LOCALE && wounded_part.limb_id && wounded_part.plaintext_zone && wounded_part.name == "[wounded_part.limb_id] [parse_zone(wounded_part.body_zone)]")
+			var/canonical_limb = "[wounded_part.limb_id] [wounded_part.plaintext_zone]"
+			var/localized_limb = lang_reverse_text(canonical_limb)
+			limb_label = (localized_limb != canonical_limb) ? localized_limb : lang_zone(wounded_part.plaintext_zone)
+		render_list += LANG("_root.e5c30b2c62eb9546", list(LAZYLEN(wounded_part.wounds) > 1? "s" : "", limb_label))
 		for(var/limb_wound in wounded_part.wounds)
 			var/datum/wound/current_wound = limb_wound
 			render_list += "<div class='ml-2'>[simple_scan ? current_wound.get_simple_scanner_description() : current_wound.get_scanner_description()]</div><br>"

@@ -559,14 +559,14 @@
 			if(!gelled)
 				. += LANG("datum.8ee15f6eddff95bb", null)
 			else
-				. += LANG("datum.9cd8fadece4c3f2d", list(span_notice("Note: Bone regeneration in effect. Bone is [round(regen_ticks_current*100/regen_ticks_needed)]% regenerated.")))
+				. += LANG("datum.9cd8fadece4c3f2d", list(span_notice(LANG("datum.f53c39339f237f34", list(round(regen_ticks_current*100/regen_ticks_needed))))))
 		else
 			if(!gelled)
 				. += LANG("datum.1013b5c31a8eef38", null)
 			else if(!taped)
-				. += LANG("datum.9cd8fadece4c3f2d", list(span_notice("Continue Alternative Treatment: Apply surgical tape directly to injured limb to begin bone regeneration. Note, this is both excruciatingly painful and slow, though sleep or laying down will speed recovery.")))
+				. += LANG("datum.9cd8fadece4c3f2d", list(span_notice(LANG("datum.868840e743fcf2b8", null))))
 			else
-				. += LANG("datum.9cd8fadece4c3f2d", list(span_notice("Note: Bone regeneration in effect. Bone is [round(regen_ticks_current*100/regen_ticks_needed)]% regenerated.")))
+				. += LANG("datum.9cd8fadece4c3f2d", list(span_notice(LANG("datum.f53c39339f237f34", list(round(regen_ticks_current*100/regen_ticks_needed))))))
 
 	if(limb.body_zone == BODY_ZONE_HEAD)
 		. += LANG("datum.b80133842567c2a8", list(severity == WOUND_SEVERITY_SEVERE ? "mild" : "severe"))

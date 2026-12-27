@@ -204,8 +204,8 @@
 
 /datum/wound/burn/flesh/get_scanner_description(mob/user)
 	if(strikes_to_lose_limb <= 0) // Unclear if it can go below 0, best to not take the chance
-		var/oopsie = "Type: [name]<br>Severity: [severity_text()]"
-		oopsie += "<div class='ml-3'>Infection Level: [span_deadsay("The body part has suffered complete sepsis and must be removed. Amputate or augment limb immediately, or place the patient in a cryotube.")]</div>"
+		var/oopsie = LANG("datum.b4a52e1a4ab9599a", list(name, severity_text()))
+		oopsie += LANG("datum.11f8d3e7e23a40cf", list(span_deadsay(LANG("datum.f9483ff2f76c23d6", null))))
 		return oopsie
 
 	. = ..()

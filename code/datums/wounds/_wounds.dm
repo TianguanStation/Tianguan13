@@ -734,10 +734,7 @@
  * Prints the details about the wound for the wound scanner on simple mode
  */
 /datum/wound/proc/get_scanner_description(mob/user)
-	return "Type: [name]<br>\
-		Severity: [severity_text()]<br>\
-		Description: [desc]<br>\
-		Recommended Treatment: [treat_text]"
+	return LANG("datum.cfc931a23827148b", list(name, severity_text(), desc, treat_text))
 
 /**
  * Prints the details about the wound for the wound scanner on complex mode
@@ -747,13 +744,11 @@
 	for(var/i in 1 to severity)
 		severity_text_formatted += "!"
 
-	var/scanner_text = "[name] detected!<br>\
-		Risk: [severity_text_formatted]<br>\
-		Description: [simple_desc || desc]<br>"
+	var/scanner_text = LANG("datum.4de337fd94e11f3e", list(name, severity_text_formatted, simple_desc || desc))
 	if(simple_treat_text)
-		scanner_text += "<i>Treatment Guide: [simple_treat_text]</i><br>"
+		scanner_text += LANG("datum.9dc1d7ffa83bd305", list(simple_treat_text))
 	if(homemade_treat_text)
-		scanner_text += "<i>Homemade Remedies: [homemade_treat_text]</i>"
+		scanner_text += LANG("datum.8a120cf469abe0ea", list(homemade_treat_text))
 
 	return scanner_text
 

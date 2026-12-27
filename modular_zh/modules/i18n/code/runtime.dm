@@ -264,7 +264,7 @@ GLOBAL_LIST_EMPTY(i18n_reverse_norm_supplements)
 		var/list/decoded = json_decode(raw)
 		if(!islist(decoded))
 			CRASH("i18n: [locale]/[file_name] must contain a JSON object")
-		if(domain == I18N_DOMAIN_FORWARD || domain == I18N_DOMAIN_MANUAL_FORWARD)
+		if(domain == I18N_DOMAIN_FORWARD || domain == I18N_DOMAIN_MANUAL_FORWARD || config["locale_only"])
 			lang_hot_reload_file_hashes()[file_path] = md5(raw)
 		var/list/target
 		if(domain == I18N_DOMAIN_FORWARD)
@@ -1264,11 +1264,14 @@ GLOBAL_VAR_INIT(i18n_article_macro_regex, regex(@"\\(improper|proper|the|The|an|
 	if(!islist(config))
 		return 0
 	var/domain = config["domain"]
+	var/is_locale_only = !!config["locale_only"]
 	var/bucket_key
 	if(domain == I18N_DOMAIN_FORWARD)
 		bucket_key = I18N_CATALOG_FORWARD_BUCKET
 	else if(domain == I18N_DOMAIN_MANUAL_FORWARD)
 		bucket_key = I18N_CATALOG_MANUAL_BUCKET
+	else if(is_locale_only && locale != DEFAULT_UI_LOCALE)
+		bucket_key = I18N_CATALOG_DIRECT_BUCKET
 	else
 		return 0
 	var/path = "[STRING_DIRECTORY]/[I18N_SUBDIRECTORY]/[locale]/[file_name]"
@@ -1286,9 +1289,18 @@ GLOBAL_VAR_INIT(i18n_article_macro_regex, regex(@"\\(improper|proper|the|The|an|
 		return 0
 	var/list/by_locale = GLOB.i18n_catalogs?[bucket_key]
 	var/list/target = by_locale?[locale]
+	if(is_locale_only)
+		if(!islist(target))
+			return 0
+		var/list/direct_domain = target[domain]
+		if(!islist(direct_domain))
+			direct_domain = list()
+			target[domain] = direct_domain
+		target = direct_domain
 	if(!islist(target))
 		return 0
 	var/updated = 0
+	var/list/runtime_domain = is_locale_only ? GLOB.i18n_runtime_domains?[locale]?[domain] : null
 	var/list/en_forward = (locale != DEFAULT_UI_LOCALE && domain == I18N_DOMAIN_FORWARD) ? GLOB.i18n_catalogs?[I18N_CATALOG_FORWARD_BUCKET]?[DEFAULT_UI_LOCALE] : null
 	var/list/reverse = (locale != DEFAULT_UI_LOCALE && domain == I18N_DOMAIN_FORWARD) ? GLOB.i18n_reverse?[locale] : null
 	var/list/reverse_norm = (locale != DEFAULT_UI_LOCALE && domain == I18N_DOMAIN_FORWARD) ? GLOB.i18n_reverse_norm?[locale] : null
@@ -1303,6 +1315,8 @@ GLOBAL_VAR_INIT(i18n_article_macro_regex, regex(@"\\(improper|proper|the|The|an|
 			continue
 		target[key] = value
 		updated++
+		if(islist(runtime_domain) && value != key)
+			runtime_domain[key] = value
 		if(islist(reverse) && islist(en_forward))
 			var/en_val = en_forward[key]
 			if(istext(en_val) && en_val != value && !findtext(en_val, "{") && !ambiguous?[en_val] && !supplements?[en_val])
@@ -1341,7 +1355,7 @@ GLOBAL_VAR_INIT(i18n_article_macro_regex, regex(@"\\(improper|proper|the|The|an|
 			for(var/file_name in manifest_files)
 				var/list/config = manifest_files[file_name]
 				var/domain = config["domain"]
-				if(domain != I18N_DOMAIN_FORWARD && domain != I18N_DOMAIN_MANUAL_FORWARD)
+				if(domain != I18N_DOMAIN_FORWARD && domain != I18N_DOMAIN_MANUAL_FORWARD && !config["locale_only"])
 					continue
 				var/updated = lang_hot_reload_catalog_file(locale, file_name)
 				if(updated > 0)
