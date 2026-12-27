@@ -4,6 +4,7 @@
 	pref_flag = ROLE_CHANGELING_ZOMBIE
 	replace_banned = FALSE
 	show_to_ghosts = TRUE
+	stinger_sound = 'sound/music/antag/zombie_start.ogg'
 
 	preview_outfit = /datum/outfit/changeling
 

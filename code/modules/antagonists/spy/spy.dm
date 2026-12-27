@@ -5,6 +5,7 @@
 	antagpanel_category = "Spy"
 	antag_hud_name = "spy"
 	pref_flag = ROLE_SPY
+	stinger_sound = 'sound/music/antag/thief_greeting.ogg'
 	antag_moodlet = /datum/mood_event/focused
 	hijack_speed = 1
 	ui_name = "AntagInfoSpy"
@@ -31,7 +32,6 @@
 	if(spawn_with_objectives)
 		give_random_objectives()
 	. = ..()
-	SEND_SOUND(owner.current, sound('sound/music/antag/spy.ogg'))
 
 /datum/antagonist/spy/ui_static_data(mob/user)
 	var/list/data = ..()

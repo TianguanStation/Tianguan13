@@ -79,7 +79,10 @@
 	. = ..()
 	ADD_TRAIT(src, TRAIT_NO_SPEED_POTION, INNATE_TRAIT)
 
-/obj/item/clothing/shoes/mod/proc/update_footstep_sounds()
+/obj/item/clothing/shoes/mod/proc/update_footstep_sounds(obj/item/mod/control/owner_mod)
+	if(istype(owner_mod) && owner_mod.theme?.deployed_footstep_sound)
+		AddComponent(/datum/component/shoe_footstep, list(owner_mod.theme.deployed_footstep_sound), volume = 50)
+		return
 	switch(slowdown)
 		if(0.3 to INFINITY)
 			AddComponent(/datum/component/shoe_footstep, list('sound/items/modsuit/rigstep_chonk.ogg'), volume = 50)

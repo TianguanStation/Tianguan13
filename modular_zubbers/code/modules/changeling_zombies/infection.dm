@@ -229,7 +229,6 @@ GLOBAL_VAR_INIT(changeling_zombies_detected,FALSE)
 	host.revive(ADMIN_HEAL_ALL)
 
 	host.do_jitter_animation(10 SECONDS)
-	playsound(host, 'sound/effects/hallucinations/far_noise.ogg', 50, TRUE)
 
 	host.drop_all_held_items()
 

@@ -79,12 +79,18 @@
 
 	steps = 0
 	if(prob(chance_per_play))
+		var/step_volume = volume
+		var/step_extrarange = extrarange
+		if(owner.move_intent == MOVE_INTENT_WALK)
+			step_volume *= 0.45
+			step_extrarange -= 3
+		step_extrarange = max(step_extrarange, falloff_distance + 1 - SOUND_RANGE)
 		playsound(
 			source = source,
 			soundin = pick(sounds),
-			vol = volume,
+			vol = step_volume,
 			vary = TRUE,
-			extrarange = extrarange,
+			extrarange = step_extrarange,
 			falloff_exponent = falloff_exponent,
 			falloff_distance = falloff_distance,
 		)

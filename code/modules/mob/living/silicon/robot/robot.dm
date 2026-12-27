@@ -41,6 +41,7 @@
 
 	model = new /obj/item/robot_model(src)
 	model.rebuild_modules()
+	update_borg_footsteps()
 
 	if(istype(innate_laws, /datum/ai_laws))
 		laws = innate_laws.copy_lawset()
@@ -106,6 +107,18 @@
 	RegisterSignal(alert_control.listener, COMSIG_ALARM_LISTENER_CLEARED, PROC_REF(alarm_cleared))
 	alert_control.listener.RegisterSignal(src, COMSIG_LIVING_DEATH, TYPE_PROC_REF(/datum/alarm_listener, prevent_alarm_changes))
 	alert_control.listener.RegisterSignal(src, COMSIG_LIVING_REVIVE, TYPE_PROC_REF(/datum/alarm_listener, allow_alarm_changes))
+
+/// Gives every cyborg a single faction-specific movement sound, including after a model transformation.
+/mob/living/silicon/robot/proc/update_borg_footsteps()
+	RemoveElement(/datum/element/footstep, FOOTSTEP_ROBOT_BORG, 100, -4, sound_vary = TRUE)
+	RemoveElement(/datum/element/footstep, FOOTSTEP_ROBOT_SYNDICATE, 100, -4, sound_vary = TRUE)
+	var/footstep_type = is_syndicate_borg() ? FOOTSTEP_ROBOT_SYNDICATE : FOOTSTEP_ROBOT_BORG
+	AddElement(/datum/element/footstep, footstep_type, 100, -4, sound_vary = TRUE)
+
+/mob/living/silicon/robot/proc/is_syndicate_borg()
+	if(istype(src, /mob/living/silicon/robot/model/syndicate))
+		return TRUE
+	return istype(model, /obj/item/robot_model/syndicate) || istype(model, /obj/item/robot_model/syndicate_medical) || istype(model, /obj/item/robot_model/saboteur) || istype(model, /obj/item/robot_model/syndicatejack)
 
 /mob/living/silicon/robot/set_suicide(suicide_state)
 	. = ..()
@@ -484,10 +497,13 @@
 
 
 /mob/living/silicon/robot/proc/SetEmagged(new_state)
+	var/was_emagged = emagged
 	emagged = new_state
 	model.rebuild_modules()
 	update_icons()
 	if(emagged)
+		if(!was_emagged)
+			playsound_local(get_turf(src), 'sound/mobs/non-humanoids/cyborg/emagged_borg.ogg', 100, FALSE, pressure_affected = FALSE, use_reverb = FALSE)
 		throw_alert(ALERT_HACKED, /atom/movable/screen/alert/hacked)
 	else
 		clear_alert(ALERT_HACKED)
