@@ -47,6 +47,7 @@ export function PageMain(props) {
     // SPLURT EDIT - Security cyborg management
     canManageSecurityCyborgs,
     securityCyborgs,
+    isPortable,
     // SPLURT EDIT END
   } = data;
 
@@ -283,17 +284,17 @@ export function PageMain(props) {
           )}
 
           {/* BUBBER EDIT ADDITION BEGIN - Additional Calls */}
-          {!!canMakeAnnouncement && (
+          {!!canMakeAnnouncement && !isPortable && (
             <Button icon="bullhorn" onClick={() => act('callThePolice')}>
               Call Terran Government 911: Marshals Response
             </Button>
           )}
-          {!!canMakeAnnouncement && (
+          {!!canMakeAnnouncement && !isPortable && (
             <Button icon="bullhorn" onClick={() => act('callTheCatmos')}>
               Call Terran Government 811: Atmospherics Response
             </Button>
           )}
-          {!!canMakeAnnouncement && (
+          {!!canMakeAnnouncement && !isPortable && (
             <Button icon="bullhorn" onClick={() => act('callTheParameds')}>
               Call Terran Government 911: Medical Response
             </Button>

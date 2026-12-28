@@ -15,11 +15,15 @@ export function CommunicationsConsole(props) {
   const {
     authenticated,
     authorizeName,
+    batteryInstalled,
+    batteryPercent,
     canLogOut,
     canRequestSafeCode,
     emagged,
     hasConnection,
+    isPortable,
     page,
+    portableNotice,
     safeCodeDeliveryArea,
     safeCodeDeliveryWait,
   } = data;
@@ -58,7 +62,17 @@ export function CommunicationsConsole(props) {
   return (
     <Window width={400} height={650} theme={emagged ? 'syndicate' : undefined}>
       <Window.Content scrollable>
-        {!hasConnection && <NoConnectionModal />}
+        {!hasConnection && <NoConnectionModal message={portableNotice} />}
+
+        {!!isPortable && (
+          <Section title="Portable Terminal">
+            <Box>
+              Battery:{' '}
+              {batteryInstalled ? `${batteryPercent ?? 0}%` : 'no battery installed'}
+            </Box>
+            {!!portableNotice && <Box color="average">{portableNotice}</Box>}
+          </Section>
+        )}
 
         {(canLogOut || !authenticated) && (
           <Section title="Authentication">

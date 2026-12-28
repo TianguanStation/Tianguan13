@@ -76,15 +76,11 @@ GLOBAL_DATUM_INIT(communications_controller, /datum/communciations_controller, n
 				printed_paper.color = "#deebff"
 				printed_paper.update_appearance()
 
-	// Embedded portable consoles receive the message list without printing a paper inside the item.
-	for(var/obj/machinery/computer/communications/portable_console in GLOB.tianguan_command_platform_consoles)
-		if(portable_console.machine_stat & (BROKEN|NOPOWER) || !portable_console.has_communication())
+	// Portable terminals receive only the message list; they do not print paper inside themselves.
+	for(var/obj/item/command_platform/portable_console as anything in GLOB.tianguan_command_platform_consoles)
+		if(QDELETED(portable_console) || !portable_console.can_receive_comm_message())
 			continue
-		if(unique)
-			portable_console.add_message(sending)
-		else
-			var/datum/comm_message/portable_message = new(sending.title, sending.content, sending.possible_answers.Copy())
-			portable_console.add_message(portable_message)
+		portable_console.receive_comm_message(sending, unique)
 
 // Called AFTER everyone is equipped with their job
 /datum/communciations_controller/proc/queue_roundstart_report()

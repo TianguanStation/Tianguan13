@@ -88,6 +88,12 @@ export type CommsConsoleData = StationVoiceData & {
   securityCyborgs: SecurityCyborg[];
   // SPLURT EDIT END
 
+  // TIANGUAN EDIT - portable command platform computer
+  batteryInstalled?: BooleanLike;
+  batteryPercent?: number;
+  isPortable?: BooleanLike;
+  portableNotice?: string | null;
+
   // static_data
   callShuttleReasonMinLength: number;
   maxMessageLength: number;
