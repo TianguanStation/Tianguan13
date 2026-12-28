@@ -23,6 +23,55 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 MACRO_RE = re.compile(r"\\+(?:improper|proper)\s*")
 PLACEHOLDER_RE = re.compile(r"\{\d+\}")
 
+# Right-click context menu verb labels & categories consumed by DMRun's native
+# `i18n/<locale>.json` `"verbs"` / `"categories"` tables without touching `"text"`.
+LOCALE_VERBS: dict[str, dict[str, str]] = {
+    "zh-Hans": {
+        "Character Preferences": "角色偏好设置",
+        "Clear Poll Ignores": "清除投票忽略",
+        "Dirty Varedits": "列出已修改变量",
+        "Examine": "检查",
+        "Game Preferences": "游戏偏好设置",
+        "MOTD": "每日公告",
+        "Point": "指向",
+        "Pull": "拖拽",
+        "Toggle Bluespace Magnets": "切换蓝空间磁铁",
+        "Toggle Listening": "切换监听",
+        "Vote": "投票",
+        "report-issue": "反馈问题",
+        "spin chamber": "旋转弹巢",
+    },
+}
+
+LOCALE_CATEGORIES: dict[str, dict[str, str]] = {
+    "zh-Hans": {
+        "AI Commands": "AI 指令",
+        "Admin": "管理",
+        "Admin.Events": "管理.事件",
+        "Admin.Fun": "管理.娱乐",
+        "Admin.Game": "管理.游戏",
+        "Admin.IPIntel": "管理.IP 情报",
+        "Admin.Shuttle": "管理.穿梭机",
+        "Debug": "调试",
+        "Drone": "无人机",
+        "Emotes": "动作表情",
+        "Emotes+": "扩展表情",
+        "Event": "事件",
+        "Ghost": "幽灵",
+        "IC": "角色内",
+        "Interview": "面谈",
+        "Lycan": "狼人",
+        "MMI": "人机接口",
+        "Mapping": "地图",
+        "Mentor": "导师",
+        "OOC": "角色外",
+        "Object": "物体",
+        "Profile": "性能分析",
+        "Server": "服务器",
+        "Taur": "半人马",
+    },
+}
+
 
 def clean_display_name(raw: str) -> str:
     text = MACRO_RE.sub("", raw)
@@ -67,7 +116,12 @@ def build_catalog(repo_root: str, locale: str) -> dict[str, dict[str, str]]:
             continue
         names[type_path] = cleaned_loc
 
-    return {"names": names, "text": {}}
+    return {
+        "categories": dict(sorted(LOCALE_CATEGORIES.get(locale, {}).items())),
+        "names": names,
+        "text": {},
+        "verbs": dict(sorted(LOCALE_VERBS.get(locale, {}).items())),
+    }
 
 
 def main() -> int:

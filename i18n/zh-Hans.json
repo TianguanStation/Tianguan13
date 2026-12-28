@@ -1,4 +1,30 @@
 {
+	"categories": {
+		"AI Commands": "AI 指令",
+		"Admin": "管理",
+		"Admin.Events": "管理.事件",
+		"Admin.Fun": "管理.娱乐",
+		"Admin.Game": "管理.游戏",
+		"Admin.IPIntel": "管理.IP 情报",
+		"Admin.Shuttle": "管理.穿梭机",
+		"Debug": "调试",
+		"Drone": "无人机",
+		"Emotes": "动作表情",
+		"Emotes+": "扩展表情",
+		"Event": "事件",
+		"Ghost": "幽灵",
+		"IC": "角色内",
+		"Interview": "面谈",
+		"Lycan": "狼人",
+		"MMI": "人机接口",
+		"Mapping": "地图",
+		"Mentor": "导师",
+		"OOC": "角色外",
+		"Object": "物体",
+		"Profile": "性能分析",
+		"Server": "服务器",
+		"Taur": "半人马"
+	},
 	"names": {
 		"/area": "太空",
 		"/area/awaymission": "奇异地点",
@@ -32914,5 +32940,20 @@
 		"/turf/open/water/xen_acid": "水",
 		"/turf/template_noop": "地块穿透"
 	},
-	"text": {}
+	"text": {},
+	"verbs": {
+		"Character Preferences": "角色偏好设置",
+		"Clear Poll Ignores": "清除投票忽略",
+		"Dirty Varedits": "列出已修改变量",
+		"Examine": "检查",
+		"Game Preferences": "游戏偏好设置",
+		"MOTD": "每日公告",
+		"Point": "指向",
+		"Pull": "拖拽",
+		"Toggle Bluespace Magnets": "切换蓝空间磁铁",
+		"Toggle Listening": "切换监听",
+		"Vote": "投票",
+		"report-issue": "反馈问题",
+		"spin chamber": "旋转弹巢"
+	}
 }

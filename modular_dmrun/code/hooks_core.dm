@@ -2661,6 +2661,22 @@
 		log_world("DMRUN hot-reload: initialized [length(initialized)] GLOB var(s): [preview]")
 	return initialized
 
+// ============================================================================
+// 8. Context Menu Display-Name Localization Hook (DMRun Engine Layer 1)
+// ============================================================================
+
+/// Optional low-frequency hook invoked by DMRun's right-click context menu for
+/// atoms whose runtime `name` differs from `initial(name)` (or lacks a static
+/// `i18n/<locale>.json` entry), reusing `modular_zh`'s dynamic localization.
+/world/proc/dmrun_localize_display_name(atom/target, current_name, locale)
+	if(!GLOB || !lang_runtime_is_ready())
+		return null
+	if(!istype(target) || !istext(current_name) || !length(current_name))
+		return null
+	if(!istext(locale) || locale == DEFAULT_UI_LOCALE || locale != GLOB.i18n_server_locale)
+		return null
+	return target.lang_localize_name_for_display(current_name)
+
 #if defined(UNIT_TESTS) || defined(SPACEMAN_DMM)
 GLOBAL_VAR_INIT(dmrun_hot_reload_test_var, "hot_reloaded_value")
 GLOBAL_PROTECT(dmrun_hot_reload_test_var)
