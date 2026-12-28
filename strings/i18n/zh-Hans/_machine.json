@@ -19,5 +19,8 @@
   "_machine.pipe_dir_north_flipped": "北（翻转）",
   "_machine.pipe_dir_east_flipped": "东（翻转）",
   "_machine.pipe_dir_south_flipped": "南（翻转）",
-  "_machine.pipe_dir_west_flipped": "西（翻转）"
+  "_machine.pipe_dir_west_flipped": "西（翻转）",
+  "Heater": "加热器",
+  "Multi-Cell Charger": "多电池充电器",
+  "Mounted Heater": "壁挂加热器"
 }

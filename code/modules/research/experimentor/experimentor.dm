@@ -30,8 +30,17 @@
 	var/static/list/critical_items_typecache
 	/// Items that the machine shouldn't interact with
 	var/static/list/banned_typecache
+	/// Cached base64 icon string for loaded_item to avoid recomputing on 1 Hz TGUI polls
+	var/cached_item_icon
+	/// Identity key for cached_item_icon
+	var/cached_item_icon_key
 
 	COOLDOWN_DECLARE(run_experiment)
+
+/obj/machinery/rnd/experimentor/Destroy()
+	cached_item_icon = null
+	cached_item_icon_key = null
+	return ..()
 
 /obj/machinery/rnd/experimentor/Initialize(mapload)
 	. = ..()
@@ -100,6 +109,8 @@
 		fail_experiment()
 
 	handle_global_reactions(loaded_item)
+	cached_item_icon = null
+	cached_item_icon_key = null
 	update_appearance()
 	COOLDOWN_START(src, run_experiment, cooldown)
 
@@ -198,7 +209,11 @@
 		var/list/item_data = list()
 
 		item_data["name"] = loaded_item.name
-		item_data["icon"] = icon2base64(getFlatIcon(loaded_item, no_anim = TRUE))
+		var/item_icon_key = "[REF(loaded_item)]|[isicon(loaded_item.icon) && !isfile(loaded_item.icon) ? REF(loaded_item.icon) : loaded_item.icon]|[loaded_item.icon_state]|[loaded_item.color]|[loaded_item.alpha]|[length(loaded_item.overlays)]"
+		if(cached_item_icon_key != item_icon_key)
+			cached_item_icon = icon2base64(getFlatIcon(loaded_item, no_anim = TRUE))
+			cached_item_icon_key = item_icon_key
+		item_data["icon"] = cached_item_icon
 		item_data["isRelic"] = istype(loaded_item, /obj/item/assembly/relic)
 
 		item_data["associatedNodes"] = list()
@@ -212,6 +227,9 @@
 			))
 
 		data["loadedItem"] = item_data
+	else
+		cached_item_icon = null
+		cached_item_icon_key = null
 
 	return data
 
@@ -245,6 +263,8 @@
 
 	loaded_item.forceMove(drop_atom)
 	loaded_item = null
+	cached_item_icon = null
+	cached_item_icon_key = null
 
 /obj/machinery/rnd/experimentor/proc/match_reaction(obj/item/matching, target_reaction)
 	PRIVATE_PROC(TRUE)

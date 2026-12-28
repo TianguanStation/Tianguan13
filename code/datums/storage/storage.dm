@@ -652,7 +652,7 @@ GLOBAL_LIST_EMPTY(cached_storage_typecaches)
 
 	for(var/mob/viewing in oviewers(user))
 		if(in_range(user, viewing) || (thing?.w_class >= WEIGHT_CLASS_NORMAL))
-			viewing.show_message(span_notice("[user] puts [thing] [insert_preposition]to [parent]."), MSG_VISUAL)
+			viewing.show_message(span_notice(LANG(insert_preposition == "on" ? "manual.storage_puts_onto" : "manual.storage_puts_into", list(user, thing, parent))), MSG_VISUAL) // ZH EDIT CHANGE - I18N
 
 
 /**

@@ -19,4 +19,4 @@
 
 // Set effect examine text
 /datum/status_effect/quirk_examine/bad_touch/get_examine_text()
-	return span_warning("[owner.p_They()] look[owner.p_s()] like someone who doesn't enjoy physical affection.")
+	return span_warning(LANG("manual.quirk_bad_touch_examine", list(owner.p_They(), owner.p_s()))) // ZH EDIT CHANGE - I18N

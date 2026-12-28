@@ -48,6 +48,12 @@
 /datum/supply_pack/New()
 	id = type
 
+/// Returns the localized display name for UI/paperwork while keeping `name` canonical English.
+/datum/supply_pack/proc/get_display_name()
+	if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE)
+		return name
+	return lang_reverse_phrase_tgui(name)
+
 /// Returns data used for cargo purchasing UI
 /datum/supply_pack/proc/get_contents_ui_data()
 	var/locale = GLOB.i18n_server_locale
@@ -155,12 +161,19 @@
 	crate_name = "shaft mining delivery crate"
 	access = ACCESS_MINING
 	test_ignored = TRUE
+	var/purchaser_name
 
 /datum/supply_pack/custom/New(purchaser, cost, list/contains)
 	. = ..()
+	purchaser_name = "[purchaser]"
 	name = "[purchaser]'s Mining Order"
 	src.cost = cost
 	src.contains = contains
+
+/datum/supply_pack/custom/get_display_name()
+	if(purchaser_name)
+		return LANG("manual.cargo_mining_order", list(purchaser_name))
+	return ..()
 
 /datum/supply_pack/custom/minerals
 	name = "materials order"
@@ -173,6 +186,11 @@
 	name = "[purchaser]'s Materials Order"
 	src.cost = cost
 	src.contains = contains
+
+/datum/supply_pack/custom/minerals/get_display_name()
+	if(purchaser_name)
+		return LANG("manual.cargo_materials_order", list(purchaser_name))
+	return ..()
 
 ///Alters material amrkey & adjust order quantities if they exceed whats on the market
 /datum/supply_pack/custom/minerals/proc/adjust_market()

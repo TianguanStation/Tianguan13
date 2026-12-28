@@ -140,6 +140,7 @@
 			other_area.name = saved_other_name
 		subject.name = I18N_LEAK_NAME
 		test_area.name = saved_area_name
+		require_area_resort()
 
 	// ⑤ 说话者名字：聊天行里的名字被包在 `<span class='name'>` 里**独立成块**经过落地层，
 	// 整句反查与模板引擎都够不着它，只剩字面 AC —— 而 AC 有多词门槛，单词名（wolf/animal）永远

@@ -486,6 +486,10 @@ GLOBAL_LIST_EMPTY(roundstart_station_closets)
 	var/turf/T = get_turf(src)
 	for(var/mob/living/L in T)
 		if(L.anchored || horizontal && L.mob_size > MOB_SIZE_TINY && L.density)
+#ifdef DMRUN
+			if(!dmrun_closet_mob_blocks(L))
+				continue
+#endif
 			if(user)
 				to_chat(user, span_danger(LANG("obj.25b5a9f8cc3eca29", list(src))))
 			return FALSE
@@ -495,11 +499,19 @@ GLOBAL_LIST_EMPTY(roundstart_station_closets)
 	var/turf/T = get_turf(src)
 	for(var/obj/structure/closet/closet in T)
 		if(closet != src && !closet.wall_mounted)
+#ifdef DMRUN
+			if(!dmrun_closet_blocks_close(closet))
+				continue
+#endif
 			if(user)
 				balloon_alert(user, LANG("obj.f4935eb907e08bb0", list(closet.name)))
 			return FALSE
 	for(var/mob/living/L in T)
 		if(L.anchored || horizontal && L.mob_size > MOB_SIZE_TINY && L.density)
+#ifdef DMRUN
+			if(!dmrun_closet_mob_blocks(L))
+				continue
+#endif
 			if(user)
 				to_chat(user, span_danger(LANG("obj.e1f04d6bf27c4a26", list(src))))
 			return FALSE

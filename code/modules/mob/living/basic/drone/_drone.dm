@@ -280,11 +280,11 @@
 
 /mob/living/basic/drone/proc/alarm_triggered(datum/source, alarm_type, area/source_area)
 	SIGNAL_HANDLER
-	to_chat(src, LANG("mob.fc8f672c9d705b45", list(alarm_type, source_area.name)))
+	to_chat(src, LANG("mob.fc8f672c9d705b45", list(lang_alarm_type(alarm_type), source_area.name))) // ZH EDIT CHANGE - I18N
 
 /mob/living/basic/drone/proc/alarm_cleared(datum/source, alarm_type, area/source_area)
 	SIGNAL_HANDLER
-	to_chat(src, LANG("mob.2707e92b7a9df528", list(alarm_type, source_area.name)))
+	to_chat(src, LANG("mob.2707e92b7a9df528", list(lang_alarm_type(alarm_type), source_area.name))) // ZH EDIT CHANGE - I18N
 
 /mob/living/basic/drone/proc/set_shy(new_shy)
 	shy = new_shy

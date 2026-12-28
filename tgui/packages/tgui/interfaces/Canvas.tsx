@@ -65,6 +65,41 @@ const ZoomButtons = ({ zoom, setZoom, pixelsPerUnit }: ZoomProps) => (
   </Stack>
 );
 
+const RotateButtons = ({
+  rotation,
+  setRotation,
+}: {
+  rotation: number;
+  setRotation: React.Dispatch<React.SetStateAction<number>>;
+}) => (
+  <Stack>
+    <Stack.Item>
+      <Button
+        icon="rotate-left"
+        tooltip="Rotate View"
+        onClick={() => setRotation((rotation + 270) % 360)}
+      />
+    </Stack.Item>
+    <Stack.Item>
+      <Button
+        icon="rotate-right"
+        tooltip="Rotate View"
+        onClick={() => setRotation((rotation + 90) % 360)}
+      />
+    </Stack.Item>
+  </Stack>
+);
+
+const BottomEdgeHint = ({ rotation }: { rotation: number }) => {
+  if (rotation === 0) return null;
+  const arrow = ['↓', '←', '↑', '→'][(rotation / 90) % 4];
+  return (
+    <Box inline textColor="label" opacity={0.85}>
+      Bottom edge {arrow}
+    </Box>
+  );
+};
+
 const ZoomListener = ({
   zoom,
   setZoom,
@@ -89,7 +124,10 @@ type EditableCanvasProps = Pick<
   CanvasData,
   'editorData' | 'editable' | 'allowColorPicker'
 > &
-  CanvasCommonProps;
+  CanvasCommonProps & {
+    rotation: number;
+    setRotation: React.Dispatch<React.SetStateAction<number>>;
+  };
 
 const EditableCanvas = (props: EditableCanvasProps) => {
   const { act } = useBackend();
@@ -102,6 +140,8 @@ const EditableCanvas = (props: EditableCanvasProps) => {
     setZoom,
     width,
     height,
+    rotation,
+    setRotation,
   } = props;
   const { sprite, colorMode, toolFlags } = editorData;
   const usingImplement = editable && hasServerColorData(editorData);
@@ -183,6 +223,12 @@ const EditableCanvas = (props: EditableCanvasProps) => {
                     </Button.Checkbox>
                   </Stack.Item>
                   <Stack.Item>
+                    <RotateButtons {...{ rotation, setRotation }} />
+                  </Stack.Item>
+                  <Stack.Item>
+                    <BottomEdgeHint rotation={rotation} />
+                  </Stack.Item>
+                  <Stack.Item>
                     <ZoomButtons {...{ zoom, setZoom, pixelsPerUnit }} />
                   </Stack.Item>
                 </Stack>
@@ -193,6 +239,7 @@ const EditableCanvas = (props: EditableCanvasProps) => {
                     width={`${width}px`}
                     height={`${height}px`}
                     showGrid={showGrid}
+                    rotation={rotation}
                     data={sprite}
                     disabled={!editable}
                     position="relative"
@@ -218,7 +265,10 @@ type FinalizedCanvasProps = { data: AdvancedCanvasPropsBase['data'] } & Pick<
   CanvasData,
   'metadata' | 'showPlaque' | 'year_offset'
 > &
-  CanvasCommonProps;
+  CanvasCommonProps & {
+    rotation: number;
+    setRotation: React.Dispatch<React.SetStateAction<number>>;
+  };
 
 const FinalizedCanvas = (props: FinalizedCanvasProps) => {
   const {
@@ -231,6 +281,8 @@ const FinalizedCanvas = (props: FinalizedCanvasProps) => {
     width,
     height,
     year_offset,
+    rotation,
+    setRotation,
   } = props;
   const { title, author, date, medium, patron } = metadata;
   const { act } = useBackend();
@@ -239,7 +291,17 @@ const FinalizedCanvas = (props: FinalizedCanvasProps) => {
       <Window.Content>
         <Stack fill vertical align="center">
           <Stack.Item>
-            <ZoomButtons {...{ zoom, setZoom, pixelsPerUnit }} />
+            <Stack>
+              <Stack.Item>
+                <RotateButtons {...{ rotation, setRotation }} />
+              </Stack.Item>
+              <Stack.Item>
+                <BottomEdgeHint rotation={rotation} />
+              </Stack.Item>
+              <Stack.Item>
+                <ZoomButtons {...{ zoom, setZoom, pixelsPerUnit }} />
+              </Stack.Item>
+            </Stack>
           </Stack.Item>
           <Stack.Item>
             <ZoomListener {...{ zoom, setZoom, pixelsPerUnit }}>
@@ -247,6 +309,7 @@ const FinalizedCanvas = (props: FinalizedCanvasProps) => {
                 width={`${width}px`}
                 height={`${height}px`}
                 data={data}
+                rotation={rotation}
               />
             </ZoomListener>
           </Stack.Item>
@@ -300,16 +363,18 @@ export const Canvas = () => {
   const { sprite } = editorData;
   const { width, height } = sprite;
   const [zoom, setZoom] = useState(finalized ? 1 : 3);
-  const paintingRenderWidth = pixelsPerUnit * zoom * width;
-  const paintingRenderHeight = pixelsPerUnit * zoom * height;
+  const [rotation, setRotation] = useState(0);
+  const rotated = rotation % 180 !== 0;
+  const renderWidth = pixelsPerUnit * zoom * (rotated ? height : width);
+  const renderHeight = pixelsPerUnit * zoom * (rotated ? width : height);
   if (finalized) {
     const { layers } = sprite;
     const spriteData = layers[0].data[Dir.SOUTH];
     return (
       <FinalizedCanvas
         data={spriteData}
-        width={paintingRenderWidth}
-        height={paintingRenderHeight}
+        width={renderWidth}
+        height={renderHeight}
         {...{
           metadata,
           showPlaque,
@@ -317,14 +382,16 @@ export const Canvas = () => {
           setZoom,
           pixelsPerUnit,
           year_offset,
+          rotation,
+          setRotation,
         }}
       />
     );
   } else {
     return (
       <EditableCanvas
-        width={paintingRenderWidth}
-        height={paintingRenderHeight}
+        width={renderWidth}
+        height={renderHeight}
         {...{
           editorData,
           editable,
@@ -332,6 +399,8 @@ export const Canvas = () => {
           zoom,
           setZoom,
           pixelsPerUnit,
+          rotation,
+          setRotation,
         }}
       />
     );

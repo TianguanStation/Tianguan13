@@ -25,6 +25,8 @@ SUBSYSTEM_DEF(cameras)
 	var/disable_camera_updates = FALSE
 	/// Tracks current subsystem run
 	var/list/current_run = list()
+	/// Monotonic epoch bumped when an opacity change happens outside any generated chunk, invalidating cached camera sightlines.
+	var/visibility_epoch = 0
 
 /datum/controller/subsystem/cameras/Initialize()
 	update_offsets(SSmapping.max_plane_offset)
@@ -139,6 +141,7 @@ SUBSYSTEM_DEF(cameras)
 /datum/controller/subsystem/cameras/proc/camera_moved(obj/machinery/camera/updating_camera, turf/old_turf, turf/new_turf, update_delay_buffer)
 	if(old_turf == new_turf)
 		return
+	updating_camera.cached_can_see = null
 
 	var/list/old_chunks = list()
 	var/range_difference = MAX_CAMERA_RANGE + 1
@@ -182,6 +185,20 @@ SUBSYSTEM_DEF(cameras)
 	for(var/datum/camerachunk/found as anything in new_chunks - old_chunks)
 		found.cameras["[new_turf.z]"] |= updating_camera
 
+/// Invalidates cached can_see() results for cameras that could observe an opacity change at changed_turf.
+/// When the turf's chunk already exists, every active camera within MAX_CAMERA_RANGE on its z-stack is
+/// guaranteed to be registered in that chunk, so we invalidate only those local cameras.
+/// If the chunk has not been generated yet, we bump visibility_epoch so no existing camera cache can stay stale.
+/datum/controller/subsystem/cameras/proc/invalidate_can_see_at(turf/changed_turf)
+	PRIVATE_PROC(TRUE)
+	var/datum/camerachunk/center_chunk = get_camera_chunk(changed_turf.x, changed_turf.y, changed_turf.z)
+	if(!center_chunk)
+		visibility_epoch++
+		return
+	for(var/z_key in center_chunk.cameras)
+		for(var/obj/machinery/camera/cam as anything in center_chunk.cameras[z_key])
+			cam?.cached_can_see = null
+
 /**
  * Never access this proc directly!!!!
  * This will update the chunk and all the surrounding chunks.
@@ -200,6 +217,12 @@ SUBSYSTEM_DEF(cameras)
 	var/turf/chunk_turf = get_turf(center_or_camera)
 	if(isnull(chunk_turf))
 		return
+
+	if(istype(center_or_camera, /obj/machinery/camera))
+		var/obj/machinery/camera/changed_cam = center_or_camera
+		changed_cam.cached_can_see = null
+	else if(choice == IGNORE_CAMERA)
+		invalidate_can_see_at(chunk_turf)
 
 	var/range_difference = MAX_CAMERA_RANGE + 1
 	var/x1 = max(1, chunk_turf.x - range_difference)
@@ -222,6 +245,7 @@ SUBSYSTEM_DEF(cameras)
 /// A faster, turf only version of [/datum/controller/subsystem/cameras/proc/major_chunk_change]
 /// For use in sensitive code, be careful with it
 /datum/controller/subsystem/cameras/proc/bare_major_chunk_change(turf/changed)
+	invalidate_can_see_at(changed)
 	var/range_difference = MAX_CAMERA_RANGE + 1
 	var/x1 = max(1, changed.x - range_difference)
 	var/y1 = max(1, changed.y - range_difference)

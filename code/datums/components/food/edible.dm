@@ -431,13 +431,13 @@ Behavior that's still missing from this component that original food items had t
 				return
 		else if(fullness > 500)
 			if(HAS_TRAIT(eater, TRAIT_VORACIOUS))
-				message_to_nearby_audience = span_notice("[eater] [eatverb]s \the [parent].")
+				message_to_nearby_audience = span_notice(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? "[eater] [eatverb]s \the [parent]." : LANG("manual.edible_eat_nearby", list(eater, display_eatverb, parent))) // ZH EDIT CHANGE - I18N
 				message_to_consumer = span_notice(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? "You [eatverb] \the [parent]." : LANG("datum.767bf1806ccd199e", list(display_eatverb, parent))) // ZH EDIT CHANGE - ORIGINAL: span_notice("You [eatverb] \the [parent].")
 			else
 				message_to_nearby_audience = span_notice(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? "[eater] unwillingly [eatverb]s a bit of \the [parent]." : LANG("datum.6d9f895f7a006022", list(eater, display_eatverb, parent))) // ZH EDIT CHANGE - ORIGINAL: message_to_nearby_audience = span_notice("[eater] unwillingly [eatverb]s a bit of \the [parent].")
 				message_to_consumer = span_notice(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? "You unwillingly [eatverb] a bit of \the [parent]." : LANG("datum.d76f02158695b70f", list(display_eatverb, parent))) // ZH EDIT CHANGE - ORIGINAL: message_to_consumer = span_notice("You unwillingly [eatverb] a bit of \the [parent].")
 		else if(fullness > 150)
-			message_to_nearby_audience = span_notice("[eater] [eatverb]s \the [parent].")
+			message_to_nearby_audience = span_notice(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? "[eater] [eatverb]s \the [parent]." : LANG("manual.edible_eat_nearby", list(eater, display_eatverb, parent))) // ZH EDIT CHANGE - I18N
 			message_to_consumer = span_notice(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? "You [eatverb] \the [parent]." : LANG("datum.767bf1806ccd199e", list(display_eatverb, parent))) // ZH EDIT CHANGE - ORIGINAL: span_notice("You [eatverb] \the [parent].")
 		else if(fullness > 50)
 			message_to_nearby_audience = span_notice(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? "[eater] hungrily [eatverb]s \the [parent]." : LANG("datum.cf353468e105879b", list(eater, display_eatverb, parent))) // ZH EDIT CHANGE - ORIGINAL: message_to_nearby_audience = span_notice("[eater] hungrily [eatverb]s \the [parent].")

@@ -223,14 +223,18 @@
 		return
 
 	if(!silent && !demoted)
-		var/msg = span_danger("[victim]'s [limb.plaintext_zone] [occur_text]!")
+		// ZH EDIT CHANGE START - I18N
+		var/zone_text = lang_zone(limb.plaintext_zone)
+		var/occur_localized = lang_reverse_text(occur_text)
+		var/msg = span_danger(LANG("manual.wound_occur_visible", list(victim, zone_text, occur_localized)))
 		var/vis_dist = COMBAT_MESSAGE_RANGE
 
 		if(severity > WOUND_SEVERITY_SEVERE)
 			msg = "<b>[msg]</b>"
 			vis_dist = DEFAULT_MESSAGE_RANGE
 
-		victim.visible_message(msg, span_userdanger(LANG("datum.492c44368cd7cbd0", list(limb.plaintext_zone, occur_text))), vision_distance = vis_dist)
+		victim.visible_message(msg, span_userdanger(LANG("datum.492c44368cd7cbd0", list(zone_text, occur_localized))), vision_distance = vis_dist)
+		// ZH EDIT CHANGE END
 		if(sound_effect)
 			playsound(limb.owner, sound_effect, sound_volume + (20 * severity), TRUE, falloff_exponent = SOUND_FALLOFF_EXPONENT + 2,  ignore_walls = FALSE, falloff_distance = 0)
 
@@ -652,10 +656,10 @@
 
 	var/obj/item/stack/medical/wrap/current_gauze = LAZYACCESS(limb.applied_items, LIMB_ITEM_GAUZE)
 	if ((wound_flags & ACCEPTS_GAUZE) && current_gauze)
-		var/sling_condition = get_gauze_condition()
-		desc = LANG("datum.81f1bbc0a5554507", list(victim.p_Their(), lang_zone(limb.plaintext_zone), sling_condition, current_gauze.name))
+		var/sling_condition = trim(get_gauze_condition())
+		desc = LANG("manual.wound_gauzed_sling", list(victim.p_Their(), lang_zone(limb.plaintext_zone), sling_condition, current_gauze.name)) // ZH EDIT CHANGE - I18N
 	else
-		desc = LANG("datum.e4bf1a906e486ccb", list(victim.p_Their(), lang_zone(limb.plaintext_zone), examine_desc))
+		desc = LANG("datum.e4bf1a906e486ccb", list(victim.p_Their(), lang_zone(limb.plaintext_zone), lang_reverse_text(examine_desc))) // ZH EDIT CHANGE - I18N
 
 	desc = modify_desc_before_span(desc, user)
 
@@ -734,10 +738,7 @@
  * Prints the details about the wound for the wound scanner on simple mode
  */
 /datum/wound/proc/get_scanner_description(mob/user)
-	return "Type: [name]<br>\
-		Severity: [severity_text()]<br>\
-		Description: [desc]<br>\
-		Recommended Treatment: [treat_text]"
+	return LANG("datum.cfc931a23827148b", list(name, severity_text(), desc, treat_text))
 
 /**
  * Prints the details about the wound for the wound scanner on complex mode
@@ -747,13 +748,11 @@
 	for(var/i in 1 to severity)
 		severity_text_formatted += "!"
 
-	var/scanner_text = "[name] detected!<br>\
-		Risk: [severity_text_formatted]<br>\
-		Description: [simple_desc || desc]<br>"
+	var/scanner_text = LANG("datum.4de337fd94e11f3e", list(name, severity_text_formatted, simple_desc || desc))
 	if(simple_treat_text)
-		scanner_text += "<i>Treatment Guide: [simple_treat_text]</i><br>"
+		scanner_text += LANG("datum.9dc1d7ffa83bd305", list(simple_treat_text))
 	if(homemade_treat_text)
-		scanner_text += "<i>Homemade Remedies: [homemade_treat_text]</i>"
+		scanner_text += LANG("datum.8a120cf469abe0ea", list(homemade_treat_text))
 
 	return scanner_text
 

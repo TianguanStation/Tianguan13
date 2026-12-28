@@ -240,7 +240,10 @@ Runs the event
 
 ///Announces the event name to deadchat, override this if what an event should show to deadchat is different to its event name.
 /datum/round_event/proc/announce_deadchat(random, cause)
-	deadchat_broadcast(" has just been[random ? " randomly" : ""] triggered[cause ? " by [cause]" : ""]!", "<b>[control.name]</b>", message_type=DEADCHAT_ANNOUNCEMENT) //STOP ASSUMING IT'S BADMINS!
+	// ZH EDIT CHANGE START - I18N
+	var/trigger_msg = cause ? LANG(random ? "manual.event_triggered_random_by" : "manual.event_triggered_by", list(cause)) : LANG(random ? "manual.event_triggered_random" : "manual.event_triggered", null)
+	deadchat_broadcast(trigger_msg, "<b>[control.name]</b>", message_type=DEADCHAT_ANNOUNCEMENT) //STOP ASSUMING IT'S BADMINS!
+	// ZH EDIT CHANGE END
 
 //Called when the tick is equal to the start_when variable.
 //Allows you to start before announcing or vice versa.

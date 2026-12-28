@@ -98,6 +98,10 @@
 /// Returns true if it does, false otherwise
 /client/proc/is_drag_clickable(atom/dragging, atom/over, params)
 	if(dragging == over)
+		if(istype(dragging, /atom/movable/screen/movable/action_button))
+			var/atom/movable/screen/movable/action_button/action_btn = dragging
+			if(action_btn.last_hovored_ref)
+				return FALSE
 		return TRUE
 	if(world.time - drag_start > LENIENCY_TIME) // Time's up bestie
 		return FALSE

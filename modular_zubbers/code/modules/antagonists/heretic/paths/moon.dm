@@ -5,7 +5,7 @@
 /obj/projectile/moon_parade
 	range = 20
 
-/obj/item/clothing/neck/heretic_focus/moon_amulet/examine(mob/user)
+/obj/item/clothing/neck/moon_amulet/examine(mob/user)
 	. = ..()
 
 	. += span_notice(LANG("obj.4663ae24f01f5d20", null))

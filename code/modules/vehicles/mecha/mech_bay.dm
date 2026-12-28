@@ -56,14 +56,14 @@
 		. += span_notice(LANG("obj.e81ad5a41367530e", list(siunit(recharge_power, "W", 1))))
 
 /obj/machinery/mech_bay_recharge_port/process(seconds_per_tick)
-	if(machine_stat & NOPOWER || !recharge_console)
+	if(machine_stat & NOPOWER)
 		return
 	var/obj/vehicle/sealed/mecha/recharging_mech = recharging_mech_ref?.resolve()
 	if(!recharging_mech)
 		recharging_mech = locate(/obj/vehicle/sealed/mecha) in recharging_turf
 		if(recharging_mech)
 			recharging_mech_ref = WEAKREF(recharging_mech)
-			recharge_console.update_appearance()
+			recharge_console?.update_appearance()
 	if(!recharging_mech?.cell)
 		return
 	if(recharging_mech.cell.used_charge())
@@ -72,10 +72,10 @@
 		if(charge_given)
 			use_energy((charge_given + active_power_usage) * 0.01)
 	else
-		recharge_console.update_appearance()
+		recharge_console?.update_appearance()
 	if(recharging_mech.loc != recharging_turf)
 		recharging_mech_ref = null
-		recharge_console.update_appearance()
+		recharge_console?.update_appearance()
 
 /obj/machinery/mech_bay_recharge_port/update_icon_state()
 	. = ..()

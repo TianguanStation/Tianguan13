@@ -524,7 +524,7 @@ MAPPING_DIRECTIONAL_HELPERS(/obj/machinery/newscaster, 30)
 	set_machine_stat(machine_stat & ~BROKEN)
 
 /obj/machinery/newscaster/wrench_act(mob/living/user, obj/item/tool)
-	to_chat(user, span_notice(LANG("obj.5588c535d3464263", list(anchored ? "un" : "", src))))
+	to_chat(user, span_notice(LANG(anchored ? "manual.obj_start_unsecure" : "manual.obj_start_secure", list(src)))) // ZH EDIT CHANGE - I18N
 	if(!tool.use_tool(src, user, 60, volume=50))
 		return
 	playsound(src, 'sound/items/deconstruct.ogg', 50, TRUE)
@@ -534,7 +534,7 @@ MAPPING_DIRECTIONAL_HELPERS(/obj/machinery/newscaster, 30)
 		new /obj/item/shard(loc)
 		new /obj/item/shard(loc)
 	else
-		to_chat(user, span_notice(LANG("obj.df2fad01a499d45e", list(anchored ? "un" : "", src))))
+		to_chat(user, span_notice(LANG(anchored ? "manual.obj_unsecure" : "manual.obj_secure", list(src)))) // ZH EDIT CHANGE - I18N
 		new /obj/item/wallframe/newscaster(loc)
 	qdel(src)
 	return ITEM_INTERACT_SUCCESS

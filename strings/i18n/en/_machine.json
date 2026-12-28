@@ -19,5 +19,8 @@
   "_machine.pipe_dir_north_flipped": "North Flipped",
   "_machine.pipe_dir_east_flipped": "East Flipped",
   "_machine.pipe_dir_south_flipped": "South Flipped",
-  "_machine.pipe_dir_west_flipped": "West Flipped"
+  "_machine.pipe_dir_west_flipped": "West Flipped",
+  "Heater": "Heater",
+  "Multi-Cell Charger": "Multi-Cell Charger",
+  "Mounted Heater": "Mounted Heater"
 }

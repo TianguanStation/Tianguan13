@@ -83,7 +83,7 @@
 	if(!eggs_left || !SPT_PROB(1.5, seconds_per_tick))
 		return
 
-	at_least_atom.visible_message(span_alertalien("[at_least_atom] [pick(lay_messages)]"))
+	at_least_atom.visible_message(span_alertalien(LANG("manual.egg_layer_lay", list(at_least_atom, pick(lay_messages))))) // ZH EDIT CHANGE - I18N
 	eggs_left--
 	var/obj/item/egg = new egg_type(get_turf(at_least_atom))
 	egg.pixel_x = rand(-6, 6)

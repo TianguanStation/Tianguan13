@@ -253,3 +253,145 @@
 	TEST_ASSERT(!lang_miss_value_candidate(":h"), "Radio channel token must be ignored by miss logger")
 	TEST_ASSERT(!lang_miss_value_candidate("ShiftF"), "Keybind chord token must be ignored by miss logger")
 	TEST_ASSERT(lang_miss_value_candidate("Untranslated button"), "Genuine multi-word UI string must still pass miss filter")
+
+	// Crusher trophies: every concrete subtype's effect_desc() and examine output must translate cleanly.
+	var/mob/living/carbon/human/trophy_examiner = allocate(/mob/living/carbon/human)
+	var/obj/item/crusher_trophy/watcher_wing/watcher_trophy = allocate(/obj/item/crusher_trophy/watcher_wing)
+	var/watcher_examine = watcher_trophy.examine(trophy_examiner).Join("\n")
+	TEST_ASSERT(findtext(watcher_examine, "附着在动能粉碎机上时，效果为：标记引爆会在 <b>0.5</b> 秒内阻止特定生物使用某些攻击。"), "Watcher wing examine must localize effect_desc(): [watcher_examine]")
+	TEST_ASSERT(!findtext(watcher_examine, "mark detonation"), "Watcher wing examine must not leave English effect_desc(): [watcher_examine]")
+
+	var/obj/item/kinetic_crusher/test_crusher = allocate(/obj/item/kinetic_crusher)
+	watcher_trophy.forceMove(test_crusher)
+	test_crusher.trophies += watcher_trophy
+	var/crusher_examine = test_crusher.examine(trophy_examiner).Join("\n")
+	TEST_ASSERT(findtext(crusher_examine, "它附带了守望者之翼，效果为：标记引爆会在 <b>0.5</b> 秒内阻止特定生物使用某些攻击。"), "Kinetic crusher examine must localize attached trophy name and effect_desc(): [crusher_examine]")
+
+	var/obj/item/crusher_trophy/lobster_claw/lobster_trophy = allocate(/obj/item/crusher_trophy/lobster_claw)
+	TEST_ASSERT_EQUAL(lobster_trophy.effect_desc(), "标记引爆会短暂震慑目标 1 秒", "Lobster claw effect_desc() must drop English plural slot cleanly")
+
+	var/obj/item/crusher_trophy/retool_kit/sword_kit = allocate(/obj/item/crusher_trophy/retool_kit)
+	sword_kit.forced_skin = /datum/atom_skin/crusher_skin/sword
+	TEST_ASSERT_EQUAL(sword_kit.effect_desc(), "使粉碎机呈现剑的外观", "Retool kit effect_desc() must localize preview_name argument")
+	TEST_ASSERT_EQUAL(lang_reverse_text("proto-kinetic sword"), "原型动能剑", "Crusher reskin new_name must translate")
+
+	var/static/regex/ascii_word_re = regex(@"[A-Za-z]{2,}")
+	for(var/trophy_path in subtypesof(/obj/item/crusher_trophy))
+		if(trophy_path == /obj/item/crusher_trophy/retool_kit)
+			continue
+		var/obj/item/crusher_trophy/trophy_instance = allocate(trophy_path)
+		var/effect_text = trophy_instance.effect_desc()
+		var/plain_effect = lang_strip_html_tags(effect_text)
+		TEST_ASSERT(lang_contains_cjk(plain_effect), "Crusher trophy [trophy_path] effect_desc() must translate: [effect_text]")
+		TEST_ASSERT(!findtext(effect_text, "{") && !findtext(effect_text, "\\"), "Crusher trophy [trophy_path] effect_desc() must not leak raw placeholders or escapes: [effect_text]")
+		TEST_ASSERT(!ascii_word_re.Find(plain_effect), "Crusher trophy [trophy_path] effect_desc() must not retain English words: [effect_text]")
+
+	// Incremental catalog hot-reload: unchanged files are a no-op; missing or stale forward keys recover from disk.
+	TEST_ASSERT_EQUAL(lang_hot_reload_catalogs(sync = TRUE), 0, "Unchanged catalogs must not re-decode on hot-reload")
+	var/list/en_forward = GLOB.i18n_catalogs[I18N_CATALOG_FORWARD_BUCKET][DEFAULT_UI_LOCALE]
+	var/list/zh_forward = GLOB.i18n_catalogs[I18N_CATALOG_FORWARD_BUCKET][locale]
+	var/saved_watcher_en = en_forward["obj.88a8fb3f26ce3615"]
+	var/saved_watcher_tpl = zh_forward["obj.88a8fb3f26ce3615"]
+	var/saved_wrapper_tpl = zh_forward["obj.52fd13ba2570b10a"]
+	en_forward -= "obj.88a8fb3f26ce3615"
+	zh_forward -= "obj.88a8fb3f26ce3615"
+	zh_forward["obj.52fd13ba2570b10a"] = "stale wrapper {0} {1}"
+	var/list/reload_hashes = lang_hot_reload_file_hashes()
+	reload_hashes -= "[STRING_DIRECTORY]/[I18N_SUBDIRECTORY]/[DEFAULT_UI_LOCALE]/obj.json"
+	reload_hashes -= "[STRING_DIRECTORY]/[I18N_SUBDIRECTORY]/[locale]/obj.json"
+	TEST_ASSERT_EQUAL(watcher_trophy.effect_desc(), "标记引爆会在 <b>0.5</b> 秒内阻止特定生物使用某些攻击", "lang_resolve miss must lazily hot-reload its namespace catalog")
+	TEST_ASSERT_EQUAL(en_forward["obj.88a8fb3f26ce3615"], saved_watcher_en, "Lazy namespace hot-reload must restore missing English forward key")
+	TEST_ASSERT_EQUAL(zh_forward["obj.88a8fb3f26ce3615"], saved_watcher_tpl, "Lazy namespace hot-reload must restore missing zh-Hans forward key")
+	TEST_ASSERT_EQUAL(zh_forward["obj.52fd13ba2570b10a"], saved_wrapper_tpl, "Hot-reload must also refresh updated existing templates in the same file")
+
+	// Scoped locale-only table (_state_words.json) hot-reload.
+	var/list/state_words_live = lang_state_words()
+	state_words_live -= "mild"
+	GLOB.i18n_catalogs[I18N_CATALOG_DIRECT_BUCKET][locale]["scoped:state_words"] -= "mild"
+	reload_hashes -= "[STRING_DIRECTORY]/[I18N_SUBDIRECTORY]/[locale]/_state_words.json"
+	TEST_ASSERT(lang_hot_reload_catalogs(sync = TRUE) >= 1, "Hot-reload must reload modified locale-only scoped files")
+	TEST_ASSERT_EQUAL(lang_state_words()["mild"], "轻度", "Hot-reload must refresh scoped:state_words entries")
+
+	// Wound scanner (simple + complex mode) and species bodypart labels.
+	var/mob/living/carbon/human/wound_patient = allocate(/mob/living/carbon/human)
+	var/obj/item/bodypart/patient_arm = wound_patient.get_bodypart(BODY_ZONE_L_ARM)
+	var/datum/wound/burn/flesh/moderate/burn_wound = new
+	burn_wound.apply_wound(patient_arm, silent = TRUE)
+	var/burn_simple = burn_wound.get_simple_scanner_description()
+	TEST_ASSERT(findtext(burn_simple, "检测到二度烧伤！"), "Simple wound scan must localize wound title: [burn_simple]")
+	TEST_ASSERT(findtext(burn_simple, "风险：中等烧伤 / 无感染!"), "Simple wound scan must localize Risk label: [burn_simple]")
+	TEST_ASSERT(findtext(burn_simple, "描述：患者皮肤烧伤"), "Simple wound scan must localize simple_desc: [burn_simple]")
+	TEST_ASSERT(findtext(burn_simple, "<i>治疗指南：药膏和再生网能加速恢复"), "Simple wound scan must localize simple_treat_text: [burn_simple]")
+	TEST_ASSERT(findtext(burn_simple, "<i>自制疗法：健康的茶会加速康复"), "Simple wound scan must localize homemade_treat_text: [burn_simple]")
+	TEST_ASSERT(!findtext(burn_simple, "detected!") && !findtext(burn_simple, "Treatment Guide:") && !findtext(burn_simple, "Homemade Remedies:"), "Simple wound scan must not leave English labels: [burn_simple]")
+	var/burn_complex = burn_wound.get_scanner_description()
+	TEST_ASSERT(findtext(burn_complex, "类型：二度烧伤") && findtext(burn_complex, "严重程度：") && findtext(burn_complex, "描述：") && findtext(burn_complex, "推荐治疗："), "Complex wound scan must localize all labels: [burn_complex]")
+	TEST_ASSERT(!findtext(burn_complex, "Type:") && !findtext(burn_complex, "Severity:") && !findtext(burn_complex, "Recommended Treatment:"), "Complex wound scan must not leave English labels: [burn_complex]")
+	burn_wound.strikes_to_lose_limb = 0
+	var/burn_sepsis = burn_wound.get_scanner_description()
+	TEST_ASSERT(findtext(burn_sepsis, "类型：二度烧伤") && findtext(burn_sepsis, "感染等级：") && findtext(burn_sepsis, "脓毒坏死"), "Septic burn scan must localize completely: [burn_sepsis]")
+	qdel(burn_wound)
+
+	var/datum/wound/bruised/bruise_wound = new
+	bruise_wound.apply_wound(patient_arm, silent = TRUE)
+	var/bruise_simple = bruise_wound.get_simple_scanner_description()
+	TEST_ASSERT(findtext(bruise_simple, "检测到淤青！") && findtext(bruise_simple, "患者皮肤出现淤青"), "Bruised wound scan must localize: [bruise_simple]")
+	qdel(bruise_wound)
+
+	var/obj/item/bodypart/arm/left/fly/fly_arm = allocate(/obj/item/bodypart/arm/left/fly)
+	TEST_ASSERT_EQUAL(lang_reverse_text("[fly_arm.limb_id] [fly_arm.plaintext_zone]"), "蝇人左臂", "Canonical species limb name must localize cleanly")
+
+	// 2026-12-28 production i18n_misses.log batch regression checks.
+	// 1. TGUI panels (RPD, SpyUplink, Atmos reactionInfo, Shuttle, Orbit, Pricetag/Orders).
+	TEST_ASSERT(lang_contains_cjk(LANG("manual.rpd_desc_bridge_pipe", null)), "RPD pipe description must translate")
+	TEST_ASSERT(lang_contains_cjk(LANG("manual.spy_bounty_abduction", list("John"))), "SpyUplink bounty title must translate")
+	TEST_ASSERT(lang_contains_cjk(LANG("manual.atmos_rf_bz_form_bz", list("10"))), "Atmos reaction factor must translate")
+	TEST_ASSERT(lang_contains_cjk(LANG("manual.shuttle_dbg_transit_nowhere", null)), "Shuttle transit text must translate")
+	TEST_ASSERT(lang_contains_cjk(LANG("manual.orbit_location", list("Bridge"))), "Orbit location text must translate")
+	var/pricetag_sale = lang_localize_chain("Pricetag: Crate Sale", locale, allow_template = TRUE)
+	TEST_ASSERT(lang_contains_cjk(pricetag_sale) && !findtext(pricetag_sale, "Pricetag:"), "Pricetag sale template must translate: [pricetag_sale]")
+
+	// 2. NTOS apps, job alt titles, mapvote HUD, and radial labels.
+	TEST_ASSERT_EQUAL(lang_reverse_text("NT Software Hub"), "NT 软件中心", "NTOS app name must resolve via global_reverse")
+	TEST_ASSERT_EQUAL(lang_reverse_text("Plexagon Punch Clock"), "Plexagon 打卡钟", "NTOS app name must resolve via global_reverse")
+	TEST_ASSERT(lang_contains_cjk(lang_reverse_text("Themeify")), "Themeify app name must translate")
+	TEST_ASSERT_EQUAL(lang_localize_job_title("Junior Blueshield"), "见习蓝盾", "Junior Blueshield job title must translate")
+	TEST_ASSERT_EQUAL(lang_localize_job_title("Astromechanic"), "宇航机械师", "Astromechanic job title must translate")
+	TEST_ASSERT(lang_contains_cjk(lang_localize_job_title("Head Crystallomancer")), "Alt job title must translate")
+	var/atom/movable/screen/mapvote_hud/vote_btn = allocate(/atom/movable/screen/mapvote_hud)
+	TEST_ASSERT_EQUAL(vote_btn.lang_localize_name_for_display("vote"), "投票", "Map vote HUD button must translate")
+
+	// 3. Compound dynamic names & fallback rules.
+	TEST_ASSERT_EQUAL(lang_reverse_text("small ore vent"), "小型矿石喷口", "Ore vent size prefix must translate")
+	TEST_ASSERT_EQUAL(lang_reverse_text("stabilized light-pink extract"), "稳定化浅粉提取物", "Crossbred slime extract must translate")
+	var/cutlet_zh = lang_localize_chain("raw monkey meat cutlet", locale, allow_template = TRUE)
+	TEST_ASSERT(lang_contains_cjk(cutlet_zh) && !findtext(cutlet_zh, "cutlet") && !findtext(cutlet_zh, "raw"), "Raw cutlet must translate: [cutlet_zh]")
+	var/goliath_meat = lang_localize_chain("goliath's meat", locale, allow_template = TRUE)
+	TEST_ASSERT(lang_contains_cjk(goliath_meat) && !findtext(goliath_meat, "goliath"), "Possessive mob meat must translate: [goliath_meat]")
+	var/botanic_zh = lang_localize_chain("botanic tray (Carrots)", locale, allow_template = TRUE)
+	TEST_ASSERT(lang_contains_cjk(botanic_zh) && !findtext(botanic_zh, "botanic tray"), "Botanic tray must translate: [botanic_zh]")
+	var/frozen_zh = lang_localize_chain("frozen electrolyzer", locale, allow_template = TRUE)
+	TEST_ASSERT(lang_contains_cjk(frozen_zh) && !findtext(frozen_zh, "frozen"), "Frozen prefix must translate: [frozen_zh]")
+	var/sharpened_zh = lang_localize_chain("sharpened commander's sabre", locale, allow_template = TRUE)
+	TEST_ASSERT(lang_contains_cjk(sharpened_zh) && !findtext(sharpened_zh, "sharpened"), "Sharpened possessive weapon must translate: [sharpened_zh]")
+	var/shell_zh = lang_localize_chain("Empty AI Shell-217", locale, allow_template = TRUE)
+	TEST_ASSERT(lang_contains_cjk(shell_zh) && findtext(shell_zh, "217") && !findtext(shell_zh, "Empty AI Shell"), "Empty AI Shell serial must translate: [shell_zh]")
+	var/disguise_role = lang_localize_chain("Chloe Halford (as Captain)", locale, allow_template = TRUE)
+	TEST_ASSERT(findtext(disguise_role, "Chloe Halford") && !findtext(disguise_role, "(as Captain)"), "Disguise role must translate: [disguise_role]")
+	var/disguise_name = lang_localize_chain("Wumu (as Orange)", locale, allow_template = TRUE)
+	TEST_ASSERT(findtext(disguise_name, "Orange") && !findtext(disguise_name, "橙子"), "Single-word disguise identity must not turn into fruit: [disguise_name]")
+	var/vat_zh = lang_localize_chain("vat-grown a grey baby slime (123)", locale, allow_template = TRUE)
+	TEST_ASSERT(lang_contains_cjk(vat_zh) && !findtext(vat_zh, "vat-grown"), "Vat-grown mob name must translate: [vat_zh]")
+	var/stump_zh = lang_localize_chain("Eia Beail's left arm stump", locale, allow_template = TRUE)
+	TEST_ASSERT(findtext(stump_zh, "Eia Beail") && lang_contains_cjk(stump_zh) && !findtext(stump_zh, "stump"), "Limb stump must translate: [stump_zh]")
+	var/order_zh = lang_localize_chain("Lori's Mining Order", locale, allow_template = TRUE)
+	TEST_ASSERT(findtext(order_zh, "Lori") && lang_contains_cjk(order_zh) && !findtext(order_zh, "Mining Order"), "Mining order template must translate: [order_zh]")
+	var/reagent_axe = lang_localize_chain("copporcitite reagent axe", locale, allow_template = TRUE)
+	TEST_ASSERT(lang_contains_cjk(reagent_axe) && !findtext(reagent_axe, "copporcitite"), "Material-prefixed item must translate: [reagent_axe]")
+
+	// 4. Catalog translations & chat/action fixes.
+	TEST_ASSERT(lang_contains_cjk(lang_reverse_text("Oxygen. The gas most life forms need to be able to survive. Also an oxidizer.")), "Canister gas desc must translate")
+	TEST_ASSERT(lang_contains_cjk(lang_reverse_text("chases his tail!")), "Dog tail-chase emote must translate")
+	TEST_ASSERT(lang_contains_cjk(lang_reverse_text("unleashes a chilling howl, calling for aid!")), "Wolf howl emote must translate")
+	TEST_ASSERT(lang_contains_cjk(LANG("manual.blood_stained_prefix", list("nanite slurry"))), "Blood-stained prefix must translate")
+	TEST_ASSERT(lang_contains_cjk(LANG("manual.pellet_hit_multi_limb", list(3, "target", "左臂"))), "Pellet hit limb must translate")

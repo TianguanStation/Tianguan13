@@ -307,7 +307,7 @@ GLOBAL_LIST_INIT(skin_tone_names, list(
 	message = span_deadsay("[source][span_linkify(message)]")
 
 	if(admin_only)
-		message += span_deadsay(" (This is viewable to admins only).")
+		message += span_deadsay(LANG("manual.deadchat_admin_only", null)) // ZH EDIT CHANGE - I18N
 
 	for(var/mob/M in GLOB.player_list)
 		var/chat_toggles = TOGGLES_DEFAULT_CHAT

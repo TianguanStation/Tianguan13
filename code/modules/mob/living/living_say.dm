@@ -345,7 +345,7 @@ GLOBAL_LIST_INIT(message_modes_stat_limits, list(
 
 			// But we can still see them speak
 			if(speaker_is_signing)
-				deaf_message = "[speaker_name] [speaker.get_default_say_verb()] something, but the motions are too subtle to make out from afar."
+				deaf_message = LANG("manual.hear_signing_too_far", list(speaker_name, speaker.get_default_say_verb())) // ZH EDIT CHANGE - I18N
 			// If we can't hear we want to continue to the default deaf message
 			else if(!HAS_TRAIT(src, TRAIT_DEAF))
 				if(isliving(speaker))
@@ -354,7 +354,7 @@ GLOBAL_LIST_INIT(message_modes_stat_limits, list(
 					if(mouth_hidden && !HAS_TRAIT(src, TRAIT_SEE_MASK_WHISPER)) // Can't see them speak if their mouth is covered or hidden, unless we're an empath
 						return FALSE
 
-				deaf_message = "[speaker_name] [speaker.verb_whisper] something, but you are too far away to hear [speaker.p_them()]."
+				deaf_message = LANG("mob.10dd106f6d2a6387", list(speaker_name, speaker.verb_whisper, speaker.p_them())) // ZH EDIT CHANGE - I18N
 
 			if(deaf_message)
 				deaf_type = MSG_VISUAL

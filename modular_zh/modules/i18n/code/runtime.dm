@@ -259,9 +259,13 @@ GLOBAL_LIST_EMPTY(i18n_reverse_norm_supplements)
 		var/domain = config["domain"]
 		if(domain == I18N_DOMAIN_TGUI)
 			continue
-		var/list/decoded = json_decode(file2text("[dir][file_name]"))
+		var/file_path = "[dir][file_name]"
+		var/raw = file2text(file_path)
+		var/list/decoded = json_decode(raw)
 		if(!islist(decoded))
 			CRASH("i18n: [locale]/[file_name] must contain a JSON object")
+		if(domain == I18N_DOMAIN_FORWARD || domain == I18N_DOMAIN_MANUAL_FORWARD || config["locale_only"])
+			lang_hot_reload_file_hashes()[file_path] = md5(raw)
 		var/list/target
 		if(domain == I18N_DOMAIN_FORWARD)
 			target = forward
@@ -1082,7 +1086,7 @@ GLOBAL_LIST_EMPTY(i18n_scoped_tables)
 /// 从 `scoped:job_titles` 域取译名（保留 `"Security Medic"` 等在 `identifier_reverse_exclusions` 里的
 /// 标识符豁免），并支持 `"Intern <Job>"`、`"Off-Duty <Job>"` 与带部门括号后缀 `"<Job> (<Dept>)"`
 /// （含嵌套括号）组合。未命中再回退 `lang_reverse_text_in`。仅用于纯显示，不影响标识符。
-/proc/lang_localize_job_title(title, locale)
+/proc/lang_localize_job_title(title, locale, allow_reverse_fallback = TRUE)
 	if(!istext(title) || !length(title))
 		return title
 	if(isnull(locale))
@@ -1098,14 +1102,14 @@ GLOBAL_LIST_EMPTY(i18n_scoped_tables)
 		return hit
 	if(findtextEx(trimmed, "Intern ") == 1)
 		var/rest = copytext(trimmed, 8)
-		var/localized_rest = lang_localize_job_title(rest, locale)
+		var/localized_rest = lang_localize_job_title(rest, locale, allow_reverse_fallback)
 		var/intern_prefix = table?["Intern"]
 		if(localized_rest != rest)
 			return istext(intern_prefix) ? "[intern_prefix][localized_rest]" : "实习[localized_rest]"
 		return istext(intern_prefix) ? "[intern_prefix] [rest]" : "实习 [rest]"
 	if(findtextEx(trimmed, "Off-Duty ") == 1)
 		var/rest_off = copytext(trimmed, 10)
-		var/localized_off_rest = lang_localize_job_title(rest_off, locale)
+		var/localized_off_rest = lang_localize_job_title(rest_off, locale, allow_reverse_fallback)
 		var/off_prefix = table?["Off-Duty"]
 		if(localized_off_rest != rest_off)
 			return istext(off_prefix) ? "[off_prefix][localized_off_rest]" : "休假中[localized_off_rest]"
@@ -1115,11 +1119,11 @@ GLOBAL_LIST_EMPTY(i18n_scoped_tables)
 		if(open_pos > 1 && text2ascii(trimmed, open_pos - 1) == 32)
 			var/head = copytext(trimmed, 1, open_pos - 1)
 			var/inner = copytext(trimmed, open_pos + 1, length(trimmed))
-			var/loc_head = lang_localize_job_title(head, locale)
-			var/loc_inner = lang_localize_job_title(inner, locale)
+			var/loc_head = lang_localize_job_title(head, locale, allow_reverse_fallback)
+			var/loc_inner = lang_localize_job_title(inner, locale, allow_reverse_fallback)
 			if(loc_head != head || loc_inner != inner)
 				return "[loc_head] ([loc_inner])"
-	return lang_reverse_text_in(title, locale)
+	return allow_reverse_fallback ? lang_reverse_text_in(title, locale) : title
 
 /// 找到与末尾 `)` 匹配的 `(` 字节下标（从右向左计数嵌套括号）；不匹配返回 0。
 /proc/lang_matching_paren_open(text)
@@ -1218,12 +1222,154 @@ GLOBAL_VAR_INIT(i18n_article_macro_regex, regex(@"\\(improper|proper|the|The|an|
 	if(isnull(template) && locale != DEFAULT_UI_LOCALE)
 		template = lang_template(key, DEFAULT_UI_LOCALE) // 回退到英文源串
 
+	if(isnull(template) && GLOB?.i18n_runtime_state == I18N_RUNTIME_READY && istext(key))
+		var/dot = findtext(key, ".")
+		if(dot > 1)
+			var/file_name = "[copytext(key, 1, dot)].json"
+			var/static/list/miss_checked_at = list()
+			var/last_check = miss_checked_at[file_name]
+			if(isnull(last_check) || world.time - last_check >= 10 SECONDS)
+				miss_checked_at[file_name] = world.time
+				var/changed = 0
+				if(locale != DEFAULT_UI_LOCALE)
+					changed += lang_hot_reload_catalog_file(DEFAULT_UI_LOCALE, file_name)
+				changed += lang_hot_reload_catalog_file(locale, file_name)
+				if(changed > 0)
+					template = lang_template(key, locale)
+					if(isnull(template) && locale != DEFAULT_UI_LOCALE)
+						template = lang_template(key, DEFAULT_UI_LOCALE)
+
 	if(isnull(template))
 		return key // 兜底：返回 key，避免崩溃
 
 	. = lang_interpolate(template, args, key)
 	if(findtext(., "\\")) // 仅含反斜杠（文法宏/转义）时才处理，绝大多数消息直接返回
 		. = lang_process_text_escapes(.)
+
+/// Per-path content digests for incremental catalog hot-reload. Stored in a proc-static list
+/// so hot-reloading runtime.dm never requires adding a new var to GLOB.
+/proc/lang_hot_reload_file_hashes()
+	var/static/list/hashes = list()
+	return hashes
+
+/// Reloads one forward or manual-forward catalog file from disk if its md5 changed since last load.
+/// Returns the number of added or updated keys (0 if unchanged, missing, or invalid).
+/proc/lang_hot_reload_catalog_file(locale, file_name)
+	if(!GLOB || GLOB.i18n_runtime_state != I18N_RUNTIME_READY)
+		return 0
+	if(!istext(locale) || !length(locale) || !istext(file_name) || !length(file_name))
+		return 0
+	var/list/manifest_files = GLOB.i18n_catalog_manifest?["files"]
+	var/list/config = manifest_files?[file_name]
+	if(!islist(config))
+		return 0
+	var/domain = config["domain"]
+	var/is_locale_only = !!config["locale_only"]
+	var/bucket_key
+	if(domain == I18N_DOMAIN_FORWARD)
+		bucket_key = I18N_CATALOG_FORWARD_BUCKET
+	else if(domain == I18N_DOMAIN_MANUAL_FORWARD)
+		bucket_key = I18N_CATALOG_MANUAL_BUCKET
+	else if(is_locale_only && locale != DEFAULT_UI_LOCALE)
+		bucket_key = I18N_CATALOG_DIRECT_BUCKET
+	else
+		return 0
+	var/path = "[STRING_DIRECTORY]/[I18N_SUBDIRECTORY]/[locale]/[file_name]"
+	if(!fexists(path))
+		return 0
+	var/raw = file2text(path)
+	if(!istext(raw))
+		return 0
+	var/digest = md5(raw)
+	var/list/hashes = lang_hot_reload_file_hashes()
+	if(hashes[path] == digest)
+		return 0
+	var/list/decoded = json_decode(raw)
+	if(!islist(decoded))
+		return 0
+	var/list/by_locale = GLOB.i18n_catalogs?[bucket_key]
+	var/list/target = by_locale?[locale]
+	if(is_locale_only)
+		if(!islist(target))
+			return 0
+		var/list/direct_domain = target[domain]
+		if(!islist(direct_domain))
+			direct_domain = list()
+			target[domain] = direct_domain
+		target = direct_domain
+	if(!islist(target))
+		return 0
+	var/updated = 0
+	var/list/runtime_domain = is_locale_only ? GLOB.i18n_runtime_domains?[locale]?[domain] : null
+	var/list/en_forward = (locale != DEFAULT_UI_LOCALE && domain == I18N_DOMAIN_FORWARD) ? GLOB.i18n_catalogs?[I18N_CATALOG_FORWARD_BUCKET]?[DEFAULT_UI_LOCALE] : null
+	var/list/reverse = (locale != DEFAULT_UI_LOCALE && domain == I18N_DOMAIN_FORWARD) ? GLOB.i18n_reverse?[locale] : null
+	var/list/reverse_norm = (locale != DEFAULT_UI_LOCALE && domain == I18N_DOMAIN_FORWARD) ? GLOB.i18n_reverse_norm?[locale] : null
+	var/list/ambiguous = (locale != DEFAULT_UI_LOCALE && domain == I18N_DOMAIN_FORWARD) ? GLOB.i18n_reverse_ambiguities?[locale] : null
+	var/list/norm_ambiguous = (locale != DEFAULT_UI_LOCALE && domain == I18N_DOMAIN_FORWARD) ? GLOB.i18n_reverse_norm_ambiguities?[locale] : null
+	var/list/supplements = (locale != DEFAULT_UI_LOCALE && domain == I18N_DOMAIN_FORWARD) ? GLOB.i18n_reverse_supplements?[locale] : null
+	for(var/key in decoded)
+		var/value = decoded[key]
+		if(!istext(key) || !istext(value))
+			continue
+		if(target[key] == value)
+			continue
+		target[key] = value
+		updated++
+		if(islist(runtime_domain) && value != key)
+			runtime_domain[key] = value
+		if(islist(reverse) && islist(en_forward))
+			var/en_val = en_forward[key]
+			if(istext(en_val) && en_val != value && !findtext(en_val, "{") && !ambiguous?[en_val] && !supplements?[en_val])
+				reverse[en_val] = value
+				if(islist(reverse_norm))
+					var/norm_key = lang_normalize_lookup(en_val)
+					if(!norm_ambiguous?[norm_key])
+						reverse_norm[norm_key] = lang_display_value(value)
+	hashes[path] = digest
+	if(updated > 0)
+		GLOB.i18n_arg_cache -= locale
+		GLOB.i18n_fallback_cache -= locale
+		GLOB.i18n_fallback_cache_gen -= locale
+		GLOB.i18n_fallback_html_cache -= locale
+		GLOB.i18n_tgui_phrase_cache -= locale
+		GLOB.i18n_reverse_memo -= locale
+	return updated
+
+/// Incrementally reloads any changed forward/manual-forward catalog JSON files from disk.
+/// Safe to invoke mid-round from DMRun hot-reload: yields between files unless sync = TRUE.
+/proc/lang_hot_reload_catalogs(sync = FALSE)
+	if(!GLOB || GLOB.i18n_runtime_state != I18N_RUNTIME_READY)
+		return 0
+	var/static/reloading = FALSE
+	if(reloading)
+		return 0
+	reloading = TRUE
+	var/total_updated = 0
+	var/changed_files = 0
+	var/list/manifest_files = GLOB.i18n_catalog_manifest?["files"]
+	if(islist(manifest_files))
+		var/list/locales = list(DEFAULT_UI_LOCALE)
+		var/active_locale = GLOB.i18n_server_locale
+		if(istext(active_locale) && length(active_locale) && active_locale != DEFAULT_UI_LOCALE)
+			locales += active_locale
+		// Load English before the active locale so newly added keys have their English source
+		// available when updating GLOB.i18n_reverse[active_locale].
+		for(var/locale in locales)
+			for(var/file_name in manifest_files)
+				var/list/config = manifest_files[file_name]
+				var/domain = config["domain"]
+				if(domain != I18N_DOMAIN_FORWARD && domain != I18N_DOMAIN_MANUAL_FORWARD && !config["locale_only"])
+					continue
+				var/updated = lang_hot_reload_catalog_file(locale, file_name)
+				if(updated > 0)
+					total_updated += updated
+					changed_files++
+				if(!sync)
+					CHECK_TICK
+	reloading = FALSE
+	if(total_updated > 0)
+		log_world("i18n hot-reload: updated [total_updated] catalog entry(ies) across [changed_files] file(s)")
+	return total_updated
 
 /// 全服 locale 版本（广播类文本用）。见 LANG 宏。
 /proc/lang_format(key, list/args)
@@ -1865,8 +2011,18 @@ GLOBAL_VAR_INIT(i18n_type_var_tables_loaded, FALSE)
 	var/rest = copytext(display_name, length(area_name) + 1)
 	if(!length(rest))
 		return null
+	var/is_possessive = (findtextEx(rest, "'s ") == 1)
+	if(!is_possessive && text2ascii(rest, 1) != 32)
+		return null
 	// 传 area 自己的 name（带标记、等于 initial(name)）才走按类型取键那条快路。
 	var/localized_area = source_area.lang_localize_name_for_display(source_area.name)
+	// 所有格形态（`/obj/machinery/fax/auto_name` 拼出的 `"[area]'s Fax Machine"`）：剥掉 `'s ` 分别翻再按所有格拼回。
+	if(is_possessive)
+		var/poss_rest = trim(copytext(rest, 4))
+		if(!length(poss_rest))
+			return null
+		var/localized_poss = lang_localize_display_name(poss_rest, "[source.type]")
+		return lang_template_text("_root.name_possessive", list(localized_area, localized_poss), GLOB.i18n_server_locale || DEFAULT_UI_LOCALE)
 	// 其余部分：先看是不是「类型名 + 尾巴」（火警器 `[区域] [类型名] [id]`）。
 	var/base = format_text(initial(name))
 	var/trimmed_rest = trim(rest)
@@ -1957,6 +2113,11 @@ GLOBAL_VAR_INIT(i18n_area_index_dirty, TRUE)
 /mob/lang_localize_name_for_display(display_name)
 	if(display_name == initial(name))
 		return ..()
+	// 伪装名（`Vk (as Captain)`）：保留本人面容名，仅本地化 `(as ...)` 伪装包裹。
+	if(GLOB.i18n_server_locale != DEFAULT_UI_LOCALE && istext(display_name) && copytext(display_name, -1) == ")" && findtextEx(display_name, " (as "))
+		var/localized_disguise = lang_reverse_composed_name(display_name, GLOB.i18n_server_locale)
+		if(localized_disguise)
+			return localized_disguise
 	// `set_name()` 家族把类型名拼成 `"alien larva (123)"`（异种/蜂/皮层蠕虫/无人机/血虫…都走这条），
 	// 整串不等于 initial(name)、按上面的判据会被当身份名拒翻 → 例检里显英文。这里只放行一种形态：
 	// **前缀与 initial(name) 逐字节相同、其余部分是括号后缀**。玩家自己起的名字不可能满足这个形状
@@ -2097,8 +2258,8 @@ GLOBAL_LIST_INIT(i18n_appended_suffixes, list(
 	return lang_reverse_text(text)
 
 
-#define I18N_TGUI_PHRASE_CACHE_MAX 16384
-/// 跨 payload 复用精确/模板反查结果；有界且满后不淘汰，避免动态值造成持续分配。
+#define I18N_TGUI_PHRASE_CACHE_GEN_MAX 8192
+/// locale -> list(reverse_table_ref, curr_alist, prev_alist)；双代轮换有界短语缓存，避免长局写满后冻结。
 GLOBAL_LIST_EMPTY(i18n_tgui_phrase_cache)
 
 /// TGUI 负载专用本地化：返回该串的译文（**调用方决定**是就地改写还是记进 overlay，见 lang_reverse_tree）。
@@ -2114,29 +2275,66 @@ GLOBAL_LIST_EMPTY(i18n_tgui_phrase_cache)
 /proc/lang_reverse_phrase_tgui(text)
 	if(!istext(text) || length(text) < 2)
 		return text
+	var/locale = GLOB.i18n_server_locale || DEFAULT_UI_LOCALE
+	if(locale == DEFAULT_UI_LOCALE)
+		return text
+	// Check exact reverse table and reverse memo before running PCRE ascii_letter_regex so exact/cached hits skip regex completely.
+	var/list/reverse = GLOB.i18n_reverse[locale]
+	if(!islist(reverse))
+		reverse = lang_build_reverse(locale)
+	var/reverse_valid = islist(reverse) && (GLOB.i18n_reverse[locale] == reverse)
+	var/multiword = null
+	if(islist(reverse))
+		var/exact = reverse[text]
+		if(!isnull(exact))
+			lang_count_layer_hit(I18N_LAYER_EXACT)
+			return lang_display_value(exact)
+		if(reverse_valid)
+			var/list/memo_entry = GLOB.i18n_reverse_memo[locale]
+			if(islist(memo_entry) && memo_entry[1] == reverse)
+				var/list/memo = memo_entry[2]
+				var/memo_hit = memo[text]
+				if(!isnull(memo_hit))
+					if(!isnum(memo_hit))
+						lang_count_layer_hit(I18N_LAYER_NORMALIZED)
+						return memo_hit
+					multiword = findtext(text, " ")
+					if(!multiword)
+						return text
+	if(isnull(multiword))
+		multiword = findtext(text, " ")
+	var/list/phrase_entry
+	var/list/curr_cache
+	var/cache_ready = multiword && reverse_valid && islist(GLOB.i18n_tgui_phrase_cache) && lang_runtime_is_ready() && lang_catalog_locale_is_loaded(locale)
+	if(cache_ready)
+		phrase_entry = GLOB.i18n_tgui_phrase_cache[locale]
+		if(islist(phrase_entry) && phrase_entry[1] == reverse)
+			curr_cache = phrase_entry[2]
+			var/cached = curr_cache[text]
+			if(!isnull(cached))
+				return cached
+			var/list/prev_cache = phrase_entry[3]
+			if(islist(prev_cache))
+				cached = prev_cache[text]
+				if(!isnull(cached))
+					if(length(curr_cache) < I18N_TGUI_PHRASE_CACHE_GEN_MAX)
+						curr_cache[text] = cached
+					return cached
+		else
+			curr_cache = alist()
+			phrase_entry = list(reverse, curr_cache, null)
+			GLOB.i18n_tgui_phrase_cache[locale] = phrase_entry
 	// Already-localized Chinese, numeric values, and symbols cannot match English reverse keys.
 	var/static/regex/ascii_letter_regex = regex(@"[A-Za-z]")
 	if(!ascii_letter_regex)
 		ascii_letter_regex = regex(@"[A-Za-z]")
 	if(!ascii_letter_regex.Find(text, 1))
 		return text
-	var/multiword = findtext(text, " ")
-	var/locale = GLOB.i18n_server_locale || DEFAULT_UI_LOCALE
 	// Single-token payload values are overwhelmingly refs, enum values, icon states and other identifiers.
-	// The contract above says they only get an exact lookup, but the old implementation called
-	// lang_reverse_suffixed() and then lang_localize_chain(), causing two exact/normalized lookups plus suffix/
-	// article work for every miss. It also cached those effectively unbounded identifiers until they crowded
-	// useful multi-word results out of the fixed 4096-entry cache. Keep one exact/normalized lookup so existing
-	// catalog forms with quotes, grammar macros or source escapes retain their translations, but skip the
-	// suffix/template/AC chain and miss cache.
+	// Keep one exact/normalized lookup so existing catalog forms with quotes, grammar macros or source escapes
+	// retain their translations, but skip the suffix/template/AC chain and phrase cache.
 	if(!multiword)
 		return lang_reverse_text_in(text, locale)
-	var/list/phrase_cache = GLOB.i18n_tgui_phrase_cache
-	var/cache_ready = islist(phrase_cache) && lang_runtime_is_ready() && lang_catalog_locale_is_loaded(locale)
-	if(cache_ready)
-		var/cached = phrase_cache[text]
-		if(!isnull(cached))
-			return cached
 	// lang_reverse_suffixed 而非裸 lang_reverse_text：TGUI 负载里同样有「基础句 + 运行期追加
 	// 后缀」的值（赏金 description 加高优先级说明、手术 desc 加「每器官一次」），整串不是目录键，
 	// 精确反查会连基础句一起 miss。无后缀时它就是 lang_reverse_text，零行为变化。
@@ -2146,8 +2344,12 @@ GLOBAL_LIST_EMPTY(i18n_tgui_phrase_cache)
 		// 开头完整跑一遍，是 profiler 里 lang_reverse_text_in/lang_collapse_ws 重复翻倍的来源。
 		// 单词值在上面就 return 了，走到这里必定是多词，所以模板照常开。
 		. = lang_localize_chain(text, locale, allow_template = TRUE, exact_already_checked = TRUE)
-	if(cache_ready && length(phrase_cache) < I18N_TGUI_PHRASE_CACHE_MAX)
-		phrase_cache[text] = .
+	if(cache_ready)
+		if(length(curr_cache) >= I18N_TGUI_PHRASE_CACHE_GEN_MAX)
+			phrase_entry[3] = curr_cache
+			curr_cache = alist()
+			phrase_entry[2] = curr_cache
+		curr_cache[text] = .
 
 /// TGUI 负载里必须保持原值的标识符字段/子树，以及**既是显示又是 act() 回传标识符**的列表键。
 /// 这些 list 的字符串元素会原样回传给
@@ -2265,7 +2467,7 @@ GLOBAL_LIST_INIT(i18n_payload_prose_keys, build_i18n_policy_set("payload_prose_k
 				lang_payload_localize(data, i, key, overlay, FALSE, translation_cache, miss_origin, field)
 	return data
 
-#undef I18N_TGUI_PHRASE_CACHE_MAX
+#undef I18N_TGUI_PHRASE_CACHE_GEN_MAX
 #undef I18N_ARG_CACHE_MAX
 
 /// 职业描述本地化（偏好菜单职业 tab 的 tooltip）。antag_opt_in 模块把「opt-in 后缀句」拼到

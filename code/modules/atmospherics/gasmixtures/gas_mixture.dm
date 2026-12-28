@@ -127,7 +127,7 @@ GLOBAL_LIST_INIT(meta_gas_info, meta_gas_list()) //see ATMOSPHERICS/gas_types.dm
 /datum/gas_mixture/proc/return_visuals(turf/z_context)
 	var/list/output
 	GAS_OVERLAYS(moles, output, z_context)
-	return output
+	return output || list()
 
 /// Calculate thermal energy in joules
 /datum/gas_mixture/proc/thermal_energy()
@@ -358,7 +358,14 @@ GLOBAL_LIST_INIT(meta_gas_info, meta_gas_list()) //see ATMOSPHERICS/gas_types.dm
 	var/list/sharer_cached_moles = sharer.moles
 	var/list/sharer_cached_moles_archive = sharer.moles_archive
 
-	var/list/missing_gases = cached_moles ^ sharer_cached_moles
+	var/list/missing_gases
+	if(length(cached_moles) == length(sharer_cached_moles))
+		for(var/gas_id in cached_moles)
+			if(isnull(sharer_cached_moles[gas_id]))
+				missing_gases = cached_moles ^ sharer_cached_moles
+				break
+	else
+		missing_gases = cached_moles ^ sharer_cached_moles
 
 	var/temperature_delta = temperature_archived - sharer.temperature_archived
 	var/temp_delta_threshold = abs(temperature_delta) > MINIMUM_TEMPERATURE_DELTA_TO_CONSIDER
@@ -378,13 +385,14 @@ GLOBAL_LIST_INIT(meta_gas_info, meta_gas_list()) //see ATMOSPHERICS/gas_types.dm
 	//GAS TRANSFER
 
 	// Append missing gases in their original mixture's order.
-	for(var/gas_id in missing_gases)
-		if(gas_id in cached_moles)
-			sharer_cached_moles[gas_id] = 0
-			sharer_cached_moles_archive[gas_id] = 0
-		else
-			cached_moles[gas_id] = 0
-			cached_moles_archive[gas_id] = 0
+	if(missing_gases)
+		for(var/gas_id in missing_gases)
+			if(gas_id in cached_moles)
+				sharer_cached_moles[gas_id] = 0
+				sharer_cached_moles_archive[gas_id] = 0
+			else
+				cached_moles[gas_id] = 0
+				cached_moles_archive[gas_id] = 0
 
 	var/list/cached_specific_heat = GAS_META[META_GAS_SPECIFIC_HEAT]
 	for(var/gas_id in cached_moles) //transfer gases
@@ -472,19 +480,29 @@ GLOBAL_LIST_INIT(meta_gas_info, meta_gas_list()) //see ATMOSPHERICS/gas_types.dm
 /datum/gas_mixture/proc/compare(datum/gas_mixture/sample, cmp_archive)
 	var/list/cached_moles = (cmp_archive) ? moles_archive : moles
 	var/list/sample_cached_moles = (cmp_archive) ? sample.moles_archive : sample.moles  //accessing datum vars is slower than proc vars
-	var/total_delta = abs(values_sum(moles) - values_sum(sample.moles))
+	var/our_sum = values_sum(moles)
+	var/total_delta = abs(our_sum - values_sum(sample.moles))
 
 	if(total_delta > MINIMUM_MOLES_DELTA_TO_MOVE) //difference in total moles no need for further iterration
 		return "total_moles"
 
-	for(var/gas_id in cached_moles | sample_cached_moles) // compare gases from either mixture
-		var/gas_moles = cached_moles[gas_id] // it can be null, but everything coerce to 0 after, so we save JMP and Tst
+	var/matched_count = 0
+	for(var/gas_id, gas_moles in cached_moles)
 		var/sample_moles = sample_cached_moles[gas_id]
+		if(!isnull(sample_moles))
+			matched_count++
 		var/abs_delta = abs(gas_moles - sample_moles)
 		if((abs_delta > MINIMUM_MOLES_DELTA_TO_MOVE) && (abs_delta > gas_moles * MINIMUM_AIR_RATIO_TO_MOVE))
 			return gas_id
 
-	if(values_sum(cached_moles) > MINIMUM_MOLES_DELTA_TO_MOVE) //Don't consider temp if there's not enough mols
+	if(matched_count < length(sample_cached_moles))
+		for(var/gas_id, sample_moles in sample_cached_moles)
+			if(!isnull(cached_moles[gas_id]))
+				continue
+			if(abs(sample_moles) > MINIMUM_MOLES_DELTA_TO_MOVE)
+				return gas_id
+
+	if((cmp_archive ? values_sum(cached_moles) : our_sum) > MINIMUM_MOLES_DELTA_TO_MOVE) //Don't consider temp if there's not enough mols
 		if(cmp_archive)
 			if(abs(temperature_archived - sample.temperature_archived) > MINIMUM_TEMPERATURE_DELTA_TO_SUSPEND)
 				return "temp"

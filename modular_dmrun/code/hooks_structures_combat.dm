@@ -524,7 +524,7 @@
 		if(!(picker_dna?.check_mutation(/datum/mutation/telekinesis)))
 			var/item_scale = dmrun_effective_scale(src)
 			if(item_scale > 1.25 && item_scale > dmrun_mob_scale(user) * 2.0)
-				to_chat(user, span_warning("[src] is far too large for you to pick up!"))
+				to_chat(user, span_warning(LANG("manual.dmrun_item_too_large_pickup", list(src)))) // ZH EDIT CHANGE - I18N
 				return TRUE
 	return FALSE
 

@@ -277,14 +277,14 @@
 				trauma_desc = conditional_tooltip(lang_reverse_text("Fracture-derived "), "Repair via treatment of wounds afflicting the head.", add_tooltips)
 			if(TRAUMA_RESILIENCE_MAGIC)
 				// BUBBER EDIT CHANGE BEGIN - Blessed neurectomy
-				trauma_desc = conditional_tooltip("Soul-bound ", "Repair via blessed brain surgery.", add_tooltips)
+				trauma_desc = conditional_tooltip(lang_reverse_text("Soul-bound "), "Repair via blessed brain surgery.", add_tooltips) // ZH EDIT CHANGE - I18N
 				// BUBBER EDIT CHANGE END - Blessed neurectomy
 			if(TRAUMA_RESILIENCE_ABSOLUTE)
 				trauma_desc = conditional_tooltip(lang_reverse_text("Permanent "), "Irreparable under normal circumstances.", add_tooltips)
 		trauma_desc += lang_reverse_text(capitalize(trauma.scan_desc))
 		LAZYADD(trauma_text, trauma_desc)
 	if(LAZYLEN(trauma_text))
-		return "Mental trauma: [english_list(trauma_text, and_text = ", and ")]."
+		return LANG("manual.brain_mental_trauma", list(lang_english_list(trauma_text, and_text = ", and "))) // ZH EDIT CHANGE - I18N
 
 /obj/item/organ/brain/feel_for_damage(self_aware)
 	if(damage < low_threshold)

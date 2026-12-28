@@ -899,9 +899,16 @@
 			return
 		if((shove_flags & SHOVE_BLOCKED) && !(shove_flags & (SHOVE_KNOCKDOWN_BLOCKED|SHOVE_CAN_KICK_SIDE)))
 			var/knocked_down = target.Knockdown(SHOVE_KNOCKDOWN_SOLID, daze_amount = 3 SECONDS)
-			target.visible_message(span_danger(LANG("mob.53e00938e19b5106", list(name, target.name, knocked_down ? ", knocking [target.p_them()] down" : ""))),
-				span_userdanger(LANG("mob.e2265f52d2bc929d", list(knocked_down ? "'re knocked down" : " resist falling down", name))), span_hear(LANG("mob.ec85c958ba658bb6", list(knocked_down ? "followed by a loud thud!" : ""))), COMBAT_MESSAGE_RANGE, src)
-			to_chat(src, span_danger(LANG("mob.5523666e6e868444", list(target.name, knocked_down ? ", knocking [target.p_them()] down" : ""))))
+			// ZH EDIT CHANGE START - I18N
+			target.visible_message(
+				span_danger(knocked_down ? LANG("manual.shove_knockdown_visible", list(name, target.name, target.p_them())) : LANG("manual.shove_plain_visible", list(name, target.name))),
+				span_userdanger(LANG(knocked_down ? "manual.shove_knockdown_victim" : "manual.shove_resist_victim", list(name))),
+				span_hear(LANG(knocked_down ? "manual.shove_hear_thud" : "manual.shove_hear_shuffle", null)),
+				COMBAT_MESSAGE_RANGE,
+				src,
+			)
+			to_chat(src, span_danger(knocked_down ? LANG("manual.shove_knockdown_self", list(target.name, target.p_them())) : LANG("manual.shove_plain_self", list(target.name))))
+			// ZH EDIT CHANGE END
 			log_combat(src, target, "shoved", "[knocked_down ? "knocking them down[weapon ? " with [weapon]" : ""]" : ""]")
 			if(ishuman(target))
 				var/mob/living/carbon/human/human_target = target
@@ -956,9 +963,16 @@
 
 ///Send the chat feedback message for shoving
 /mob/living/proc/get_shoving_message(mob/living/shover, obj/item/weapon, shove_flags)
-	visible_message(span_danger(LANG("mob.53e00938e19b5106", list(shover, name, weapon ? " with [weapon]" : ""))),
-		span_userdanger(LANG("mob.f2fa237fc970f902", list(shover, weapon ? " with [weapon]" : ""))), span_hear(LANG("mob.7314bbd171d7d8b7", null)), COMBAT_MESSAGE_RANGE, shover)
-	to_chat(shover, span_danger(LANG("mob.5523666e6e868444", list(name, weapon ? " with [weapon]" : ""))))
+	// ZH EDIT CHANGE START - I18N
+	visible_message(
+		span_danger(weapon ? LANG("manual.shove_weapon_visible", list(shover, name, weapon)) : LANG("manual.shove_plain_visible", list(shover, name))),
+		span_userdanger(weapon ? LANG("manual.shove_weapon_victim", list(shover, weapon)) : LANG("manual.shove_plain_victim", list(shover))),
+		span_hear(LANG("mob.7314bbd171d7d8b7", null)),
+		COMBAT_MESSAGE_RANGE,
+		shover,
+	)
+	to_chat(shover, span_danger(weapon ? LANG("manual.shove_weapon_self", list(name, weapon)) : LANG("manual.shove_plain_self", list(name))))
+	// ZH EDIT CHANGE END
 
 /mob/living/proc/check_block(atom/hit_by, damage, attack_text = "the attack", attack_type = MELEE_ATTACK, armour_penetration = 0, damage_type = BRUTE)
 	if(SEND_SIGNAL(src, COMSIG_LIVING_CHECK_BLOCK, hit_by, damage, attack_text, attack_type, armour_penetration, damage_type) & SUCCESSFUL_BLOCK)

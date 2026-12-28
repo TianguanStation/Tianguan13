@@ -98,6 +98,17 @@
 	var/datum/motion_group/area_motion = null
 	var/alarm_delay = 30 // Don't forget, there's another 3 seconds in queueAlarm()
 
+	/// Cached result of can_see() for read-only callers (chunk updates, secureye, etc.)
+	var/alist/cached_can_see
+	/// Turf the camera was on when cached_can_see was computed
+	var/turf/cached_can_see_turf
+	/// view_range when cached_can_see was computed
+	var/cached_can_see_range
+	/// isXRay() state when cached_can_see was computed
+	var/cached_can_see_xray
+	/// SScameras.visibility_epoch when cached_can_see was computed
+	var/cached_can_see_epoch
+
 MAPPING_DIRECTIONAL_HELPERS(/obj/machinery/camera, 0)
 MAPPING_DIRECTIONAL_HELPERS(/obj/machinery/camera/autoname, 0)
 MAPPING_DIRECTIONAL_HELPERS(/obj/machinery/camera/autoname/motion, 0)
@@ -154,6 +165,8 @@ MAPPING_DIRECTIONAL_HELPERS(/obj/machinery/camera/xray, 0)
 	QDEL_NULL(xray_module)
 	QDEL_NULL(emp_module)
 	QDEL_NULL(proximity_monitor)
+	cached_can_see = null
+	cached_can_see_turf = null
 	// moveToNullspace will clear us from our current chunks
 	return ..()
 
@@ -416,13 +429,23 @@ MAPPING_DIRECTIONAL_HELPERS(/obj/machinery/camera/xray, 0)
 /// Format is "alist[turf] = null", if you need to check individual objects use "length(can_see & list(turf))". Only "&" and "in" work for checking contents, but "in" is much slower.
 /// Always have the return value of can_see as the left-hand operand, otherwise it uses list checks instead of alist checks and your CPU time gets thrown in a blender.
 /obj/machinery/camera/proc/can_see()
-	var/alist/see = alist()
 	var/turf/pos = get_turf(src)
+	var/is_xray = !!isXRay()
+	if(cached_can_see \
+		&& cached_can_see_turf == pos \
+		&& cached_can_see_range == view_range \
+		&& cached_can_see_xray == is_xray \
+		&& cached_can_see_epoch == SScameras.visibility_epoch \
+	)
+		return cached_can_see
+
+	var/alist/see = alist()
 	var/turf/directly_above = GET_TURF_ABOVE(pos)
-	var/check_lower = pos != get_lowest_turf(pos)
+	var/turf/directly_below = GET_TURF_BELOW(pos)
+	var/check_lower = directly_below && (pos != get_lowest_turf(pos))
 	var/check_higher = directly_above && istransparentturf(directly_above) && (pos != get_highest_turf(pos))
 
-	if(isXRay())
+	if(is_xray)
 		see += RANGE_TURFS(view_range, pos)
 	else
 		var/lum = pos.luminosity
@@ -444,6 +467,13 @@ MAPPING_DIRECTIONAL_HELPERS(/obj/machinery/camera/xray, 0)
 				while(above && istransparentturf(above))
 					see += RANGE_TURFS(1, above)
 					above = GET_TURF_ABOVE(above)
+
+	if(pos && SSticker && can_use())
+		cached_can_see = see
+		cached_can_see_turf = pos
+		cached_can_see_range = view_range
+		cached_can_see_xray = is_xray
+		cached_can_see_epoch = SScameras.visibility_epoch
 
 	return see
 

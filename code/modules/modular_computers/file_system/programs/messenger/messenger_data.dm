@@ -89,7 +89,7 @@ GLOBAL_LIST_EMPTY_TYPED(pda_messengers_by_name, /datum/computer_file/program/mes
 	var/list/recipient_data = list()
 
 	recipient_data["name"] = get_recipient_name()
-	recipient_data["job"] = get_recipient_job()
+	recipient_data["job"] = lang_localize_job_title(get_recipient_job())
 	recipient_data["ref"] = recipient?.reference
 
 	data["ref"] = REF(src)

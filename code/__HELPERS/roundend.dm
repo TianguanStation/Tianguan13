@@ -587,7 +587,7 @@ GLOBAL_LIST_INIT(achievements_unlocked, list())
 	else
 		parts += "Somehow, nobody made any money this shift! This'll result in some budget cuts...</div>"
 	SSblackbox.record_feedback("amount", "mail_opened", SSeconomy.mail_opened)
-	parts += "The crew delivered and opened [SSeconomy.mail_opened] pieces of mail[(SSeconomy.mail_opened > 1) ? "!" : "..."]<br>"
+	parts += "[LANG((SSeconomy.mail_opened > 1) ? "manual.roundend_mail_opened_many" : "manual.roundend_mail_opened_few", list(SSeconomy.mail_opened))]<br>" // ZH EDIT CHANGE - I18N
 	return parts.Join()
 
 /**

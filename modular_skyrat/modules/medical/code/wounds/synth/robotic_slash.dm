@@ -296,7 +296,7 @@
 
 /// Returns a string with our fault intensity and threshold to removal for use in health analyzers.
 /datum/wound/electrical_damage/proc/get_wound_status_info()
-	return "Fault intensity is currently at [span_bold("[get_intensity_mult() * 100]")]%. It must be reduced to [span_blue("<b>[minimum_intensity]</b>")]% to remove the wound."
+	return LANG("datum.3a27fce3d92de9ce", list(span_bold("[get_intensity_mult() * 100]"), span_blue("<b>[minimum_intensity]</b>")))
 
 // this wound is unaffected by cryoxadone and pyroxadone
 /datum/wound/electrical_damage/on_xadone(power)

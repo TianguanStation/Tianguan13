@@ -44,13 +44,15 @@
 	if(weapon) // no "gently pushing aside" if you're pressing a shield at them.
 		return ..()
 	var/moved = !(shove_flags & SHOVE_BLOCKED)
+	// ZH EDIT CHANGE START - I18N
 	shover.visible_message(
-		span_danger(LANG("mob.8c599991c83e459a", list(shover.name, response_disarm_continuous, src, moved ? ", pushing [p_them()]" : ""))),
-		span_danger(LANG("mob.ddf7e598608c8312", list(response_disarm_simple, src, moved ? ", pushing [p_them()]" : ""))),
+		span_danger(moved ? LANG("manual.mob_disarm_push_visible", list(shover.name, response_disarm_continuous, src, p_them())) : LANG("manual.mob_disarm_plain_visible", list(shover.name, response_disarm_continuous, src))),
+		span_danger(moved ? LANG("manual.mob_disarm_push_self", list(response_disarm_simple, src, p_them())) : LANG("manual.mob_disarm_plain_self", list(response_disarm_simple, src))),
 		span_hear(LANG("mob.7314bbd171d7d8b7", null)),
 		COMBAT_MESSAGE_RANGE,
 		list(src),
 	)
+	// ZH EDIT CHANGE END
 	to_chat(src, span_userdanger(LANG(moved ? "manual.mob_pushed" : "manual.mob_shoved", list(shover.name))))
 
 /mob/living/basic/attack_hulk(mob/living/carbon/human/user)

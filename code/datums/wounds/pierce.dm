@@ -158,11 +158,20 @@
 
 	var/treatment_delay = base_treat_time * self_penalty_mult * improv_penalty_mult
 
+	// ZH EDIT CHANGE START - I18N
+	var/zone_text = lang_zone(limb.plaintext_zone)
 	if(HAS_TRAIT(src, TRAIT_WOUND_SCANNED))
 		treatment_delay *= 0.5
-		user.visible_message(span_danger(LANG("datum.911029ef42394a2c", list(user, victim, limb.plaintext_zone, I))), span_warning(LANG("datum.81660f28555c12d0", list(user == victim ? "your" : "[victim]'s", limb.plaintext_zone, I))))
+		user.visible_message(
+			span_danger(LANG("datum.911029ef42394a2c", list(user, victim, zone_text, I))),
+			span_warning(user == victim ? LANG("manual.wound_cauterize_scanned_self", list(zone_text, I)) : LANG("manual.wound_cauterize_scanned_other", list(victim, zone_text, I))),
+		)
 	else
-		user.visible_message(span_danger(LANG("datum.497866e8087f0d14", list(user, victim, limb.plaintext_zone, I))), span_warning(LANG("datum.72aa72639dbca320", list(user == victim ? "your" : "[victim]'s", limb.plaintext_zone, I))))
+		user.visible_message(
+			span_danger(LANG("datum.497866e8087f0d14", list(user, victim, zone_text, I))),
+			span_warning(user == victim ? LANG("manual.wound_cauterize_self", list(zone_text, I)) : LANG("manual.wound_cauterize_other", list(victim, zone_text, I))),
+		)
+	// ZH EDIT CHANGE END
 
 	playsound(user, 'sound/items/handling/surgery/cautery1.ogg', 75, TRUE)
 

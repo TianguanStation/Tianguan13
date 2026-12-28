@@ -128,4 +128,4 @@
 	SIGNAL_HANDLER
 
 	if(!isnull(examine_text))
-		examine_list += span_warning(examine_text)
+		examine_list += span_warning(lang_reverse_text(examine_text)) // ZH EDIT CHANGE - I18N

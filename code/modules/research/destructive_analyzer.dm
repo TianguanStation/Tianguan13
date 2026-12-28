@@ -14,10 +14,19 @@
 	icon_state = "d_analyzer"
 	base_icon_state = "d_analyzer"
 	circuit = /obj/item/circuitboard/machine/destructive_analyzer
+	/// Cached base64 icon string for loaded_item to avoid recomputing on 1 Hz TGUI polls
+	var/cached_item_icon
+	/// Identity key (ref + icon + icon_state) for cached_item_icon
+	var/cached_item_icon_key
 
 /obj/machinery/rnd/destructive_analyzer/Initialize(mapload)
 	. = ..()
 	AddElement(/datum/element/tool_blocker, TOOL_SCREWDRIVER, TOOL_ACT_PRIMARY) //This allows people to put syndicate screwdrivers in the machine. Secondary act still passes.
+
+/obj/machinery/rnd/destructive_analyzer/Destroy()
+	cached_item_icon = null
+	cached_item_icon_key = null
+	return ..()
 
 /obj/machinery/rnd/destructive_analyzer/add_context(atom/source, list/context, obj/item/held_item, mob/living/user)
 	. = ..()
@@ -83,7 +92,11 @@
 	data["server_connected"] = !!stored_research
 	data["node_data"] = list()
 	if(loaded_item)
-		data["item_icon"] = icon2base64(getFlatIcon(image(icon = loaded_item.icon, icon_state = loaded_item.icon_state), no_anim = TRUE))
+		var/item_icon_key = "[REF(loaded_item)]|[isicon(loaded_item.icon) && !isfile(loaded_item.icon) ? REF(loaded_item.icon) : loaded_item.icon]|[loaded_item.icon_state]"
+		if(cached_item_icon_key != item_icon_key)
+			cached_item_icon = icon2base64(getFlatIcon(image(icon = loaded_item.icon, icon_state = loaded_item.icon_state), no_anim = TRUE))
+			cached_item_icon_key = item_icon_key
+		data["item_icon"] = cached_item_icon
 		data["indestructible"] = !(loaded_item.resistance_flags & INDESTRUCTIBLE)
 		data["loaded_item"] = loaded_item
 		data["already_deconstructed"] = !!stored_research.deconstructed_items[loaded_item.type]
@@ -99,6 +112,8 @@
 				"node_hidden" = !!stored_research.hidden_nodes[node_path],
 			))
 	else
+		cached_item_icon = null
+		cached_item_icon_key = null
 		data["loaded_item"] = null
 	return data
 
@@ -145,6 +160,8 @@
 	playsound(loc, 'sound/machines/terminal/terminal_insert_disc.ogg', 30, FALSE)
 	loaded_item.forceMove(drop_location())
 	loaded_item = null
+	cached_item_icon = null
+	cached_item_icon_key = null
 	update_appearance(UPDATE_ICON)
 	return TRUE
 
@@ -171,6 +188,8 @@
 		destroy_item_individual(innerthing, gain_research_points)
 
 	loaded_item = null
+	cached_item_icon = null
+	cached_item_icon_key = null
 	update_appearance(UPDATE_ICON)
 	return TRUE
 

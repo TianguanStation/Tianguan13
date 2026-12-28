@@ -117,7 +117,7 @@
 		icecream_name = "[english_list(wanted_flavors)] ice cream ([initial(cone_type.name)])"
 
 /datum/custom_order/icecream/get_order_line(datum/venue/our_venue)
-	return "I'll take \a [icecream_name]"
+	return LANG("manual.restaurant_order_item", list(icecream_name)) // ZH EDIT CHANGE - I18N
 
 /datum/custom_order/icecream/get_order_appearance(datum/venue/our_venue)
 	var/image/food_image = image(icon = 'icons/effects/effects.dmi' , icon_state = "thought_bubble")
@@ -147,7 +147,7 @@
 	src.reagent_type = reagent_type
 
 /datum/custom_order/reagent/get_order_line(datum/venue/our_venue)
-	return "I'll take [reagents_needed]u of [initial(reagent_type.name)]"
+	return LANG("manual.restaurant_order_reagent", list(reagents_needed, initial(reagent_type.name))) // ZH EDIT CHANGE - I18N
 
 /datum/custom_order/reagent/get_order_appearance(datum/venue/our_venue)
 	var/image/food_image = image(icon = 'icons/effects/effects.dmi' , icon_state = "thought_bubble")
@@ -215,7 +215,7 @@
 	reagents_needed = serving_sizes[picked_serving]
 
 /datum/custom_order/reagent/soup/get_order_line(datum/venue/our_venue)
-	return "I'll take a [picked_serving] of [initial(reagent_type.name)]"
+	return LANG("manual.restaurant_order_serving", list(picked_serving, initial(reagent_type.name))) // ZH EDIT CHANGE - I18N
 
 /datum/custom_order/reagent/soup/handle_get_order(mob/living/basic/robot_customer/customer_pawn, obj/item/order_item)
 	customer_pawn.visible_message(

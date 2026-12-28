@@ -18,7 +18,8 @@
 		"base_name": {
 			"drop of": "一滴",
 			"pool of": "一滩",
-			"trail of": "一道"
+			"trail of": "一道",
+			"drips of": "几滴"
 		},
 		"base_suffix": {
 			"trail": "痕"

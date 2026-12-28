@@ -13,6 +13,11 @@
 		"left foot": "左脚",
 		"right foot": "右脚",
 		"mouth": "嘴",
-		"eyes": "眼睛"
+		"eyes": "眼睛",
+		"left arm stump": "左臂残肢",
+		"left leg stump": "左腿残肢",
+		"neck stump": "颈部残端",
+		"right arm stump": "右臂残肢",
+		"right leg stump": "右腿残肢"
 	}
 }

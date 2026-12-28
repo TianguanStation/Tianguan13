@@ -1,6 +1,8 @@
 #ifdef DMRUN
 /// Lazy probe state for DMRun v2 Rust native pixel ops: 0 = unprobed, 1 = available, -1 = unavailable (pure-DM fallback).
 var/global/dmrun_native_pixel_ops_state = 0
+/// Cached integer version from dmrun_pixel_movement_enabled("pixel_ops_version"): 0 = unprobed, -1 = unavailable, >= 1 = version.
+var/global/dmrun_native_ops_ver = 0
 /// Weakrefs of oversized transformed floor hazards keyed by REF(hazard) (retained for hot-reload compatibility).
 var/global/list/dmrun_scaled_hazards
 /// Unified weakref registry of ALL oversized transformed movables (hazards, dense obstacles, portals, mobs) keyed by REF(atom).
@@ -13,6 +15,14 @@ var/global/list/dmrun_icon_dir_cache
 var/global/list/dmrun_alpha_bbox_cache
 /// Lazily built typecache of non-dense movables whose CanPass/CanAllowThrough can still block movement.
 var/global/list/dmrun_nondense_blocker_typecache
+/// Lazily built associative type -> base hazard radius table (cleared on DMRUN_COLLIDER_CACHE_VER change).
+var/global/list/dmrun_hazard_radius_tc
+/// Lazily built typecache of full-tile barrier/structural blockers (cleared on DMRUN_COLLIDER_CACHE_VER change).
+var/global/list/dmrun_fulltile_tc
+/// Lazily built associative type -> 2.5D ground-base footprint spec table (cleared on DMRUN_COLLIDER_CACHE_VER change).
+var/global/list/dmrun_base_footprint_tc
+/// Lazily built typecache of atoms with stateful CanPass/CanAllowThrough overrides (cleared on DMRUN_COLLIDER_CACHE_VER change).
+var/global/list/dmrun_dynamic_canpass_tc
 
 #define DMRUN_HAZ_FIRE         (1<<0)
 #define DMRUN_HAZ_LAVA         (1<<1)
@@ -65,43 +75,37 @@ var/global/list/dmrun_nondense_blocker_typecache
 		dmrun_icon_cache -= "__dmrun_generic_hazard_rad_cache"
 		dmrun_icon_cache -= "__dmrun_derived_spec_cache"
 		dmrun_nondense_blocker_typecache = null
+		dmrun_hazard_radius_tc = null
+		dmrun_fulltile_tc = null
+		dmrun_base_footprint_tc = null
+		dmrun_dynamic_canpass_tc = null
 		dmrun_icon_cache["__dmrun_collider_ver"] = DMRUN_COLLIDER_CACHE_VER
 
 /// Lazily probes whether the running DMRun server binary exposes v2 native pixel ops.
 /proc/dmrun_has_native_pixel_ops()
-	if(!dmrun_native_pixel_ops_state)
-		dmrun_native_pixel_ops_state = (dmrun_pixel_movement_enabled("pixel_ops_version") >= 2) ? 1 : -1
-	return dmrun_native_pixel_ops_state == 1
+	if(!dmrun_native_ops_ver)
+		var/ver = dmrun_pixel_movement_enabled("pixel_ops_version")
+		dmrun_native_ops_ver = (isnum(ver) && ver > 0) ? ver : -1
+		dmrun_native_pixel_ops_state = (dmrun_native_ops_ver >= 2) ? 1 : -1
+	return dmrun_native_ops_ver >= 2
 
 /// Lazily probes whether the running DMRun server binary exposes v3 native spatial AABB oversized queries.
 /proc/dmrun_has_native_pixel_ops_v3()
-	if(!dmrun_icon_cache)
-		dmrun_icon_cache = list()
-	var/state = dmrun_icon_cache["__dmrun_ov_v3"]
-	if(!state)
-		state = (dmrun_pixel_movement_enabled("pixel_ops_version") >= 3) ? 1 : -1
-		dmrun_icon_cache["__dmrun_ov_v3"] = state
-	return state == 1
+	if(!dmrun_native_ops_ver)
+		dmrun_has_native_pixel_ops()
+	return dmrun_native_ops_ver >= 3
 
 /// Lazily probes whether the running DMRun server binary exposes v4 native pixel ops.
 /proc/dmrun_has_native_pixel_ops_v4()
-	if(!dmrun_icon_cache)
-		dmrun_icon_cache = list()
-	var/state = dmrun_icon_cache["__dmrun_ops_v4"]
-	if(!state)
-		state = (dmrun_pixel_movement_enabled("pixel_ops_version") >= 4) ? 1 : -1
-		dmrun_icon_cache["__dmrun_ops_v4"] = state
-	return state == 1
+	if(!dmrun_native_ops_ver)
+		dmrun_has_native_pixel_ops()
+	return dmrun_native_ops_ver >= 4
 
 /// Lazily probes whether the running DMRun server binary exposes v5 native analytical geometry ops.
 /proc/dmrun_has_native_pixel_ops_v5()
-	if(!dmrun_icon_cache)
-		dmrun_icon_cache = list()
-	var/state = dmrun_icon_cache["__dmrun_ops_v5"]
-	if(!state)
-		state = (dmrun_pixel_movement_enabled("pixel_ops_version") >= 5) ? 1 : -1
-		dmrun_icon_cache["__dmrun_ops_v5"] = state
-	return state == 1
+	if(!dmrun_native_ops_ver)
+		dmrun_has_native_pixel_ops()
+	return dmrun_native_ops_ver >= 5
 
 /// Returns TRUE iff circle (cx, cy, r) strictly overlaps AABB [x1, y1, x2, y2].
 /proc/dmrun_circle_overlaps_aabb(cx, cy, r, x1, y1, x2, y2)
@@ -790,12 +794,11 @@ var/global/list/dmrun_nondense_blocker_typecache
 	return !!tc[A.type]
 
 /// Lazily builds and caches the typecache of atoms with custom stateful CanPass/CanAllowThrough overrides
-/// beyond simple (!density || (mover.pass_flags & pass_flags_self)). Stored in dmrun_icon_cache for hot-reload safety.
+/// beyond simple (!density || (mover.pass_flags & pass_flags_self)).
 /proc/dmrun_get_dynamic_canpass_typecache()
 	dmrun_ensure_collider_cache_version()
-	var/list/dyn_tc = dmrun_icon_cache["__dmrun_dynamic_canpass_tc"]
-	if(!islist(dyn_tc))
-		dyn_tc = typecacheof(list(
+	if(!dmrun_dynamic_canpass_tc)
+		dmrun_dynamic_canpass_tc = typecacheof(list(
 			/obj/machinery/door,
 			/obj/structure/mineral_door,
 			/obj/structure/window,
@@ -857,8 +860,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 			/turf/open/chasm,
 			/turf/closed/indestructible/heretic_wall,
 		))
-		dmrun_icon_cache["__dmrun_dynamic_canpass_tc"] = dyn_tc
-	return dyn_tc
+	return dmrun_dynamic_canpass_tc
 
 /// Lazily builds and caches the typecache of dynamic structural types whose blocking state can be
 /// checked side-effect-free (by density/flags/scale alone) when computing neighbor ghost masks.
@@ -889,7 +891,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 /proc/dmrun_atom_collision_layer(atom/A)
 	if(!A)
 		return 0
-	var/list/dyn_tc = dmrun_get_dynamic_canpass_typecache()
+	var/list/dyn_tc = dmrun_dynamic_canpass_tc || dmrun_get_dynamic_canpass_typecache()
 	var/is_dyn = !!dyn_tc[A.type]
 	if(isturf(A))
 		if(!A.density)
@@ -980,9 +982,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 	if(!mover)
 		return FALSE
 	if(mover.generic_canpass && !LAZYACCESS(target._listen_lookup, COMSIG_ATOM_TRIED_PASS))
-		var/list/dyn_tc = dmrun_icon_cache?["__dmrun_dynamic_canpass_tc"]
-		if(!islist(dyn_tc) || dmrun_icon_cache["__dmrun_collider_ver"] != DMRUN_COLLIDER_CACHE_VER)
-			dyn_tc = dmrun_get_dynamic_canpass_typecache()
+		var/list/dyn_tc = dmrun_dynamic_canpass_tc || dmrun_get_dynamic_canpass_typecache()
 		if(!dyn_tc[target.type])
 			if(isturf(target))
 				var/turf/T = target
@@ -1202,11 +1202,9 @@ var/global/list/dmrun_nondense_blocker_typecache
 /// Lazily builds and caches the associative type -> base hazard radius table for O(1) lookup on pixel steps.
 /// Special sentinel values: -1 = /obj/item/assembly/mousetrap (armed check), -2 = /obj/item/assembly_holder.
 /proc/dmrun_get_hazard_radius_typecache()
-	if(!dmrun_icon_cache || dmrun_icon_cache["__dmrun_collider_ver"] != DMRUN_COLLIDER_CACHE_VER)
-		dmrun_ensure_collider_cache_version()
-	var/list/radius_tc = dmrun_icon_cache["__dmrun_hazard_radius_tc"]
-	if(!islist(radius_tc))
-		radius_tc = list()
+	dmrun_ensure_collider_cache_version()
+	if(!dmrun_hazard_radius_tc)
+		var/list/radius_tc = list()
 		var/list/base_radii = list(
 			/obj/item/restraints/legcuffs/beartrap = 10,
 			/obj/structure/tripwire = 10,
@@ -1224,16 +1222,14 @@ var/global/list/dmrun_nondense_blocker_typecache
 			var/r = base_radii[base_type]
 			for(var/T in typesof(base_type))
 				radius_tc[T] = r
-		dmrun_icon_cache["__dmrun_hazard_radius_tc"] = radius_tc
-	return radius_tc
+		dmrun_hazard_radius_tc = radius_tc
+	return dmrun_hazard_radius_tc
 
 /// Returns the base localized hazard radius in pixels (> 0 if atom is a floor hazard, else 0).
 /proc/dmrun_hazard_radius(atom/movable/hazard)
 	if(!hazard)
 		return 0
-	var/list/radius_tc = dmrun_icon_cache?["__dmrun_hazard_radius_tc"]
-	if(!islist(radius_tc) || dmrun_icon_cache["__dmrun_collider_ver"] != DMRUN_COLLIDER_CACHE_VER)
-		radius_tc = dmrun_get_hazard_radius_typecache()
+	var/list/radius_tc = dmrun_hazard_radius_tc || dmrun_get_hazard_radius_typecache()
 	var/base_rad = radius_tc[hazard.type]
 	if(base_rad)
 		if(base_rad > 0)
@@ -1255,6 +1251,8 @@ var/global/list/dmrun_nondense_blocker_typecache
 	if(!hazard.density && (hazard._signal_procs || length(dc)))
 		var/turf/T = hazard.loc
 		if(isturf(T) && LAZYACCESS(T._listen_lookup, COMSIG_ATOM_ENTERED) && dmrun_is_generic_floor_trigger(hazard))
+			if(!dmrun_icon_cache)
+				dmrun_icon_cache = list()
 			var/list/gcache = dmrun_icon_cache["__dmrun_generic_hazard_rad_cache"]
 			if(!islist(gcache))
 				gcache = list()
@@ -1339,23 +1337,34 @@ var/global/list/dmrun_nondense_blocker_typecache
 			return null
 
 	// Path A: Rust v3 spatial AABB query directly returns only local candidates.
+	// For filter_mode == 2 (hazards), returns an associative list (hazard -> radius) so callers skip a second dmrun_hazard_radius() call.
 	if(has_aabb && dmrun_has_native_pixel_ops_v3())
 		var/list/raw_v3 = dmrun_native_oversized_atoms(z, min_tx, min_ty, max_tx, max_ty)
 		if(!length(raw_v3))
 			return null
 		var/list/filtered
+		var/list/nondense_tc = (filter_mode == 1) ? (dmrun_nondense_blocker_typecache || dmrun_get_nondense_blocker_typecache()) : null
+		var/list/radius_tc = (filter_mode == 2) ? (dmrun_hazard_radius_tc || dmrun_get_hazard_radius_typecache()) : null
 		for(var/atom/movable/AM as anything in raw_v3)
 			if(!AM || QDELETED(AM) || !isturf(AM.loc) || AM.z != z)
 				continue
-			if(!dmrun_is_truly_oversized(AM))
-				continue
 			if(filter_mode == 1)
-				if(!AM.density && !(AM.flags_1 & ON_BORDER_1) && !dmrun_is_nondense_blocker(AM))
+				if(!AM.density && !(AM.flags_1 & ON_BORDER_1) && !nondense_tc[AM.type])
 					continue
 			else if(filter_mode == 2)
-				if(dmrun_hazard_radius(AM) <= 0)
+				var/turf/AM_loc = AM.loc
+				var/list/am_dc = AM._datum_components
+				if(!radius_tc[AM.type] && !(am_dc && (am_dc[/datum/component/caltrop] || am_dc[/datum/component/slippery])) && (AM.density || (!AM._signal_procs && !length(am_dc)) || !LAZYACCESS(AM_loc._listen_lookup, COMSIG_ATOM_ENTERED)))
 					continue
-			LAZYADD(filtered, AM)
+			if(!dmrun_is_truly_oversized(AM))
+				continue
+			if(filter_mode == 2)
+				var/hrad = dmrun_hazard_radius(AM)
+				if(hrad <= 0)
+					continue
+				LAZYSET(filtered, AM, hrad)
+			else
+				LAZYADD(filtered, AM)
 		return filtered
 
 	// Path B: Per-Z 16x16 spatial chunk cache (0.2s TTL) for v2 native engine, 1-arg callers, or pure-DM fallback.
@@ -1641,11 +1650,9 @@ var/global/list/dmrun_nondense_blocker_typecache
 /// Lazily builds and caches the typecache of full-tile barrier/structural blockers (DMRUN_COLLIDER_FULL_TILE, +-16px)
 /// so adjacent barriers form continuous, zero-seam walls across shared turf boundaries for movement, bullets, and throws.
 /proc/dmrun_get_fulltile_typecache()
-	if(!dmrun_icon_cache || dmrun_icon_cache["__dmrun_collider_ver"] != DMRUN_COLLIDER_CACHE_VER)
-		dmrun_ensure_collider_cache_version()
-	var/list/fulltile_tc = dmrun_icon_cache["__dmrun_fulltile_tc"]
-	if(!islist(fulltile_tc))
-		fulltile_tc = typecacheof(list(
+	dmrun_ensure_collider_cache_version()
+	if(!dmrun_fulltile_tc)
+		dmrun_fulltile_tc = typecacheof(list(
 			/obj/machinery/door,
 			/obj/structure/mineral_door,
 			/obj/structure/window,
@@ -1690,18 +1697,15 @@ var/global/list/dmrun_nondense_blocker_typecache
 			/obj/effect/client_image_holder/hallucination/fake_door_lock,
 			/obj/effect/freeman_blocker,
 		))
-		dmrun_icon_cache["__dmrun_fulltile_tc"] = fulltile_tc
-	return fulltile_tc
+	return dmrun_fulltile_tc
 
 /// Lazily builds and caches the SS14-modeled declarative 2.5D ground-base footprint registry.
 /// Maps type -> list(lx1, ly1, lx2, ly2, bridge_allowed, hurt_ly2) in centered tile-pixel coordinates (1 tile = 32px).
 /// Order: parent types before more specific subtypes so subtype specs override cleanly.
 /proc/dmrun_get_base_footprint_typecache()
-	if(!dmrun_icon_cache || dmrun_icon_cache["__dmrun_collider_ver"] != DMRUN_COLLIDER_CACHE_VER)
-		dmrun_ensure_collider_cache_version()
-	var/list/base_tc = dmrun_icon_cache["__dmrun_base_footprint_tc"]
-	if(!islist(base_tc))
-		base_tc = list()
+	dmrun_ensure_collider_cache_version()
+	if(!dmrun_base_footprint_tc)
+		var/list/base_tc = list()
 		var/list/spec_defs = list(
 			// SS14 SupermatterCrystal: +-0.40m -> exact +-13px base square, no bridging, no 32x48 north glow overhang.
 			/obj/machinery/power/supermatter_crystal = list(-13, -13, 13, 13, FALSE, 13),
@@ -1736,8 +1740,8 @@ var/global/list/dmrun_nondense_blocker_typecache
 			var/list/spec = spec_defs[base_type]
 			for(var/T in typesof(base_type))
 				base_tc[T] = spec
-		dmrun_icon_cache["__dmrun_base_footprint_tc"] = base_tc
-	return base_tc
+		dmrun_base_footprint_tc = base_tc
+	return dmrun_base_footprint_tc
 
 /// Returns TRUE if atom A's initial sprite is a tall 1-tile (>32px tall, <=32px wide) 2.5D structure/machinery
 /// whose upper pixels project into the north tile above the ground plane.
@@ -1781,7 +1785,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 		return DMRUN_COLLIDER_NONE
 	if(dmrun_is_directional_border(A))
 		return DMRUN_COLLIDER_BORDER
-	var/list/fulltile_tc = dmrun_get_fulltile_typecache()
+	var/list/fulltile_tc = dmrun_fulltile_tc || dmrun_get_fulltile_typecache()
 	if(fulltile_tc[A.type])
 		if(A.density || dmrun_is_nondense_blocker(A))
 			return DMRUN_COLLIDER_FULL_TILE
@@ -1793,7 +1797,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 		return DMRUN_COLLIDER_NONE
 	if(dmrun_hazard_radius(A) > 0 && !istype(A, /obj/machinery/power/supermatter_crystal))
 		return DMRUN_COLLIDER_FLOOR_TRIGGER
-	var/list/base_tc = dmrun_get_base_footprint_typecache()
+	var/list/base_tc = dmrun_base_footprint_tc || dmrun_get_base_footprint_typecache()
 	if(base_tc[A.type])
 		return DMRUN_COLLIDER_BASE_FOOTPRINT
 	if(A.density || istype(A, /obj/machinery) || istype(A, /obj/structure) || istype(A, /obj/vehicle))
@@ -1801,12 +1805,12 @@ var/global/list/dmrun_nondense_blocker_typecache
 	return DMRUN_COLLIDER_NONE
 
 /// Resolves the 2.5D local base footprint spec list(lx1, ly1, lx2, ly2, bridge_allowed, hurt_ly2) for non-mob atom A.
-/proc/dmrun_get_base_footprint_spec(atom/A)
+/proc/dmrun_get_base_footprint_spec(atom/A, is_border_override = null)
 	if(!A)
 		return list(-10, -10, 10, 10, FALSE, 10)
 	if(isturf(A))
 		return list(-16, -16, 16, 16, FALSE, 16)
-	if(dmrun_is_directional_border(A))
+	if(isnull(is_border_override) ? dmrun_is_directional_border(A) : is_border_override)
 		switch(A.dir)
 			if(NORTH)
 				return list(-16, 14, 16, 16, FALSE, 16)
@@ -1817,14 +1821,14 @@ var/global/list/dmrun_nondense_blocker_typecache
 			if(WEST)
 				return list(-16, -16, -14, 16, FALSE, 16)
 		return list(-2, -2, 2, 2, FALSE, 2)
-	var/list/fulltile_tc = dmrun_get_fulltile_typecache()
+	var/list/fulltile_tc = dmrun_fulltile_tc || dmrun_get_fulltile_typecache()
 	if(fulltile_tc[A.type])
 		return list(-16, -16, 16, 16, FALSE, 16)
-	var/list/base_tc = dmrun_get_base_footprint_typecache()
+	var/list/base_tc = dmrun_base_footprint_tc || dmrun_get_base_footprint_typecache()
 	var/list/explicit = base_tc[A.type]
 	if(explicit)
 		return explicit
-	var/list/derived_cache = dmrun_icon_cache["__dmrun_derived_spec_cache"]
+	var/list/derived_cache = dmrun_icon_cache?["__dmrun_derived_spec_cache"]
 	var/list/derived_cached = derived_cache?[A.type]
 	if(derived_cached)
 		return derived_cached
@@ -1835,6 +1839,8 @@ var/global/list/dmrun_nondense_blocker_typecache
 		var/vh = dmrun_derive_alpha_half(A, 9, 13, FALSE, 12)
 		var/list/vspec = list(-vh, -vh, vh, vh, FALSE, vh)
 		if(can_cache_type)
+			if(!dmrun_icon_cache)
+				dmrun_icon_cache = list()
 			if(!islist(derived_cache))
 				derived_cache = list()
 				dmrun_icon_cache["__dmrun_derived_spec_cache"] = derived_cache
@@ -1848,6 +1854,8 @@ var/global/list/dmrun_nondense_blocker_typecache
 		var/hurt_y = is_tall ? min(14, max(mh, 12)) : mh
 		var/list/mspec = list(-mh, -mh, mh, top_y, TRUE, hurt_y)
 		if(can_cache_type)
+			if(!dmrun_icon_cache)
+				dmrun_icon_cache = list()
 			if(!islist(derived_cache))
 				derived_cache = list()
 				dmrun_icon_cache["__dmrun_derived_spec_cache"] = derived_cache
@@ -1872,7 +1880,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 		if(cached)
 			return !!(cached & (16 | facing_dir))
 		var/bits = 32
-		var/list/fulltile_tc = dmrun_get_fulltile_typecache()
+		var/list/fulltile_tc = dmrun_fulltile_tc || dmrun_get_fulltile_typecache()
 		for(var/atom/movable/AM as anything in T.contents)
 			if(!AM.density || !AM.anchored || AM.step_x || AM.step_y)
 				continue
@@ -1886,13 +1894,13 @@ var/global/list/dmrun_nondense_blocker_typecache
 			if(fulltile_tc[AM.type])
 				bits |= 16
 				break
-			var/list/spec = dmrun_get_base_footprint_spec(AM)
+			var/list/spec = dmrun_get_base_footprint_spec(AM, FALSE)
 			if(spec && spec[5])
 				bits |= 16
 				break
 		bridge_cache[T] = bits
 		return !!(bits & (16 | facing_dir))
-	var/list/fulltile_tc = dmrun_get_fulltile_typecache()
+	var/list/fulltile_tc = dmrun_fulltile_tc || dmrun_get_fulltile_typecache()
 	for(var/atom/movable/AM as anything in T.contents)
 		if(!AM.density || !AM.anchored || AM.step_x || AM.step_y)
 			continue
@@ -1906,7 +1914,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 			continue
 		if(fulltile_tc[AM.type])
 			return TRUE
-		var/list/spec = dmrun_get_base_footprint_spec(AM)
+		var/list/spec = dmrun_get_base_footprint_spec(AM, FALSE)
 		if(spec && spec[5])
 			return TRUE
 	return FALSE
@@ -1930,10 +1938,10 @@ var/global/list/dmrun_nondense_blocker_typecache
 		return mob_fallback
 	if(dmrun_is_directional_border(A))
 		return 2
-	var/list/fulltile_tc = dmrun_get_fulltile_typecache()
+	var/list/fulltile_tc = dmrun_fulltile_tc || dmrun_get_fulltile_typecache()
 	if(fulltile_tc[A.type])
 		return 16
-	var/list/base_tc = dmrun_get_base_footprint_typecache()
+	var/list/base_tc = dmrun_base_footprint_tc || dmrun_get_base_footprint_typecache()
 	var/list/spec = base_tc[A.type]
 	if(spec)
 		return round(((spec[3] - spec[1]) + (spec[4] - spec[2])) * 0.25, 1)
@@ -1947,7 +1955,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 /// Follows SS14 2.5D channel separation: living mobs use their lower-body ground footprint via dmrun_living_nav_box,
 /// full-tile barriers use exact +-16px, directional borders use 2px edge slabs, and structures/machinery use
 /// deterministic ground-base footprints (bridging shared seams when anchored next to solid neighbors).
-/proc/dmrun_nav_box(atom/A, cx_override = null, cy_override = null, list/bridge_cache = null)
+/proc/dmrun_nav_box(atom/A, cx_override = null, cy_override = null, list/bridge_cache = null, is_border_override = null)
 	if(!A)
 		return null
 	var/cx = isnum(cx_override) ? cx_override : dmrun_pixel_x(A)
@@ -1956,13 +1964,15 @@ var/global/list/dmrun_nondense_blocker_typecache
 		return null
 	if(isturf(A))
 		return list(cx - 16, cy - 16, cx + 16, cy + 16)
+	var/is_border = FALSE
 	if(ismovable(A))
 		var/atom/movable/M = A
 		if(M.bound_width > ICON_SIZE_X || M.bound_height > ICON_SIZE_Y)
 			var/bx0 = cx - 16 + M.bound_x
 			var/by0 = cy - 16 + M.bound_y
 			return list(bx0, by0, bx0 + M.bound_width, by0 + M.bound_height)
-		if(dmrun_is_directional_border(M))
+		is_border = isnull(is_border_override) ? dmrun_is_directional_border(M) : !!is_border_override
+		if(is_border)
 			// Thin 2px border slabs (14..16) leave a 28px clear passage inside 1-tile dual-railing
 			// corridors (NORTH+SOUTH or EAST+WEST) so standing humans pass without proning while
 			// swept AABB / ray checks still block crossing through the border from either side.
@@ -1982,7 +1992,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 					return list(cx - 16, cy - 16, cx + 16, cy + 16)
 	if(isliving(A))
 		return dmrun_living_nav_box(A, cx, cy)
-	var/list/spec = dmrun_get_base_footprint_spec(A)
+	var/list/spec = dmrun_get_base_footprint_spec(A, FALSE)
 	var/lx1 = spec[1]
 	var/ly1 = spec[2]
 	var/lx2 = spec[3]
@@ -2035,9 +2045,12 @@ var/global/list/dmrun_nondense_blocker_typecache
 		var/has_xf = HM && dmrun_transform_is_non_identity(HM)
 		var/standing = (H.body_position == STANDING_UP && !H.lying_angle)
 		if(!has_xf)
-			return standing ? list(cx, cy - 4.5, 9) : list(cx, cy, 9)
-		var/sx = sqrt(HM.a * HM.a + HM.d * HM.d)
-		var/sy = sqrt(HM.b * HM.b + HM.e * HM.e)
+			return standing ? list(cx, cy - 4.5, 9, FALSE) : list(cx, cy, 9, FALSE)
+		var/sx2 = HM.a * HM.a + HM.d * HM.d
+		var/sy2 = HM.b * HM.b + HM.e * HM.e
+		var/is_over = (sx2 > 1.5625) || (sy2 > 1.5625) || abs(HM.c) > 8 || abs(HM.f) > 8
+		var/sx = sqrt(sx2)
+		var/sy = sqrt(sy2)
 		var/s = max(sx, sy)
 		if(s <= 0.01)
 			s = 1
@@ -2046,7 +2059,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 				var/r_micro = clamp(9 * s, 3, 9)
 				var/lim_m = max(0, r_micro - 1.5)
 				var/oy_micro = clamp(-4.5 * s + max(HM.f * 0.25, -lim_m), -lim_m, lim_m)
-				return list(cx + HM.c, cy + oy_micro, r_micro)
+				return list(cx + HM.c, cy + oy_micro, r_micro, is_over)
 			if(HM.f > 0)
 				// Bottom-anchored update_transform(): smoothly grow radius to 13.5px at 2.0x (clears 28px dual railings),
 				// and scale giant footprints uncapped above 2.0x.
@@ -2058,7 +2071,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 					oy_mac = clamp(oy_mac, -oy_lim, oy_lim)
 				else
 					oy_mac = clamp(oy_mac, -256, 256)
-				return list(cx + HM.c, cy + oy_mac, r_mac)
+				return list(cx + HM.c, cy + oy_mac, r_mac, is_over)
 			// Raw centered VV scale (s > 1 && HM.f <= 0)
 			var/r_vv = clamp(9 * s, 3, 256)
 			var/oy_vv = -4.5 * s + HM.f
@@ -2067,18 +2080,21 @@ var/global/list/dmrun_nondense_blocker_typecache
 				oy_vv = clamp(oy_vv, -lim_vv, lim_vv)
 			else
 				oy_vv = clamp(oy_vv, -256, 256)
-			return list(cx + HM.c, cy + oy_vv, r_vv)
+			return list(cx + HM.c, cy + oy_vv, r_vv, is_over)
 		// Lying/prone or rotated human with transform: centered circle (zero wall-embedding on knockdown/standup).
 		var/r_prone = clamp(9 * s, 3, 256)
-		return list(cx + HM.c, cy + clamp(HM.f, -256, 256), r_prone)
+		return list(cx + HM.c, cy + clamp(HM.f, -256, 256), r_prone, is_over)
 	if(isliving(AM))
 		var/mob/living/L = AM
 		var/base_r = dmrun_base_half(L)
 		var/matrix/LM = L.transform
 		if(!LM || !dmrun_transform_is_non_identity(LM))
-			return list(cx, cy, clamp(base_r, 3, 256))
-		var/lsx = sqrt(LM.a * LM.a + LM.d * LM.d)
-		var/lsy = sqrt(LM.b * LM.b + LM.e * LM.e)
+			return list(cx, cy, clamp(base_r, 3, 256), FALSE)
+		var/lsx2 = LM.a * LM.a + LM.d * LM.d
+		var/lsy2 = LM.b * LM.b + LM.e * LM.e
+		var/l_over = (lsx2 > 1.5625) || (lsy2 > 1.5625) || abs(LM.c) > 8 || abs(LM.f) > 8
+		var/lsx = sqrt(lsx2)
+		var/lsy = sqrt(lsy2)
 		var/ls = max(lsx, lsy)
 		if(ls <= 0.01)
 			ls = 1
@@ -2094,18 +2110,21 @@ var/global/list/dmrun_nondense_blocker_typecache
 		if(l_standing && ls <= 2)
 			var/l_lim = max(0, lr - ((lr >= 4) ? 2 : 1.5))
 			l_oy = clamp(l_oy, -l_lim, l_lim)
-		return list(cx + LM.c, cy + l_oy, lr)
+		return list(cx + LM.c, cy + l_oy, lr, l_over)
 	if(istype(AM, /obj/vehicle/sealed/mecha))
 		var/matrix/MM = AM.transform
 		if(!MM || !dmrun_transform_is_non_identity(MM))
-			return list(cx, cy, 12)
-		var/msx = sqrt(MM.a * MM.a + MM.d * MM.d)
-		var/msy = sqrt(MM.b * MM.b + MM.e * MM.e)
+			return list(cx, cy, 12, FALSE)
+		var/msx2 = MM.a * MM.a + MM.d * MM.d
+		var/msy2 = MM.b * MM.b + MM.e * MM.e
+		var/m_over = (msx2 > 1.5625) || (msy2 > 1.5625) || abs(MM.c) > 8 || abs(MM.f) > 8
+		var/msx = sqrt(msx2)
+		var/msy = sqrt(msy2)
 		var/ms = max(msx, msy)
 		if(ms <= 0.01)
 			ms = 1
 		var/mr = clamp(12 * ms, 4, 256)
-		return list(cx + MM.c, cy + clamp(MM.f, -256, 256), mr)
+		return list(cx + MM.c, cy + clamp(MM.f, -256, 256), mr, m_over)
 	return null
 
 /// Returns SS14-style 2.5D ground-contact navigation AABB list(x1, y1, x2, y2) for a /mob/living (integer-quantized outward),
@@ -2233,7 +2252,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 		var/hpy = A.pixel_y + A.pixel_z
 		var/matrix/HM = A.transform
 		return dmrun_transform_aabb(cx + hpx, cy + hpy, -7, -14, 7, 12, istype(HM) ? HM : null, 512)
-	var/list/fulltile_tc = dmrun_get_fulltile_typecache()
+	var/list/fulltile_tc = dmrun_fulltile_tc || dmrun_get_fulltile_typecache()
 	if(fulltile_tc[A.type])
 		var/matrix/FTM = A.transform
 		if(!FTM || !dmrun_transform_is_non_identity(FTM))
@@ -2254,7 +2273,7 @@ var/global/list/dmrun_nondense_blocker_typecache
 			return dmrun_transform_aabb(cx, cy, lx1, ly1, lx2, ly2, istype(BM) ? BM : null, 512)
 	// Truly oversized / multi-tile irregular sprites (64x64/96x96 bosses, >1.25x transformed giants) use tight alpha bounds,
 	// excluding deterministic base_footprint_tc specs (supermatter, tables, closets, crates, vehicles, etc.) even when scaled.
-	var/list/base_tc = dmrun_get_base_footprint_typecache()
+	var/list/base_tc = dmrun_base_footprint_tc || dmrun_get_base_footprint_typecache()
 	if(ismovable(A) && dmrun_is_truly_oversized(A) && !base_tc[A.type] && !istype(A, /obj/machinery/power/supermatter_crystal) && !istype(A, /obj/vehicle/sealed/car/speedwagon) && !istype(A, /obj/energy_ball) && A.icon && A.icon_state)
 		var/list/abox = dmrun_icon_alpha_box(A.icon, A.icon_state, A.dir)
 		if(abox)
@@ -2350,24 +2369,38 @@ var/global/list/dmrun_nondense_blocker_typecache
 	return FALSE
 
 /// Returns a list of 1 AABB (or 2 cardinal edge slabs for diagonal ON_BORDER_1 objects) for true L-shape checks.
-/proc/dmrun_pixel_boxes(atom/A, cx_override = null, cy_override = null, list/bridge_cache = null)
+/proc/dmrun_pixel_boxes(atom/A, cx_override = null, cy_override = null, list/bridge_cache = null, is_border_override = null)
 	if(!A)
 		return null
-	if(ismovable(A) && dmrun_is_directional_border(A))
+	var/is_border = isnull(is_border_override) ? (ismovable(A) && dmrun_is_directional_border(A)) : !!is_border_override
+	if(is_border)
 		var/atom/movable/M = A
-		if((M.dir & (NORTH|SOUTH)) && (M.dir & (EAST|WEST)))
-			// Only bitmask corner borders (railings, corner border-only firedoors) block cardinal movement on diagonal dirs;
-			// exact-match directional windows/windoors/flipped tables with diagonal dir (5/6/9/10) are non-colliding decorative corner posts in SS13.
-			if(!istype(M, /obj/structure/railing) && !istype(M, /obj/structure/firelock_frame/border_only))
-				return null
+		if(M.bound_width <= ICON_SIZE_X && M.bound_height <= ICON_SIZE_Y)
 			var/cx = isnum(cx_override) ? cx_override : dmrun_pixel_x(M)
 			var/cy = isnum(cy_override) ? cy_override : dmrun_pixel_y(M)
 			if(isnull(cx) || isnull(cy))
 				return null
-			var/list/ns_slab = (M.dir & NORTH) ? list(cx - 16, cy + 14, cx + 16, cy + 16) : list(cx - 16, cy - 16, cx + 16, cy - 14)
-			var/list/ew_slab = (M.dir & EAST) ? list(cx + 14, cy - 16, cx + 16, cy + 16) : list(cx - 16, cy - 16, cx - 14, cy + 16)
-			return list(ns_slab, ew_slab)
-	var/list/single = dmrun_nav_box(A, cx_override, cy_override, bridge_cache)
+			switch(M.dir)
+				if(NORTH)
+					return list(list(cx - 16, cy + 14, cx + 16, cy + 16))
+				if(SOUTH)
+					return list(list(cx - 16, cy - 16, cx + 16, cy - 14))
+				if(EAST)
+					return list(list(cx + 14, cy - 16, cx + 16, cy + 16))
+				if(WEST)
+					return list(list(cx - 16, cy - 16, cx - 14, cy + 16))
+			if((M.dir & (NORTH|SOUTH)) && (M.dir & (EAST|WEST)))
+				// Only bitmask corner borders (railings, corner border-only firedoors) block cardinal movement on diagonal dirs;
+				// exact-match directional windows/windoors/flipped tables with diagonal dir (5/6/9/10) are non-colliding decorative corner posts in SS13.
+				if(!istype(M, /obj/structure/railing) && !istype(M, /obj/structure/firelock_frame/border_only))
+					return null
+				var/list/ns_slab = (M.dir & NORTH) ? list(cx - 16, cy + 14, cx + 16, cy + 16) : list(cx - 16, cy - 16, cx + 16, cy - 14)
+				var/list/ew_slab = (M.dir & EAST) ? list(cx + 14, cy - 16, cx + 16, cy + 16) : list(cx - 16, cy - 16, cx - 14, cy + 16)
+				return list(ns_slab, ew_slab)
+			if(!istype(M, /obj/structure/railing) && !istype(M, /obj/structure/firelock_frame/border_only))
+				return null
+			return list(list(cx - 16, cy - 16, cx + 16, cy + 16))
+	var/list/single = dmrun_nav_box(A, cx_override, cy_override, bridge_cache, is_border)
 	return single ? list(single) : null
 
 /// Strict AABB overlap test (touching edges are flush and do not overlap).
@@ -2489,10 +2522,10 @@ var/global/list/dmrun_nondense_blocker_typecache
 	if(!target)
 		return null
 	var/is_border = dmrun_is_directional_border(target)
-	var/list/fulltile_tc = dmrun_get_fulltile_typecache()
+	var/list/fulltile_tc = dmrun_fulltile_tc || dmrun_get_fulltile_typecache()
 	var/is_fulltile = !is_border && (isturf(target) || fulltile_tc[target.type])
 	if(use_visual && !is_border && !is_fulltile)
-		var/list/base_tc = dmrun_get_base_footprint_typecache()
+		var/list/base_tc = dmrun_base_footprint_tc || dmrun_get_base_footprint_typecache()
 		var/truly_oversized = ismovable(target) && !ishuman(target) && dmrun_is_truly_oversized(target) \
 			&& !base_tc[target.type] \
 			&& !istype(target, /obj/machinery/power/supermatter_crystal) \

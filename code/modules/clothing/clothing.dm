@@ -411,7 +411,12 @@
 				cold_desc = "very low"
 			if (0 to 71)
 				cold_desc = "extremely low"
-		.["thermally insulated"] = "Protects the wearer from [jointext(list(heat_desc, cold_desc) - null, " and ")] temperatures."
+		// ZH EDIT CHANGE START - I18N
+		if(heat_desc && cold_desc)
+			.["thermally insulated"] = LANG("manual.clothing_temp_both", list(heat_desc, cold_desc))
+		else if(heat_desc || cold_desc)
+			.["thermally insulated"] = LANG("manual.clothing_temp_single", list(heat_desc || cold_desc))
+		// ZH EDIT CHANGE END
 	if((TRAIT_QUICK_CARRY in clothing_traits) || (TRAIT_QUICKER_CARRY in clothing_traits))
 		.["tactile"] = "Decreases the time it takes to pick up creatures by [(TRAIT_QUICKER_CARRY in clothing_traits) ? "2 seconds" : "1 second"]."
 	if(TRAIT_FASTMED in clothing_traits)
@@ -454,22 +459,22 @@
 		if((flags_cover & HEADCOVERSMOUTH) || (flags_cover & PEPPERPROOF))
 			var/list/things_blocked = list()
 			if(flags_cover & HEADCOVERSMOUTH)
-				things_blocked += span_tooltip("Because this item is worn on the head and is covering the mouth, it will block facehugger proboscides, killing facehuggers.", "facehuggers")
+				things_blocked += span_tooltip(LANG("manual.clothing_blocks_facehuggers_tip", null), LANG("manual.clothing_blocks_facehuggers", null)) // ZH EDIT CHANGE - I18N
 			if(flags_cover & PEPPERPROOF)
-				things_blocked += "pepperspray"
+				things_blocked += LANG("manual.clothing_blocks_pepperspray", null) // ZH EDIT CHANGE - I18N
 			if(length(things_blocked))
 				readout += LANG("obj.e49fd311fe13f943", null)
 				readout += LANG("obj.eb3ca6189a0098ce", list(lang_english_list(things_blocked)))
 
 		var/list/parts_covered = list()
 		if(body_parts_covered & HEAD)
-			parts_covered += "head"
+			parts_covered += LANG("manual.clothing_cover_head", null) // ZH EDIT CHANGE - I18N
 		if(body_parts_covered & CHEST)
-			parts_covered += "torso"
+			parts_covered += LANG("manual.clothing_cover_torso", null) // ZH EDIT CHANGE - I18N
 		if(body_parts_covered & (ARMS|HANDS))
-			parts_covered += "arms"
+			parts_covered += LANG("manual.clothing_cover_arms", null) // ZH EDIT CHANGE - I18N
 		if(body_parts_covered & (LEGS|FEET))
-			parts_covered += "legs"
+			parts_covered += LANG("manual.clothing_cover_legs", null) // ZH EDIT CHANGE - I18N
 		if(length(parts_covered))
 			readout += LANG("obj.764d8ebd9777aae1", list(lang_english_list(parts_covered)))
 

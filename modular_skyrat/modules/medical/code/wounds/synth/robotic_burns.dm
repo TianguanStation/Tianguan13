@@ -319,9 +319,11 @@
 	var/heat_celcius = round(heating_threshold - T0C, 0.1)
 	var/heat_fahrenheit = round(heating_threshold * 1.8-459.67, 0.1)
 
-	return "Its current temperature is [span_blue("[current_temp_celcius ] &deg;C ([current_temp_fahrenheit] &deg;F)")], \
-	and needs to cool to [span_nicegreen("[cool_celcius] &deg;C ([cool_fahrenheit] &deg;F)")], but \
-	will worsen if heated to [span_purple("[heat_celcius] &deg;C ([heat_fahrenheit] &deg;F)")]."
+	return LANG("datum.4c424e184b533d31", list( \
+		span_blue("[current_temp_celcius ] &deg;C ([current_temp_fahrenheit] &deg;F)"), \
+		span_nicegreen("[cool_celcius] &deg;C ([cool_fahrenheit] &deg;F)"), \
+		span_purple("[heat_celcius] &deg;C ([heat_fahrenheit] &deg;F)"), \
+	))
 
 /datum/wound/burn/robotic/overheat/get_scanner_description(mob/user)
 	. = ..()

@@ -54,16 +54,25 @@
 #define THERMAL_ENERGY(gas) (gas.temperature * gas.heat_capacity())
 
 GLOBAL_LIST_INIT(nonoverlaying_gases, typecache_of_gases_with_no_overlays())
-///Returns a list of overlays of every gas in the mixture
+///Populates out_var with a list of visible gas overlays in the mixture, or null if none are visible
 #define GAS_OVERLAYS(moles, out_var, z_layer_turf)\
 	do { \
-		out_var = list();\
-		var/offset = GET_TURF_PLANE_OFFSET(z_layer_turf) + 1;\
-		var/list/_META_MOLES_VISIBLE = GAS_META[META_GAS_MOLES_VISIBLE];\
-		var/list/_META_GAS_OVERLAY = GAS_META[META_GAS_OVERLAY];\
+		out_var = null;\
+		var/offset;\
+		var/list/_META_MOLES_VISIBLE;\
+		var/list/_META_GAS_OVERLAY;\
+		var/list/_NONOVERLAYING = GLOB.nonoverlaying_gases;\
 		for(var/gas_id, amount in moles){\
-			if(GLOB.nonoverlaying_gases[gas_id]) continue;\
+			if(_NONOVERLAYING[gas_id]) continue;\
+			if(!_META_MOLES_VISIBLE){\
+				_META_MOLES_VISIBLE = GAS_META[META_GAS_MOLES_VISIBLE];\
+			}\
 			if(amount <= _META_MOLES_VISIBLE[gas_id]) continue;\
+			if(!out_var){\
+				out_var = list();\
+				offset = GET_TURF_PLANE_OFFSET(z_layer_turf) + 1;\
+				_META_GAS_OVERLAY = GAS_META[META_GAS_OVERLAY];\
+			}\
 			var/_GAS_OVERLAY = _META_GAS_OVERLAY[gas_id][offset];\
 			out_var += _GAS_OVERLAY[min(TOTAL_VISIBLE_STATES, CEILING(amount / MOLES_GAS_VISIBLE_STEP, 1))];\
 		}\

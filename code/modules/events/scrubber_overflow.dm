@@ -63,7 +63,10 @@
 	if(!forced_reagent_type)
 		//nothing out of the ordinary, so default announcement
 		return ..()
-	deadchat_broadcast(" has just been[random ? " randomly" : ""] triggered[cause ? " by [cause]" : ""]!", "<b>Scrubber Overflow: [initial(forced_reagent_type.name)]</b>", message_type=DEADCHAT_ANNOUNCEMENT)
+	// ZH EDIT CHANGE START - I18N
+	var/trigger_msg = cause ? LANG(random ? "manual.event_triggered_random_by" : "manual.event_triggered_by", list(cause)) : LANG(random ? "manual.event_triggered_random" : "manual.event_triggered", null)
+	deadchat_broadcast(trigger_msg, "<b>Scrubber Overflow: [initial(forced_reagent_type.name)]</b>", message_type=DEADCHAT_ANNOUNCEMENT)
+	// ZH EDIT CHANGE END
 
 /datum/round_event/scrubber_overflow/announce(fake)
 	priority_announce("The scrubbers network is experiencing a backpressure surge. Some ejection of contents may occur.", LANG("datum.9245c6e22bc89b75", list(command_name())), ANNOUNCER_SCRUBBER_OVERFLOW) // SPLURT EDIT - ORIGINAL: priority_announce("The scrubbers network is experiencing a backpressure surge. Some ejection of contents may occur.", "[command_name()] Engineering Division")

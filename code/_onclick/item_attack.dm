@@ -240,7 +240,7 @@
 		to_chat(user, span_warning(LANG("obj.c2a13fcc69a895f5", null)))
 		return FALSE
 
-	if(user && target_mob != user && (final_force > 0 || user.combat_mode) && ishuman(user) && tianguan_malnutrition_symptomatic(user) && prob(30))
+	if(user && target_mob != user && (final_force > 0 || user.combat_mode) && ishuman(user) && tianguan_malnutrition_symptomatic(user) && prob(15))
 		if(get(src, /mob/living) == user)
 			user.do_attack_animation(target_mob)
 		playsound(src, 'sound/items/weapons/punchmiss.ogg', 25, TRUE, -1)

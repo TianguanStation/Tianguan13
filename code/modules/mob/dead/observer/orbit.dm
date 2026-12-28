@@ -252,7 +252,7 @@ GLOBAL_DATUM_INIT(orbit_menu, /datum/orbit_menu, new)
 	if(istype(atom_poi, /obj/machinery/power/supermatter_crystal))
 		var/obj/machinery/power/supermatter_crystal/crystal = atom_poi
 		var/integrity = round(crystal.get_integrity_percent())
-		misc["extra"] = "Integrity: [integrity]%"
+		misc["extra"] = LANG("manual.orbit_integrity", list(integrity))
 
 		if(integrity < 10)
 			critical = TRUE
@@ -264,7 +264,7 @@ GLOBAL_DATUM_INIT(orbit_menu, /datum/orbit_menu, new)
 		var/obj/machinery/nuclearbomb/bomb = atom_poi
 
 		if(bomb.timing)
-			misc["extra"] = "Timer: [bomb.countdown?.displayed_text]s"
+			misc["extra"] = LANG("manual.orbit_timer", list(bomb.countdown?.displayed_text))
 			critical = TRUE
 
 		return list(misc, critical)
@@ -273,14 +273,14 @@ GLOBAL_DATUM_INIT(orbit_menu, /datum/orbit_menu, new)
 	if(istype(atom_poi, /obj/item/disk/nuclear))
 		var/obj/item/disk/nuclear/disk = atom_poi
 		var/mob/holder = disk.pulledby || get(disk, /mob)
-		misc["extra"] = "Location: [holder?.real_name || "Unsecured"]"
+		misc["extra"] = LANG("manual.orbit_location", list(holder ? holder.real_name : LANG("manual.orbit_unsecured", null)))
 
 		return list(misc, critical)
 
 	// Display singuloths if they exist
 	if(istype(atom_poi, /obj/singularity))
 		var/obj/singularity/singulo = atom_poi
-		misc["extra"] = "Energy: [round(singulo.energy)]"
+		misc["extra"] = LANG("manual.orbit_energy", list(round(singulo.energy)))
 
 		if(singulo.current_size > 2)
 			critical = TRUE

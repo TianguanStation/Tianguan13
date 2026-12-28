@@ -96,10 +96,9 @@
 
 	// Set toggle text based on active state
 	var/implant_toggle_text = LANG(ability_active ? "manual.concealment_pack_invisible" : "manual.concealment_pack_visible", null)
-	var/implant_toggle_text_2 = (!ability_active ? "dis" : "") // Engage or Disengage
 
 	// Display a chat message
-	action_owner.visible_message(span_notice(LANG("datum.081f2af04a848d27", list(action_owner, implant_toggle_text))), span_notice(LANG("datum.3025a01c431f4413", list(implant_toggle_text_2, implant_toggle_text))))
+	action_owner.visible_message(span_notice(LANG("datum.081f2af04a848d27", list(action_owner, implant_toggle_text))), span_notice(LANG(ability_active ? "manual.concealment_implant_engage" : "manual.concealment_implant_disengage", list(implant_toggle_text)))) // ZH EDIT CHANGE - I18N
 	return TRUE
 
 /*

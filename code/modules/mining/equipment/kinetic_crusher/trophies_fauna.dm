@@ -1,3 +1,4 @@
+// ZH EDIT - I18N CODEMOD - 玩家可见字符串已改写为 LANG()；请勿手改 key，见 modular_zh/modules/i18n/readme.md
 /*!
  * Contains crusher trophies you can obtain from regular fauna
  */
@@ -14,7 +15,7 @@
 	custom_materials = list(/datum/material/diamond = SHEET_MATERIAL_AMOUNT * 6, /datum/material/bone = SHEET_MATERIAL_AMOUNT * 5)
 
 /obj/item/crusher_trophy/watcher_wing/effect_desc()
-	return "mark detonation to prevent certain creatures from using certain attacks for <b>[bonus_value*0.1]</b> second\s"
+	return LANG("obj.88a8fb3f26ce3615", list(bonus_value*0.1))
 
 /obj/item/crusher_trophy/watcher_wing/on_mark_detonation(mob/living/target, mob/living/user, obj/item/kinetic_crusher/pkc)
 	. = ..()
@@ -44,7 +45,7 @@
 	return ..()
 
 /obj/item/crusher_trophy/magma_wing/effect_desc()
-	return "attacks of marked enemies to cause mark detonation"
+	return LANG("obj.346a43431c9666ce", null)
 
 /obj/item/crusher_trophy/magma_wing/remove_from(obj/item/kinetic_crusher/crusher, mob/living/user)
 	. = ..()
@@ -103,7 +104,7 @@
 	custom_materials = list(/datum/material/diamond = SHEET_MATERIAL_AMOUNT * 5, /datum/material/bone = SHEET_MATERIAL_AMOUNT * 3)
 
 /obj/item/crusher_trophy/ice_wing/effect_desc()
-	return "user to backstep [bonus_value] tile\s when detonating a mark"
+	return LANG("obj.369e972758a3c16f", list(bonus_value))
 
 /obj/item/crusher_trophy/ice_wing/on_mark_detonation(mob/living/target, mob/living/user, obj/item/kinetic_crusher/pkc)
 	. = ..()
@@ -132,7 +133,7 @@
 	custom_materials = list(/datum/material/bone = SHEET_MATERIAL_AMOUNT * 4)
 
 /obj/item/crusher_trophy/legion_skull/effect_desc()
-	return "a kinetic crusher to recharge <b>[bonus_value*0.1]</b> second\s faster"
+	return LANG("obj.d617f857fb9604b2", list(bonus_value*0.1))
 
 /obj/item/crusher_trophy/legion_skull/add_to(obj/item/kinetic_crusher/pkc, mob/living/user)
 	. = ..()
@@ -158,7 +159,7 @@
 	var/missing_health_ratio = 0.1
 
 /obj/item/crusher_trophy/goliath_tentacle/effect_desc()
-	return "mark detonation to do <b>[bonus_value]</b> more damage for every <b>[1 / missing_health_ratio]</b> health you are missing"
+	return LANG("obj.6a9cb9e900499ba8", list(bonus_value, 1 / missing_health_ratio))
 
 /obj/item/crusher_trophy/goliath_tentacle/on_mark_detonation(mob/living/target, mob/living/user, obj/item/kinetic_crusher/pkc)
 	. = ..()
@@ -182,7 +183,7 @@
 	custom_materials = list(/datum/material/meat = SHEET_MATERIAL_AMOUNT * 8, /datum/material/bone = SHEET_MATERIAL_AMOUNT * 4)
 
 /obj/item/crusher_trophy/lobster_claw/effect_desc()
-	return "mark detonation to briefly rebuke the target for [bonus_value] second[bonus_value > 1 ? "s" : ""]"
+	return LANG("obj.a0d76bcdde075cbc", list(bonus_value, bonus_value > 1 ? "s" : ""))
 
 /obj/item/crusher_trophy/lobster_claw/on_mark_detonation(mob/living/target, mob/living/user, obj/item/kinetic_crusher/pkc)
 	. = ..()
@@ -200,7 +201,7 @@
 	var/static/list/comic_phrases = list("BOOM", "BANG", "KABLOW", "KAPOW", "OUCH", "BAM", "KAPOW", "WHAM", "POW", "KABOOM")
 
 /obj/item/crusher_trophy/brimdemon_fang/effect_desc()
-	return "mark detonation to create visual and audiosensory effects at the target"
+	return LANG("obj.4e844bcfa1d97e28", null)
 
 /obj/item/crusher_trophy/brimdemon_fang/on_mark_detonation(mob/living/target, mob/living/user, obj/item/kinetic_crusher/pkc)
 	. = ..()
@@ -237,7 +238,7 @@
 	crusher.remove_item_action(ability)
 
 /obj/item/crusher_trophy/bileworm_spewlet/effect_desc()
-	return "mark detonation launches projectiles in cardinal directions on a 10 second cooldown. Also gives you an AOE when mining minerals"
+	return LANG("obj.e3150b1e822fa309", null)
 
 /obj/item/crusher_trophy/bileworm_spewlet/on_mark_detonation(mob/living/target, mob/living/user, obj/item/kinetic_crusher/pkc)
 	. = ..()
@@ -303,7 +304,7 @@
 	COOLDOWN_DECLARE(summon_cooldown)
 
 /obj/item/crusher_trophy/ice_demon_cube/effect_desc()
-	return "mark detonation to unleash demonic ice clones upon the target"
+	return LANG("obj.6f5a0d096f28b892", null)
 
 /obj/item/crusher_trophy/ice_demon_cube/on_mark_detonation(mob/living/target, mob/living/user, obj/item/kinetic_crusher/pkc)
 	. = ..()
@@ -336,7 +337,7 @@
 	denied_type = /obj/item/crusher_trophy/wolf_ear
 
 /obj/item/crusher_trophy/wolf_ear/effect_desc()
-	return "mark detonation to gain a slight speed boost temporarily"
+	return LANG("obj.f10c22eb64ecdc51", null)
 
 /obj/item/crusher_trophy/wolf_ear/on_mark_detonation(mob/living/target, mob/living/user, obj/item/kinetic_crusher/pkc)
 	. = ..()
@@ -351,7 +352,7 @@
 	denied_type = /obj/item/crusher_trophy/bear_paw
 
 /obj/item/crusher_trophy/bear_paw/effect_desc()
-	return "mark detonation to attack twice if you are below half your life"
+	return LANG("obj.891d204999ef5a5d", null)
 
 /obj/item/crusher_trophy/bear_paw/on_mark_detonation(mob/living/target, mob/living/user, obj/item/kinetic_crusher/pkc)
 	. = ..()
@@ -371,7 +372,7 @@
 	wildhunter_drops = list(/obj/item/food/meat/slab/chicken = 1)
 
 /obj/item/crusher_trophy/raptor_feather/effect_desc()
-	return "your shots to go through your allies"
+	return LANG("obj.1622e36061abddbf", null)
 
 /obj/item/crusher_trophy/raptor_feather/on_projectile_fire(obj/projectile/destabilizer/marker, mob/living/user)
 	marker.ignore_allies = TRUE

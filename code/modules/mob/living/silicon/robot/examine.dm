@@ -32,13 +32,15 @@
 	if(opened)
 		. += span_warning(LANG("mob.2d2c85ca4c9d081e", list(p_Their(), cell ? "installed" : "missing")))
 	else
-		var/cover_message = "[p_Their()] cover is closed"
+		// ZH EDIT CHANGE START - I18N
 		if(locked)
 			if(user == src)
-				cover_message += LANG("mob.4b3e867884ce0e28", list(REF(src)))
+				. += span_notice(LANG("manual.cyborg_cover_closed_unlockable", list(p_Their(), REF(src))))
+			else
+				. += span_notice(LANG("manual.cyborg_cover_closed_plain", list(p_Their())))
 		else
-			cover_message += LANG("mob.d62571f4ddc8d506", null)
-		. += span_notice("[cover_message].")
+			. += span_notice(LANG("manual.cyborg_cover_closed_unlocked", list(p_Their())))
+		// ZH EDIT CHANGE END
 
 	if(cell && cell.charge <= 0)
 		. += span_warning(LANG("mob.1269489e36a154ec", list(p_Their())))

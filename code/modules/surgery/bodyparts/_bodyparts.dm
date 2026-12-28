@@ -475,8 +475,7 @@
 		if(embedded_thing.get_embed().stealthy_embed)
 			continue
 		var/harmless = embedded_thing.get_embed().is_harmless()
-		var/stuck_wordage = harmless ? "stuck to" : "embedded in"
-		var/embed_text = "\t<a href='byond://?src=[REF(examiner)];embedded_object=[REF(embedded_thing)];embedded_limb=[REF(src)]'>There is [icon2html(embedded_thing, examiner)] \a [embedded_thing] [stuck_wordage] your [lang_zone(plaintext_zone)]!</a>" // ZH EDIT - i18n: 部位名专用反查
+		var/embed_text = LANG(harmless ? "manual.self_check_stuck_to" : "manual.self_check_embedded_in", list(REF(examiner), REF(embedded_thing), REF(src), icon2html(embedded_thing, examiner), embedded_thing, lang_zone(plaintext_zone))) // ZH EDIT CHANGE - I18N
 		if (harmless)
 			check_list += span_italics(span_notice(embed_text))
 		else
@@ -487,7 +486,7 @@
 	if(current_tourniquet || current_gauze)
 		if(current_tourniquet)
 			var/tourniquet_href = "<a href='byond://?src=[REF(owner)];remove_tourniquet=[REF(src)]'>[icon2html(current_tourniquet, examiner)] \a [current_tourniquet]</a>"
-			var/tourniquet_text = "\tThere is [tourniquet_href] tightly secured around [body_zone == BODY_ZONE_HEAD ? "your neck!" : "it."]"
+			var/tourniquet_text = LANG(body_zone == BODY_ZONE_HEAD ? "manual.self_check_tourniquet_neck" : "manual.self_check_tourniquet_limb", list(tourniquet_href)) // ZH EDIT CHANGE - I18N
 			if(body_zone == BODY_ZONE_HEAD)
 				check_list += span_boldwarning(tourniquet_text)
 			else

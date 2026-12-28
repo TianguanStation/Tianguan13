@@ -12,7 +12,7 @@
 	denied_type = /obj/item/crusher_trophy/miner_eye
 
 /obj/item/crusher_trophy/miner_eye/effect_desc()
-	return "mark detonation to grant stun immunity and <b>90%</b> damage reduction for <b>1</b> second"
+	return LANG("obj.c3a75d2bb3705ce7", null)
 
 /obj/item/crusher_trophy/miner_eye/on_mark_detonation(mob/living/target, mob/living/user, obj/item/kinetic_crusher/pkc)
 	. = ..()
@@ -26,7 +26,7 @@
 	bonus_value = 5
 
 /obj/item/crusher_trophy/tail_spike/effect_desc()
-	return "mark detonation to do <b>[bonus_value]</b> damage to nearby creatures and push them back"
+	return LANG("obj.ef476a170dc1f87e", list(bonus_value))
 
 /obj/item/crusher_trophy/tail_spike/on_mark_detonation(mob/living/target, mob/living/user, obj/item/kinetic_crusher/pkc)
 	. = ..()
@@ -54,7 +54,7 @@
 	var/static/list/damage_heal_order = list(BRUTE, BURN, OXY)
 
 /obj/item/crusher_trophy/demon_claws/effect_desc()
-	return "melee hits to do <b>[bonus_value * 0.2]</b> more damage and heal you for <b>[bonus_value * 0.1]</b>, with <b>5X</b> effect on mark detonation"
+	return LANG("obj.19c39b4758924214", list(bonus_value * 0.2, bonus_value * 0.1))
 
 /obj/item/crusher_trophy/demon_claws/add_to(obj/item/kinetic_crusher/pkc, mob/living/user)
 	. = ..()
@@ -90,7 +90,7 @@
 	trophy_id = TROPHY_BLASTER_TUBES
 
 /obj/item/crusher_trophy/blaster_tubes/effect_desc()
-	return "destabilizer shots to be fire-able freely inbetween swings"
+	return LANG("obj.3878059538ebea69", null)
 
 /obj/item/crusher_trophy/blaster_tubes/add_to(obj/item/kinetic_crusher/crusher, mob/living/user)
 	. = ..()
@@ -140,7 +140,7 @@
 	denied_type = /obj/item/crusher_trophy/vortex_talisman
 
 /obj/item/crusher_trophy/vortex_talisman/effect_desc()
-	return "mark detonation to create a homing hierophant chaser"
+	return LANG("obj.7f399a3823f6458a", null)
 
 /obj/item/crusher_trophy/vortex_talisman/on_mark_detonation(mob/living/target, mob/living/user, obj/item/kinetic_crusher/pkc)
 	. = ..()
@@ -159,7 +159,7 @@
 	denied_type = /obj/item/crusher_trophy/ice_block_talisman
 
 /obj/item/crusher_trophy/ice_block_talisman/effect_desc()
-	return "mark detonation to freeze a creature in a block of ice for a period, preventing them from moving"
+	return LANG("obj.b21b67a10098445e", null)
 
 /obj/item/crusher_trophy/ice_block_talisman/on_mark_detonation(mob/living/target, mob/living/user, obj/item/kinetic_crusher/pkc)
 	. = ..()
@@ -173,7 +173,7 @@
 	denied_type = /obj/item/crusher_trophy/wendigo_horn
 
 /obj/item/crusher_trophy/wendigo_horn/effect_desc()
-	return "melee hits to inflict twice as much damage"
+	return LANG("obj.339ca3cb3e6ea87b", null)
 
 /obj/item/crusher_trophy/wendigo_horn/add_to(obj/item/kinetic_crusher/crusher, mob/living/user)
 	. = ..()
@@ -202,7 +202,7 @@
 	var/use_time
 
 /obj/item/crusher_trophy/broodmother_tongue/effect_desc()
-	return "mark detonation to have a <b>[bonus_value]%</b> chance to summon a patch of goliath tentacles at the target's location"
+	return LANG("obj.db27146651de1699", list(bonus_value))
 
 /obj/item/crusher_trophy/broodmother_tongue/on_mark_detonation(mob/living/target, mob/living/user, obj/item/kinetic_crusher/pkc)
 	. = ..()
@@ -237,7 +237,7 @@
 	var/next_use_time
 
 /obj/item/crusher_trophy/legionnaire_spine/effect_desc()
-	return "mark detonation to have a <b>[bonus_value]%</b> chance to summon a loyal legion skull"
+	return LANG("obj.ffa5feb385177f19", list(bonus_value))
 
 /obj/item/crusher_trophy/legionnaire_spine/on_mark_detonation(mob/living/target, mob/living/user, obj/item/kinetic_crusher/pkc)
 	. = ..()
@@ -272,7 +272,7 @@
 	var/static/list/damage_heal_order = list(BRUTE, BURN, OXY, TOX)
 
 /obj/item/crusher_trophy/flesh_glob/effect_desc()
-	return "melee hits heal you for <b>[bonus_value * 0.2]</b>, and for <b>[bonus_value * 0.5]</b> on mark detonation"
+	return LANG("obj.103f6ff9abacdb77", list(bonus_value * 0.2, bonus_value * 0.5))
 
 /obj/item/crusher_trophy/flesh_glob/on_melee_hit(mob/living/target, mob/living/user)
 	user.heal_ordered_damage(bonus_value * 0.2, damage_heal_order)

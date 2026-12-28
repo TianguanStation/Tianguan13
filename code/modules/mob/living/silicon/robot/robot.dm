@@ -934,6 +934,13 @@
 	diag_hud_set_aishell()
 	update_icons()
 
+/mob/living/silicon/robot/lang_localize_name_for_display(display_name)
+	if(GLOB.i18n_server_locale != DEFAULT_UI_LOCALE && istext(display_name) && (findtextEx(display_name, "Empty AI Shell-") == 1 || findtextEx(display_name, "Unformatted Cyborg-") == 1))
+		var/localized_shell = lang_reverse_serial_suffixed(display_name, GLOB.i18n_server_locale)
+		if(localized_shell)
+			return localized_shell
+	return ..()
+
 /**
  * deploy_init: Deploys AI unit into AI shell
  *

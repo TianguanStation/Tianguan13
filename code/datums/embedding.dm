@@ -322,15 +322,16 @@
 
 	var/time_taken = rip_time * parent.w_class
 	var/damage_mult = 1
+	var/limb_zone_text = lang_zone(owner_limb.plaintext_zone) // ZH EDIT CHANGE - I18N
 	if (jack_the_ripper != owner)
 		time_taken *= RIPPING_OUT_HELP_TIME_MULTIPLIER
 		damage_mult *= RIPPING_OUT_HELP_DAMAGE_MULTIPLIER
-		owner.visible_message(span_warning(LANG("datum.369aa688d008b017", list(jack_the_ripper, parent, owner, owner_limb.plaintext_zone))),
-			span_userdanger(LANG("datum.a8ebd43f06cf8e86", list(jack_the_ripper, parent, owner_limb.plaintext_zone))), ignored_mobs = jack_the_ripper)
-		to_chat(jack_the_ripper, span_notice(LANG("datum.081bfb01999635eb", list(parent, owner, owner_limb.plaintext_zone))))
+		owner.visible_message(span_warning(LANG("datum.369aa688d008b017", list(jack_the_ripper, parent, owner, limb_zone_text))),
+			span_userdanger(LANG("datum.a8ebd43f06cf8e86", list(jack_the_ripper, parent, limb_zone_text))), ignored_mobs = jack_the_ripper)
+		to_chat(jack_the_ripper, span_notice(LANG("datum.081bfb01999635eb", list(parent, owner, limb_zone_text))))
 	else
-		owner.visible_message(span_warning(LANG("datum.0b26e7d3c6e9d3fe", list(owner, parent, owner.p_their(), owner_limb.plaintext_zone))),
-			span_notice(LANG("datum.89d281c4d3a525e2", list(parent, owner_limb.plaintext_zone))))
+		owner.visible_message(span_warning(LANG("datum.0b26e7d3c6e9d3fe", list(owner, parent, owner.p_their(), limb_zone_text))),
+			span_notice(LANG("datum.89d281c4d3a525e2", list(parent, limb_zone_text))))
 
 	if (!do_after(jack_the_ripper, time_taken, owner, extra_checks = CALLBACK(src, PROC_REF(still_in))))
 		return
@@ -338,13 +339,15 @@
 	if (parent.loc != owner || !(parent in owner_limb?.embedded_objects))
 		return
 
+	// ZH EDIT CHANGE START - I18N
 	if (jack_the_ripper == owner)
-		owner.visible_message(span_notice(LANG("datum.086291b94482c694", list(owner, parent, is_harmless() ? "off" : "out", owner.p_their(), owner_limb.plaintext_zone))),
-			span_notice(LANG("datum.16db121bfb23d078", list(parent, owner_limb.plaintext_zone))))
+		owner.visible_message(span_notice(LANG(is_harmless() ? "manual.embed_rip_off_self" : "manual.embed_rip_out_self", list(owner, parent, owner.p_their(), limb_zone_text))),
+			span_notice(LANG("datum.16db121bfb23d078", list(parent, limb_zone_text))))
 	else
-		owner.visible_message(span_notice(LANG("datum.250f23650c68f41c", list(jack_the_ripper, parent, is_harmless() ? "off" : "out", owner, owner_limb.plaintext_zone))),
-			span_userdanger(LANG("datum.7b3e24c9fb7dd105", list(jack_the_ripper, parent, owner_limb.plaintext_zone))), ignored_mobs = jack_the_ripper)
-		to_chat(jack_the_ripper, span_notice(LANG("datum.c63a49bcb9718357", list(parent, owner, owner_limb.plaintext_zone))))
+		owner.visible_message(span_notice(LANG(is_harmless() ? "manual.embed_rip_off_other" : "manual.embed_rip_out_other", list(jack_the_ripper, parent, owner, limb_zone_text))),
+			span_userdanger(LANG("datum.7b3e24c9fb7dd105", list(jack_the_ripper, parent, limb_zone_text))), ignored_mobs = jack_the_ripper)
+		to_chat(jack_the_ripper, span_notice(LANG("datum.c63a49bcb9718357", list(parent, owner, limb_zone_text))))
+	// ZH EDIT CHANGE END
 
 	if (!is_harmless())
 		damaging_removal_effect(damage_mult)

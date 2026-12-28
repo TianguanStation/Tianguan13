@@ -147,8 +147,10 @@
 			processing_cameras["[z_level]"] = cameras["[z_level]"].Copy()
 
 	var/list/updated_visible_turfs = src.processing_visible_turfs
+	var/multiz_pad = lower_z != upper_z ? 1 : 0
 	for(var/z_level in lower_z to upper_z)
 		var/list/processing = processing_cameras["[z_level]"]
+		var/turf/point = locate(src.x + (CHUNK_SIZE / 2), src.y + (CHUNK_SIZE / 2), z_level)
 		while(length(processing))
 			var/obj/machinery/camera/current_camera = processing[length(processing)]
 			processing.len--
@@ -157,8 +159,7 @@
 					return FALSE
 				continue
 
-			var/turf/point = locate(src.x + (CHUNK_SIZE / 2), src.y + (CHUNK_SIZE / 2), z_level)
-			if(get_dist(point, current_camera) > MAX_CAMERA_RANGE + (CHUNK_SIZE / 2))
+			if(get_dist(point, current_camera) > current_camera.view_range + (CHUNK_SIZE / 2) + multiz_pad)
 				continue
 
 			for(var/turf/vis_turf as anything in current_camera.can_see() & turfs)
@@ -182,14 +183,15 @@
 	reset_update()
 
 	var/list/updated_visible_turfs = list()
+	var/multiz_pad = lower_z != upper_z ? 1 : 0
 
 	for(var/z_level in lower_z to upper_z)
+		var/turf/point = locate(src.x + (CHUNK_SIZE / 2), src.y + (CHUNK_SIZE / 2), z_level)
 		for(var/obj/machinery/camera/current_camera as anything in cameras["[z_level]"])
 			if(!current_camera?.can_use())
 				continue
 
-			var/turf/point = locate(src.x + (CHUNK_SIZE / 2), src.y + (CHUNK_SIZE / 2), z_level)
-			if(get_dist(point, current_camera) > MAX_CAMERA_RANGE + (CHUNK_SIZE / 2))
+			if(get_dist(point, current_camera) > current_camera.view_range + (CHUNK_SIZE / 2) + multiz_pad)
 				continue
 
 			// The return value of can_see being the left-hand operand here is a load-bearing performance pillar

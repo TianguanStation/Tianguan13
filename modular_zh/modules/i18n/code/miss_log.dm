@@ -23,6 +23,8 @@ GLOBAL_VAR_INIT(i18n_log_misses, FALSE)
 GLOBAL_LIST_EMPTY(i18n_miss_counts)
 /// 累计漏翻计数事件总数（用于 HTML 落地缓存确认该 HTML 片段未触发任何 miss 记录）。
 GLOBAL_VAR_INIT(i18n_miss_total_events, 0)
+/// Active capture buffer during an uncached lang_fallback_apply_html() call for O(1) miss replay on HTML cache hits.
+GLOBAL_VAR(i18n_miss_capture_buf)
 
 /// 按文本保存已记录的调用点。频次按文本计数，调用点独立去重。
 GLOBAL_LIST_EMPTY(i18n_miss_sites)
@@ -60,6 +62,8 @@ GLOBAL_LIST_EMPTY(i18n_miss_clean)
 	var/n = GLOB.i18n_miss_counts[text] + 1
 	GLOB.i18n_miss_counts[text] = n
 	GLOB.i18n_miss_total_events = (GLOB.i18n_miss_total_events || 0) + 1
+	if(islist(GLOB.i18n_miss_capture_buf))
+		GLOB.i18n_miss_capture_buf += list(list(text, source, origin, slot, field))
 	var/new_site = origin && lang_miss_register_site(text, source, origin, slot, field)
 	if(!new_site && n != 1 && n != 10 && n != 100 && n != 1000)
 		return
@@ -77,10 +81,23 @@ GLOBAL_LIST_EMPTY(i18n_miss_clean)
 
 /// 顶层字段名只接受简短 schema 标识符，数组及自定义键使用占位标记。
 /proc/lang_miss_payload_field(section, field)
+	if(!istext(field))
+		return "[section]\[\]"
+	var/static/list/field_cache = list()
+	var/list/by_section = field_cache[section]
+	if(!islist(by_section))
+		by_section = alist()
+		field_cache[section] = by_section
+	var/cached = by_section[field]
+	if(!isnull(cached))
+		return cached
 	var/static/regex/schema_key = regex(@"^[A-Za-z_][A-Za-z0-9_]{0,47}$")
-	if(istext(field) && schema_key.Find(field))
-		return "[section].[field]"
-	return "[section]\[\]"
+	var/result = schema_key.Find(field) ? "[section].[field]" : "[section]\[\]"
+	if(length(by_section) >= 2048)
+		by_section = alist()
+		field_cache[section] = by_section
+	by_section[field] = result
+	return result
 
 /proc/lang_miss_register_site(text, source, origin, slot, field)
 	if(GLOB.i18n_miss_site_count >= I18N_MISS_SITE_MAX)
@@ -193,7 +210,7 @@ GLOBAL_VAR_INIT(i18n_miss_tag_regex, regex(@"<[^>]*>|&[#A-Za-z0-9]+;", "g"))
 	if(!isnull(GLOB.i18n_miss_counts[text]))
 		lang_log_miss(text, source, null, origin, slot, field)
 		return
-	var/static/list/rejected = list()
+	var/static/list/rejected = alist()
 	if(rejected[text])
 		return
 	var/length_of_text = length(text)
@@ -280,7 +297,7 @@ GLOBAL_VAR_INIT(i18n_miss_tag_regex, regex(@"<[^>]*>|&[#A-Za-z0-9]+;", "g"))
 /proc/lang_miss_table(list/root, source)
 	var/list/by_key = root[source]
 	if(!islist(by_key))
-		by_key = list()
+		by_key = alist()
 		root[source] = by_key
 	return by_key
 
