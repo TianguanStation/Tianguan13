@@ -889,5 +889,8 @@
 	"manual.ntos_station_date_sun": "{0}年{1}月{2}日 星期日",
 	"manual.ntos_station_date": "{0}年{1}月{2}日",
 	"manual.radial_remove_item": "移除{0}",
-	"manual.radial_insert_item": "植入{0}"
+	"manual.radial_insert_item": "植入{0}",
+	"manual.dmrun_item_too_large_hold": "{0}对你来说太大了，根本拿不动！",
+	"manual.dmrun_item_too_large_pickup": "{0}对你来说太大了，根本捡不起来！",
+	"manual.lunchbox_well_packed": "里面装得满满当当的……看起来真美味！"
 }

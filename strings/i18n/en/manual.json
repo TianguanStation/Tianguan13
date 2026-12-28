@@ -889,5 +889,8 @@
 	"manual.ntos_station_date_sun": "Sun, {1}/{2}/{0}",
 	"manual.ntos_station_date": "{1}/{2}/{0}",
 	"manual.radial_remove_item": "remove {0}",
-	"manual.radial_insert_item": "insert {0}"
+	"manual.radial_insert_item": "insert {0}",
+	"manual.dmrun_item_too_large_hold": "{0} is far too large for you to hold!",
+	"manual.dmrun_item_too_large_pickup": "{0} is far too large for you to pick up!",
+	"manual.lunchbox_well_packed": "Looks well packed... delicious!"
 }

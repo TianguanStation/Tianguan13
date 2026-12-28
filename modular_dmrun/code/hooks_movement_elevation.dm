@@ -400,7 +400,7 @@
 		return FALSE
 	var/offered_scale = dmrun_effective_scale(offered_item)
 	if(offered_scale > 1.25 && offered_scale > dmrun_mob_scale(src) * 2.0)
-		to_chat(src, span_warning("[offered_item] is far too large for you to hold!"))
+		to_chat(src, span_warning(LANG("manual.dmrun_item_too_large_hold", list(offered_item)))) // ZH EDIT CHANGE - I18N
 		return TRUE
 	return FALSE
 

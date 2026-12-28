@@ -33,7 +33,7 @@
 		var/food_type = food_pref.resolve_item(client_source)
 		new food_type(box)
 	box.name = "[quirk_holder.real_name]'s lunchbox"
-	give_item_to_holder(box, list(LOCATION_HANDS), flavour_text = "Looks well packed... delicious!", notify_player = TRUE)
+	give_item_to_holder(box, list(LOCATION_HANDS), flavour_text = LANG("manual.lunchbox_well_packed", null), notify_player = TRUE) // ZH EDIT CHANGE - I18N
 
 /datum/preference/choiced/lunchbox
 	abstract_type = /datum/preference/choiced/lunchbox
