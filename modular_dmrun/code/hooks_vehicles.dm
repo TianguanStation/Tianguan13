@@ -318,7 +318,7 @@
 				dmrun_set_cell_step(src, safe_step[1], safe_step[2])
 				for(var/mob/driver as anything in buckled_mobs)
 					if(driver.loc == loc)
-						dmrun_set_cell_step(driver, safe_step[1], safe_step[2])
+						dmrun_sync_rider_step(driver, safe_step[1], safe_step[2])
 			update_appearance(UPDATE_ICON)
 
 /obj/vehicle/ridden/golfcart/dmrun_sync_attachments()
@@ -341,12 +341,12 @@
 			dmrun_set_cell_step(src, sync_sx, sync_sy)
 			for(var/mob/driver as anything in buckled_mobs)
 				if(driver.loc == loc)
-					dmrun_set_cell_step(driver, sync_sx, sync_sy)
+					dmrun_sync_rider_step(driver, sync_sx, sync_sy)
 		dmrun_set_cell_step(child, sync_sx, sync_sy)
 		for(var/mob/rear_passenger as anything in child.buckled_mobs)
 			if(rear_passenger.loc == child.loc)
 				rear_passenger.set_glide_size(glide_size)
-				dmrun_set_cell_step(rear_passenger, child.step_x, child.step_y)
+				dmrun_sync_rider_step(rear_passenger, child.step_x, child.step_y)
 
 
 // ============================================================================
@@ -737,7 +737,7 @@
 			dmrun_drive_fraction = used_stride / ICON_SIZE_ALL
 			for(var/mob/living/rider as anything in movable_parent.buckled_mobs)
 				if(rider.loc == movable_parent.loc && rider.buckled == movable_parent)
-					dmrun_set_cell_step(rider, movable_parent.step_x, movable_parent.step_y)
+					dmrun_sync_rider_step(rider, movable_parent.step_x, movable_parent.step_y)
 		else
 			dmrun_pixel_accum = 0
 		COOLDOWN_START(src, vehicle_move_cooldown, step_cooldown)

@@ -97,9 +97,9 @@
 	color = null
 	cached_color_filter = null
 	remove_filter(ATOM_PRIORITY_COLOR_FILTER)
-	REMOVE_KEEP_TOGETHER(src, ATOM_COLOR_TRAIT)
 
 	if (!atom_colours)
+		REMOVE_KEEP_TOGETHER(src, ATOM_COLOR_TRAIT)
 		if (!(SEND_SIGNAL(src, COMSIG_ATOM_COLOR_UPDATED, old_color || old_filter) & COMPONENT_CANCEL_COLOR_APPEARANCE_UPDATE) && old_filter)
 			update_appearance()
 		return
@@ -116,6 +116,8 @@
 
 	if (color || cached_color_filter)
 		ADD_KEEP_TOGETHER(src, ATOM_COLOR_TRAIT)
+	else
+		REMOVE_KEEP_TOGETHER(src, ATOM_COLOR_TRAIT)
 	if (!(SEND_SIGNAL(src, COMSIG_ATOM_COLOR_UPDATED, old_color != color || old_filter != cached_color_filter) & COMPONENT_CANCEL_COLOR_APPEARANCE_UPDATE) && cached_color_filter != old_filter)
 		update_appearance()
 
