@@ -52,8 +52,8 @@ ADMIN_VERB(dynamic_panel, R_ADMIN, "动态模式面板", "Mess with dynamic.", A
 		data["active_rulesets"] += list(ruleset_to_data(SSdynamic.executed_rulesets[i]) + list("index" = i))
 
 	data["all_rulesets"] = list()
-	for(var/ruleset_type in subtypesof(/datum/dynamic_ruleset/roundstart))
-		data["all_rulesets"][ROUNDSTART] += list(ruleset_to_data(ruleset_type))
+	// Roundstart antagonists are managed exclusively by SSgamemode (Storyteller Panel),
+	// so omit ROUNDSTART rulesets from DynamicAdmin to avoid queueing inert roundstart rulesets.
 	for(var/ruleset_type in subtypesof(/datum/dynamic_ruleset/midround))
 		var/datum/dynamic_ruleset/midround/midround = ruleset_type
 		switch(initial(midround.midround_type))
@@ -126,6 +126,9 @@ ADMIN_VERB(dynamic_panel, R_ADMIN, "动态模式面板", "Mess with dynamic.", A
 			var/datum/dynamic_ruleset/ruleset_path = text2path(params["ruleset_type"])
 			if(!ruleset_path)
 				return
+			if(ispath(ruleset_path, /datum/dynamic_ruleset/roundstart))
+				to_chat(ui.user, span_warning("开局反派已统一由「说书人面板」管理，请在说书人面板中使用 Force Next 或 Schedule 设置开局反派（Extended 或暂停说书人时同样生效）。"))
+				return TRUE
 			SSdynamic.queue_ruleset(ruleset_path)
 			message_admins("[key_name_admin(ui.user)] added [initial(ruleset_path.config_tag)] to the dynamic ruleset queue.")
 			log_admin("[key_name_admin(ui.user)] added [initial(ruleset_path.config_tag)] to the dynamic ruleset queue.")
@@ -181,16 +184,7 @@ ADMIN_VERB(dynamic_panel, R_ADMIN, "动态模式面板", "Mess with dynamic.", A
 			message_admins("[key_name_admin(ui.user)] re-enabled all rulesets.")
 			log_admin("[key_name_admin(ui.user)] re_enabled all rulesets.")
 		if("set_tier")
-			if(SSdynamic.current_tier && SSticker.HasRoundStarted())
-				return TRUE
-			var/list/tiers = list()
-			for(var/datum/dynamic_tier/tier as anything in subtypesof(/datum/dynamic_tier))
-				tiers[tier::config_tag] = tier
-			var/picked = tgui_input_list(ui.user, LANG("datum.f0a15b5184e3b645", null), LANG("datum.9f37e99b12c5d40c", null), tiers, ui_state = ADMIN_STATE(R_ADMIN))
-			if(picked && !SSticker.HasRoundStarted())
-				SSdynamic.set_tier(tiers[picked])
-				message_admins("[key_name_admin(ui.user)] set the dynamic tier to [picked].")
-				log_admin("[key_name_admin(ui.user)] set the dynamic tier to [picked].")
+			to_chat(ui.user, span_warning("开局模式与事件强度已统一由「说书人面板」管理，动态面板不再设置开局 Tier。"))
 			return TRUE
 		if("max_light_chance")
 			SSdynamic.admin_forcing_next_light = !SSdynamic.admin_forcing_next_light

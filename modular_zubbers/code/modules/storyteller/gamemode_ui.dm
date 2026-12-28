@@ -148,6 +148,9 @@
 				return
 			switch(params["action"])
 				if("fire")
+					if(!SSticker.HasRoundStarted())
+						to_chat(usr, span_warning("回合尚未开始，无法直接 Fire 事件；开局反派/事件请使用 Force Next 或 Schedule 排入开局队列。"))
+						return TRUE
 					message_admins("[key_name_admin(usr)] has fired event [event.name].")
 					log_admin_private("[key_name(usr)] has fired event [event.name].")
 					SSgamemode.TriggerEvent(event)
@@ -158,7 +161,7 @@
 				if ("schedule")
 					message_admins("[key_name_admin(usr)] has scheduled event [event.name].")
 					log_admin_private("[key_name(usr)] has scheduled event [event.name].")
-					SSgamemode.schedule_event(event, (rand(3, 4) MINUTES), 0)
+					SSgamemode.schedule_event(event, (rand(3, 4) MINUTES), 0, passed_ignore = TRUE)
 		if("panel_update")
 			if(storyteller)
 				storyteller.calculate_weights_all()
