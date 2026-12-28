@@ -50,15 +50,21 @@
 
 	var/mob/living/living_parent = parent
 
+	if (!isturf(living_parent.loc))
+		stop_firing()
+		return FALSE
 	if (isnull(target) || get_turf(target) != target_loc) // Target moved or got destroyed since we last aimed.
 		set_target(target_loc)
 		target = target_loc // So we keep firing on the emptied tile until we move our mouse and find a new target.
 	if (get_dist(living_parent, target) <= 0)
 		set_target(get_step(living_parent, living_parent.dir)) // Shoot in the direction faced if the mouse is on the same tile as we are.
 		target_loc = target
-	else if (!CAN_THEY_SEE(target, living_parent))
+		if (!target)
+			stop_firing()
+			return FALSE
+	else if (!in_client_view_range(living_parent, target, clicker))
 		stop_firing()
-		return FALSE // Can't see shit
+		return FALSE // Target left viewport
 
 	living_parent.face_atom(target)
 	COOLDOWN_START(src, next_shot_cooldown, autofire_shot_delay)
@@ -93,7 +99,7 @@
 	clicker = null
 
 /// On mouse down start shooting!
-/datum/component/ranged_mob_full_auto/proc/on_mouse_down(client/source, atom/target, turf/location, control, params)
+/datum/component/ranged_mob_full_auto/proc/on_mouse_down(client/source, atom/_target, turf/location, control, params)
 	SIGNAL_HANDLER
 	if (awaiting_status != AUTOFIRE_MOUSEDOWN)
 		return // Avoid a double mousedown with no mouseup
@@ -110,15 +116,15 @@
 	if (LAZYACCESS(modifiers, ALT_CLICK))
 		return
 	var/mob/living/living_parent = parent
-	if (!isturf(living_parent.loc) || living_parent.Adjacent(target))
+	if (!isturf(living_parent.loc) || living_parent.Adjacent(_target))
 		return
 
-	if (isnull(location) || istype(target, /atom/movable/screen)) // Clicking on a screen object.
-		if (target.plane != CLICKCATCHER_PLANE) // The clickcatcher is a special case. We want the click to trigger then, under it.
+	if (isnull(location) || istype(_target, /atom/movable/screen)) // Clicking on a screen object.
+		if (_target.plane != CLICKCATCHER_PLANE) // The clickcatcher is a special case. We want the click to trigger then, under it.
 			return // If we click and drag on our worn backpack, for example, we want it to open instead.
-		set_target(parse_caught_click_modifiers(modifiers, get_turf(source.eye), source))
+		_target = parse_caught_click_modifiers(modifiers, get_turf(source.eye), source)
 		params = list2params(modifiers)
-		if (isnull(target))
+		if (isnull(_target))
 			CRASH("Failed to get the turf under clickcatcher")
 
 	awaiting_status = AUTOFIRE_MOUSEUP
@@ -126,8 +132,8 @@
 	if (is_firing)
 		stop_firing()
 
-	set_target(target)
-	target_loc = get_turf(target)
+	set_target(_target)
+	target_loc = get_turf(_target)
 	INVOKE_ASYNC(src, PROC_REF(start_firing))
 
 /// Start tracking mouse movement and processing our shots

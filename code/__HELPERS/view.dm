@@ -47,3 +47,33 @@
 
 /// Further checks distance between source and target.
 #define CAN_SEE_RANGED(target, source, dist) ((source in viewers(dist, target)) || in_range(target, source))
+
+/**
+ * Checks whether `target` is within `viewer`'s visible viewport bounds on the same z-level.
+ * Respects widescreen/custom `client.view` sizes (e.g. `"21x15"`), sub-tile `step_x`/`step_y`
+ * movement offsets, and `client` camera pixel shifts (`pixel_x`/`pixel_y`/`pixel_w`/`pixel_z`)
+ * when viewing from `viewer`.
+ */
+/proc/in_client_view_range(mob/viewer, atom/target, client/viewing_client)
+	if(!viewer || !target)
+		return FALSE
+	var/turf/viewer_turf = get_turf(viewer)
+	var/turf/target_turf = get_turf(target)
+	if(!viewer_turf || !target_turf || viewer_turf.z != target_turf.z)
+		return FALSE
+	if(!viewing_client)
+		viewing_client = GET_CLIENT(viewer)
+	var/view_spec = viewing_client?.view || DEFAULT_SIGHT_DISTANCE
+	var/list/view_dims = getviewsize(view_spec)
+	var/half_x = (length(view_dims) >= 1 && isnum(view_dims[1])) ? floor(view_dims[1] / 2) : DEFAULT_SIGHT_DISTANCE
+	var/half_y = (length(view_dims) >= 2 && isnum(view_dims[2])) ? floor(view_dims[2] / 2) : DEFAULT_SIGHT_DISTANCE
+	var/px_shift = viewer.step_x
+	var/py_shift = viewer.step_y
+	if(istype(viewing_client, /client) && (!viewing_client.eye || viewing_client.eye == viewer))
+		px_shift += viewing_client.pixel_x + viewing_client.pixel_w
+		py_shift += viewing_client.pixel_y + viewing_client.pixel_z
+	var/min_x = viewer_turf.x - half_x - (px_shift < 0 ? ROUND_UP(-px_shift / ICON_SIZE_X) : 0)
+	var/max_x = viewer_turf.x + half_x + (px_shift > 0 ? ROUND_UP(px_shift / ICON_SIZE_X) : 0)
+	var/min_y = viewer_turf.y - half_y - (py_shift < 0 ? ROUND_UP(-py_shift / ICON_SIZE_Y) : 0)
+	var/max_y = viewer_turf.y + half_y + (py_shift > 0 ? ROUND_UP(py_shift / ICON_SIZE_Y) : 0)
+	return target_turf.x >= min_x && target_turf.x <= max_x && target_turf.y >= min_y && target_turf.y <= max_y
