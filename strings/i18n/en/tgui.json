@@ -18552,7 +18552,6 @@
 	"Recommended": "Recommended",
 	"Recommended (100)": "Recommended (100)",
 	"Red Glow": "Red Glow",
-	"Regular": "Regular",
 	"Repaint": "Repaint",
 	"Repainting mode": "Repainting mode",
 	"Right Arm implant:": "Right Arm implant:",
@@ -18802,5 +18801,8 @@
 	"Right arm module Slot": "Right arm module Slot",
 	"Left arm module Slot": "Left arm module Slot",
 	"External module Slot": "External module Slot",
-	"Internal module Slot": "Internal module Slot"
+	"Internal module Slot": "Internal module Slot",
+	"Stasisin": "Stasisin",
+	"Ocean Pubby": "Ocean Pubby",
+	"TianGuan Star": "TianGuan Star"
 }
