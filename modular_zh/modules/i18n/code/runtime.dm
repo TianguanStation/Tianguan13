@@ -1947,6 +1947,8 @@ GLOBAL_VAR_INIT(i18n_type_var_tables_loaded, FALSE)
 	if(length(stripped) <= base_length || findtext(stripped, base) != 1)
 		return null
 	var/tail = copytext(stripped, base_length + 1)
+	if(findtext(tail, " - Purchased by ") == 1)
+		return null
 	var/localized_base = lang_type_display_text(src, lang_type_name_keys()) || lang_localize_display_name(base, "[type]")
 	return "[localized_base][tail]"
 
@@ -2364,6 +2366,9 @@ GLOBAL_LIST_INIT(i18n_payload_skip_keys, build_i18n_policy_set("payload_skip_key
 /// P1 允许**就地改写**的键（其余值不动数据、只进 overlay 交给 TS 渲染期翻）。
 /// 见 strings/i18n/policy.json 的 `_payload_prose_keys`：只有「证明不可能是标识符」的长散文才配留在这里。
 GLOBAL_LIST_INIT(i18n_payload_prose_keys, build_i18n_policy_set("payload_prose_keys"))
+
+/// 整面板跳过负载反查的 TGUI 界面名（例如管理员原始日志查看器 LogViewer，避免遍历数万条原始运行日志）。
+GLOBAL_LIST_INIT(i18n_payload_skip_interfaces, build_i18n_policy_set("payload_skip_interfaces"))
 
 /// 从策略单一来源 strings/i18n/policy.json 读一个字符串数组字段，转关联 set（值=TRUE）。
 /// 三端（DM/TS/Rust）共读同一份 policy —— 新增登记只改 policy.json（见其 _comment）。

@@ -272,19 +272,23 @@
 /obj/item/melee/baton/proc/get_stun_description(mob/living/target, mob/living/user)
 	PROTECTED_PROC(TRUE)
 	. = list()
-	.["visible"] = span_danger("[user] knocks [target] down with [src]!")
-	.["local"] = span_userdanger("[user] knocks you down with [src]!")
+	// ZH EDIT CHANGE START - I18N
+	.["visible"] = span_danger(LANG("manual.baton_knockdown_visible", list(user, target, src)))
+	.["local"] = span_userdanger(LANG("manual.baton_knockdown_local", list(user, src)))
+	// ZH EDIT CHANGE END
 
 /// Default message for stunning a cyborg.
 /obj/item/melee/baton/proc/get_cyborg_stun_description(mob/living/target, mob/living/user)
 	PROTECTED_PROC(TRUE)
 	. = list()
+	// ZH EDIT CHANGE START - I18N
 	if(affect_cyborg)
-		.["visible"] = span_danger("[user] pulses [target]'s sensors with the baton!")
-		.["local"] = span_danger("You pulse [target]'s sensors with the baton!")
+		.["visible"] = span_danger(LANG("manual.baton_cyborg_pulse_visible", list(user, target)))
+		.["local"] = span_danger(LANG("manual.baton_cyborg_pulse_local", list(target)))
 	else
-		.["visible"] = span_danger("[user] tries to knock down [target] with [src], and predictably fails!") //look at this duuuuuude
-		.["local"] = span_userdanger("[user] tries to... knock you down with [src]?") //look at the top of his head!
+		.["visible"] = span_danger(LANG("manual.baton_cyborg_fail_visible", list(user, target, src))) //look at this duuuuuude
+		.["local"] = span_userdanger(LANG("manual.baton_cyborg_fail_local", list(user, src))) //look at the top of his head!
+	// ZH EDIT CHANGE END
 
 /// Contains any special effects that we apply to living, non-cyborg mobs we stun. Does not include applying a knockdown, dealing stamina damage, etc.
 /obj/item/melee/baton/proc/additional_effects_non_cyborg(mob/living/target, mob/living/user)
@@ -713,14 +717,18 @@
 /obj/item/melee/baton/security/get_stun_description(mob/living/target, mob/living/user)
 	. = list()
 
-	.["visible"] = span_danger("[user] stuns [target] with [src]!")
-	.["local"] = span_userdanger("[user] stuns you with [src]!")
+	// ZH EDIT CHANGE START - I18N
+	.["visible"] = span_danger(LANG("manual.baton_sec_stun_visible", list(user, target, src)))
+	.["local"] = span_userdanger(LANG("manual.baton_sec_stun_local", list(user, src)))
+	// ZH EDIT CHANGE END
 
 /obj/item/melee/baton/security/get_cyborg_stun_description(mob/living/target, mob/living/user)
 	. = ..()
 	if(!affect_cyborg)
-		.["visible"] = span_danger("[user] tries to stun [target] with [src], and predictably fails!")
-		.["local"] = span_userdanger("[user] tries to... stun you with [src]?")
+		// ZH EDIT CHANGE START - I18N
+		.["visible"] = span_danger(LANG("manual.baton_sec_cyborg_fail_visible", list(user, target, src)))
+		.["local"] = span_userdanger(LANG("manual.baton_sec_cyborg_fail_local", list(user, src)))
+		// ZH EDIT CHANGE END
 
 /obj/item/melee/baton/security/throw_impact(atom/hit_atom, datum/thrownthing/throwingdatum)
 	. = ..()

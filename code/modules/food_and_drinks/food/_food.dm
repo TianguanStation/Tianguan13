@@ -271,3 +271,15 @@
 	inherited_foodtypes |= added_foodtypes
 
 	result.AddComponentFrom(SOURCE_EDIBLE_INNATE, /datum/component/edible, foodtypes = inherited_foodtypes)
+
+// ZH EDIT ADDITION START - I18N - localize dynamic custom-ingredient food names (e.g. "small apple pie") at display boundary
+/obj/item/food/lang_localize_name_for_display(display_name)
+	if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE || HAS_TRAIT(src, TRAIT_WAS_RENAMED) || display_name != name)
+		return ..()
+	var/datum/component/ingredients_holder/holder = GetComponent(/datum/component/ingredients_holder)
+	if(!holder?.custom_name)
+		return ..()
+	var/portion_label = LANG("manual.custom_food_[holder.custom_adjective()]", null)
+	var/base_label = lang_type_display_text(src, lang_type_name_keys()) || lang_reverse_text(initial(name))
+	return LANG("manual.custom_food_display_name", list(portion_label, holder.custom_name, base_label))
+// ZH EDIT ADDITION END

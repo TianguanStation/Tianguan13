@@ -364,7 +364,7 @@
 	//SKYRAT EDIT ADDITION START - ALTERNATIVE_JOB_TITLES
 	if(alt_title != title)
 		info += span_warning("Remember that alternate titles are purely for flavor and roleplay.")
-		info += span_doyourjobidiot("Do not use your \"[alt_title]\" alt title as an excuse to forego your duties as a [title].")
+		info += span_doyourjobidiot(LANG("datum.44eb1003d7cdee36", list(lang_localize_job_title(alt_title), lang_localize_job_title(title)))) // ZH EDIT CHANGE - I18N
 	//SKYRAT EDIT END
 
 	return info
@@ -537,7 +537,7 @@
 
 
 /datum/job/proc/get_captaincy_announcement(mob/living/captain)
-	return "Due to extreme staffing shortages, newly promoted Acting Captain [captain.real_name] on deck!"
+	return LANG("manual.acting_captain_extreme_on_deck", list(captain.real_name)) // ZH EDIT CHANGE - I18N
 
 
 /// Returns an atom where the mob should spawn in.

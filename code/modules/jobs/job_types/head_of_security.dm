@@ -43,7 +43,7 @@
 	tgui_icon = FA_ICON_USER_SHIELD
 
 /datum/job/head_of_security/get_captaincy_announcement(mob/living/captain)
-	return "Due to staffing shortages, newly promoted Acting Captain [captain.real_name] on deck!"
+	return LANG("manual.acting_captain_on_deck", list(captain.real_name)) // ZH EDIT CHANGE - I18N
 
 /datum/job/head_of_security/after_spawn(mob/living/spawned, client/player_client)
 	. = ..()

@@ -91,7 +91,7 @@
 				LANG("datum.5e95ccda68b267ef", list(pick_list_replacements(HALLUCINATION_FILE, "people"), pick_list_replacements(HALLUCINATION_FILE, "accusations"))),
 				LANG("datum.2cb135c67bf47c01", list(pick_list_replacements(HALLUCINATION_FILE, "people"), pick_list_replacements(HALLUCINATION_FILE, "contraband"))),
 				"[LANG("datum.28e3a12eb168e201", list(pick_list_replacements(HALLUCINATION_FILE, "threat"), pick_list_replacements(HALLUCINATION_FILE, "location")))][prob(50)?"!":"!!"]",
-				pick(LANG("datum.b3bc35ba3e8d346b", list(first_name(hallucinator.name))), LANG("datum.d4451f2081b3bd82", list(first_name(hallucinator.name)))),
+				pick(LANG("manual.hallucination_chat_wheres", null), LANG("manual.hallucination_chat_arrest", null)), // ZH EDIT CHANGE - I18N - avoid slicing non-human mob names or feeding player first names into arg lookup
 				pick(LANG("datum.16a7dd0b9c76d565", null), LANG("datum.db7d06e80f9a9bf1", null), LANG("datum.16abfb12defd13bf", null), LANG("datum.6a43d8b9b77be747", null)),
 				pick(LANG("datum.a582d547ddb79b06", null), LANG("datum.13e86212667a9a96", null)),
 				LANG("datum.dc655fa0519aed54", null),
@@ -100,7 +100,7 @@
 		else
 			chosen = pick(list("[pick_list_replacements(HALLUCINATION_FILE, "suspicion")]",
 				"[pick_list_replacements(HALLUCINATION_FILE, "conversation")]",
-				"[pick_list_replacements(HALLUCINATION_FILE, "greetings")][first_name(hallucinator.name)]!",
+				"[pick_list_replacements(HALLUCINATION_FILE, "greetings")]%TARGETNAME%!",
 				"[pick_list_replacements(HALLUCINATION_FILE, "getout")]",
 				"[pick_list_replacements(HALLUCINATION_FILE, "weird")]",
 				"[pick_list_replacements(HALLUCINATION_FILE, "didyouhearthat")]",
@@ -108,12 +108,21 @@
 				"[pick_list_replacements(HALLUCINATION_FILE, "aggressive")]",
 				"[pick_list_replacements(HALLUCINATION_FILE, "help")]!!",
 				"[pick_list_replacements(HALLUCINATION_FILE, "escape")]",
-				"I'm infected, [pick_list_replacements(HALLUCINATION_FILE, "infection_advice")]!",
+				LANG("manual.hallucination_chat_infected", list(pick_list_replacements(HALLUCINATION_FILE, "infection_advice"))), // ZH EDIT CHANGE - I18N
 			))
 
 		chosen = capitalize(chosen)
 
-	chosen = replacetext(chosen, "%TARGETNAME%", first_name(hallucinator.name))
+	// ZH EDIT CHANGE START - I18N - localize non-human hallucinator names in full instead of slicing English first words ("Hound", "frayed", "mutated", "mega", "mi")
+	var/target_name = first_name(hallucinator.name)
+	if(GLOB.i18n_server_locale != DEFAULT_UI_LOCALE && !ishuman(hallucinator))
+		var/localized_mob = hallucinator.lang_localize_name_for_display(hallucinator.name)
+		if(localized_mob == hallucinator.name)
+			localized_mob = lang_reverse_text(hallucinator.name)
+		if(localized_mob != hallucinator.name)
+			target_name = localized_mob
+	chosen = replacetext(chosen, "%TARGETNAME%", target_name)
+	// ZH EDIT CHANGE END
 
 	// Log the message
 	feedback_details += "Type: [is_radio ? "Radio" : "Talk"], Source: [speaker.real_name], Message: [chosen]"

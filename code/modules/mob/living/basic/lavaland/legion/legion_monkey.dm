@@ -17,6 +17,7 @@
 	corpse_type = /obj/effect/mob_spawn/corpse/human/monkey
 	ai_controller = /datum/ai_controller/basic_controller/legion_lesser
 	desc_word_to_replace = "monkey"
+	legion_desc_key = "manual.legion_desc_lesser" // ZH EDIT ADDITION - I18N
 
 /mob/living/basic/mining/legion/lesser/Initialize(mapload)
 	. = ..()
@@ -33,6 +34,7 @@
 /mob/living/basic/mining/legion/lesser/snow
 	name = "snow rabble"
 	desc = "You can see what was once a monkey under the densely packed snow. It doesn't look friendly."
+	legion_desc_key = "manual.legion_desc_lesser_snow" // ZH EDIT ADDITION - I18N
 	icon = 'icons/mob/simple/icemoon/icemoon_monsters.dmi'
 	icon_state = "snow_lesser"
 	has_emissive = FALSE

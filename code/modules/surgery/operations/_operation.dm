@@ -232,7 +232,7 @@
 	if(has_limbs)
 		var/obj/item/bodypart/part = get_bodypart(target_zone)
 		if(isnull(part))
-			return list("Bodypart missing")
+			return list(LANG("manual.surgery_bodypart_missing", null))
 
 		if(HAS_TRAIT(part, TRAIT_READY_TO_OPERATE))
 			state += "Ready for surgery"
@@ -243,13 +243,13 @@
 
 		if(!LIMB_HAS_BONES(part))
 			part_state &= ~BONELESS_SURGERY_STATES
-			state += "Bodypart lacks bones (counts as [jointext(bitfield_to_list(BONELESS_SURGERY_STATES, SURGERY_STATE_READABLE), ", ")])"
+			state += LANG("manual.surgery_lacks_bones", list(jointext(lang_reverse_string_list(bitfield_to_list(BONELESS_SURGERY_STATES, SURGERY_STATE_READABLE)), LANG("manual.surgery_state_sep", null))))
 		if(!LIMB_HAS_VESSELS(part))
 			part_state &= ~VESSELLESS_SURGERY_STATES
-			state += "Bodypart lacks blood vessels (counts as [jointext(bitfield_to_list(VESSELLESS_SURGERY_STATES, SURGERY_STATE_READABLE), ", ")])"
+			state += LANG("manual.surgery_lacks_vessels", list(jointext(lang_reverse_string_list(bitfield_to_list(VESSELLESS_SURGERY_STATES, SURGERY_STATE_READABLE)), LANG("manual.surgery_state_sep", null))))
 		if(!LIMB_HAS_SKIN(part))
 			part_state &= ~SKINLESS_SURGERY_STATES
-			state += "Bodypart lacks skin (counts as [jointext(bitfield_to_list(SKINLESS_SURGERY_STATES, SURGERY_STATE_READABLE), ", ")])"
+			state += LANG("manual.surgery_lacks_skin", list(jointext(lang_reverse_string_list(bitfield_to_list(SKINLESS_SURGERY_STATES, SURGERY_STATE_READABLE)), LANG("manual.surgery_state_sep", null))))
 
 		state += bitfield_to_list(part_state, SURGERY_STATE_READABLE)
 
@@ -260,7 +260,7 @@
 		var/datum/status_effect/basic_surgery_state/state_holder = has_status_effect(__IMPLIED_TYPE__)
 		state += bitfield_to_list(state_holder?.surgery_state, SURGERY_STATE_READABLE)
 
-	return state
+	return lang_reverse_string_list(state)
 
 /**
  * Adds a speed modifier to this mob

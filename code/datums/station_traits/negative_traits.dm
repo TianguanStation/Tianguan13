@@ -187,8 +187,18 @@
 /datum/station_trait/machine_languages/New()
 	. = ..()
 	// What "caused" our machines to go haywire (fluff)
-	var/event_source = pick("an ion storm", "a malfunction", "a software update", "a power surge", "a computer virus", "a subdued machine uprising", "a clown's prank")
-	report_message = "Your station's machinery have had their language matrix fried due to [event_source], resulting in some strange and unfamiliar speech patterns."
+	// ZH EDIT CHANGE START - I18N
+	var/event_source = LANG(pick(
+		"manual.station_trait_ml_ion_storm",
+		"manual.station_trait_ml_malfunction",
+		"manual.station_trait_ml_software_update",
+		"manual.station_trait_ml_power_surge",
+		"manual.station_trait_ml_computer_virus",
+		"manual.station_trait_ml_machine_uprising",
+		"manual.station_trait_ml_clown_prank",
+	), null)
+	report_message = LANG("manual.station_trait_ml_report", list(event_source))
+	// ZH EDIT CHANGE END
 
 /datum/station_trait/revenge_of_pun_pun
 	name = "Revenge of Pun Pun"

@@ -405,6 +405,33 @@
 	name += "[heat_proof_finished ? "heat-proofed " : ""][glass ? "window " : ""][base_name] assembly"
 	return ..()
 
+// ZH EDIT ADDITION START - I18N - localize dynamic airlock assembly stage prefixes ("secured/wired/near finished", "heat-proofed", "window")
+/obj/structure/door_assembly/lang_localize_name_for_display(display_name)
+	if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE || HAS_TRAIT(src, TRAIT_WAS_RENAMED) || display_name != name)
+		return ..()
+	var/exact = lang_reverse_text(display_name)
+	if(exact != display_name)
+		return exact
+	var/list/prefixes = list()
+	switch(state)
+		if(AIRLOCK_ASSEMBLY_NEEDS_WIRES)
+			if(anchored)
+				prefixes += LANG("manual.door_assembly_prefix_secured", null)
+		if(AIRLOCK_ASSEMBLY_NEEDS_ELECTRONICS)
+			prefixes += LANG("manual.door_assembly_prefix_wired", null)
+		if(AIRLOCK_ASSEMBLY_NEEDS_SCREWDRIVER)
+			prefixes += LANG("manual.door_assembly_prefix_near_finished", null)
+	if(heat_proof_finished)
+		prefixes += LANG("manual.door_assembly_prefix_heatproof", null)
+	if(glass)
+		prefixes += LANG("manual.door_assembly_prefix_window", null)
+	var/base_assembly = "[base_name] assembly"
+	var/base_label = lang_reverse_text(base_assembly)
+	if(base_label == base_assembly)
+		base_label = lang_type_display_text(src, lang_type_name_keys()) || base_assembly
+	return "[prefixes.Join("")][base_label]"
+// ZH EDIT ADDITION END
+
 /obj/structure/door_assembly/proc/transfer_assembly_vars(obj/structure/door_assembly/source, obj/structure/door_assembly/target, previous = FALSE)
 	target.glass = source.glass
 	target.heat_proof_finished = source.heat_proof_finished

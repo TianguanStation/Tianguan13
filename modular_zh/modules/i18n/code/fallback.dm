@@ -182,23 +182,79 @@ GLOBAL_VAR_INIT(i18n_ascii_letter_regex, regex(@"[A-Za-z]"))
 /proc/lang_reverse_serial_suffixed(text, locale)
 	if(!istext(text))
 		return null
-	var/static/regex/serial_tail = regex(@"^(.*[A-Za-z].*?) +([^A-Za-z\s]*[0-9][^A-Za-z\s]*)$")
+	// 同时支持 `"foo 9-222"` / `"foo #3"` 与货箱订单号 `"crate - #2384"` / `"crate - Purchased by Name - #2384"`，
+	// 避免先剥 `#2384` 时把前面的 `" -"` 留在 base 尾部导致 `{0} - Purchased by {1}` 捕获出 `"Name -"`。
+	var/static/regex/serial_tail = regex(@"^(.*[A-Za-z].*?)( +- +| +)([^A-Za-z\s]*[0-9][^A-Za-z\s]*)$")
 	if(serial_tail.Find(text))
 		var/base = serial_tail.group[1]
+		var/sep = findtext(serial_tail.group[2], "-") ? " - " : " "
 		var/localized = lang_reverse_text_in(base, locale)
 		if(localized == base)
 			localized = lang_reverse_composed_name(base, locale)
 			if(!localized)
 				return null
-		return "[localized] [serial_tail.group[2]]"
-	// 连字符编号后缀（`Empty AI Shell-217`、`Unformatted Cyborg-42`）：前半段须含空格且整串精确命中目录，
+		return "[localized][sep][serial_tail.group[3]]"
+	// 连字符编号后缀（`Empty AI Shell-217`、`Unformatted Cyborg-42`、`XT-489 Default Shell-155`）：
+	// 前半段须含空格且整串精确命中目录（或符合 `[AI名] [赛博格型号] Shell` 形态），
 	// 防止型号/编号（`MK-2`、`XT-489`、`DS-2`）被误拆。
 	var/static/regex/hyphen_serial = regex(@"^(.+ .+)-([0-9]+)$")
 	if(hyphen_serial.Find(text))
 		var/hyphen_base = hyphen_serial.group[1]
 		var/localized_hyphen = lang_reverse_text_in(hyphen_base, locale)
+		if(localized_hyphen == hyphen_base)
+			localized_hyphen = lang_reverse_ai_shell_name(hyphen_base, locale) || hyphen_base
 		if(localized_hyphen != hyphen_base)
 			return "[localized_hyphen]-[hyphen_serial.group[2]]"
+	return null
+
+/// AI 外壳部署后的运行期命名（`/mob/living/silicon/robot/proc/deploy_init` 拼出的
+/// `"[AI.real_name] [designation] Shell"`，如 `XT-489 Default Shell`）。保留 AI 名称，翻型号与「外壳」。
+/proc/lang_reverse_ai_shell_name(text, locale)
+	if(!istext(text) || length(text) <= 7 || copytext(text, length(text) - 5) != " Shell")
+		return null
+	var/prefix = trim(copytext(text, 1, length(text) - 5))
+	if(!length(prefix) || !findtext(prefix, " "))
+		return null
+	var/static/list/multi_designations = list(
+		"Syndicate Assault" = "辛迪加突击",
+		"Syndicate Medical" = "辛迪加医疗",
+		"Syndicate Saboteur" = "辛迪加破坏",
+		"Spider Clan Assault" = "蜘蛛帮突击",
+		"Spider Clan Medical" = "蜘蛛帮医疗",
+		"Spider Clan Saboteur" = "蜘蛛帮破坏",
+		"Central Command" = "中央指挥部",
+	)
+	var/static/list/single_designations = list(
+		"Default" = "默认",
+		"Standard" = "标准",
+		"Engineering" = "工程",
+		"Medical" = "医疗",
+		"Security" = "安保",
+		"Miner" = "采矿",
+		"Service" = "服务",
+		"Janitor" = "清洁",
+		"Peacekeeper" = "维和",
+		"Cargo" = "货运",
+		"Research" = "科研",
+		"Clown" = "小丑",
+		"Syndicate" = "辛迪加",
+		"Highlander" = "高地人",
+	)
+	for(var/desig in multi_designations)
+		var/suffix = " [desig]"
+		var/suffix_len = length(suffix)
+		if(length(prefix) > suffix_len && copytext(prefix, length(prefix) - suffix_len + 1) == suffix)
+			var/ai_name = trim(copytext(prefix, 1, length(prefix) - suffix_len + 1))
+			if(length(ai_name))
+				return "[ai_name] [multi_designations[desig]]外壳"
+	var/last_space = findlasttext(prefix, " ")
+	if(last_space > 1)
+		var/desig_word = copytext(prefix, last_space + 1)
+		var/desig_zh = single_designations[desig_word]
+		if(desig_zh)
+			var/ai_name = trim(copytext(prefix, 1, last_space))
+			if(length(ai_name))
+				return "[ai_name] [desig_zh]外壳"
 	return null
 
 /// 同一件事的另一个方向：**数量/增减在前**（`1 Suit Storage Unit` 订单清单、`+3 bluespace crystal` 材料增减、
@@ -238,6 +294,8 @@ GLOBAL_VAR_INIT(i18n_ascii_letter_regex, regex(@"[A-Za-z]"))
 /proc/lang_reverse_composed_name(text, locale, depth = 0, template_checked = FALSE)
 	if(!istext(text) || depth > 2 || length(text) > 100 || findtext(text, "<"))
 		return null
+	if(findtext(text, "\improper") || findtext(text, "\proper"))
+		text = lang_strip_grammar_macros(text)
 	var/text_length = length(text)
 	if(!text_length)
 		return null
@@ -249,6 +307,20 @@ GLOBAL_VAR_INIT(i18n_ascii_letter_regex, regex(@"[A-Za-z]"))
 	if(text_length > 3 && copytext(text, text_length - 2) == " ()")
 		var/head_piece = lang_composed_piece(copytext(text, 1, text_length - 2), locale, depth)
 		return head_piece && "[head_piece] ()"
+	// 未注册传真机（`Unregistered fax 9i9H1`）：随机字母数字 ID 原样保留，不进实参反查免刷漏翻日志。
+	if(text_length > 17 && findtextEx(text, "Unregistered fax ") == 1 && !findtext(text, " ", 18))
+		return "未注册传真机 [copytext(text, 18)]"
+	// 悖论克隆体角色名（`clone of Jed Hill (Medical Doctor)` / `Clone Of ...`）：排在括号拆分之前，
+	// 避免 `paren_open` 先切出 `"clone of Jed Hill"`（含小写词被拒）。
+	if(text_length > 9 && findtext(text, "clone of ") == 1)
+		var/clone_target = trim(copytext(text, 10))
+		if(length(clone_target))
+			var/loc_clone_target = lang_composed_piece(clone_target, locale, depth)
+			if(loc_clone_target)
+				return "[loc_clone_target]的克隆体"
+			if(GLOB.i18n_identity_names?[clone_target] || lang_composed_name_like(clone_target))
+				return "[clone_target]的克隆体"
+		return null
 	// 双手持握尾巴（twohanded 组件拼在武器名后）：先剥除、内部递归（可与材料前缀/磨利前缀组合）。
 	var/has_wielded = (text_length > 10 && last_ch == 41 && copytext(text, text_length - 9) == " (Wielded)")
 	// 支持嵌套括号（`Karl (Police Officer (Engineering))`）：找与末尾 `)` 配对的 ` (`。
@@ -264,12 +336,17 @@ GLOBAL_VAR_INIT(i18n_ascii_letter_regex, regex(@"[A-Za-z]"))
 		if(cand_br > 1 && !findtext(text, "\[", 1, cand_br) && !findtext(text, "\]", cand_br + 2, text_length))
 			bracket_open = cand_br + 1
 	var/dash = findtext(text, " - ")
+	var/comma_the = findtextEx(text, ", the ")
+	var/comma_pos = comma_the ? 0 : findtextEx(text, ", ")
 	var/poss_pos = findtextEx(text, "'s ")
 	var/has_poss = (poss_pos > 1 && poss_pos + 3 <= text_length && !findtext(text, "\n"))
+	var/packed_pos = findtextEx(text, "-packed ")
+	var/has_packed = (packed_pos > 1 && packed_pos + 8 <= text_length && !findtext(text, "\n"))
 	var/has_single_pack = (text_length > 12 && copytext(text, text_length - 11) == " Single-Pack")
 	var/has_cutlet = (text_length > 7 && last_ch == 116 && copytext(text, text_length - 6) == " cutlet")
 	var/has_geyser = (text_length > 7 && last_ch == 114 && copytext(text, text_length - 6) == " geyser")
 	var/has_fitting = (text_length > 8 && last_ch == 103 && copytext(text, text_length - 7) == " fitting")
+	var/has_stump = (text_length > 6 && last_ch == 112 && copytext(text, text_length - 5) == " stump")
 	var/has_paper_title = (text_length > 9 && last_ch == 39 && findtextEx(text, "paper- '") == 1)
 	var/has_paper_prefix = (findtextEx(text, "The paper- ") == 1 || findtextEx(text, "paper- ") == 1)
 
@@ -290,15 +367,46 @@ GLOBAL_VAR_INIT(i18n_ascii_letter_regex, regex(@"[A-Za-z]"))
 		"damaged" = "受损的",
 		"mangy" = "破旧的",
 	)
+	// 不剥冠词的物品状态前缀：避免 `"lit the fuse"` / `"empty the beaker"` 等动宾短语误触发。
+	var/static/list/strict_item_prefixes = list(
+		"lit" = "点燃的",
+		"hollow" = "空心",
+		"stable" = "稳定",
+		"empty" = "空",
+	)
+	var/static/list/crystallizer_first_words = list(
+		"Masterwork" = TRUE,
+		"Supreme" = TRUE,
+		"Good" = TRUE,
+		"Decent" = TRUE,
+		"Average" = TRUE,
+		"Ok" = TRUE,
+		"Poor" = TRUE,
+		"Ugly" = TRUE,
+		"Cracked" = TRUE,
+		"Oh" = TRUE,
+	)
+	var/static/list/custom_food_first_words = list(
+		"small" = TRUE,
+		"standard" = TRUE,
+		"big" = TRUE,
+		"ridiculous" = TRUE,
+		"monstrous" = TRUE,
+	)
 	var/first_space = findtext(text, " ")
 	var/first_word = first_space > 1 ? copytext(text, 1, first_space) : null
 	var/first_word_lower = first_word ? LOWER_TEXT(first_word) : null
 	var/prefix_zh = first_word_lower ? item_prefixes[first_word_lower] : null
+	var/strict_prefix_zh = first_word_lower ? strict_item_prefixes[first_word_lower] : null
 	var/has_broken = (first_word_lower == "broken")
 	var/has_intern = (first_word == "Intern")
+	var/has_off_duty = (first_word == "Off-Duty")
+	var/has_toggle = (first_word == "Toggle")
 	var/has_seva = (first_word == "SEVA")
 	var/has_worn_out = (first_word_lower == "worn" && findtext(text, "worn out ") == 1)
-	var/has_prefix = !isnull(prefix_zh) || has_broken || has_intern || has_seva || has_worn_out
+	var/has_crystal_quality = (first_word && crystallizer_first_words[first_word])
+	var/has_custom_food = (first_word && custom_food_first_words[first_word])
+	var/has_prefix = !isnull(prefix_zh) || !isnull(strict_prefix_zh) || has_broken || has_intern || has_off_duty || has_toggle || has_seva || has_worn_out || has_crystal_quality || has_custom_food
 
 	var/mat_zh = null
 	var/mat_split = 0
@@ -315,7 +423,7 @@ GLOBAL_VAR_INIT(i18n_ascii_letter_regex, regex(@"[A-Za-z]"))
 				if(mat_zh)
 					mat_split = second_space
 
-	if(!has_wielded && !paren_open && !bracket_open && dash <= 1 && !has_poss && !has_prefix && !has_single_pack && !has_cutlet && !has_geyser && !has_fitting && !has_paper_title && !has_paper_prefix && !mat_zh)
+	if(!has_wielded && !paren_open && !bracket_open && dash <= 1 && comma_the <= 1 && comma_pos <= 1 && !has_poss && !has_packed && !has_prefix && !has_single_pack && !has_cutlet && !has_geyser && !has_fitting && !has_stump && !has_paper_title && !has_paper_prefix && !mat_zh)
 		return null
 	// 整条骨架（`{0} (Machine Board)`、`{0}'s Mining Order`）比按段拆更具体：调用方没试过模板的（LANG 实参）先试一次。
 	// 捕获值会回到 lang_localize_arg，但它严格更短，必然收敛。
@@ -387,6 +495,22 @@ GLOBAL_VAR_INIT(i18n_ascii_letter_regex, regex(@"[A-Za-z]"))
 	if(dash > 1)
 		var/list/parts = lang_composed_pieces(list(copytext(text, 1, dash), copytext(text, dash + 3)), locale, depth)
 		return parts && "[parts[1]] - [parts[2]]"
+	// `<Name>, the <Job>`（悖论克隆目标 `Jed Hill, the Medical Doctor`）与 `<Name>, <Job>`：
+	// 严格要求后半段命中职位域（`allow_reverse_fallback = FALSE`），避免普通逗号分句或称号（`Bojar Miasma, the Vain`）被误改。
+	if(comma_the > 1)
+		var/person_name = copytext(text, 1, comma_the)
+		var/job_part = copytext(text, comma_the + 6)
+		if(length(job_part) && (GLOB.i18n_identity_names?[person_name] || lang_composed_name_like(person_name)))
+			var/loc_role = lang_localize_job_title(job_part, locale, allow_reverse_fallback = FALSE)
+			if(loc_role != job_part)
+				return "[person_name]，[loc_role]"
+	if(comma_pos > 1)
+		var/person_name = copytext(text, 1, comma_pos)
+		var/job_part = copytext(text, comma_pos + 2)
+		if(length(job_part) && (GLOB.i18n_identity_names?[person_name] || lang_composed_name_like(person_name)))
+			var/loc_role = lang_localize_job_title(job_part, locale, allow_reverse_fallback = FALSE)
+			if(loc_role != job_part)
+				return "[person_name]，[loc_role]"
 	if(has_cutlet)
 		if(first_word_lower == "raw" && text_length > 11)
 			var/cutlet_inner = copytext(text, 5, text_length - 6)
@@ -423,6 +547,18 @@ GLOBAL_VAR_INIT(i18n_ascii_letter_regex, regex(@"[A-Za-z]"))
 		var/loc_intern = lang_localize_job_title(text, locale)
 		if(loc_intern != text)
 			return loc_intern
+	if(has_off_duty)
+		var/off_rest = copytext(text, first_space + 1)
+		var/loc_off_rest = lang_localize_job_title(off_rest, locale)
+		if(loc_off_rest != off_rest)
+			var/loc_off_duty = lang_localize_job_title(text, locale)
+			if(loc_off_duty != text)
+				return loc_off_duty
+	if(has_toggle)
+		var/toggle_rest = copytext(text, first_space + 1)
+		var/loc_toggle = lang_composed_piece(toggle_rest, locale, depth, allow_article_strip = FALSE)
+		if(loc_toggle)
+			return "切换[loc_toggle]"
 	if(has_worn_out)
 		var/loc_worn = lang_composed_piece(copytext(text, 10), locale, depth)
 		if(loc_worn)
@@ -431,6 +567,14 @@ GLOBAL_VAR_INIT(i18n_ascii_letter_regex, regex(@"[A-Za-z]"))
 		var/loc_seva = lang_composed_piece(copytext(text, first_space + 1), locale, depth)
 		if(loc_seva)
 			return "SEVA [loc_seva]"
+	if(has_crystal_quality)
+		var/loc_crystal = lang_reverse_crystallizer_name(text, locale)
+		if(loc_crystal)
+			return loc_crystal
+	if(has_custom_food)
+		var/loc_food = lang_reverse_custom_food(text, locale, depth)
+		if(loc_food)
+			return loc_food
 	if(!isnull(prefix_zh))
 		var/prefix_rest = copytext(text, first_space + 1)
 		var/loc_prefixed = lang_composed_piece(prefix_rest, locale, depth)
@@ -438,6 +582,25 @@ GLOBAL_VAR_INIT(i18n_ascii_letter_regex, regex(@"[A-Za-z]"))
 			loc_prefixed = lang_reverse_area_prefixed(prefix_rest, locale)
 		if(loc_prefixed)
 			return "[prefix_zh][loc_prefixed]"
+	if(!isnull(strict_prefix_zh))
+		var/strict_rest = copytext(text, first_space + 1)
+		var/loc_strict = lang_composed_piece(strict_rest, locale, depth, allow_article_strip = FALSE)
+		if(loc_strict)
+			return "[strict_prefix_zh][loc_strict]"
+	if(has_packed)
+		var/packed_filling = copytext(text, 1, packed_pos)
+		var/packed_container = copytext(text, packed_pos + 8)
+		var/loc_container = lang_composed_piece(packed_container, locale, depth, allow_article_strip = FALSE)
+		if(loc_container)
+			var/loc_filling = lang_composed_piece(packed_filling, locale, depth, allow_article_strip = FALSE)
+			if(!loc_filling)
+				var/cap_filling = capitalize(packed_filling)
+				if(cap_filling != packed_filling)
+					var/cap_hit = lang_reverse_text_in(cap_filling, locale)
+					if(cap_hit != cap_filling)
+						loc_filling = cap_hit
+			if(loc_filling)
+				return "装满[loc_filling]的[loc_container]"
 	if(has_geyser)
 		var/geyser_head = copytext(text, 1, text_length - 6)
 		var/loc_geyser = lang_composed_piece(geyser_head, locale, depth)
@@ -480,11 +643,163 @@ GLOBAL_VAR_INIT(i18n_ascii_letter_regex, regex(@"[A-Za-z]"))
 		if(!localized_owner)
 			return null
 		return lang_template_text("_root.name_possessive", list(localized_owner, localized_thing), locale)
+	// `<tree> stump` 排在所有格 `'s ` 之后：保证 `Eia Beail's left arm stump` 走肢体残肢而非树桩。
+	if(has_stump)
+		var/stump_head = copytext(text, 1, text_length - 5)
+		var/loc_stump = lang_composed_piece(stump_head, locale, depth, allow_article_strip = FALSE)
+		if(!loc_stump)
+			var/lower_stump = LOWER_TEXT(stump_head)
+			if(lower_stump != stump_head)
+				loc_stump = lang_composed_piece(lower_stump, locale, depth, allow_article_strip = FALSE)
+		if(loc_stump)
+			return (copytext_char(loc_stump, -1) == "树") ? "[loc_stump]桩" : "[loc_stump]树桩"
 	if(mat_zh && mat_split > 1)
 		var/mat_rest = copytext(text, mat_split + 1)
 		var/loc_mat_rest = lang_composed_piece(mat_rest, locale, depth)
 		if(loc_mat_rest)
 			return "[mat_zh][loc_mat_rest]"
+	return null
+
+/// 结晶器（`/obj/machinery/atmospherics/components/binary/crystallizer`）产物的品质前缀合成名，
+/// 涵盖全部 10 档品质与全部 17 种产物。`Good`/`Poor`/`Average`/`Ok` 等常见形容词严格限定产物名，零误翻。
+/proc/lang_reverse_crystallizer_name(text, locale)
+	var/static/list/quality_prefixes = list(
+		"Masterwork" = "杰作级",
+		"Supreme" = "顶级",
+		"Good" = "优质",
+		"Decent" = "良好",
+		"Average" = "普通",
+		"Ok" = "合格",
+		"Poor" = "劣质",
+		"Ugly" = "丑陋",
+		"Cracked" = "裂纹",
+		"Oh God why" = "天哪为什么会这样的",
+	)
+	var/static/list/crystallizer_products = list(
+		"hyper-noblium crystal" = TRUE,
+		"metal hydrogen" = TRUE,
+		"healium crystal" = TRUE,
+		"proto-nitrate crystal" = TRUE,
+		"hot ice" = TRUE,
+		"ammonia crystals" = TRUE,
+		"supermatter shard" = TRUE,
+		"n2o crystal" = TRUE,
+		"diamond" = TRUE,
+		"solid plasma" = TRUE,
+		"crystal power cell" = TRUE,
+		"zaukerite" = TRUE,
+		"standard fuel pellet" = TRUE,
+		"advanced fuel pellet" = TRUE,
+		"exotic fuel pellet" = TRUE,
+		"crystal foam" = TRUE,
+		"nitrium crystal" = TRUE,
+	)
+	var/quality_zh
+	var/rest
+	var/unambiguous = FALSE
+	if(findtextEx(text, "Oh God why ") == 1)
+		quality_zh = quality_prefixes["Oh God why"]
+		rest = copytext(text, 12)
+		unambiguous = TRUE
+	else
+		var/sp = findtext(text, " ")
+		if(sp <= 1)
+			return null
+		var/first = copytext(text, 1, sp)
+		quality_zh = quality_prefixes[first]
+		if(!quality_zh)
+			return null
+		rest = copytext(text, sp + 1)
+		unambiguous = (first == "Masterwork")
+	if(!length(rest))
+		return null
+	var/rest_clean = lang_strip_grammar_macros(rest)
+	var/rest_lower = LOWER_TEXT(rest_clean)
+	if(!unambiguous && !crystallizer_products[rest_lower])
+		return null
+	var/loc_rest = lang_reverse_text_in(rest_clean, locale)
+	if(loc_rest == rest_clean && rest_lower != rest_clean)
+		var/lower_hit = lang_reverse_text_in(rest_lower, locale)
+		if(lower_hit != rest_lower)
+			loc_rest = lower_hit
+	if(loc_rest == rest_clean)
+		return null
+	return "[quality_zh][loc_rest]"
+
+/// 自定义食材食物（`/datum/component/ingredients_holder`）的份量 + 首食材 + 基底食物合成名，
+/// 如 `small apple vegan cake` → 「小份苹果纯素蛋糕」、`small apple pie` → 「小份苹果派」。
+/proc/lang_reverse_custom_food(text, locale, depth)
+	var/static/list/food_sizes = list(
+		"small" = "小份",
+		"standard" = "标准份",
+		"big" = "大份",
+		"ridiculous" = "超大份",
+		"monstrous" = "巨无霸份",
+	)
+	// 按长度降序匹配基底食物后缀，避免 `"cake"` 抢走 `"vegan cake"` 或 `"vegan cake slice"`。
+	var/static/list/food_bases = list(
+		"simple fried noodles",
+		"vegan cake slice",
+		"boiled spaghetti",
+		"hard-shell taco",
+		"rootbread slice",
+		"egg fried rice",
+		"pizza slice",
+		"bread slice",
+		"okonomiyaki",
+		"vegan cake",
+		"cake slice",
+		"pie slice",
+		"sandwich",
+		"bibimbap",
+		"onigiri",
+		"burger",
+		"rollie",
+		"pizza",
+		"bread",
+		"salad",
+		"sushi",
+		"cake",
+		"pie",
+	)
+	var/sp = findtext(text, " ")
+	if(sp <= 1)
+		return null
+	var/size_zh = food_sizes[copytext(text, 1, sp)]
+	if(!size_zh)
+		return null
+	var/rest = copytext(text, sp + 1)
+	var/rest_len = length(rest)
+	if(!rest_len)
+		return null
+	var/matched_base = null
+	for(var/base in food_bases)
+		var/suffix = " [base]"
+		var/suffix_len = length(suffix)
+		if(rest_len > suffix_len && copytext(rest, rest_len - suffix_len + 1) == suffix)
+			matched_base = base
+			break
+	if(!matched_base)
+		return null
+	// 整段食物名已收录时优先直译（`apple pie` → 「苹果派」→ 「小份苹果派」）。
+	var/whole_hit = lang_composed_piece(rest, locale, depth, allow_article_strip = FALSE)
+	if(whole_hit)
+		return "[size_zh][whole_hit]"
+	var/ing = trim(copytext(rest, 1, rest_len - length(matched_base)))
+	if(!length(ing))
+		return null
+	var/loc_base = lang_reverse_text_in(matched_base, locale)
+	if(loc_base == matched_base)
+		return null
+	var/loc_ing = lang_composed_piece(ing, locale, depth, allow_article_strip = FALSE)
+	if(!loc_ing)
+		var/job_ing = lang_localize_job_title(ing, locale, allow_reverse_fallback = FALSE)
+		if(job_ing != ing)
+			loc_ing = job_ing
+	if(loc_ing)
+		return "[size_zh][loc_ing][loc_base]"
+	if(GLOB.i18n_identity_names?[ing] || lang_composed_name_like(ing))
+		return "[size_zh] [ing] [loc_base]"
 	return null
 
 /// 切块器在标签边界切开后，块的两端常挂着半截装饰：`Third Degree Burns (`（后面是 `<span>中等</span>)`）、
@@ -502,10 +817,16 @@ GLOBAL_VAR_INIT(i18n_ascii_letter_regex, regex(@"[A-Za-z]"))
 	var/lead_spaces = spantext(text, " \t\n")
 	if(lead_spaces >= text_length)
 		return null
+	var/trim_end = text_length
+	while(trim_end > lead_spaces + 1)
+		var/tail_ch = text2ascii(text, trim_end)
+		if(tail_ch != 32 && tail_ch != 9 && tail_ch != 10)
+			break
+		trim_end--
 	var/first = text2ascii(text, lead_spaces + 1)
-	var/last = text2ascii(text, text_length)
+	var/last = text2ascii(text, trim_end)
 	// 整串被成对圆括号包裹（`(Head of Security)`、`(Lori's Mining Order)`）：剥外层括号查内层后接回。
-	if(!lead_spaces && first == 40 && last == 41 && text_length > 2 && lang_matching_paren_open(text) == 1)
+	if(!lead_spaces && trim_end == text_length && first == 40 && last == 41 && text_length > 2 && lang_matching_paren_open(text) == 1)
 		var/inner_paren = copytext(text, 2, text_length)
 		var/regex/ascii_re = GLOB.i18n_ascii_letter_regex
 		if(ascii_re.Find(inner_paren, 1))
@@ -530,7 +851,7 @@ GLOBAL_VAR_INIT(i18n_ascii_letter_regex, regex(@"[A-Za-z]"))
 		return null
 	var/hit = lang_reverse_text_in(inner, locale)
 	if(hit == inner)
-		hit = lang_reverse_serial_suffixed(inner, locale)
+		hit = lang_reverse_serial_suffixed(inner, locale) || lang_reverse_composed_name(inner, locale)
 		if(!hit)
 			return null
 	return "[lead][hit][tail]"

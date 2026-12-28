@@ -591,20 +591,20 @@ GLOBAL_LIST_EMPTY(conveyors_by_id)
 /obj/machinery/conveyor_switch/screwdriver_act(mob/user, obj/item/tool)
 	tool.play_tool_sound(src, 50)
 	oneway = !oneway
-	to_chat(user, span_notice(LANG("obj.27da8dc9916df6bf", list(src, oneway ? "one way" : "default"))))
+	to_chat(user, span_notice(LANG(oneway ? "manual.conveyor_switch_set_oneway" : "manual.conveyor_switch_set_default", list(src)))) // ZH EDIT CHANGE - I18N
 	return TRUE
 
 /obj/machinery/conveyor_switch/wrench_act(mob/user, obj/item/tool)
 	tool.play_tool_sound(src, 50)
 	invert_icon = !invert_icon
 	update_appearance()
-	to_chat(user, span_notice(LANG("obj.02b15ed807033b31", list(src, invert_icon ? "inverted": "normal"))))
+	to_chat(user, span_notice(LANG(invert_icon ? "manual.conveyor_switch_set_inverted" : "manual.conveyor_switch_set_normal", list(src)))) // ZH EDIT CHANGE - I18N
 	return TRUE
 
 /obj/machinery/conveyor_switch/examine(mob/user)
 	. = ..()
-	. += span_notice(LANG("obj.b83b103565e6b7a8", list(src, oneway ? "one way" : "default")))
-	. += span_notice(LANG("obj.02fb79987508fde2", list(src, invert_icon ? "inverted": "normal")))
+	. += span_notice(LANG(oneway ? "manual.conveyor_switch_examine_oneway" : "manual.conveyor_switch_examine_default", list(src))) // ZH EDIT CHANGE - I18N
+	. += span_notice(LANG(invert_icon ? "manual.conveyor_switch_examine_inverted" : "manual.conveyor_switch_examine_normal", list(src))) // ZH EDIT CHANGE - I18N
 	. += span_notice(LANG("obj.d76e7e179a95b9ba", list(src, conveyor_speed)))
 
 /obj/machinery/conveyor_switch/oneway

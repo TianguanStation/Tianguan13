@@ -102,7 +102,7 @@
 
 /datum/objective/open_ways/update_explanation_text()
 	. = ..()
-	explanation_text = "Open [target_amount] ways. Ways require a full ritual to open, and generally manifest in important station-bound areas."
+	explanation_text = LANG("manual.heretic_obj_open_ways", list(target_amount))
 
 // x ways will spawn per heretic
 // heretics can use their heart (Right click?) to sense the nearest way and its requirements

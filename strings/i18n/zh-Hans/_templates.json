@@ -38,5 +38,10 @@
 	"{0}'s Materials Order": "{0}的材料订单",
 	"{0}'s Mining Order": "{0}的采矿订单",
 	"{0}'s Rations Order": "{0}的配给订单",
-	"{0}'s ration delivery crate": "{0}的配给投递箱"
+	"{0}'s ration delivery crate": "{0}的配给投递箱",
+	"Change {0} Appearance": "更改{0}外观",
+	"Malfunction: {0}": "异常故障：{0}",
+	"Unregistered fax {0}": "未注册传真机 {0}",
+	"Patient {0} levels are currently reading {1}%.": "患者当前{0}水平读数为 {1}%。",
+	"Patient {0} levels are currently reading {1}%. Patient has {2} type blood.": "患者当前{0}水平读数为 {1}%。患者血型为 {2} 型。"
 }

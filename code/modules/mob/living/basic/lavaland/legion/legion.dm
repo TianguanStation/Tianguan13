@@ -36,6 +36,8 @@
 	var/has_emissive = TRUE
 	/// Used for replacing the word "human" or "monkey" in the description with the name of the species of the stored mob (if any)
 	var/desc_word_to_replace = "human"
+	/// ZH EDIT ADDITION - I18N - localized description key when a stored mob replaces desc_word_to_replace
+	var/legion_desc_key = "manual.legion_desc_base"
 
 /mob/living/basic/mining/legion/Initialize(mapload)
 	. = ..()
@@ -89,6 +91,20 @@
 	var/replacement = LOWER_TEXT(astype(stored_mob, /mob/living/carbon)?.dna?.species?.name) || initial(stored_mob.name)
 	desc = replacetext(desc, desc_word_to_replace, replacement)
 
+// ZH EDIT ADDITION START - I18N - localize dynamic species-substituted legion descriptions at display boundary
+/mob/living/basic/mining/legion/lang_localize_desc_for_display(display_desc)
+	if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE || !stored_mob || !desc_word_to_replace || !legion_desc_key || display_desc != desc)
+		return ..()
+	var/raw_species = astype(stored_mob, /mob/living/carbon)?.dna?.species?.name
+	var/replacement = raw_species ? LOWER_TEXT(raw_species) : initial(stored_mob.name)
+	var/localized_species = raw_species ? lang_reverse_text(raw_species) : lang_reverse_text(replacement)
+	if(localized_species == raw_species || localized_species == replacement)
+		localized_species = lang_reverse_text(replacement)
+	if(localized_species == replacement)
+		localized_species = lang_reverse_text(capitalize(replacement))
+	return LANG(legion_desc_key, list(localized_species))
+// ZH EDIT ADDITION END
+
 
 /mob/living/basic/mining/legion/update_overlays()
 	. = ..()
@@ -131,6 +147,7 @@
 /mob/living/basic/mining/legion/snow
 	name = "snow legion"
 	desc = "You can vaguely see what was once a human under the densely packed snow. Cute, but macabre."
+	legion_desc_key = "manual.legion_desc_snow" // ZH EDIT ADDITION - I18N
 	icon = 'icons/mob/simple/icemoon/icemoon_monsters.dmi'
 	icon_state = "snowlegion"
 	icon_living = "snowlegion"
@@ -153,6 +170,7 @@
 /mob/living/basic/mining/legion/dwarf
 	name = "dwarf legion"
 	desc = "You can still see what was once a rather small human under the shifting mass of corruption."
+	legion_desc_key = "manual.legion_desc_dwarf" // ZH EDIT ADDITION - I18N
 	icon_state = "dwarf_legion"
 	icon_living = "dwarf_legion"
 	icon_dead = "dwarf_legion"

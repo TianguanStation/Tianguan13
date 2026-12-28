@@ -340,9 +340,17 @@
 	message_param = "points at %t."
 	cooldown = 1 SECONDS
 	// don't put hands use check here, everything is handled in run_emote
+	/// ZH EDIT ADDITION - I18N - manual key selected for parameterized point variants
+	var/point_lang_key
+
+/datum/emote/living/point/localize_emote_message(mob/user, pre_pronoun_msg, msg, params)
+	if(GLOB.i18n_server_locale != DEFAULT_UI_LOCALE && params && point_lang_key)
+		return LANG(point_lang_key, list(params, user.p_their()))
+	return ..()
 
 /datum/emote/living/point/run_emote(mob/user, params, type_override, intentional)
 	message_param = initial(message_param) // reset
+	point_lang_key = "manual.emote_point_at" // ZH EDIT ADDITION - I18N
 	if(iscarbon(user))
 		var/mob/living/carbon/our_carbon = user
 		if(our_carbon.usable_hands <= 0 || user.incapacitated & INCAPABLE_RESTRAINTS || HAS_TRAIT(user, TRAIT_HANDS_BLOCKED))
@@ -358,24 +366,40 @@
 					success_prob -= 40
 				if(prob(success_prob))
 					message_param = "[one_leg ? "jumps into the air and " : ""]points at %t with their [has_shoes ? "leg" : "toes"]!"
+					// ZH EDIT ADDITION START - I18N
+					if(one_leg)
+						point_lang_key = has_shoes ? "manual.emote_point_jump_leg" : "manual.emote_point_jump_toes"
+					else
+						point_lang_key = has_shoes ? "manual.emote_point_leg" : "manual.emote_point_toes"
+					// ZH EDIT ADDITION END
 				else
 					message_param = "[one_leg ? "jumps into the air and " : ""]tries to point at %t with their [has_shoes ? "leg" : "toes"], falling down in the process!"
+					// ZH EDIT ADDITION START - I18N
+					if(one_leg)
+						point_lang_key = has_shoes ? "manual.emote_point_jump_fail_leg" : "manual.emote_point_jump_fail_toes"
+					else
+						point_lang_key = has_shoes ? "manual.emote_point_fail_leg" : "manual.emote_point_fail_toes"
+					// ZH EDIT ADDITION END
 					our_carbon.Paralyze(2 SECONDS)
 				TIMER_COOLDOWN_START(user, "point_verb_emote_cooldown", 1 SECONDS)
 			else
 				if(our_carbon.get_organ_slot(ORGAN_SLOT_EYES))
 					message_param = "gives a meaningful glance at %t!"
+					point_lang_key = "manual.emote_point_glance" // ZH EDIT ADDITION - I18N
 					TIMER_COOLDOWN_START(src, "point_verb_emote_cooldown", 1.5 SECONDS)
 				else
 					if(our_carbon.get_organ_slot(ORGAN_SLOT_TONGUE))
 						message_param = "motions their tongue towards %t!"
+						point_lang_key = "manual.emote_point_tongue" // ZH EDIT ADDITION - I18N
 						TIMER_COOLDOWN_START(src, "point_verb_emote_cooldown", 2 SECONDS)
 					else
 						message_param = "[span_userdanger("bumps [user.p_their()] head on the ground")] trying to motion towards %t."
+						point_lang_key = "manual.emote_point_headbump" // ZH EDIT ADDITION - I18N
 						our_carbon.adjust_organ_loss(ORGAN_SLOT_BRAIN, 5)
 						playsound(user, 'sound/effects/glass/glassbash.ogg', 50, TRUE, SHORT_RANGE_SOUND_EXTRARANGE)
 						TIMER_COOLDOWN_START(src, "point_verb_emote_cooldown", 2.5 SECONDS)
-	return ..()
+	. = ..()
+	point_lang_key = null // ZH EDIT ADDITION - I18N
 
 /datum/emote/living/sneeze
 	key = "sneeze"

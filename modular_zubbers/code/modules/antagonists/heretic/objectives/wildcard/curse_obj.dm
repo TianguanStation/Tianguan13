@@ -11,7 +11,7 @@
 	update_explanation_text()
 
 /datum/objective/heretic_wildcard/curse/update_explanation_text()
-	explanation_text = "Curse at least [max_progress] crew members."
+	explanation_text = LANG("manual.heretic_obj_curse", list(max_progress))
 
 /datum/objective/heretic_wildcard/curse/apply_to(datum/antagonist/heretic/our_heretic)
 	. = ..()

@@ -90,6 +90,15 @@
 	else
 		name = src::name
 
+// ZH EDIT ADDITION START - I18N - localize dynamic "wallet displaying <ID>" display name
+/obj/item/storage/wallet/lang_localize_name_for_display(display_name)
+	if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE || HAS_TRAIT(src, TRAIT_WAS_RENAMED) || !front_id || display_name != name)
+		return ..()
+	var/base_label = lang_type_display_text(src, lang_type_name_keys()) || lang_reverse_text(initial(name))
+	var/id_label = front_id.lang_localize_name_for_display(front_id.name)
+	return LANG("manual.wallet_displaying_id", list(base_label, id_label))
+// ZH EDIT ADDITION END
+
 /obj/item/storage/wallet/examine()
 	. = ..()
 	if(front_id)

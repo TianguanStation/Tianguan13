@@ -236,8 +236,10 @@
 	var/list/all_restraints = get_all_attached_restraints()
 	if(!(I in all_restraints))
 		return FALSE
-	visible_message(span_danger(LANG("mob.73932c95857cbd55", list(src, cuff_break ? "break" : "remove", I))))
-	to_chat(src, span_notice(LANG("mob.5e680a27fb6982c5", list(cuff_break ? "break" : "remove", I))))
+	// ZH EDIT CHANGE START - I18N
+	visible_message(span_danger(LANG(cuff_break ? "manual.cuffs_break_visible" : "manual.cuffs_remove_visible", list(src, I))))
+	to_chat(src, span_notice(LANG(cuff_break ? "manual.cuffs_break_self" : "manual.cuffs_remove_self", list(I))))
+	// ZH EDIT CHANGE END
 
 	if(cuff_break)
 		qdel(I)

@@ -158,16 +158,20 @@
 	knowledge_data["done"] = done
 	//description of a knowledge might change, make sure we are not shown the initial() value in that case
 	var/list/knowledge_info = researched_knowledge[knowledge]
+	// ZH EDIT CHANGE START - I18N: AntagInfoHeretic.tsx formatTooltipText splits info/notice on <br> before JSX lookup,
+	// so localize them in-place (neither field is sent back to ui_act).
+	var/localize_heretic_ui = GLOB.i18n_server_locale != DEFAULT_UI_LOCALE
 	if(islist(knowledge_info))
 		var/datum/heretic_knowledge/knowledge_instance = knowledge_info[HKT_INSTANCE]
 		knowledge_data["desc"] = knowledge_instance.desc
-		knowledge_data["info"] = knowledge_instance.transmute_text
-		knowledge_data["notice"] = knowledge_instance.notice
+		knowledge_data["info"] = localize_heretic_ui ? lang_reverse_phrase_tgui(knowledge_instance.transmute_text) : knowledge_instance.transmute_text
+		knowledge_data["notice"] = localize_heretic_ui ? lang_reverse_phrase_tgui(knowledge_instance.notice) : knowledge_instance.notice
 
 	else
 		knowledge_data["desc"] = initial(knowledge.desc)
-		knowledge_data["info"] = initial(knowledge.transmute_text)
-		knowledge_data["notice"] = initial(knowledge.notice)
+		knowledge_data["info"] = localize_heretic_ui ? lang_reverse_phrase_tgui(initial(knowledge.transmute_text)) : initial(knowledge.transmute_text)
+		knowledge_data["notice"] = localize_heretic_ui ? lang_reverse_phrase_tgui(initial(knowledge.notice)) : initial(knowledge.notice)
+	// ZH EDIT CHANGE END
 
 	if(ispath(knowledge, /datum/heretic_knowledge/ultimate))
 		var/ascension_check = can_ascend()
@@ -1104,17 +1108,17 @@
  */
 /datum/antagonist/heretic/proc/can_ascend()
 	if(feast_of_owls)
-		return "The owls have taken your right of ascension (denied ascension)." // We sold our ambition for immediate power :/
+		return LANG("manual.heretic_ascend_owls", null) // We sold our ambition for immediate power :/
 	if(!can_assign_self_objectives)
-		return "The Mansus has spurned you (denied ascension)."
+		return LANG("manual.heretic_ascend_spurned", null)
 	for(var/datum/objective/must_be_done as anything in objectives)
 		if(!must_be_done.check_completion())
-			return "Must complete all objectives before ascending."
+			return LANG("manual.heretic_ascend_objectives", null)
 	var/config_time = CONFIG_GET(number/minimum_ascension_time) MINUTES
 
 	var/time_passed = STATION_TIME_PASSED()
 	if(config_time >= time_passed)
-		return "Too early, must wait [DisplayTimeText(config_time - time_passed)] before ascending."
+		return LANG("manual.heretic_ascend_too_early", list(DisplayTimeText(config_time - time_passed)))
 	return HERETIC_CAN_ASCEND
 
 /**

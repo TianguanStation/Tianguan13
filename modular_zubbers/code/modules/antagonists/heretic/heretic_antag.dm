@@ -125,33 +125,35 @@
 	var/list/parts = list()
 
 	parts += printplayer(owner)
-	parts += "<b>Influences Drained:</b> [drained_num]"
-	parts += "<b>Ways Opened:</b> [ways_opened]"
+	parts += LANG("manual.heretic_roundend_influences_drained", list(drained_num))
+	parts += LANG("manual.heretic_roundend_ways_opened", list(ways_opened))
 	var/completed = 0
 	if(length(objectives))
 		var/count = 1
 		for(var/o in objectives)
 			var/datum/objective/objective = o
+			var/localized_explanation = lang_reverse_text(objective.explanation_text)
 			if(objective.check_completion())
-				parts += "<b>Objective #[count]</b>: [objective.explanation_text] <span class='greentext'>Success!</b></span>"
+				parts += LANG("manual.heretic_roundend_objective_success", list(count, localized_explanation))
 				completed++
 			else
-				parts += "<b>Objective #[count]</b>: [objective.explanation_text] [span_redtext("Fail.")]"
+				parts += LANG("manual.heretic_roundend_objective_fail", list(count, localized_explanation))
 			count++
-	parts += span_boldnotice("[OBJECTIVES_TO_WIN] objectives were required to succeed...")
+	parts += span_boldnotice(LANG("manual.heretic_roundend_objectives_required", list(OBJECTIVES_TO_WIN)))
+	var/localized_route = lang_reverse_text(LOWER_TEXT(heretic_path.route))
 	if(completed >= min(OBJECTIVES_TO_WIN, objectives.len))
-		parts += span_greentext("The [LOWER_TEXT(heretic_path.route)] acolyte was successful!")
+		parts += span_greentext(LANG("manual.heretic_roundend_acolyte_success", list(localized_route)))
 	else
-		parts += span_redtext("The [LOWER_TEXT(heretic_path.route)] acolyte has failed.")
+		parts += span_redtext(LANG("manual.heretic_roundend_acolyte_fail", list(localized_route)))
 
-	parts += "<b>Knowledge Researched:</b> "
+	parts += LANG("manual.heretic_roundend_knowledge_researched", null)
 
 	var/list/string_of_knowledge = list()
 
 	for(var/knowledge_path in researched_knowledge)
 		var/list/knowledge_info = researched_knowledge[knowledge_path]
 		var/datum/heretic_knowledge/knowledge = knowledge_info[HKT_INSTANCE]
-		string_of_knowledge += knowledge.name
+		string_of_knowledge += lang_reverse_text(knowledge.name)
 
 	parts += english_list(string_of_knowledge)
 

@@ -669,23 +669,25 @@
 	if(obscured_slots & HIDEFACE)
 		return
 
-	var/age_text
+	// ZH EDIT CHANGE START - I18N - localize age examine across all age brackets and pronouns
+	var/age_key
 	switch(age)
 		if(-INFINITY to 17) // BUBBER EDIT ADD START -- AGE EXAMINE
-			age_text = "too young to be here"
+			age_key = "manual.examine_age_too_young"
 		if(18 to 25)
-			age_text = "a young adult"
+			age_key = "manual.examine_age_young_adult"
 		if(26 to 35)
-			age_text = "an adult" // BUBBER EDIT END
+			age_key = "manual.examine_age_adult" // BUBBER EDIT END
 		if(36 to 55)
-			age_text = "middle-aged"
+			age_key = "manual.examine_age_middle_aged"
 		if(56 to 75)
-			age_text = "rather old"
+			age_key = "manual.examine_age_rather_old"
 		if(76 to 100)
-			age_text = "very old"
+			age_key = "manual.examine_age_very_old"
 		if(101 to INFINITY)
-			age_text = "withering away"
+			age_key = "manual.examine_age_withering"
 
-	return span_notice("[p_They()] appear[p_s()] to be [age_text].")
+	return span_notice(LANG(age_key, list(p_They(), p_s())))
+	// ZH EDIT CHANGE END
 
 #undef ADD_NEWLINE_IF_NECESSARY

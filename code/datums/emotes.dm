@@ -135,8 +135,7 @@
 	// 「clears its throat.」「twitches its ears!」「flaps its wings ANGRILY!」这批含代词的表情
 	// 整句漏翻、其余表情却正常的原因。命中就用译文（中文无需再做代词替换）；未命中再退回按
 	// 替换后的串查一次，兼容那些译文本身带代词占位的条目。
-	var/localized_msg = lang_reverse_text(pre_pronoun_msg)
-	msg = (localized_msg != pre_pronoun_msg) ? localized_msg : lang_reverse_text(msg)
+	msg = localize_emote_message(user, pre_pronoun_msg, msg, params)
 	// ZH EDIT ADDITION END
 
 	var/tmp_sound = get_sound(user)
@@ -426,6 +425,12 @@
  */
 /datum/emote/proc/select_param(mob/user, params)
 	return replacetext(message_param, "%t", params)
+
+// ZH EDIT ADDITION START - I18N - allow parameterized emotes (e.g. /datum/emote/living/point) to localize cleanly after English logging
+/datum/emote/proc/localize_emote_message(mob/user, pre_pronoun_msg, msg, params)
+	var/localized_msg = lang_reverse_text(pre_pronoun_msg)
+	return (localized_msg != pre_pronoun_msg) ? localized_msg : lang_reverse_text(msg)
+// ZH EDIT ADDITION END
 
 /**
  * Check to see if the user is allowed to run the emote.

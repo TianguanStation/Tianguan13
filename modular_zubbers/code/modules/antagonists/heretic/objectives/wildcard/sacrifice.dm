@@ -11,4 +11,4 @@
 	update_explanation_text()
 
 /datum/objective/heretic_wildcard/sacrifice/update_explanation_text()
-	explanation_text = "Sacrifice at least [max_progress] crewmembers."
+	explanation_text = LANG("manual.heretic_obj_sacrifice", list(max_progress))

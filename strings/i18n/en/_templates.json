@@ -38,5 +38,10 @@
   "{0}'s Materials Order": "{0}'s Materials Order",
   "{0}'s Mining Order": "{0}'s Mining Order",
   "{0}'s Rations Order": "{0}'s Rations Order",
-  "{0}'s ration delivery crate": "{0}'s ration delivery crate"
+  "{0}'s ration delivery crate": "{0}'s ration delivery crate",
+  "Change {0} Appearance": "Change {0} Appearance",
+  "Malfunction: {0}": "Malfunction: {0}",
+  "Unregistered fax {0}": "Unregistered fax {0}",
+  "Patient {0} levels are currently reading {1}%.": "Patient {0} levels are currently reading {1}%.",
+  "Patient {0} levels are currently reading {1}%. Patient has {2} type blood.": "Patient {0} levels are currently reading {1}%. Patient has {2} type blood."
 }

@@ -54,7 +54,7 @@
 
 
 /datum/job/captain/get_captaincy_announcement(mob/living/captain)
-	return "Captain [captain.real_name] on deck!"
+	return LANG("manual.captain_on_deck", list(captain.real_name)) // ZH EDIT CHANGE - I18N
 
 /datum/job/captain/get_radio_information()
 	. = ..()

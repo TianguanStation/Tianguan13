@@ -278,7 +278,9 @@ GLOBAL_LIST_EMPTY(announcement_systems)
 		// lang_localize_arg 全程精确匹配（状态词→代词→整串反查→剥冠词），查不到原样返回；
 		// 公告是纯显示、无 act() 回传，值被译不会破坏任何比较。locale==en 时整链 no-op。
 		// ORIGINAL: announcement_message = replacetext_char(announcement_message, "%[variable]", variables_map[variable] || "\[NO DATA\]")
-		announcement_message = replacetext_char(announcement_message, "%[variable]", lang_localize_arg(variables_map[variable]) || "\[NO DATA\]")
+		var/raw_value = variables_map[variable]
+		var/localized_value = (variable == "RANK") ? lang_localize_job_title(raw_value) : lang_localize_arg(raw_value)
+		announcement_message = replacetext_char(announcement_message, "%[variable]", localized_value || "\[NO DATA\]")
 	return announcement_message
 
 /// Called when the announcement system is emagged or EMPed.

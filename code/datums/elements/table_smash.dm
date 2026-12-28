@@ -119,20 +119,20 @@
 		return ITEM_INTERACT_SUCCESS
 
 	var/tableplace_delay = 3.5 SECONDS
-	var/skills_space = ""
+	var/place_lang_key = "manual.table_place_start" // ZH EDIT CHANGE - I18N
 	if (HAS_TRAIT(user, TRAIT_QUICKER_CARRY))
 		tableplace_delay = 2 SECONDS
-		skills_space = " expertly"
+		place_lang_key = "manual.table_place_start_expertly" // ZH EDIT CHANGE - I18N
 	else if (HAS_TRAIT(user, TRAIT_QUICK_CARRY))
 		tableplace_delay = 2.75 SECONDS
-		skills_space = " quickly"
+		place_lang_key = "manual.table_place_start_quickly" // ZH EDIT CHANGE - I18N
 
 	var/obj/item/organ/cyberimp/chest/spine/potential_spine = user.get_organ_slot(ORGAN_SLOT_SPINE)
 	if (istype(potential_spine))
 		tableplace_delay *= potential_spine.athletics_boost_multiplier
 
-	carried_mob.visible_message(span_notice(LANG("datum.426e5861b752282d", list(user, skills_space, carried_mob, table))),
-		span_userdanger(LANG("datum.426e5861b752282d", list(user, skills_space, carried_mob, table))))
+	carried_mob.visible_message(span_notice(LANG(place_lang_key, list(user, carried_mob, table))),
+		span_userdanger(LANG(place_lang_key, list(user, carried_mob, table)))) // ZH EDIT CHANGE - I18N
 	if (!do_after(user, tableplace_delay, target = carried_mob))
 		return ITEM_INTERACT_BLOCKING
 	user.unbuckle_mob(carried_mob)

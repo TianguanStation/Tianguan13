@@ -1626,8 +1626,10 @@
 		else
 			. += span_notice(LANG("obj.87e1f1ab8de9dbbf", list(DisplayTimeText(time_left * 10))))
 
-	. += span_notice(LANG("obj.b837484d58ebddda", list(EXAMINE_HINT("Swipe"), timed ? "re" : "")))
-	. += span_notice(LANG("obj.774d5864f5a2bdad", list(EXAMINE_HINT("swipe"))))
+	// ZH EDIT CHANGE START - I18N
+	. += span_notice(LANG(timed ? "manual.prisoner_id_reset_time" : "manual.prisoner_id_set_time", list(EXAMINE_HINT(LANG("manual.examine_hint_swipe_cap", null)))))
+	. += span_notice(LANG("manual.prisoner_id_link_locker", list(EXAMINE_HINT(LANG("manual.examine_hint_swipe", null)))))
+	// ZH EDIT CHANGE END
 
 /obj/item/card/id/advanced/prisoner/process(seconds_per_tick)
 	if(!timed)

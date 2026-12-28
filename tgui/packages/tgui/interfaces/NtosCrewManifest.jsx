@@ -33,11 +33,11 @@ export const NtosCrewManifest = (props) => {
                   <Table.Row key={entry.name} className="candystripe">
                     <Table.Cell bold>{entry.name}</Table.Cell>
                     <Table.Cell>
-                      {entry.rank === entry.trim ? (
+                      {!entry.trim || entry.rank === entry.trim ? (
                         entry.rank
                       ) : (
                         <>
-                          {entry.rank} ({entry.trim})
+                          <span>{entry.rank}</span> (<span>{entry.trim}</span>)
                         </>
                       )}
                     </Table.Cell>

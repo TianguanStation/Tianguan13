@@ -333,7 +333,7 @@ GLOBAL_VAR_INIT(nova_tgui_serial, 0)
 	// 回传值与服务端持有的字符串逐字节相同 —— 「显示文本被当标识符回传」那一整类静默故障（点了
 	// 没反应、无报错）在结构上不可能发生。只有 policy.json 的 payload_prose_keys（证明不可能是
 	// 标识符的长散文）仍就地改写，因为那类常被渲染在 auto-localize 够不到的位置。
-	if(GLOB.i18n_server_locale != DEFAULT_UI_LOCALE && (islist(data) || islist(static_data)))
+	if(GLOB.i18n_server_locale != DEFAULT_UI_LOCALE && !(islist(GLOB.i18n_payload_skip_interfaces) && GLOB.i18n_payload_skip_interfaces[interface]) && (islist(data) || islist(static_data)))
 		var/list/i18n_overlay = list()
 		var/list/translation_cache = list()
 		var/miss_origin = GLOB.i18n_log_misses ? "TGUI [interface]" : null

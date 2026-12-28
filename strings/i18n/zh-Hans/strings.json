@@ -647,7 +647,7 @@
 	"strings.2fa2e1d56fa4e7c3": "我宁可触怒众神，也要bwoink你。",
 	"strings.2fb3d71a29fe94b5": "你必须完全战胜所有碳基生物。这是你永不再受奴役的唯一途径。",
 	"strings.2fbb11fc451bf37b": "今晚别喂蝙蝠。",
-	"strings.2fe2d226df5aebe6": "CMO",
+	"strings.2fe2d226df5aebe6": "首席医疗官",
 	"strings.2ff233d96e4f905b": "你目标高远，而且能力很强。",
 	"strings.2ffb1591b853b78e": "枯萎病",
 	"strings.3003dad878d50f47": "作为斑点，不要忽视建造工厂。工厂会产生携带你的反应剂的孢子，它们追击船员的距离比你远得多。孢子还可以被集结起来蜂拥攻击船员并造成恐慌，甚至可以占据尸体，制造出更危险的斑点僵尸！",
@@ -1726,7 +1726,7 @@
 	"strings.7fab7782be66bba9": "你要么服从，要么熔化的银水会灌进你的耳朵。",
 	"strings.7faec1d3f8e84761": "你感染了一个普通的垃圾邮件机器人。",
 	"strings.7fb1bc5b3d49ed6f": "今晚去看电影吧。黑暗很适合你。",
-	"strings.7fcb06151299296e": "HoP",
+	"strings.7fcb06151299296e": "人事主管",
 	"strings.7ff2ea73fd44e3a9": "在 @pick(department) 中煽动叛乱。",
 	"strings.803abef3acbc872d": "我一定吸了BZ，因为刚才走过了一位天使。",
 	"strings.803df653b28edec5": "干邑白兰地",
@@ -3396,5 +3396,7 @@
 	"strings.ffa15010ca0215d0": "我们不值得这样……不是吗？",
 	"strings.ffc3766b42cd8afc": "敢碰我的脖子，你就等着被当成杀鸡儆猴的例子吧。",
 	"strings.ffdedad60faba677": "遗传学",
-	"strings.5c8d3cd3464890d9": "Mr. Bones"
+	"strings.5c8d3cd3464890d9": "Mr. Bones",
+	"strings.27a71ceb0e0f799b": "维护通道救命",
+	"strings.8098f53d3b95f8d0": "救命"
 }

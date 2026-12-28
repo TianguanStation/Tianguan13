@@ -18,6 +18,18 @@
 		"left leg stump": "左腿残肢",
 		"neck stump": "颈部残端",
 		"right arm stump": "右臂残肢",
-		"right leg stump": "右腿残肢"
+		"right leg stump": "右腿残肢",
+		"upper body (left leg)": "上半身（左腿）",
+		"lower body (right leg)": "下半身（右腿）",
+		"front legs (left leg)": "前腿（左腿）",
+		"back legs (right leg)": "后腿（右腿）",
+		"upper serpentine body (left leg)": "上半蛇身（左腿）",
+		"lower serpentine body (right leg)": "下半蛇身（右腿）",
+		"left legs (left leg)": "左侧步足（左腿）",
+		"right legs (right leg)": "右侧步足（右腿）",
+		"front tentacles (left leg)": "前触手（左腿）",
+		"back tentacles (right leg)": "后触手（右腿）",
+		"outer blob (left leg)": "外层胶质（左腿）",
+		"inner blob (right leg)": "内层胶质（右腿）"
 	}
 }

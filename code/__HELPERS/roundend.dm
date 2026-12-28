@@ -272,7 +272,7 @@ GLOBAL_LIST_INIT(achievements_unlocked, list())
 	CHECK_TICK
 
 	handle_hearts()
-	set_observer_default_invisibility(0, span_warning("The round is over! You are now visible to the living."))
+	set_observer_default_invisibility(0, span_warning(LANG("datum.2f28b60092b6399e", null))) // ZH EDIT CHANGE - I18N
 
 	CHECK_TICK
 

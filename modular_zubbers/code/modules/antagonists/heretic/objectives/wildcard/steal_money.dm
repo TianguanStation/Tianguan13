@@ -13,7 +13,7 @@
 	update_explanation_text()
 
 /datum/objective/heretic_wildcard/steal_money/update_explanation_text()
-	explanation_text = "Steal at least [target_amount] credits from crew members using your rituals. You will only receive points once you reach the maximum."
+	explanation_text = LANG("manual.heretic_obj_steal_money", list(target_amount))
 
 /datum/objective/heretic_wildcard/steal_money/apply_to(datum/antagonist/heretic/our_heretic)
 	. = ..()
