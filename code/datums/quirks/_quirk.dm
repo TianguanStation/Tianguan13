@@ -248,7 +248,7 @@
 		open_backpack = TRUE
 
 	if(notify_player)
-		LAZYADD(where_items_spawned, span_boldnotice("You have \a [quirk_item] [where]. [flavour_text]"))
+		LAZYADD(where_items_spawned, span_boldnotice(flavour_text ? LANG("manual.quirk_item_spawned_flavour", list(quirk_item, where, flavour_text)) : LANG("manual.quirk_item_spawned", list(quirk_item, where)))) // ZH EDIT CHANGE - I18N
 
 /datum/quirk/item_quirk/post_add()
 	if(open_backpack)

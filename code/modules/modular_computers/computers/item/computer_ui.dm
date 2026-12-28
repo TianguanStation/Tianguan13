@@ -94,13 +94,13 @@
 
 	data["login"] = list(
 		IDName = saved_identification || "Unknown",
-		IDJob = saved_job || "Unknown",
+		IDJob = lang_localize_job_title(saved_job || "Unknown"),
 	)
 
 	data["proposed_login"] = list(
 		IDInserted = stored_id ? TRUE : FALSE,
 		IDName = stored_id?.registered_name,
-		IDJob = stored_id?.assignment,
+		IDJob = stored_id?.assignment ? lang_localize_job_title(stored_id.assignment) : null,
 	)
 
 	data["removable_media"] = list()

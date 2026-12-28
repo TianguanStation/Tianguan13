@@ -321,7 +321,7 @@ GLOBAL_LIST_EMPTY(objects_by_id_tag)
 	if(!can_be_unfasten || can_be_unfasten == FAILED_UNFASTEN)
 		return can_be_unfasten
 	if(time)
-		to_chat(user, span_notice(LANG("obj.da583a84b6d61157", list(anchored ? "un" : "", src))))
+		to_chat(user, span_notice(LANG(anchored ? "manual.obj_begin_unsecure" : "manual.obj_begin_secure", list(src)))) // ZH EDIT CHANGE - I18N
 	wrench.play_tool_sound(src, 50)
 	var/prev_anchored = anchored
 	//as long as we're the same anchored state and we're either on a floor or are anchored, toggle our anchored state
@@ -330,7 +330,7 @@ GLOBAL_LIST_EMPTY(objects_by_id_tag)
 	if(!anchored && ground.is_blocked_turf(exclude_mobs = TRUE, source_atom = src))
 		to_chat(user, span_notice(LANG("obj.8588de2d5a426f84", list(src))))
 		return CANT_UNFASTEN
-	to_chat(user, span_notice(LANG("obj.df2fad01a499d45e", list(anchored ? "un" : "", src))))
+	to_chat(user, span_notice(LANG(anchored ? "manual.obj_unsecure" : "manual.obj_secure", list(src)))) // ZH EDIT CHANGE - I18N
 	set_anchored(!anchored)
 	check_on_table()
 	playsound(src, 'sound/items/deconstruct.ogg', 50, TRUE)

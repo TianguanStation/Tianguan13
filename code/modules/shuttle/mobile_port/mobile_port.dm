@@ -617,7 +617,7 @@
 		return "Hyperspace"
 	else
 		var/obj/docking_port/stationary/dst = (mode == SHUTTLE_RECALL) ? previous : destination
-		return "In transit to [dst?.name || "unknown location"]"
+		return LANG("manual.shuttle_in_transit_to", list(dst?.name ? dst : LANG("manual.shuttle_unknown_location", null)))
 
 /obj/docking_port/mobile/proc/getStatusText()
 	var/obj/docking_port/stationary/dockedAt = get_docked()
@@ -647,9 +647,9 @@
 		else
 			dst = destination
 		if(dst)
-			. = "(transit to) [dst.name || dst.shuttle_id]"
+			. = LANG("manual.shuttle_dbg_transit_to", list(dst.name ? dst : dst.shuttle_id))
 		else
-			. = "(transit to) nowhere"
+			. = LANG("manual.shuttle_dbg_transit_nowhere", null)
 	else if(dockedAt)
 		. = dockedAt.name || dockedAt.shuttle_id
 	else

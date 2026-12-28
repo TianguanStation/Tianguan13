@@ -50,7 +50,7 @@
 	if(!process_scan) //since it's not scanning on process, it scans here.
 		scan_for_target()
 	toggle_on()
-	user.visible_message(span_notice(LANG("obj.61f418922633a996", list(user, active ? "" : "de", user.p_their()))), span_notice(LANG("obj.2130e177c3191d0f", list(active ? "" : "de"))))
+	user.visible_message(span_notice(LANG(active ? "manual.pinpointer_activate_visible" : "manual.pinpointer_deactivate_visible", list(user, user.p_their()))), span_notice(LANG(active ? "manual.pinpointer_activate_self" : "manual.pinpointer_deactivate_self", null))) // ZH EDIT CHANGE - I18N
 
 /obj/item/pinpointer/examine(mob/user)
 	. = ..()

@@ -369,16 +369,24 @@
 
 					hit_part.painless_wound_roll(wounding_type, damage_dealt, w_bonus, bw_bonus, sharpness)
 
-		var/limb_hit_text = ""
-		if(hit_part)
-			limb_hit_text = " in the [hit_part.plaintext_zone]"
+		var/hit_zone = hit_part ? lang_zone(hit_part.plaintext_zone) : null
 
+		// ZH EDIT CHANGE START - I18N - whole localized hit sentences instead of " in the <zone>" fragment args
 		if(num_hits > 1)
-			target.visible_message(span_danger(LANG("datum.39e18b93ad65c194", list(target, num_hits, proj_name, plural_s(proj_name), limb_hit_text, damage ? "" : ", without leaving a mark"))), null, null, COMBAT_MESSAGE_RANGE, target)
-			to_chat(target, span_userdanger(LANG("datum.8bd36006f5aea7b6", list(num_hits, proj_name, limb_hit_text))))
+			if(hit_zone)
+				target.visible_message(span_danger(LANG(damage ? "manual.pellet_hit_multi_limb" : "manual.pellet_hit_multi_limb_nomark", list(target, num_hits, proj_name, plural_s(proj_name), hit_zone))), null, null, COMBAT_MESSAGE_RANGE, target)
+				to_chat(target, span_userdanger(LANG("manual.pellet_hit_multi_self_limb", list(num_hits, proj_name, hit_zone))))
+			else
+				target.visible_message(span_danger(LANG(damage ? "manual.pellet_hit_multi" : "manual.pellet_hit_multi_nomark", list(target, num_hits, proj_name, plural_s(proj_name)))), null, null, COMBAT_MESSAGE_RANGE, target)
+				to_chat(target, span_userdanger(LANG("manual.pellet_hit_multi_self", list(num_hits, proj_name))))
 		else
-			target.visible_message(span_danger(LANG("datum.64caf928faa7bee2", list(target, proj_name, limb_hit_text, damage ? "" : ", without leaving a mark"))), null, null, COMBAT_MESSAGE_RANGE, target)
-			to_chat(target, span_userdanger(LANG("datum.f508a9fe0df21de4", list(proj_name, limb_hit_text))))
+			if(hit_zone)
+				target.visible_message(span_danger(LANG(damage ? "manual.pellet_hit_single_limb" : "manual.pellet_hit_single_limb_nomark", list(target, proj_name, hit_zone))), null, null, COMBAT_MESSAGE_RANGE, target)
+				to_chat(target, span_userdanger(LANG("manual.pellet_hit_single_self_limb", list(proj_name, hit_zone))))
+			else
+				target.visible_message(span_danger(LANG(damage ? "manual.pellet_hit_single" : "manual.pellet_hit_single_nomark", list(target, proj_name))), null, null, COMBAT_MESSAGE_RANGE, target)
+				to_chat(target, span_userdanger(LANG("manual.pellet_hit_single_self", list(proj_name))))
+		// ZH EDIT CHANGE END
 
 	for(var/M in purple_hearts)
 		var/mob/living/martyr = M

@@ -106,10 +106,12 @@
 /datum/controller/subsystem/ticker/proc/opfor_report()
 	var/list/result = list()
 
-	result += "<span class='header'>Opposing Force Report - <span class='greentext header'>Approved: [LAZYLEN(SSopposing_force.approved_applications)]</span>, <span class='redtext header'>Denied: [LAZYLEN(SSopposing_force.submitted_applications)+LAZYLEN(SSopposing_force.unsubmitted_applications)]</span></span><br>"
+	// ZH EDIT CHANGE START - I18N
+	result += LANG("manual.roundend_opfor_header", list(LAZYLEN(SSopposing_force.approved_applications), LAZYLEN(SSopposing_force.submitted_applications) + LAZYLEN(SSopposing_force.unsubmitted_applications)))
 
 	if(!SSopposing_force.approved_applications.len)
-		result += span_red("No applications were approved.")
+		result += span_red(LANG("manual.roundend_opfor_none", null))
+	// ZH EDIT CHANGE END
 	else
 		for(var/datum/opposing_force/opfor in SSopposing_force.approved_applications)
 			result += opfor.roundend_report()

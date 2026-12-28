@@ -41,7 +41,7 @@
 
 /datum/venue/restaurant/order_food_line(order)
 	var/obj/item/object_to_order = order
-	return "I'll take \a [initial(object_to_order.name)]"
+	return LANG("manual.restaurant_order_item", list(initial(object_to_order.name))) // ZH EDIT CHANGE - I18N
 
 /datum/venue/restaurant/on_get_order(mob/living/basic/robot_customer/customer_pawn, obj/item/order_item)
 	var/transaction_result = ..()

@@ -171,6 +171,11 @@
 	src.cost = cost
 	src.contains = contains
 
+/datum/supply_pack/custom/ration_pack/get_display_name()
+	if(purchaser_name)
+		return LANG("manual.cargo_rations_order", list(purchaser_name))
+	return ..()
+
 // Ticket for some luxury items, which you get every second paycheck
 
 /obj/item/paper/paperslip/ration_ticket/luxury

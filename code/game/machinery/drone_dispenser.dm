@@ -171,16 +171,14 @@
 
 /obj/machinery/drone_dispenser/examine(mob/user)
 	. = ..()
-	var/material_requirement_string = "It needs "
-	if (iron_cost > 0)
-		material_requirement_string += LANG("obj.ba974162f52d6cd2", list(iron_cost / SHEET_MATERIAL_AMOUNT))
-		if (glass_cost > 0)
-			material_requirement_string += LANG("obj.2162713f2ce0b5cb", null)
-	if (glass_cost > 0)
-		material_requirement_string += LANG("obj.a420eab2d983dfe9", list(glass_cost / SHEET_MATERIAL_AMOUNT))
-	if (iron_cost > 0 || glass_cost > 0)
-		material_requirement_string += LANG("obj.17773f3d7be90b6a", null)
-		. += span_notice(material_requirement_string)
+	// ZH EDIT CHANGE START - I18N
+	if(iron_cost > 0 && glass_cost > 0)
+		. += span_notice(LANG("manual.drone_dispenser_needs_both", list(iron_cost / SHEET_MATERIAL_AMOUNT, glass_cost / SHEET_MATERIAL_AMOUNT)))
+	else if(iron_cost > 0)
+		. += span_notice(LANG("manual.drone_dispenser_needs_iron", list(iron_cost / SHEET_MATERIAL_AMOUNT)))
+	else if(glass_cost > 0)
+		. += span_notice(LANG("manual.drone_dispenser_needs_glass", list(glass_cost / SHEET_MATERIAL_AMOUNT)))
+	// ZH EDIT CHANGE END
 	if((mode == DRONE_RECHARGING) && !machine_stat && recharging_text)
 		. += span_warning("[recharging_text]")
 

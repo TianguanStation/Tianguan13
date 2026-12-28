@@ -12,6 +12,9 @@ GLOBAL_LIST_EMPTY(i18n_identity_names)
 /proc/lang_register_identity_name(mob/owner, name)
 	if(!istext(name) || !length(name) || name == initial(owner.name))
 		return
+	// 伪装组合名（`Vk (as Captain)`）不作整串登记；本人 `real_name` 由调用方另行登记。
+	if(findtextEx(name, " (as "))
+		return
 	GLOB.i18n_identity_names[name] = TRUE
 
 /mob/Login()

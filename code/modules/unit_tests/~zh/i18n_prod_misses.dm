@@ -340,3 +340,58 @@
 
 	var/obj/item/bodypart/arm/left/fly/fly_arm = allocate(/obj/item/bodypart/arm/left/fly)
 	TEST_ASSERT_EQUAL(lang_reverse_text("[fly_arm.limb_id] [fly_arm.plaintext_zone]"), "蝇人左臂", "Canonical species limb name must localize cleanly")
+
+	// 2026-12-28 production i18n_misses.log batch regression checks.
+	// 1. TGUI panels (RPD, SpyUplink, Atmos reactionInfo, Shuttle, Orbit, Pricetag/Orders).
+	TEST_ASSERT(lang_contains_cjk(LANG("manual.rpd_desc_bridge_pipe", null)), "RPD pipe description must translate")
+	TEST_ASSERT(lang_contains_cjk(LANG("manual.spy_bounty_abduction", list("John"))), "SpyUplink bounty title must translate")
+	TEST_ASSERT(lang_contains_cjk(LANG("manual.atmos_rf_bz_form_bz", list("10"))), "Atmos reaction factor must translate")
+	TEST_ASSERT(lang_contains_cjk(LANG("manual.shuttle_dbg_transit_nowhere", null)), "Shuttle transit text must translate")
+	TEST_ASSERT(lang_contains_cjk(LANG("manual.orbit_location", list("Bridge"))), "Orbit location text must translate")
+	var/pricetag_sale = lang_localize_chain("Pricetag: Crate Sale", locale, allow_template = TRUE)
+	TEST_ASSERT(lang_contains_cjk(pricetag_sale) && !findtext(pricetag_sale, "Pricetag:"), "Pricetag sale template must translate: [pricetag_sale]")
+
+	// 2. NTOS apps, job alt titles, mapvote HUD, and radial labels.
+	TEST_ASSERT_EQUAL(lang_reverse_text("NT Software Hub"), "NT 软件中心", "NTOS app name must resolve via global_reverse")
+	TEST_ASSERT_EQUAL(lang_reverse_text("Plexagon Punch Clock"), "Plexagon 打卡钟", "NTOS app name must resolve via global_reverse")
+	TEST_ASSERT(lang_contains_cjk(lang_reverse_text("Themeify")), "Themeify app name must translate")
+	TEST_ASSERT_EQUAL(lang_localize_job_title("Junior Blueshield"), "见习蓝盾", "Junior Blueshield job title must translate")
+	TEST_ASSERT_EQUAL(lang_localize_job_title("Astromechanic"), "宇航机械师", "Astromechanic job title must translate")
+	TEST_ASSERT(lang_contains_cjk(lang_localize_job_title("Head Crystallomancer")), "Alt job title must translate")
+	var/atom/movable/screen/mapvote_hud/vote_btn = allocate(/atom/movable/screen/mapvote_hud)
+	TEST_ASSERT_EQUAL(vote_btn.lang_localize_name_for_display("vote"), "投票", "Map vote HUD button must translate")
+
+	// 3. Compound dynamic names & fallback rules.
+	TEST_ASSERT_EQUAL(lang_reverse_text("small ore vent"), "小型矿石喷口", "Ore vent size prefix must translate")
+	TEST_ASSERT_EQUAL(lang_reverse_text("stabilized light-pink extract"), "稳定化浅粉提取物", "Crossbred slime extract must translate")
+	var/cutlet_zh = lang_localize_chain("raw monkey meat cutlet", locale, allow_template = TRUE)
+	TEST_ASSERT(lang_contains_cjk(cutlet_zh) && !findtext(cutlet_zh, "cutlet") && !findtext(cutlet_zh, "raw"), "Raw cutlet must translate: [cutlet_zh]")
+	var/goliath_meat = lang_localize_chain("goliath's meat", locale, allow_template = TRUE)
+	TEST_ASSERT(lang_contains_cjk(goliath_meat) && !findtext(goliath_meat, "goliath"), "Possessive mob meat must translate: [goliath_meat]")
+	var/botanic_zh = lang_localize_chain("botanic tray (Carrots)", locale, allow_template = TRUE)
+	TEST_ASSERT(lang_contains_cjk(botanic_zh) && !findtext(botanic_zh, "botanic tray"), "Botanic tray must translate: [botanic_zh]")
+	var/frozen_zh = lang_localize_chain("frozen electrolyzer", locale, allow_template = TRUE)
+	TEST_ASSERT(lang_contains_cjk(frozen_zh) && !findtext(frozen_zh, "frozen"), "Frozen prefix must translate: [frozen_zh]")
+	var/sharpened_zh = lang_localize_chain("sharpened commander's sabre", locale, allow_template = TRUE)
+	TEST_ASSERT(lang_contains_cjk(sharpened_zh) && !findtext(sharpened_zh, "sharpened"), "Sharpened possessive weapon must translate: [sharpened_zh]")
+	var/shell_zh = lang_localize_chain("Empty AI Shell-217", locale, allow_template = TRUE)
+	TEST_ASSERT(lang_contains_cjk(shell_zh) && findtext(shell_zh, "217") && !findtext(shell_zh, "Empty AI Shell"), "Empty AI Shell serial must translate: [shell_zh]")
+	var/disguise_role = lang_localize_chain("Chloe Halford (as Captain)", locale, allow_template = TRUE)
+	TEST_ASSERT(findtext(disguise_role, "Chloe Halford") && !findtext(disguise_role, "(as Captain)"), "Disguise role must translate: [disguise_role]")
+	var/disguise_name = lang_localize_chain("Wumu (as Orange)", locale, allow_template = TRUE)
+	TEST_ASSERT(findtext(disguise_name, "Orange") && !findtext(disguise_name, "橙子"), "Single-word disguise identity must not turn into fruit: [disguise_name]")
+	var/vat_zh = lang_localize_chain("vat-grown a grey baby slime (123)", locale, allow_template = TRUE)
+	TEST_ASSERT(lang_contains_cjk(vat_zh) && !findtext(vat_zh, "vat-grown"), "Vat-grown mob name must translate: [vat_zh]")
+	var/stump_zh = lang_localize_chain("Eia Beail's left arm stump", locale, allow_template = TRUE)
+	TEST_ASSERT(findtext(stump_zh, "Eia Beail") && lang_contains_cjk(stump_zh) && !findtext(stump_zh, "stump"), "Limb stump must translate: [stump_zh]")
+	var/order_zh = lang_localize_chain("Lori's Mining Order", locale, allow_template = TRUE)
+	TEST_ASSERT(findtext(order_zh, "Lori") && lang_contains_cjk(order_zh) && !findtext(order_zh, "Mining Order"), "Mining order template must translate: [order_zh]")
+	var/reagent_axe = lang_localize_chain("copporcitite reagent axe", locale, allow_template = TRUE)
+	TEST_ASSERT(lang_contains_cjk(reagent_axe) && !findtext(reagent_axe, "copporcitite"), "Material-prefixed item must translate: [reagent_axe]")
+
+	// 4. Catalog translations & chat/action fixes.
+	TEST_ASSERT(lang_contains_cjk(lang_reverse_text("Oxygen. The gas most life forms need to be able to survive. Also an oxidizer.")), "Canister gas desc must translate")
+	TEST_ASSERT(lang_contains_cjk(lang_reverse_text("chases his tail!")), "Dog tail-chase emote must translate")
+	TEST_ASSERT(lang_contains_cjk(lang_reverse_text("unleashes a chilling howl, calling for aid!")), "Wolf howl emote must translate")
+	TEST_ASSERT(lang_contains_cjk(LANG("manual.blood_stained_prefix", list("nanite slurry"))), "Blood-stained prefix must translate")
+	TEST_ASSERT(lang_contains_cjk(LANG("manual.pellet_hit_multi_limb", list(3, "target", "左臂"))), "Pellet hit limb must translate")

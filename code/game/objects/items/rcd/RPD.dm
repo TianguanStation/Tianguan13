@@ -160,6 +160,38 @@
 		"max_pipe_layers" = MAX_PIPE_LAYERS,
 	)
 
+/obj/item/pipe_dispenser/proc/localize_pipe_desc(datum/pipe_info/info)
+	if(!info.desc)
+		return null
+	switch(info.type)
+		if(/datum/pipe_info/pipe/bridge_pipe)
+			return LANG("manual.rpd_desc_bridge_pipe", null)
+		if(/datum/pipe_info/pipe/multiz_connector)
+			return LANG("manual.rpd_desc_multiz_connector", null)
+		if(/datum/pipe_info/pipe/manual_valve)
+			return LANG("manual.rpd_desc_manual_valve", null)
+		if(/datum/pipe_info/pipe/digital_valve)
+			return LANG("manual.rpd_desc_digital_valve", null)
+		if(/datum/pipe_info/pipe/gas_pump)
+			return LANG("manual.rpd_desc_gas_pump", null)
+		if(/datum/pipe_info/pipe/volume_pump)
+			return LANG("manual.rpd_desc_volume_pump", null)
+		if(/datum/pipe_info/pipe/passive_gate)
+			return LANG("manual.rpd_desc_passive_gate", null)
+		if(/datum/pipe_info/pipe/pressure_valve)
+			return LANG("manual.rpd_desc_pressure_valve", null)
+		if(/datum/pipe_info/pipe/temperature_gate)
+			return LANG("manual.rpd_desc_temperature_gate", null)
+		if(/datum/pipe_info/pipe/temperature_pump)
+			return LANG("manual.rpd_desc_temperature_pump", null)
+		if(/datum/pipe_info/pipe/vent)
+			return LANG("manual.rpd_desc_vent", null)
+		if(/datum/pipe_info/pipe/passive_vent)
+			return LANG("manual.rpd_desc_passive_vent", null)
+		if(/datum/pipe_info/pipe/heat_exchanger)
+			return LANG("manual.rpd_desc_heat_exchanger", null)
+	return lang_reverse_text(lang_collapse_ws(info.desc))
+
 /obj/item/pipe_dispenser/ui_data(mob/user)
 	var/list/data = list(
 		"category" = category,
@@ -189,7 +221,7 @@
 
 			available_recipe += list(list(
 				"pipe_name" = info.display_name(), // ZH EDIT - display only; actions use pipe_index
-				"pipe_desc" = info.desc,
+				"pipe_desc" = localize_pipe_desc(info), // ZH EDIT - display tooltip; RapidPipeDispenser.tsx splits on <br>
 				"pipe_index" = i,
 				"previews" = info.get_preview(p_dir, info == recipe)
 			))

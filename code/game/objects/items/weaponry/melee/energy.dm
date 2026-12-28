@@ -136,7 +136,7 @@
 		STOP_PROCESSING(SSobj, src)
 	tool_behaviour = (active ? TOOL_SAW : NONE) //Lets energy weapons cut trees. Also lets them do bonecutting surgery, which is kinda metal!
 	if(user)
-		balloon_alert(user, "[name] [active ? "enabled":"disabled"]")
+		balloon_alert(user, LANG(active ? "manual.energy_weapon_enabled" : "manual.energy_weapon_disabled", list(name))) // ZH EDIT CHANGE - I18N
 	playsound(src, active ? 'sound/items/weapons/saberon.ogg' : 'sound/items/weapons/saberoff.ogg', 35, TRUE)
 	set_light_on(active)
 	update_appearance(UPDATE_ICON_STATE)

@@ -45,7 +45,7 @@
 
 	if(!silent_gain)
 		var/mob/P = parent
-		to_chat(P, span_notice("You are now able to launch tackles! You can do so by activating throw mode, and ") + span_boldnotice("RIGHT-CLICKING on your target with an empty hand."))
+		to_chat(P, span_notice(LANG("manual.tackle_gained_prefix", null)) + span_boldnotice(LANG("manual.tackle_gained_action", null))) // ZH EDIT CHANGE - I18N
 
 	addtimer(CALLBACK(src, PROC_REF(resetTackle)), base_knockdown, TIMER_STOPPABLE)
 

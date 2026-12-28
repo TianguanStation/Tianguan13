@@ -148,38 +148,39 @@
 		treat_text_short = initial(treat_text_short)
 
 /datum/wound/burn/flesh/get_wound_description(mob/user)
+	// ZH EDIT CHANGE START - I18N
+	var/zone_text = lang_zone(limb.plaintext_zone)
 	if(strikes_to_lose_limb <= 0)
-		return span_deadsay("<B>[victim.p_Their()] [limb.plaintext_zone] has locked up completely and is non-functional.</B>")
+		return span_deadsay("<B>[LANG("manual.burn_wound_locked_up", list(victim.p_Their(), zone_text))]</B>")
 
-	var/list/condition = list("[victim.p_Their()] [limb.plaintext_zone] [examine_desc]")
+	var/examine_localized = lang_reverse_text(examine_desc)
 	var/obj/item/stack/medical/wrap/current_gauze = LAZYACCESS(limb.applied_items, LIMB_ITEM_GAUZE)
 	if(current_gauze)
 		var/bandage_condition
 		switch(current_gauze.absorption_capacity)
 			if(0 to 1.25)
-				bandage_condition = "nearly ruined "
+				bandage_condition = "nearly ruined"
 			if(1.25 to 2.75)
-				bandage_condition = "badly worn "
+				bandage_condition = "badly worn"
 			if(2.75 to 4)
-				bandage_condition = "slightly stained "
+				bandage_condition = "slightly stained"
 			if(4 to INFINITY)
-				bandage_condition = "clean "
+				bandage_condition = "clean"
 
-		condition += " underneath a dressing of [bandage_condition][current_gauze.name]."
-	else
-		switch(infection)
-			if(WOUND_INFECTION_MODERATE to WOUND_INFECTION_SEVERE)
-				condition += ", [span_deadsay("with early signs of infection.")]"
-			if(WOUND_INFECTION_SEVERE to WOUND_INFECTION_CRITICAL)
-				condition += ", [span_deadsay("with growing clouds of infection.")]"
-			if(WOUND_INFECTION_CRITICAL to WOUND_INFECTION_SEPTIC)
-				condition += ", [span_deadsay("with streaks of rotten infection!")]"
-			if(WOUND_INFECTION_SEPTIC to INFINITY)
-				return span_deadsay("<B>[victim.p_Their()] [limb.plaintext_zone] is a mess of charred skin and infected rot!</B>")
-			else
-				condition += "!"
+		return "<B>[LANG("manual.burn_wound_dressed", list(victim.p_Their(), zone_text, examine_localized, bandage_condition, current_gauze.name))]</B>"
 
-	return "<B>[condition.Join()]</B>"
+	switch(infection)
+		if(WOUND_INFECTION_MODERATE to WOUND_INFECTION_SEVERE)
+			return "<B>[LANG("manual.burn_wound_with_infection", list(victim.p_Their(), zone_text, examine_localized, span_deadsay(LANG("manual.burn_wound_infect_early_text", null))))]</B>"
+		if(WOUND_INFECTION_SEVERE to WOUND_INFECTION_CRITICAL)
+			return "<B>[LANG("manual.burn_wound_with_infection", list(victim.p_Their(), zone_text, examine_localized, span_deadsay(LANG("manual.burn_wound_infect_growing_text", null))))]</B>"
+		if(WOUND_INFECTION_CRITICAL to WOUND_INFECTION_SEPTIC)
+			return "<B>[LANG("manual.burn_wound_with_infection", list(victim.p_Their(), zone_text, examine_localized, span_deadsay(LANG("manual.burn_wound_infect_rotten_text", null))))]</B>"
+		if(WOUND_INFECTION_SEPTIC to INFINITY)
+			return span_deadsay("<B>[LANG("manual.burn_wound_septic", list(victim.p_Their(), zone_text))]</B>")
+
+	return "<B>[LANG("manual.burn_wound_plain", list(victim.p_Their(), zone_text, examine_localized))]</B>"
+	// ZH EDIT CHANGE END
 
 /datum/wound/burn/flesh/severity_text(simple = FALSE)
 	. = ..()
@@ -264,12 +265,12 @@
 	. = ..()
 	if(strikes_to_lose_limb <= 0) // we've already hit sepsis, nothing more to do
 		if(SPT_PROB(0.5, seconds_per_tick))
-			victim.visible_message(span_danger(LANG("datum.dcd29bc10531ac13", list(victim, limb.plaintext_zone))), span_warning(LANG("datum.3f8ed01c2c66d1d2", list(limb.plaintext_zone))), vision_distance = COMBAT_MESSAGE_RANGE)
+			victim.visible_message(span_danger(LANG("datum.dcd29bc10531ac13", list(victim, lang_zone(limb.plaintext_zone)))), span_warning(LANG("datum.3f8ed01c2c66d1d2", list(lang_zone(limb.plaintext_zone)))), vision_distance = COMBAT_MESSAGE_RANGE) // ZH EDIT CHANGE - I18N
 		return
 	if(flesh_healing > 0)
 		flesh_damage = max(flesh_damage - (0.1 * seconds_per_tick), 0)
 	if((flesh_damage <= 0) && (infection <= 1))
-		to_chat(victim, span_green(LANG("datum.bd29dc7c79632e6d", list(limb.plaintext_zone))))
+		to_chat(victim, span_green(LANG("datum.bd29dc7c79632e6d", list(lang_zone(limb.plaintext_zone))))) // ZH EDIT CHANGE - I18N
 		qdel(src)
 		return
 	if(sanitization > 0)

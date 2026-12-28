@@ -207,23 +207,25 @@ GLOBAL_LIST_EMPTY(req_console_ckey_departments)
 			var/caller_info = ""
 			// Aghosts have no IDs, but they hold authorithy so instead calling them Unknowns just drop caller info completely
 			if(usr && isliving(usr))
-				caller_info = "(Identification not provided)"
+				// ZH EDIT CHANGE START - I18N
+				caller_info = LANG("manual.rc_id_not_provided", null)
 				var/mob/living/caller_mob = usr
 				var/obj/item/card/id/ID = caller_mob.get_idcard()
 				if(ID)
-					caller_info = "(Called by [ID.registered_name], [ID.assignment])"
+					caller_info = LANG("manual.rc_called_by", list(ID.registered_name, lang_localize_job_title(ID.assignment)))
 				// Centcom still refuses to provide IDs to their silicons
 				else if (issilicon(caller_mob))
-					caller_info = "(Called by [caller_mob.name], [caller_mob.job])"
+					caller_info = LANG("manual.rc_called_by", list(caller_mob.name, lang_localize_job_title(caller_mob.job)))
 					// Cyborgs do not have their job var set, and this is wrong
 					if(iscyborg(caller_mob) && caller_mob?.mind?.assigned_role)
-						caller_info = "(Called by [caller_mob.name], [caller_mob.mind.assigned_role.title])"
+						caller_info = LANG("manual.rc_called_by", list(caller_mob.name, lang_localize_job_title(caller_mob.mind.assigned_role.title)))
 
 				// If someone swiped their ID before
 				else if (message_verified_by)
-					caller_info = "(Last authentication: [message_verified_by])"
+					caller_info = LANG("manual.rc_last_auth", list(message_verified_by))
 					message_stamped_by = ""
 					message_verified_by = ""
+				// ZH EDIT CHANGE END
 
 			// Grant RETA if conditions are met
 			if(origin_dept && target_dept && CONFIG_GET(flag/reta_enabled))

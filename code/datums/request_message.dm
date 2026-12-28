@@ -34,13 +34,13 @@
 
 /// Retrieves the alert spoken/blared by the requests console that receives this message
 /datum/request_message/proc/get_alert()
-	var/authenticated = ""
+	// ZH EDIT CHANGE START - I18N
 	if(message_verified_by)
-		authenticated = ", Verified by [message_verified_by] (Authenticated)"
-	else if (message_stamped_by)
-		authenticated = ", Stamped by [message_stamped_by] (Authenticated)"
-
-	return "Message from [sender_department][authenticated]"
+		return LANG("manual.request_msg_verified", list(sender_department, message_verified_by))
+	if(message_stamped_by)
+		return LANG("manual.request_msg_stamped", list(sender_department, message_stamped_by))
+	return LANG("manual.request_msg_plain", list(sender_department))
+	// ZH EDIT CHANGE END
 
 /// Converts the message into a format for the tgui ui_data json
 /datum/request_message/proc/message_ui_data()

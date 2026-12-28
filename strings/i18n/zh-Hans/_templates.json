@@ -21,5 +21,22 @@
 	"paper- {0} employment contract": "纸张 - {0} 的雇佣合同",
 	"{0} - purchased by {1}": "{0} - 购买者：{1}",
 	"This is a photo of an area of {0} meters by {1} meters.": "这是一张拍摄了 {0} 米 × {1} 米区域的照片。",
-	"Over {0} shifts without a \"terrible\" \"accident\"!": "已 {0} 个班次没有发生“可怕的”“意外”！"
+	"Over {0} shifts without a \"terrible\" \"accident\"!": "已 {0} 个班次没有发生“可怕的”“意外”！",
+	"{0} displaying {1}": "{0}（展示{1}）",
+	"Steal {0}.": "窃取{0}。",
+	"{0} - Purchased by {1}": "{0} - 购买者：{1}",
+	"{0} has been completed!": "{0}已完成！",
+	"{0} has been completed, refunding {1} points!": "{0}已完成，返还 {1} 点！",
+	"clone of {0}": "{0}的克隆体",
+	"Old {0}": "旧{0}",
+	"Pricetag: {0} Sale": "价签：{0}出售",
+	"autopsy report of {0}": "{0}的尸检报告",
+	"autopsy report of {0} - {1}": "{0}的尸检报告 - {1}",
+	"{0} (Bitrunning Vendor)": "{0}（位元跑者售货机）",
+	"{0} (Mining Vendor)": "{0}（采矿售货机）",
+	"{0}'s Bitrunning Order": "{0}的比特奔行订单",
+	"{0}'s Materials Order": "{0}的材料订单",
+	"{0}'s Mining Order": "{0}的采矿订单",
+	"{0}'s Rations Order": "{0}的配给订单",
+	"{0}'s ration delivery crate": "{0}的配给投递箱"
 }

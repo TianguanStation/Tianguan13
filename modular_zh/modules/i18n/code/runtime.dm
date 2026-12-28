@@ -1086,7 +1086,7 @@ GLOBAL_LIST_EMPTY(i18n_scoped_tables)
 /// 从 `scoped:job_titles` 域取译名（保留 `"Security Medic"` 等在 `identifier_reverse_exclusions` 里的
 /// 标识符豁免），并支持 `"Intern <Job>"`、`"Off-Duty <Job>"` 与带部门括号后缀 `"<Job> (<Dept>)"`
 /// （含嵌套括号）组合。未命中再回退 `lang_reverse_text_in`。仅用于纯显示，不影响标识符。
-/proc/lang_localize_job_title(title, locale)
+/proc/lang_localize_job_title(title, locale, allow_reverse_fallback = TRUE)
 	if(!istext(title) || !length(title))
 		return title
 	if(isnull(locale))
@@ -1102,14 +1102,14 @@ GLOBAL_LIST_EMPTY(i18n_scoped_tables)
 		return hit
 	if(findtextEx(trimmed, "Intern ") == 1)
 		var/rest = copytext(trimmed, 8)
-		var/localized_rest = lang_localize_job_title(rest, locale)
+		var/localized_rest = lang_localize_job_title(rest, locale, allow_reverse_fallback)
 		var/intern_prefix = table?["Intern"]
 		if(localized_rest != rest)
 			return istext(intern_prefix) ? "[intern_prefix][localized_rest]" : "实习[localized_rest]"
 		return istext(intern_prefix) ? "[intern_prefix] [rest]" : "实习 [rest]"
 	if(findtextEx(trimmed, "Off-Duty ") == 1)
 		var/rest_off = copytext(trimmed, 10)
-		var/localized_off_rest = lang_localize_job_title(rest_off, locale)
+		var/localized_off_rest = lang_localize_job_title(rest_off, locale, allow_reverse_fallback)
 		var/off_prefix = table?["Off-Duty"]
 		if(localized_off_rest != rest_off)
 			return istext(off_prefix) ? "[off_prefix][localized_off_rest]" : "休假中[localized_off_rest]"
@@ -1119,11 +1119,11 @@ GLOBAL_LIST_EMPTY(i18n_scoped_tables)
 		if(open_pos > 1 && text2ascii(trimmed, open_pos - 1) == 32)
 			var/head = copytext(trimmed, 1, open_pos - 1)
 			var/inner = copytext(trimmed, open_pos + 1, length(trimmed))
-			var/loc_head = lang_localize_job_title(head, locale)
-			var/loc_inner = lang_localize_job_title(inner, locale)
+			var/loc_head = lang_localize_job_title(head, locale, allow_reverse_fallback)
+			var/loc_inner = lang_localize_job_title(inner, locale, allow_reverse_fallback)
 			if(loc_head != head || loc_inner != inner)
 				return "[loc_head] ([loc_inner])"
-	return lang_reverse_text_in(title, locale)
+	return allow_reverse_fallback ? lang_reverse_text_in(title, locale) : title
 
 /// 找到与末尾 `)` 匹配的 `(` 字节下标（从右向左计数嵌套括号）；不匹配返回 0。
 /proc/lang_matching_paren_open(text)
@@ -2011,8 +2011,18 @@ GLOBAL_VAR_INIT(i18n_type_var_tables_loaded, FALSE)
 	var/rest = copytext(display_name, length(area_name) + 1)
 	if(!length(rest))
 		return null
+	var/is_possessive = (findtextEx(rest, "'s ") == 1)
+	if(!is_possessive && text2ascii(rest, 1) != 32)
+		return null
 	// 传 area 自己的 name（带标记、等于 initial(name)）才走按类型取键那条快路。
 	var/localized_area = source_area.lang_localize_name_for_display(source_area.name)
+	// 所有格形态（`/obj/machinery/fax/auto_name` 拼出的 `"[area]'s Fax Machine"`）：剥掉 `'s ` 分别翻再按所有格拼回。
+	if(is_possessive)
+		var/poss_rest = trim(copytext(rest, 4))
+		if(!length(poss_rest))
+			return null
+		var/localized_poss = lang_localize_display_name(poss_rest, "[source.type]")
+		return lang_template_text("_root.name_possessive", list(localized_area, localized_poss), GLOB.i18n_server_locale || DEFAULT_UI_LOCALE)
 	// 其余部分：先看是不是「类型名 + 尾巴」（火警器 `[区域] [类型名] [id]`）。
 	var/base = format_text(initial(name))
 	var/trimmed_rest = trim(rest)
@@ -2103,6 +2113,11 @@ GLOBAL_VAR_INIT(i18n_area_index_dirty, TRUE)
 /mob/lang_localize_name_for_display(display_name)
 	if(display_name == initial(name))
 		return ..()
+	// 伪装名（`Vk (as Captain)`）：保留本人面容名，仅本地化 `(as ...)` 伪装包裹。
+	if(GLOB.i18n_server_locale != DEFAULT_UI_LOCALE && istext(display_name) && copytext(display_name, -1) == ")" && findtextEx(display_name, " (as "))
+		var/localized_disguise = lang_reverse_composed_name(display_name, GLOB.i18n_server_locale)
+		if(localized_disguise)
+			return localized_disguise
 	// `set_name()` 家族把类型名拼成 `"alien larva (123)"`（异种/蜂/皮层蠕虫/无人机/血虫…都走这条），
 	// 整串不等于 initial(name)、按上面的判据会被当身份名拒翻 → 例检里显英文。这里只放行一种形态：
 	// **前缀与 initial(name) 逐字节相同、其余部分是括号后缀**。玩家自己起的名字不可能满足这个形状

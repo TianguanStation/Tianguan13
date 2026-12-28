@@ -37,7 +37,7 @@
 	else
 		. += span_notice(LANG("obj.b57748d26cf286e3", list(maximum_contained_items)))
 
-	. += span_notice(LANG("obj.191eddbb72b2d1f6", list(anchored ? "un" : "", src)))
+	. += span_notice(LANG(anchored ? "manual.ctrl_shift_unsecure" : "manual.ctrl_shift_secure", list(src))) // ZH EDIT CHANGE - I18N
 	. += span_notice(LANG("obj.0f938112ac0f3c41", list(src)))
 
 /obj/structure/millstone/Destroy()

@@ -339,7 +339,7 @@
 			return FALSE
 
 		if(is_type_in_list(current_nifsoft, loaded_nifsoft.mutually_exclusive_programs))
-			send_message("[current_nifsoft] is preventing [loaded_nifsoft] from being installed.", TRUE)
+			send_message(LANG("manual.nif_soft_conflict", list(current_nifsoft, loaded_nifsoft)), TRUE) // ZH EDIT CHANGE - I18N
 			return FALSE
 
 	loaded_nifsofts += loaded_nifsoft
@@ -349,7 +349,7 @@
 
 	rewards_points = min(rewards_points, MAX_NIF_REWARDS_POINTS)
 
-	send_message("[loaded_nifsoft] has been added.")
+	send_message(LANG("manual.nif_soft_added", list(loaded_nifsoft))) // ZH EDIT CHANGE - I18N
 	update_static_data_for_all_viewers()
 	return TRUE
 
@@ -359,7 +359,7 @@
 		return FALSE
 
 	if(!silent)
-		send_message("[removed_nifsoft.name] has been removed", alert = TRUE)
+		send_message(LANG("manual.nif_soft_removed", list(removed_nifsoft.name)), alert = TRUE) // ZH EDIT CHANGE - I18N
 
 	qdel(removed_nifsoft)
 	update_static_data_for_all_viewers()
@@ -402,7 +402,7 @@
 		return FALSE
 
 	broken = FALSE
-	send_message("Your NIF is now in working condition!")
+	send_message(LANG("manual.nif_working", null)) // ZH EDIT CHANGE - I18N
 	return TRUE
 
 ///Re-enables the durability_loss_vulnerable variable, allowing the parent NIF to take durability damage again.

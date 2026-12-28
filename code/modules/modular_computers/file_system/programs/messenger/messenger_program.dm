@@ -99,7 +99,7 @@
 
 		var/list/data = list()
 		data["name"] = messenger.computer.saved_identification
-		data["job"] = messenger.computer.saved_job
+		data["job"] = lang_localize_job_title(messenger.computer.saved_job)
 		data["ref"] = REF(messenger)
 
 		dictionary[data["ref"]] = data
@@ -355,7 +355,7 @@
 
 	data["owner"] = ((REF(src) in GLOB.pda_messengers) ? list(
 			"name" = computer.saved_identification,
-			"job" = computer.saved_job,
+			"job" = lang_localize_job_title(computer.saved_job),
 			"ref" = REF(src)
 		) : null)
 	data["saved_chats"] = chats_data || list()

@@ -62,7 +62,13 @@
 	if(istype(blood_type))
 		blood_descriptor = LOWER_TEXT(blood_type.get_blood_name())
 
-	override[EXAMINE_POSITION_BEFORE] = lang_reverse_text("[blood_descriptor]-stained") // ZH EDIT CHANGE - I18N - 前缀经 _state_words 反查（"blood-stained"→染血的）；en no-op。ORIGINAL: override[EXAMINE_POSITION_BEFORE] = "[blood_descriptor]-stained"
+	// ZH EDIT CHANGE START - I18N - check state_words + global reverse, fall back to dynamic stained prefix for custom blood reagents (e.g. nanite slurry)
+	var/stained_key = "[blood_descriptor]-stained"
+	var/translated_prefix = lang_state_words()[stained_key] || lang_reverse_text(stained_key)
+	if(translated_prefix == stained_key && GLOB.i18n_server_locale != DEFAULT_UI_LOCALE)
+		translated_prefix = LANG("manual.blood_stained_prefix", list(blood_descriptor))
+	override[EXAMINE_POSITION_BEFORE] = translated_prefix
+	// ZH EDIT CHANGE END
 
 /datum/element/decal/blood/proc/on_color_update(obj/item/source, color_updated)
 	SIGNAL_HANDLER

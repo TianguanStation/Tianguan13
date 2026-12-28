@@ -267,7 +267,7 @@
 						dmgreport += "<td><font color='#cc3333'>-</font></td>"
 						dmgreport += "<td><font color='#ff9933'>-</font></td>"
 						dmgreport += "</tr>"
-						dmgreport += LANG("_root.f7c2daead083eef5", list(conditional_tooltip("Dismembered", "Reattach or replace surgically.", tochat)))
+						dmgreport += LANG("_root.f7c2daead083eef5", list(conditional_tooltip(LANG("manual.health_scan_dismembered", null), LANG("manual.health_scan_dismembered_tip", null), tochat))) // ZH EDIT CHANGE - I18N
 						continue
 					var/has_any_embeds = LAZYLEN(limb.embedded_objects) >= 1
 					var/has_any_wounds = length(limb.wounds) >= 1

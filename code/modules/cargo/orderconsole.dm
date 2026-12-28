@@ -126,7 +126,7 @@
 
 		cart_list[order.pack.name] = list(list(
 			"cost_type" = order.cost_type,
-			"object" = order.pack.name,
+			"object" = order.pack.get_display_name(), // ZH EDIT - display-only (actions use id)
 			"cost" = order.get_final_cost(),
 			"id" = order.id,
 			"amount" = 1,
@@ -144,7 +144,7 @@
 	for(var/datum/supply_order/order in SSshuttle.request_list)
 		var/datum/supply_pack/pack = order.pack
 		data["requests"] += list(list(
-			"object" = pack.name,
+			"object" = pack.get_display_name(), // ZH EDIT - display-only (actions use id)
 			"cost" = pack.get_cost(),
 			"orderer" = order.orderer,
 			"reason" = order.reason,

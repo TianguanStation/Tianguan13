@@ -153,7 +153,8 @@
 	if(!victim || !is_visible(viewer))
 		return
 
-	var/msg = "[victim.p_They()] [victim.p_have()] [description] on [victim.p_their()] [precise_location]."
+	// ZH EDIT CHANGE START - I18N
+	var/msg = LANG("manual.scar_examine", list(victim.p_They(), victim.p_have(), description, victim.p_their(), precise_location))
 	switch(severity)
 		if(WOUND_SEVERITY_MODERATE)
 			msg = span_tinynoticeital("[msg]")
@@ -162,8 +163,9 @@
 		if(WOUND_SEVERITY_CRITICAL)
 			msg = span_smallnoticeital("<b>[msg]</b>")
 		if(WOUND_SEVERITY_LOSS)
-			msg = "[victim.p_Their()] [limb.plaintext_zone] [description]." // different format
+			msg = LANG("manual.scar_examine_loss", list(victim.p_Their(), lang_zone(limb.plaintext_zone), description)) // different format
 			msg = span_notice("<i><b>[msg]</b></i>")
+	// ZH EDIT CHANGE END
 	return "\t[msg]"
 
 /// Whether a scar can currently be seen by the viewer

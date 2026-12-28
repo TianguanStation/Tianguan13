@@ -116,7 +116,7 @@
 	if(!try_heal_checks(patient, user, heal_zone))
 		return FALSE
 	SSblackbox.record_feedback("nested tally", "medical_item_used", 1, list("[auto_change_zone ? "auto" : "manual"]", "[type]"))
-	patient.balloon_alert(user, "[apply_verb] [parse_zone(heal_zone)]...")
+	patient.balloon_alert(user, LANG("manual.medical_applying_zone", list(apply_verb, lang_zone(parse_zone(heal_zone))))) // ZH EDIT CHANGE - I18N
 	INVOKE_ASYNC(src, PROC_REF(try_heal), patient, user, heal_zone, FALSE, iscarbon(patient) && auto_change_zone) // auto change is useless for non-carbons
 	return TRUE
 
@@ -196,7 +196,7 @@
 		CRASH("Stack medical item healing a non-carbon, non-animal mob [patient] ([patient.type])")
 	if(!use(1) || !repeating || amount <= 0)
 		var/atom/alert_loc = QDELETED(src) ? user : src
-		alert_loc.balloon_alert(user, repeating ? LANG("manual.medical_stack_used_up", null) : "treated [parse_zone(healed_zone)]")
+		alert_loc.balloon_alert(user, repeating ? LANG("manual.medical_stack_used_up", null) : LANG("manual.medical_treated_zone", list(lang_zone(parse_zone(healed_zone))))) // ZH EDIT CHANGE - I18N
 		if(heal_end_sound)
 			playsound(patient, heal_end_sound, 75, TRUE, MEDIUM_RANGE_SOUND_EXTRARANGE)
 		return
@@ -210,7 +210,7 @@
 	var/preferred_target = check_zone(user.zone_selected)
 	if(try_heal_checks(patient, user, preferred_target, silent = TRUE))
 		if(preferred_target != healed_zone)
-			patient.balloon_alert(user, "[apply_verb] [parse_zone(preferred_target)]...")
+			patient.balloon_alert(user, LANG("manual.medical_applying_zone", list(apply_verb, lang_zone(parse_zone(preferred_target))))) // ZH EDIT CHANGE - I18N
 		try_heal(patient, user, preferred_target, TRUE, auto_change_zone, TRUE)
 		return
 
@@ -242,7 +242,7 @@
 
 	var/next_picked = (preferred_target in other_affected_limbs) ? preferred_target : other_affected_limbs[1]
 	if(next_picked != last_zone)
-		patient.balloon_alert(user, "[apply_verb] [parse_zone(next_picked)]...")
+		patient.balloon_alert(user, LANG("manual.medical_applying_zone", list(apply_verb, lang_zone(parse_zone(next_picked))))) // ZH EDIT CHANGE - I18N
 	try_heal(patient, user, next_picked, silent = TRUE, auto_change_zone = TRUE, continuous = TRUE)
 
 /obj/item/stack/medical/proc/try_heal_manual_target(mob/living/carbon/patient, mob/living/user)
@@ -254,7 +254,7 @@
 	var/new_zone = check_zone(user.zone_selected)
 	if(!try_heal_checks(patient, user, new_zone))
 		return
-	patient.balloon_alert(user, "[apply_verb] [parse_zone(new_zone)]...")
+	patient.balloon_alert(user, LANG("manual.medical_applying_zone", list(apply_verb, lang_zone(parse_zone(new_zone))))) // ZH EDIT CHANGE - I18N
 	try_heal(patient, user, new_zone, silent = TRUE, auto_change_zone = FALSE, continuous = TRUE)
 
 /// Checks if the passed patient can be healed by the passed user

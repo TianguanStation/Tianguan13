@@ -58,7 +58,7 @@
 	if (user.combat_mode)
 		return
 	if (istype(tool, /obj/item/stack/sheet/plasteel))
-		if (try_construction_step(user, tool, 5 SECONDS, req_state = GIRDER_NORMAL, start_alert = "reinforcing frame...", amount = 1))
+		if (try_construction_step(user, tool, 5 SECONDS, req_state = GIRDER_NORMAL, start_alert = LANG("manual.girder_reinforcing", null), amount = 1)) // ZH EDIT CHANGE - I18N
 			replace_girder(/obj/structure/girder/reinforced)
 			return ITEM_INTERACT_SUCCESS
 		return ITEM_INTERACT_BLOCKING
@@ -67,25 +67,25 @@
 	. = ITEM_INTERACT_BLOCKING
 	switch (state)
 		if (GIRDER_TRAM)
-			if (try_construction_step(user, tool, 4 SECONDS, req_state = GIRDER_TRAM, start_alert = "disassembling frame..."))
+			if (try_construction_step(user, tool, 4 SECONDS, req_state = GIRDER_TRAM, start_alert = LANG("manual.girder_disassembling", null))) // ZH EDIT CHANGE - I18N
 				deconstruct(disassembled = TRUE)
 				return ITEM_INTERACT_SUCCESS
 		if (GIRDER_DISPLACED)
-			if (try_construction_step(user, tool, 4 SECONDS, req_state = GIRDER_DISPLACED, start_alert = "disassembling frame..."))
+			if (try_construction_step(user, tool, 4 SECONDS, req_state = GIRDER_DISPLACED, start_alert = LANG("manual.girder_disassembling", null))) // ZH EDIT CHANGE - I18N
 				deconstruct(disassembled = TRUE)
 				return ITEM_INTERACT_SUCCESS
 		if (GIRDER_REINF)
-			if (try_construction_step(user, tool, 4 SECONDS, req_state = GIRDER_REINF, start_alert = "unsecuring support struts..."))
+			if (try_construction_step(user, tool, 4 SECONDS, req_state = GIRDER_REINF, start_alert = LANG("manual.girder_unsecuring_struts", null))) // ZH EDIT CHANGE - I18N
 				state = GIRDER_REINF_STRUTS
 				return ITEM_INTERACT_SUCCESS
 		if (GIRDER_REINF_STRUTS)
-			if (try_construction_step(user, tool, 4 SECONDS, req_state = GIRDER_REINF_STRUTS, start_alert = "securing support struts..."))
+			if (try_construction_step(user, tool, 4 SECONDS, req_state = GIRDER_REINF_STRUTS, start_alert = LANG("manual.girder_securing_struts", null))) // ZH EDIT CHANGE - I18N
 				state = GIRDER_REINF
 				return ITEM_INTERACT_SUCCESS
 
 /obj/structure/girder/wirecutter_act(mob/user, obj/item/tool)
 	. = ITEM_INTERACT_BLOCKING
-	if (try_construction_step(user, tool, 4 SECONDS, req_state = GIRDER_REINF_STRUTS, start_alert = "removing inner grille..."))
+	if (try_construction_step(user, tool, 4 SECONDS, req_state = GIRDER_REINF_STRUTS, start_alert = LANG("manual.girder_removing_grille", null))) // ZH EDIT CHANGE - I18N
 		new /obj/item/stack/sheet/plasteel(get_turf(src))
 		replace_girder(/obj/structure/girder)
 		return ITEM_INTERACT_SUCCESS
@@ -97,11 +97,11 @@
 		return
 	switch (state)
 		if (GIRDER_NORMAL)
-			if (try_construction_step(user, tool, 4 SECONDS, req_state = GIRDER_NORMAL, start_alert = "unsecuring frame..."))
+			if (try_construction_step(user, tool, 4 SECONDS, req_state = GIRDER_NORMAL, start_alert = LANG("manual.girder_unsecuring_frame", null))) // ZH EDIT CHANGE - I18N
 				replace_girder(/obj/structure/girder/displaced)
 				return ITEM_INTERACT_SUCCESS
 		if (GIRDER_DISPLACED)
-			if (try_construction_step(user, tool, 4 SECONDS, req_state = GIRDER_DISPLACED, start_alert = "securing frame..."))
+			if (try_construction_step(user, tool, 4 SECONDS, req_state = GIRDER_DISPLACED, start_alert = LANG("manual.girder_securing_frame", null))) // ZH EDIT CHANGE - I18N
 				replace_girder(/obj/structure/girder)
 				return ITEM_INTERACT_SUCCESS
 
@@ -111,7 +111,7 @@
 	if (!can_weld_apart && !istype(tool, /obj/item/gun/energy/plasmacutter))
 		balloon_alert(user, LANG("obj.c921c96580c0e891", null))
 		return
-	if (try_construction_step(user, tool, 4 SECONDS, start_alert = "slicing apart..."))
+	if (try_construction_step(user, tool, 4 SECONDS, start_alert = LANG("manual.girder_slicing", null))) // ZH EDIT CHANGE - I18N
 		deconstruct(disassembled = TRUE)
 		return ITEM_INTERACT_SUCCESS
 

@@ -102,7 +102,7 @@
 			living_pawn.Move(get_step(living_pawn, move_dir), move_dir)
 #endif
 		else if(SPT_PROB(2, seconds_per_tick))
-			living_pawn.manual_emote(pick("dances around.", "chases [living_pawn.p_their()] tail!"))
+			living_pawn.manual_emote(prob(50) ? LANG("manual.dog_dances_around", null) : LANG("manual.dog_chases_tail_exclaim", list(living_pawn.p_their()))) // ZH EDIT CHANGE - I18N
 			living_pawn.AddComponent(/datum/component/spinny)
 
 	return AI_BEHAVIOR_DELAY

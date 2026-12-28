@@ -315,10 +315,13 @@
 	SIGNAL_HANDLER
 	if(QDELING(src))
 		return
+	// ZH EDIT CHANGE START - I18N
+	var/falls_to_floor = isfloorturf(owner.loc)
 	owner.visible_message(
-		span_warning(LANG("datum.d1c152eeffb38baf", list(capitalize(electrode_name), owner, isfloorturf(owner.loc) ? ", falling to [owner.loc]" : ""))),
-		span_notice(LANG("datum.76a36d400cddb645", list(capitalize(electrode_name), isfloorturf(owner.loc) ? ", falling to [owner.loc]" : ""))),
+		span_warning(falls_to_floor ? LANG("manual.tase_end_fall_visible", list(capitalize(electrode_name), owner, owner.loc)) : LANG("manual.tase_end_visible", list(capitalize(electrode_name), owner))),
+		span_notice(falls_to_floor ? LANG("manual.tase_end_fall_self", list(capitalize(electrode_name), owner.loc)) : LANG("manual.tase_end_self", list(capitalize(electrode_name)))),
 	)
+	// ZH EDIT CHANGE END
 	qdel(src)
 
 /datum/status_effect/tased/proc/try_remove_taser(datum/source)

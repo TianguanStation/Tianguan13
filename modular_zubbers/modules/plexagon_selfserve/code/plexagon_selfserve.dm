@@ -94,7 +94,7 @@
 	SSjob.FreeRole(clocked_out_job.title)
 
 	var/obj/machinery/announcement_system/system = pick(GLOB.announcement_systems)
-	system.broadcast("[authenticated_card.registered_name], [current_assignment] has gone off-duty.", list())
+	system.broadcast(LANG("datum.e7f51912bfcebeaf", list(authenticated_card.registered_name, lang_localize_job_title(current_assignment))), list()) // ZH EDIT CHANGE - I18N
 	computer.update_static_data_for_all_viewers()
 
 	SSid_access.apply_trim_to_card(authenticated_card, target_trim, TRUE)
@@ -129,7 +129,7 @@
 	message_admins("[ADMIN_LOOKUPFLW(usr)] clocked in to role: [authenticated_card.get_trim_assignment()].")
 
 	var/obj/machinery/announcement_system/system = pick(GLOB.announcement_systems)
-	system.broadcast("[authenticated_card.registered_name] has returned to assignment [authenticated_card.assignment].", list())
+	system.broadcast(LANG("datum.b3e47b3bdb6c0e15", list(authenticated_card.registered_name, lang_localize_job_title(authenticated_card.assignment))), list()) // ZH EDIT CHANGE - I18N
 	GLOB.manifest.modify(authenticated_card.registered_name, authenticated_card.assignment, authenticated_card.get_trim_assignment())
 
 	qdel(id_component)

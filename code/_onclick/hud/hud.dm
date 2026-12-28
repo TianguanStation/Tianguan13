@@ -662,3 +662,9 @@ GLOBAL_LIST_INIT(available_ui_styles, list(
 			action.ShowTo(mymob)
 		else
 			position_action(button, button.location)
+
+// ZH EDIT ADDITION - I18N: /atom/movable/screen 不在 type_vars.json 的根列表内，且 "vote" 属于全局反查标识符豁免，
+// 在显示边界显式走 map_vote_hud_labels.json，避免每次渲染/悬停漏翻。
+/atom/movable/screen/mapvote_hud/lang_localize_name_for_display(display_name)
+	var/list/labels = lang_scoped_table("map_vote_hud_labels.json")
+	return labels?[display_name] || ..()

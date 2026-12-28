@@ -44,6 +44,9 @@
 		"Terminus Tube Station": "管道终点站",
 		"Through Tube Dispenser Station": "带发车装置的管道中途站",
 		"Terminus Tube Dispenser Station": "带发车装置的管道终点站",
-		"Transit Tube Pod": "运输管道舱"
+		"Transit Tube Pod": "运输管道舱",
+		"Pressure Pump": "压力泵",
+		"Pressure Gate": "压力闸阀",
+		"Pump Vent": "泵式通风口"
 	}
 }

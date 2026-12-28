@@ -12,6 +12,8 @@
 	/// Should be a short description without punctuation.
 	/// IE: "Steal the captain's ID"
 	var/name
+	/// Localized display name for SpyUplink UI (keeps canonical `name` English for logs/lint).
+	var/display_name
 	/// Help text for the bounty.
 	/// Should include additional information about the bounty to assist the spy in figuring out what to do.
 	/// Should be punctuated.
@@ -48,10 +50,10 @@
 /datum/spy_bounty/proc/to_ui_data(mob/user)
 	SHOULD_CALL_PARENT(TRUE)
 	return list(
-		"name" = name,
-		"help" = help,
+		"name" = display_name || lang_reverse_text(name), // ZH EDIT - display-only (SpyUplink has no ui_act)
+		"help" = lang_reverse_text(help), // ZH EDIT - localize static subtype help strings (en no-op)
 		"difficulty" = difficulty,
-		"reward" = reward_item.name,
+		"reward" = lang_reverse_text(reward_item.name), // ZH EDIT - display-only (en no-op)
 		"claimed" = claimed,
 		"can_claim" = can_claim(user),
 	)
@@ -298,7 +300,12 @@
 
 	desired_item = pick(valid_possible_items)
 	name = "[desired_item.name] [difficulty == SPY_DIFFICULTY_HARD ? "Grand ":""]Theft"
-	help = "Steal [desired_item.name][desired_item.steal_hint ? ": [desired_item.steal_hint]" : "."]"
+	display_name = difficulty == SPY_DIFFICULTY_HARD \
+		? LANG("manual.spy_bounty_grand_theft", list(desired_item.name)) \
+		: LANG("manual.spy_bounty_theft", list(desired_item.name))
+	help = desired_item.steal_hint \
+		? LANG("manual.spy_bounty_steal_with_hint", list(desired_item.name, desired_item.steal_hint)) \
+		: LANG("manual.spy_bounty_steal", list(desired_item.name))
 	return TRUE
 
 /datum/spy_bounty/objective_item/is_stealable(atom/movable/stealing)
@@ -401,7 +408,9 @@
 
 	location_type = machine_area.type
 	name ||= "[machine.name] Burglary"
-	help ||= "Steal \a [machine] found in [machine_area]."
+	display_name ||= LANG("manual.spy_bounty_burglary", list(machine))
+	var/machine_target = GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? "\a [machine]" : machine
+	help ||= LANG("manual.spy_bounty_machine_help", list(machine_target, machine_area))
 	return TRUE
 
 /datum/spy_bounty/machine/is_stealable(atom/movable/stealing)
@@ -593,8 +602,8 @@
 	var/obj/item/desired_thing = find_desired_thing(crewmember)
 	target_original_desired_ref = WEAKREF(desired_thing)
 	name = "[crewmember.real_name]'s [desired_thing.name]"
-	help = "Steal [desired_thing] from [crewmember.real_name]. \
-		You can accomplish this via brute force, or by scanning them with your uplink while they are incapacitated."
+	display_name = LANG("manual.spy_bounty_person_item", list(crewmember.real_name, desired_thing))
+	help = LANG("manual.spy_bounty_person_item_help", list(desired_thing, crewmember.real_name))
 	return TRUE
 
 /// Finds the desired item type in the target crewmember.
@@ -615,6 +624,7 @@
 /datum/spy_bounty/targets_person/some_item/id/target_found(mob/crewmember)
 	. = ..()
 	name = "[crewmember.real_name]'s ID Card"
+	display_name = LANG("manual.spy_bounty_person_id", list(crewmember.real_name))
 
 // Steal someone's PDA
 /datum/spy_bounty/targets_person/some_item/pda
@@ -630,6 +640,7 @@
 /datum/spy_bounty/targets_person/some_item/pda/target_found(mob/crewmember)
 	. = ..()
 	name = "[crewmember.real_name]'s PDA"
+	display_name = LANG("manual.spy_bounty_person_pda", list(crewmember.real_name))
 
 // Steal someone's heirloom
 /datum/spy_bounty/targets_person/some_item/heirloom
@@ -643,6 +654,7 @@
 /datum/spy_bounty/targets_person/some_item/heirloom/target_found(mob/crewmember)
 	. = ..()
 	name = "[crewmember.real_name]'s heirloom"
+	display_name = LANG("manual.spy_bounty_person_heirloom", list(crewmember.real_name))
 
 // Steal a limb or organ off someone
 /datum/spy_bounty/targets_person/some_item/limb_or_organ
@@ -708,7 +720,8 @@
 	var/mob/living/picked = pick(possible_bots)
 	target_bot_ref = WEAKREF(picked)
 	name ||= "[picked.name] Abduction"
-	help ||= "Abduct the station's robot assistant [picked.name]."
+	display_name ||= LANG("manual.spy_bounty_abduction", list(picked))
+	help ||= LANG("manual.spy_bounty_bot_help", list(picked))
 	return TRUE
 
 /datum/spy_bounty/some_bot/is_stealable(atom/movable/stealing)

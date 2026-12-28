@@ -521,7 +521,7 @@
 		if(!(part.bodypart_flags & BODYPART_PSEUDOPART))
 			continue
 		var/obj/item/corresponding_item = get_item_for_held_index(part.held_index) || part
-		. += LANG("mob.670b31d9ee3baec4", list(t_He, t_has, corresponding_item.examine_title_worn(user), t_his, initial(part.plaintext_zone))) // BUBBER EDIT CHANGE - ORIGINAL: . += "[t_He] [t_has] [corresponding_item.examine_title(user)] in place of [t_his] [initial(part.plaintext_zone)]."
+		. += LANG("mob.670b31d9ee3baec4", list(t_He, t_has, corresponding_item.examine_title_worn(user), t_his, lang_zone(initial(part.plaintext_zone)))) // ZH EDIT CHANGE - I18N // BUBBER EDIT CHANGE - ORIGINAL: . += "[t_He] [t_has] [corresponding_item.examine_title(user)] in place of [t_his] [initial(part.plaintext_zone)]."
 	//gloves
 	if(gloves && !(obscured_slots & HIDEGLOVES) && !HAS_TRAIT(gloves, TRAIT_EXAMINE_SKIP))
 		. += LANG("mob.b09af6724a47da04", list(t_He, t_has, gloves.examine_title_worn(user), t_his))
@@ -531,16 +531,15 @@
 		var/blood_descriptior = "blood"
 		if(istype(blood_type))
 			blood_descriptior = LOWER_TEXT(blood_type.get_blood_name())
-		. += span_warning(LANG("mob.7c87d180839da3d9", list(t_He, t_has, num_hands > 1 ? "" : "a ", blood_descriptior, num_hands > 1 ? "s" : "")))
+		. += span_warning(LANG(num_hands > 1 ? "manual.examine_stained_hands_plural" : "manual.examine_stained_hand_singular", list(t_He, t_has, blood_descriptior))) // ZH EDIT CHANGE - I18N
 	else if (blood_in_hands && num_hands)
-		. += span_warning(LANG("mob.7c9e2943d924a963", list(t_He, t_has, num_hands > 1 ? "" : "a ", num_hands > 1 ? "s" : "")))
+		. += span_warning(LANG(num_hands > 1 ? "manual.examine_blood_hands_plural" : "manual.examine_blood_hand_singular", list(t_He, t_has))) // ZH EDIT CHANGE - I18N
 	// SPLURT EDIT - wrists
 	if(wrists && !wrists_hidden() && !HAS_TRAIT(wrists, TRAIT_EXAMINE_SKIP))
 		. += LANG("mob.a8e61db4b015c379", list(t_He, t_is, wrists.examine_title_worn(user)))
 	//handcuffed?
 	if(handcuffed)
-		var/cables_or_cuffs = istype(handcuffed, /obj/item/restraints/handcuffs/cable) ? "restrained with cable" : "handcuffed"
-		. += span_warning("[t_He] [t_is] [icon2html(handcuffed, user)] [cables_or_cuffs]!")
+		. += span_warning(LANG(istype(handcuffed, /obj/item/restraints/handcuffs/cable) ? "manual.examine_cable_cuffed" : "manual.examine_handcuffed", list(t_He, t_is, icon2html(handcuffed, user)))) // ZH EDIT CHANGE - I18N
 	//belt
 	if(belt && !(obscured_slots & HIDEBELT) && !HAS_TRAIT(belt, TRAIT_EXAMINE_SKIP))
 		. += LANG("mob.e82d58d378ba9373", list(t_He, t_has, belt.examine_title_worn(user), t_his))

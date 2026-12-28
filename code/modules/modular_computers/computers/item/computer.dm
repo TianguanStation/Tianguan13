@@ -705,9 +705,32 @@
 	data["PC_programheaders"] = program_headers
 
 	data["PC_stationtime"] = round_timestamp()
-	data["PC_stationdate"] = "[time2text(world.realtime, "DDD, Month DD", NO_TIMEZONE)], [CURRENT_STATION_YEAR]"
+	data["PC_stationdate"] = format_station_date()
 	data["PC_showexitprogram"] = !!active_program // Hides "Exit Program" button on mainscreen
 	return data
+
+/obj/item/modular_computer/proc/format_station_date()
+	var/year = CURRENT_STATION_YEAR
+	if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE)
+		return "[time2text(world.realtime, "DDD, Month DD", NO_TIMEZONE)], [year]"
+	var/month = text2num(time2text(world.realtime, "MM", NO_TIMEZONE))
+	var/day = text2num(time2text(world.realtime, "DD", NO_TIMEZONE))
+	switch(time2text(world.realtime, "DDD", NO_TIMEZONE))
+		if("Mon")
+			return LANG("manual.ntos_station_date_mon", list(year, month, day))
+		if("Tue")
+			return LANG("manual.ntos_station_date_tue", list(year, month, day))
+		if("Wed")
+			return LANG("manual.ntos_station_date_wed", list(year, month, day))
+		if("Thu")
+			return LANG("manual.ntos_station_date_thu", list(year, month, day))
+		if("Fri")
+			return LANG("manual.ntos_station_date_fri", list(year, month, day))
+		if("Sat")
+			return LANG("manual.ntos_station_date_sat", list(year, month, day))
+		if("Sun")
+			return LANG("manual.ntos_station_date_sun", list(year, month, day))
+	return LANG("manual.ntos_station_date", list(year, month, day))
 
 /obj/item/modular_computer/proc/open_program(mob/user, datum/computer_file/program/program, open_ui = TRUE)
 	if(program.computer != src)

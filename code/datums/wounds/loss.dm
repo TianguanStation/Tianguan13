@@ -41,9 +41,12 @@
 	else
 		occur_text = dismembered_part.get_dismember_message(wounding_type, outright)
 
-	var/msg = span_bolddanger("[victim]'s [dismembered_part.plaintext_zone] [occur_text]")
+	// ZH EDIT CHANGE START - I18N
+	var/zone_text = lang_zone(dismembered_part.plaintext_zone)
+	var/msg = span_bolddanger(LANG("manual.wound_loss_visible", list(victim, zone_text, lang_reverse_text(occur_text))))
 
-	victim.visible_message(msg, span_userdanger(LANG("datum.203e3d8f4e08d52e", list(dismembered_part.plaintext_zone, self_msg ? self_msg : occur_text))))
+	victim.visible_message(msg, span_userdanger(LANG("datum.203e3d8f4e08d52e", list(zone_text, lang_reverse_text(self_msg ? self_msg : occur_text)))))
+	// ZH EDIT CHANGE END
 
 	loss_wounding_type = wounding_type
 
