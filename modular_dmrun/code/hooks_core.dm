@@ -1118,9 +1118,10 @@
 					hit = dmrun_ray_hits_border_normal_pad(x0, y0, x1, y1, obstacle, hit_pad)
 				if(!hit)
 					continue
-				if(is_extra && (hit[1] <= 0 || (seg_dx * hit[4] + seg_dy * hit[5] >= 0)))
+				var/border_dot = (seg_dx || seg_dy) ? (seg_dx * hit[4] + seg_dy * hit[5]) : (has_vel ? (dmrun_vx * hit[4] + dmrun_vy * hit[5]) : -1)
+				if(is_extra && border_dot >= 0)
 					continue
-				if(!is_extra && hit[1] == 0 && (seg_dx * hit[4] + seg_dy * hit[5] > 0))
+				if(!is_extra && hit[1] == 0 && border_dot >= 0)
 					continue
 			else
 				var/is_oversized = obstacle.transform && dmrun_is_oversized_transform(obstacle)
@@ -1141,6 +1142,10 @@
 				hit = dmrun_ray_hits_atom_normal(x0, y0, x1, y1, obstacle, obs_pad, !is_fulltile)
 				if(!hit)
 					continue
+				if(is_fulltile && hit[1] == 0 && obstacle != actual_target)
+					var/ft_dot = (seg_dx || seg_dy) ? (seg_dx * hit[4] + seg_dy * hit[5]) : (has_vel ? (dmrun_vx * hit[4] + dmrun_vy * hit[5]) : -1)
+					if(ft_dot >= 0)
+						continue
 			if(dmrun_ray_hit_is_better(hit[1], obstacle, is_border, obstacle == actual_target, best_t, best_obstacle, best_is_border))
 				best_t = hit[1]
 				best_obstacle = obstacle

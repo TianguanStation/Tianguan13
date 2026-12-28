@@ -203,4 +203,49 @@
 	qdel(p_dir)
 	qdel(p_dir_window)
 	qdel(p_dir_grille)
+
+	// 9. Edge cases for normal-padded directional borders + co-located grilles in dmrun_find_segment_hit():
+	//    - idle_hit (pad=3, x0==x1) and diagonal entry on an is_extra tile must still hit the WEST window, not the grille;
+	//    - parallel and receding throws just outside or inside the padded band must NOT snag on the window or grille.
+	var/turf/wg_adj_w = locate(bx + 2, by + 2, bz)
+	var/obj/structure/grille/edge_grille = new(wg_mid)
+	var/obj/structure/window/reinforced/edge_window = new(wg_mid, WEST)
+	var/obj/item/crowbar/edge_item = new(wg_adj_w)
+	var/datum/thrownthing/edge_tt = new(edge_item, wg_east, EAST, 6, 2)
+	edge_tt.dmrun_vx = 1
+	edge_tt.dmrun_vy = 0
+	var/list/idle_hit = edge_tt.dmrun_find_segment_hit(edge_item, mid_cx - 18.5, mid_cy, mid_cx - 18.5, mid_cy, wg_east, null)
+	TEST_ASSERT_NOTNULL(idle_hit, "idle_hit approaching WEST directional window + grille from West must register a hit")
+	TEST_ASSERT_EQUAL(idle_hit?[1], edge_window, "idle_hit on is_extra tile with WEST directional window + grille must hit the window, not the grille")
+
+	var/list/diag_hit = edge_tt.dmrun_find_segment_hit(edge_item, mid_cx - 17, mid_cy + 12, mid_cx - 14, mid_cy + 24, wg_east, null)
+	TEST_ASSERT_NOTNULL(diag_hit, "diagonal throw entering WEST directional window + grille on is_extra tile must register a hit")
+	TEST_ASSERT_EQUAL(diag_hit?[1], edge_window, "diagonal throw into WEST directional window + grille on is_extra tile must hit the window, not the grille")
+
+	edge_tt.init_dir = NORTH
+	edge_tt.dmrun_vx = 0
+	edge_tt.dmrun_vy = 1
+	var/list/par_out = edge_tt.dmrun_find_segment_hit(edge_item, mid_cx - 17, mid_cy, mid_cx - 17, mid_cy + 15, null, null)
+	TEST_ASSERT_NULL(par_out, "parallel throw outside WEST directional window + grille must not snag on either obstacle")
+
+	edge_tt.init_dir = WEST
+	edge_tt.dmrun_vx = -1
+	edge_tt.dmrun_vy = 0
+	var/list/recede_out = edge_tt.dmrun_find_segment_hit(edge_item, mid_cx - 17, mid_cy, mid_cx - 32, mid_cy, null, null)
+	TEST_ASSERT_NULL(recede_out, "throw receding away from WEST directional window + grille must not hit either obstacle")
+
+	qdel(edge_grille)
+	edge_item.forceMove(wg_mid)
+	edge_tt.init_dir = NORTH
+	edge_tt.dmrun_vx = 0
+	edge_tt.dmrun_vy = 1
+	var/list/par_in = edge_tt.dmrun_find_segment_hit(edge_item, mid_cx - 13, mid_cy, mid_cx - 13, mid_cy + 15, null, null)
+	TEST_ASSERT_NULL(par_in, "parallel throw along inner face of WEST directional window must not snag")
+	var/list/par_in_idle = edge_tt.dmrun_find_segment_hit(edge_item, mid_cx - 13, mid_cy + 15, mid_cx - 13, mid_cy + 15, null, null)
+	TEST_ASSERT_NULL(par_in_idle, "idle_hit during parallel throw along inner face of WEST directional window must not snag")
+
+	qdel(edge_tt)
+	qdel(edge_window)
+	if(!QDELETED(edge_item))
+		qdel(edge_item)
 #endif
