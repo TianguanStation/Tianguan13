@@ -8,4 +8,5 @@
 		if("government")
 			color = "black"
 
-	.["alert_level"] = list("name" = capitalize(lang_localize_display_name(level)), "color" = color)
+	var/alert_name = GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? capitalize(level) : (lang_state_words()?[lowertext(level)] || capitalize(lang_localize_display_name(level)))
+	.["alert_level"] = list("name" = alert_name, "color" = color)

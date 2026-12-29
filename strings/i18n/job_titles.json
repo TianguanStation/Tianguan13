@@ -11,7 +11,7 @@
 		"Aethestician": "审美师",
 		"Alchemist": "炼金术士",
 		"All-American Diner Employee": "全美餐厅员工",
-		"Alliance Inspector": "联盟监察员",
+		"Alliance Inspector": "团结联盟审查官",
 		"Ambassador": "大使",
 		"Android": "仿生人",
 		"Anger Management": "情绪管理顾问",
@@ -816,6 +816,13 @@
 		"Security Specialist (Engineering)": "安保专家（工程）",
 		"Security Specialist (Medical)": "安保专家（医疗）",
 		"Security Specialist (Cargo)": "安保专家（货舱）",
-		"Security Specialist (Service)": "安保专家（服务）"
+		"Security Specialist (Service)": "安保专家（服务）",
+		"Union of Allied Republics": "团结联盟",
+		"UAR": "团结联盟",
+		"Lead SolFed Auditor": "太阳联邦首席审计员",
+		"SolFed Auditor": "太阳联邦审计员",
+		"HC Inspector": "HC 检查员",
+		"HC Patrol Officer": "HC巡逻官",
+		"HC Safety Inspection Team": "HC 安全检查队"
 	}
 }
