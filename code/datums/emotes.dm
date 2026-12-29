@@ -528,7 +528,7 @@
 
 	if (log_emote)
 		log_message(text, LOG_EMOTE)
-	visible_message(text, visible_message_flags = EMOTE_MESSAGE)
+	visible_message(lang_reverse_text(text), visible_message_flags = EMOTE_MESSAGE) // ZH EDIT CHANGE - I18N - localize scripted emotes before visible_message wraps speaker name
 
 	return TRUE
 
@@ -541,11 +541,12 @@
 	if (!.)
 		return FALSE
 
-	relay_visual_emote_to_ai_runechat(src, text)
+	var/display_text = lang_reverse_text(text) // ZH EDIT ADDITION - I18N
+	relay_visual_emote_to_ai_runechat(src, display_text)
 
 	if (!client)
 		return TRUE
-	var/ghost_text = "<b>[src]</b> [text]"
+	var/ghost_text = "<b>[src]</b> [display_text]"
 	var/origin_turf = get_turf(src)
 	for(var/mob/ghost as anything in GLOB.dead_mob_list)
 		if(!ghost.client || isnewplayer(ghost))

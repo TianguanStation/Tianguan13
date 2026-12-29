@@ -1249,7 +1249,7 @@
 /mob/living/carbon/get_photo_description(obj/item/camera/camera)
 	if(HAS_TRAIT(src, TRAIT_INVISIBLE_TO_CAMERA))
 		if(camera.see_ghosts)
-			return /mob/dead/observer::photo_description
+			return lang_reverse_text(/mob/dead/observer::photo_description) // ZH EDIT CHANGE - I18N
 		return null
 	return ..()
 

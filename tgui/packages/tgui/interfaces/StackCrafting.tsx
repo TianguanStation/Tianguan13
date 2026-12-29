@@ -11,6 +11,7 @@ import { clamp } from 'tgui-core/math';
 import { createSearch, toTitleCase } from 'tgui-core/string';
 
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { Window } from '../layouts';
 import { SearchBar } from './common/SearchBar';
 
@@ -255,9 +256,13 @@ const RecipeBox = (props: RecipeBoxProps) => {
   } = recipe;
 
   const resAmountLabel = res_amount > 1 ? `${res_amount}x ` : '';
-  const sheetSuffix = req_amount > 1 ? 's' : '';
   const buttonName = `${resAmountLabel}${title}`;
-  const reqSheets = `${req_amount} sheet${sheetSuffix}`;
+  const reqSheets = translateMessageCurrent(
+    req_amount === 1
+      ? defineMessage('stack-crafting.req-sheet', '{0} sheet')
+      : defineMessage('stack-crafting.req-sheets', '{0} sheets'),
+    [req_amount],
+  );
 
   const maxMultiplier = buildMultiplier(recipe, amount);
 

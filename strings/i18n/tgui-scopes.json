@@ -57,9 +57,6 @@
   "(Default)": [
     "tgui:Filterrific"
   ],
-  "(Delayed)": [
-    "tgui:DnaConsoleEnzymes"
-  ],
   "(Emissive Blocker)": [
     "tgui:AppearanceBox"
   ],
@@ -1030,6 +1027,9 @@
   ],
   "Add to Queue": [
     "tgui:ExosuitFabricator"
+  ],
+  "Add to advanced injector": [
+    "tgui:MutationInfo"
   ],
   "Add to queue": [
     "tgui:DynamicAdmin"
@@ -2002,6 +2002,9 @@
   "Applies changes made to the object this menu was created from.": [
     "tgui:GreyscaleModifyMenu"
   ],
+  "Applies to all characters. Round traits can override this choice.": [
+    "tgui:sound"
+  ],
   "Apply": [
     "tgui:AdminTicketStats",
     "tgui:BountyBoard",
@@ -2523,6 +2526,9 @@
   ],
   "Audio": [
     "tgui:Radio"
+  ],
+  "Audio is muted. Turn on Enable announcement sounds first.": [
+    "tgui:sound"
   ],
   "Augment": [
     "tgui:trans_prosthetic"
@@ -4427,6 +4433,10 @@
   "Bottles": [
     "tgui:ChemPress"
   ],
+  "Bottom edge {0}": [
+    "tgui:Canvas",
+    "tgui:index"
+  ],
   "Bouncer": [
     "dm:labels"
   ],
@@ -4871,6 +4881,12 @@
   "Bubber": [
     "dm:labels",
     "tgui:BubberChangelog"
+  ],
+  "Bubber uses the classic welcome, distinct from the usual station voice, Lait.": [
+    "tgui:sound"
+  ],
+  "Bubber 使用经典开局欢迎音，和本站通常使用的 Lait 不同。": [
+    "tgui:sound"
   ],
   "Bubbledragon Plushie": [
     "dm:labels"
@@ -6434,6 +6450,9 @@
   "Chonky": [
     "dm:labels"
   ],
+  "Choose Bubber for the classic welcome.": [
+    "tgui:sound"
+  ],
   "Choose Option": [
     "tgui:MessageMonitor"
   ],
@@ -6452,11 +6471,11 @@
   "Choose where messages using the soulcatcher verbs are sent.": [
     "tgui:Soulcatcher"
   ],
-  "Choose which announcer you'd like hear.": [
-    "tgui:sound"
-  ],
   "Choose which sound prompt to play on getting ghost polls. Disabled also hides their chat message.": [
     "tgui:sounds"
+  ],
+  "Choose your preferred announcer for all characters.": [
+    "tgui:sound"
   ],
   "Christianity": [
     "dm:labels"
@@ -7297,6 +7316,9 @@
   ],
   "Combed Bob": [
     "dm:labels"
+  ],
+  "Combine mutations": [
+    "tgui:MutationInfo"
   ],
   "Combover": [
     "dm:labels"
@@ -11862,6 +11884,9 @@
     "tgui:EventPanel",
     "tgui:ZubbersStoryteller"
   ],
+  "Events": [
+    "tgui:constants"
+  ],
   "Events and Midround Rulesets": [
     "tgui:GhostPoolProtection"
   ],
@@ -12766,6 +12791,9 @@
   "First joined server": [
     "tgui:PlayerPanel"
   ],
+  "First welcome from this voice pack": [
+    "tgui:sound"
+  ],
   "Fish": [
     "dm:labels",
     "tgui:Aquarium",
@@ -13139,6 +13167,9 @@
   ],
   "Follow your leaders as closely as possible.": [
     "tgui:AntagInfoRevolution"
+  ],
+  "Follows the station, normally Lait. Choose Bubber for the classic welcome.": [
+    "tgui:sound"
   ],
   "Font": [
     "tgui:PlayerPanel"
@@ -15162,8 +15193,14 @@
     "tgui:DogborgSleeper",
     "tgui:Sleeper"
   ],
+  "Hear Bubber": [
+    "tgui:sound"
+  ],
   "Hear all messages": [
     "tgui:legacy_chat_toggles"
+  ],
+  "Hear selection": [
+    "tgui:sound"
   ],
   "Hearing": [
     "tgui:Soulcatcher"
@@ -16455,6 +16492,9 @@
   ],
   "Include matches from item tooltip information e.g. Job Whitelist": [
     "tgui:index"
+  ],
+  "Includes admin customization.": [
+    "tgui:ForceEvent"
   ],
   "Incoming Call": [
     "tgui:Holopad"
@@ -18382,7 +18422,7 @@
   "Line Cook": [
     "dm:labels"
   ],
-  "Line {0}:{1}{2}{3}": [
+  "Line {0}:": [
     "tgui:InstrumentEditor"
   ],
   "Lines are a series of chords, separated by commas (,), each with notes separated by hyphens (-).{0}Every note in a chord will play together, with chord timed by the tempo.{1}Notes are played by the names of the note, and optionally, the accidental, and/or the octave number.{2}By default, every note is natural and in octave 3. Defining otherwise is remembered for each note.{3}Example: {4} will play a C major scale.{5}After a note has an accidental placed, it will be remembered: {6} is {7}{8}Chords can be played simply by seperating each note with a hyphon: {9}{10}A pause may be denoted by an empty chord: {11}{12}To make a chord be a different time, end it with /x, where the chord length will be length{13}defined by tempo / x: {14}{15}Combined, an example is: {16}{17}Lines may be up to {18} characters.{19}A song may only contain up to {20} lines.{21}": [
@@ -22092,6 +22132,9 @@
   "No Subject": [
     "tgui:ProbingConsole"
   ],
+  "No Suitable Chromosomes": [
+    "tgui:MutationInfo"
+  ],
   "No Tank": [
     "tgui:TransferValve"
   ],
@@ -23655,6 +23698,9 @@
   "Only works for synths.": [
     "tgui:species_features"
   ],
+  "Only you hear it. No changes are saved.": [
+    "tgui:sound"
+  ],
   "Only {0} credit{1} for a chance{2}to win {3}!": [
     "tgui:SlotMachine"
   ],
@@ -23958,6 +24004,7 @@
   ],
   "Other": [
     "dm:labels",
+    "tgui:ForceEvent",
     "tgui:PlayerPanel"
   ],
   "Other Bloodsuckers are not necessarily your friends, but your survival may depend on cooperation. Betray them at your own discretion and peril.": [
@@ -28934,6 +28981,10 @@
   "Rotate Counter-Clockwise": [
     "tgui:LimbsPage"
   ],
+  "Rotate View": [
+    "tgui:Canvas",
+    "tgui:index"
+  ],
   "Rotation Angle": [
     "tgui:AdminFax"
   ],
@@ -29647,9 +29698,6 @@
   "Scorpion Plug": [
     "dm:labels"
   ],
-  "Scramble DNA{0}": [
-    "tgui:DnaScanner"
-  ],
   "Scrambled Codes": [
     "tgui:BorgPanel"
   ],
@@ -29806,9 +29854,6 @@
   ],
   "Search here...": [
     "tgui:CreateObject"
-  ],
-  "Search in {0}{1}": [
-    "tgui:index"
   ],
   "Search item...": [
     "tgui:ProduceConsole"
@@ -30244,6 +30289,9 @@
   ],
   "Select a Program": [
     "tgui:constants"
+  ],
+  "Select a chromosome": [
+    "tgui:MutationInfo"
   ],
   "Select a policy to view. These policies are displayed to players upon gaining the relevant role.": [
     "tgui:Policypanel"
@@ -32993,6 +33041,9 @@
   ],
   "Stop drying": [
     "tgui:SmartVend"
+  ],
+  "Stop preview": [
+    "tgui:sound"
   ],
   "Stop {0}": [
     "tgui:index"
@@ -36430,7 +36481,11 @@
     "dm:labels"
   ],
   "Transfer": [
-    "dm:labels"
+    "dm:labels",
+    "tgui:DnaConsoleEnzymes"
+  ],
+  "Transfer (Delayed)": [
+    "tgui:DnaConsoleEnzymes"
   ],
   "Transfer Money": [
     "tgui:NtosPay"
@@ -36444,9 +36499,6 @@
   ],
   "Transfer ownership": [
     "tgui:HilbertsHotelRoomControl"
-  ],
-  "Transfer{0}": [
-    "tgui:DnaConsoleEnzymes"
   ],
   "Transform": [
     "tgui:AntagInfoChangeling",
@@ -40306,6 +40358,15 @@
   "cargo teleporter module": [
     "dm:labels"
   ],
+  "cargo-hold.predicted-value\u0004Predicted value: {0}": [
+    "tgui:interfaces/CargoHoldTerminal"
+  ],
+  "cargo-hold.sold\u0004Sold: {0}": [
+    "tgui:interfaces/CargoHoldTerminal"
+  ],
+  "cargo.cart-items\u0004{0} items": [
+    "tgui:interfaces/Cargo/CargoButtons"
+  ],
   "changes the color of the current room overlay": [
     "tgui:Soulcatcher"
   ],
@@ -40333,6 +40394,23 @@
   ],
   "citations": [
     "tgui:CrimeWatcher"
+  ],
+  "civilian-cargo.bounties-served\u0004{0} bounties served!": [
+    "tgui:interfaces/CivCargoHoldTerminal"
+  ],
+  "civilian-cargo.bounties-served-none\u0004{0} bounties served.": [
+    "tgui:interfaces/CivCargoHoldTerminal"
+  ],
+  "civilian-cargo.bounty-served\u0004{0} bounty served!": [
+    "tgui:interfaces/CivCargoHoldTerminal"
+  ],
+  "civilian-cargo.bounty-target-completed\u0004Bounty Target Found x{0}. x{1} Bounty completed! Please give your bounty cube to cargo for your automated payout shortly.": [
+    "tgui:interfaces/CivCargoHoldTerminal",
+    "tgui:interfaces/NtosCivCargoHoldTerminal"
+  ],
+  "civilian-cargo.bounty-target-found\u0004Bounty Target Found x{0}.": [
+    "tgui:interfaces/CivCargoHoldTerminal",
+    "tgui:interfaces/NtosCivCargoHoldTerminal"
   ],
   "civilian-cargo.payout\u0004Payout: {0} cr": [
     "tgui:interfaces/CivCargoHoldTerminal"
@@ -40385,6 +40463,279 @@
   ],
   "cr": [
     "tgui:BankMachine"
+  ],
+  "crayon.category\u0004Drawings": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.category\u0004Graffiti": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.category\u0004Graffiti Large Horizontal": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.category\u0004Oriented": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.category\u0004Random": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.category\u0004Runes": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.category\u0004Symbols": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004Random Anything": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004Random Drawing": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004Random Graffiti": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004Random Letter": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004Random Number": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004Random Oriented": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004Random Punctuation": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004Random Rune": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004Random Symbol": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004amyjon": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004antilizard": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004arrow": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004bdragon": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004beepsky": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004biohazard": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004blueprint": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004body": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004boobs": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004booty": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004bottle": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004brush": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004carp": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004cat": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004chevron": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004clawprint": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004clown": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004corgi": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004credit": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004cyka": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004danger": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004disk": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004dwarf": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004electricdanger": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004end": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004engie": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004evac": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004face": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004fireaxe": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004firedanger": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004food": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004footprint": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004furrypride": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004ghost": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004guy": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004heart": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004largebrush": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004like": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004line": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004matt": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004med": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004nay": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004paint": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004pawprint": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004peace": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004prolizard": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004radiation": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004revolution": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004rune1": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004rune2": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004rune3": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004rune4": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004rune5": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004rune6": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004safe": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004scp": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004scroll": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004secborg": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004shop": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004shortline": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004shotgun": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004skull": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004smallbrush": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004snake": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004space": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004splatter": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004star": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004stickman": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004taser": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004thinline": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004toilet": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004toolbox": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004trade": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004uboa": [
+    "tgui:interfaces/Crayon"
+  ],
+  "crayon.stencil\u0004yiffhell": [
+    "tgui:interfaces/Crayon"
   ],
   "creation date": [
     "tgui:PaintingAdminPanel"
@@ -40472,6 +40823,18 @@
   ],
   "distributed nervous system": [
     "dm:labels"
+  ],
+  "dna-console.mutation-alias\u0004Mutation {0}": [
+    "tgui:interfaces/DnaConsole/MutationInfo"
+  ],
+  "dna-console.scramble-dna\u0004Scramble DNA": [
+    "tgui:interfaces/DnaConsole/DnaScanner"
+  ],
+  "dna-console.scramble-dna-cooldown\u0004Scramble DNA ({0}s)": [
+    "tgui:interfaces/DnaConsole/DnaScanner"
+  ],
+  "dna-console.slot\u0004Slot {0}": [
+    "tgui:interfaces/DnaConsole/DnaConsoleEnzymes"
   ],
   "does not have": [
     "tgui:ScannerGate"
@@ -40852,9 +41215,6 @@
   "icon_state: {0}": [
     "tgui:AppearanceBox"
   ],
-  "ies": [
-    "tgui:CivCargoHoldTerminal"
-  ],
   "improved integrated hydraulic clamp": [
     "dm:labels"
   ],
@@ -41005,9 +41365,6 @@
     "tgui:InterfaceLockNoticeBox",
     "tgui:PortableTurret"
   ],
-  "long": [
-    "tgui:constants"
-  ],
   "m": [
     "tgui:AuxBaseConsole"
   ],
@@ -41068,8 +41425,11 @@
   "mining cyborg welder upgrade": [
     "dm:labels"
   ],
-  "moderate": [
-    "tgui:constants"
+  "modsuit.chargebar\u0004{0} of {1} ({2}%)": [
+    "tgui:interfaces/MODsuit"
+  ],
+  "modsuit.radiation-background\u0004Background: {0}": [
+    "tgui:interfaces/MODsuit"
   ],
   "moth chest": [
     "dm:labels"
@@ -41154,6 +41514,18 @@
   "ntos-civilian-cargo.payout\u0004Payout: {0} cr": [
     "tgui:interfaces/NtosCivCargoHoldTerminal"
   ],
+  "ntos-dept-order.cooldown-long\u0004long cooldown.": [
+    "tgui:interfaces/NtosDeptOrder"
+  ],
+  "ntos-dept-order.cooldown-moderate\u0004moderate cooldown.": [
+    "tgui:interfaces/NtosDeptOrder"
+  ],
+  "ntos-dept-order.cooldown-short\u0004short cooldown.": [
+    "tgui:interfaces/NtosDeptOrder"
+  ],
+  "ntos-dept-order.cooldown-very-long\u0004very long cooldown.": [
+    "tgui:interfaces/NtosDeptOrder"
+  ],
   "null": [
     "tgui:constants"
   ],
@@ -41210,6 +41582,12 @@
   ],
   "pentagram dress": [
     "dm:labels"
+  ],
+  "personal-crafting.search-designs\u0004Search in {0} designs...": [
+    "tgui:interfaces/PersonalCrafting/index"
+  ],
+  "personal-crafting.search-recipes\u0004Search in {0} recipes...": [
+    "tgui:interfaces/PersonalCrafting/index"
   ],
   "pet capsule": [
     "dm:labels"
@@ -41430,9 +41808,6 @@
   "shimmer": [
     "tgui:AntagInfoHeretic"
   ],
-  "short": [
-    "tgui:constants"
-  ],
   "silver": [
     "dm:labels"
   ],
@@ -41526,6 +41901,12 @@
   "square": [
     "dm:labels",
     "tgui:Tutorial"
+  ],
+  "stack-crafting.req-sheet\u0004{0} sheet": [
+    "tgui:interfaces/StackCrafting"
+  ],
+  "stack-crafting.req-sheets\u0004{0} sheets": [
+    "tgui:interfaces/StackCrafting"
   ],
   "stat.": [
     "tgui:AntagInfoGlitch"
@@ -41656,6 +42037,15 @@
   "tracheae": [
     "dm:labels"
   ],
+  "tracked-playtime.admin\u0004Admin": [
+    "tgui:interfaces/TrackedPlaytime"
+  ],
+  "tracked-playtime.ghost\u0004Ghost": [
+    "tgui:interfaces/TrackedPlaytime"
+  ],
+  "tracked-playtime.living\u0004Living": [
+    "tgui:interfaces/TrackedPlaytime"
+  ],
   "transform": [
     "tgui:AppearanceInfo"
   ],
@@ -41737,9 +42127,6 @@
   "velocity = current velocity + acceleration * time": [
     "tgui:Tutorial"
   ],
-  "very long": [
-    "tgui:constants"
-  ],
   "vis_flags": [
     "tgui:AppearanceInfo"
   ],
@@ -41816,9 +42203,6 @@
   ],
   "xenohybrid right leg": [
     "dm:labels"
-  ],
-  "y": [
-    "tgui:CivCargoHoldTerminal"
   ],
   "yellow": [
     "dm:labels"
@@ -41928,6 +42312,9 @@
   ],
   "{0} Engineering Override Access": [
     "tgui:Main"
+  ],
+  "{0} Events": [
+    "tgui:ForceEvent"
   ],
   "{0} Fish Index": [
     "tgui:FishCatalog"
@@ -42042,9 +42429,6 @@
   "{0} blueprints": [
     "tgui:Blueprints"
   ],
-  "{0} bount{1} served{2}": [
-    "tgui:CivCargoHoldTerminal"
-  ],
   "{0} called! RETA may open doors in area to them.": [
     "tgui:RequestsConsoleHeader"
   ],
@@ -42054,9 +42438,6 @@
   "{0} cm": [
     "tgui:FishAnalyzer",
     "tgui:FishCatalog"
-  ],
-  "{0} cooldown.": [
-    "tgui:NtosDeptOrder"
   ],
   "{0} cr": [
     "tgui:AuditScreen",
@@ -42091,6 +42472,12 @@
   ],
   "{0} does not have any invocations.": [
     "tgui:ReligiousTool"
+  ],
+  "{0} doesn't want any sacrifices.": [
+    "tgui:ReligiousTool"
+  ],
+  "{0} from {1}, {2}": [
+    "tgui:MessageViewTab"
   ],
   "{0} in stock": [
     "tgui:BlackMarketUplink"
@@ -42222,6 +42609,9 @@
   ],
   "{0} wires:": [
     "tgui:Blueprints"
+  ],
+  "{0} wishes for {1}.": [
+    "tgui:ReligiousTool"
   ],
   "{0} yielded{1}.{2}": [
     "tgui:Log"
@@ -42499,6 +42889,9 @@
   "恢复 ERT 默认": [
     "tgui:TianGuanIdCardEditor"
   ],
+  "想听经典开局欢迎音？请选择 Bubber。": [
+    "tgui:sound"
+  ],
   "想让标题随倒计时变化（开始后第 N 秒换成别的文本）⇒ 用「标题阶段」": [
     "tgui:TianGuanCountdown"
   ],
@@ -42514,6 +42907,12 @@
   "点唱机曲库为空 —— 先用「点唱机上传音乐」上传 .ogg / .mp3": [
     "tgui:TianGuanCountdown"
   ],
+  "试听 Bubber": [
+    "tgui:sound"
+  ],
+  "跟随本站，通常使用 Lait。可选 Bubber 找回经典开局欢迎音。": [
+    "tgui:sound"
+  ],
   "键名（如 new_key）": [
     "tgui:TianGuanVVEditor"
   ],
@@ -42522,50 +42921,5 @@
   ],
   "📊 No data available": [
     "tgui:AdminTicketStats"
-  ],
-  "Applies to all characters. Round traits can override this choice.": [
-    "tgui:sound"
-  ],
-  "Audio is muted. Turn on Enable announcement sounds first.": [
-    "tgui:sound"
-  ],
-  "Bubber uses the classic welcome, distinct from the usual station voice, Lait.": [
-    "tgui:sound"
-  ],
-  "Bubber 使用经典开局欢迎音，和本站通常使用的 Lait 不同。": [
-    "tgui:sound"
-  ],
-  "Choose Bubber for the classic welcome.": [
-    "tgui:sound"
-  ],
-  "Choose your preferred announcer for all characters.": [
-    "tgui:sound"
-  ],
-  "First welcome from this voice pack": [
-    "tgui:sound"
-  ],
-  "Follows the station, normally Lait. Choose Bubber for the classic welcome.": [
-    "tgui:sound"
-  ],
-  "Hear Bubber": [
-    "tgui:sound"
-  ],
-  "Hear selection": [
-    "tgui:sound"
-  ],
-  "Only you hear it. No changes are saved.": [
-    "tgui:sound"
-  ],
-  "Stop preview": [
-    "tgui:sound"
-  ],
-  "想听经典开局欢迎音？请选择 Bubber。": [
-    "tgui:sound"
-  ],
-  "试听 Bubber": [
-    "tgui:sound"
-  ],
-  "跟随本站，通常使用 Lait。可选 Bubber 找回经典开局欢迎音。": [
-    "tgui:sound"
   ]
 }

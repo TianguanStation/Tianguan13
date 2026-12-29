@@ -789,9 +789,11 @@
 
 /atom/movable/screen/alert/emptycell/update_desc()
 	. = ..()
-	desc = initial(desc)
+	// ZH EDIT CHANGE START - I18N - localize each recharging station area via lang_english_list()
+	desc = lang_reverse_text(initial(desc))
 	if(length(GLOB.roundstart_station_borgcharger_areas))
-		desc += " Recharging stations are available in [english_list(GLOB.roundstart_station_borgcharger_areas)]."
+		desc += LANG("atom.49ffa7d78470d2eb", list(lang_english_list(GLOB.roundstart_station_borgcharger_areas)))
+	// ZH EDIT CHANGE END
 
 /atom/movable/screen/alert/lowcell
 	name = "Low Charge"
@@ -804,23 +806,29 @@
 
 /atom/movable/screen/alert/lowcell/update_desc()
 	. = ..()
-	desc = initial(desc)
+	// ZH EDIT CHANGE START - I18N - localize each recharging station area via lang_english_list()
+	desc = lang_reverse_text(initial(desc))
 	if(length(GLOB.roundstart_station_borgcharger_areas))
-		desc += " Recharging stations are available in [english_list(GLOB.roundstart_station_borgcharger_areas)]."
+		desc += LANG("atom.49ffa7d78470d2eb", list(lang_english_list(GLOB.roundstart_station_borgcharger_areas)))
+	// ZH EDIT CHANGE END
 
 //MECH
 
 /atom/movable/screen/alert/lowcell/mech/update_desc()
 	. = ..()
-	desc = initial(desc)
+	// ZH EDIT CHANGE START - I18N - localize each power port area via lang_english_list()
+	desc = lang_reverse_text(initial(desc))
 	if(length(GLOB.roundstart_station_mechcharger_areas))
-		desc += " Power ports are available in [english_list(GLOB.roundstart_station_mechcharger_areas)]."
+		desc += LANG("atom.0c7069344359c08e", list(lang_english_list(GLOB.roundstart_station_mechcharger_areas)))
+	// ZH EDIT CHANGE END
 
 /atom/movable/screen/alert/emptycell/mech/update_desc()
 	. = ..()
-	desc = initial(desc)
+	// ZH EDIT CHANGE START - I18N - localize each power port area via lang_english_list()
+	desc = lang_reverse_text(initial(desc))
 	if(length(GLOB.roundstart_station_mechcharger_areas))
-		desc += " Power ports are available in [english_list(GLOB.roundstart_station_mechcharger_areas)]."
+		desc += LANG("atom.0c7069344359c08e", list(lang_english_list(GLOB.roundstart_station_mechcharger_areas)))
+	// ZH EDIT CHANGE END
 
 //Ethereal
 

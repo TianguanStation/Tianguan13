@@ -97,6 +97,27 @@
 			"tgui:interfaces/BotAnnouncement"
 		]
 	},
+	"cargo-hold.predicted-value\u0004Predicted value: {0}": {
+		"context": "cargo-hold.predicted-value",
+		"source": "Predicted value: {0}",
+		"scopes": [
+			"tgui:interfaces/CargoHoldTerminal"
+		]
+	},
+	"cargo-hold.sold\u0004Sold: {0}": {
+		"context": "cargo-hold.sold",
+		"source": "Sold: {0}",
+		"scopes": [
+			"tgui:interfaces/CargoHoldTerminal"
+		]
+	},
+	"cargo.cart-items\u0004{0} items": {
+		"context": "cargo.cart-items",
+		"source": "{0} items",
+		"scopes": [
+			"tgui:interfaces/Cargo/CargoButtons"
+		]
+	},
 	"character.delete-confirm\u0004You're about to delete {0} forever. Are you sure you want to do this?": {
 		"context": "character.delete-confirm",
 		"source": "You're about to delete {0} forever. Are you sure you want to do this?",
@@ -125,11 +146,685 @@
 			"tgui:interfaces/ChemSeparator"
 		]
 	},
+	"civilian-cargo.bounties-served-none\u0004{0} bounties served.": {
+		"context": "civilian-cargo.bounties-served-none",
+		"source": "{0} bounties served.",
+		"scopes": [
+			"tgui:interfaces/CivCargoHoldTerminal"
+		]
+	},
+	"civilian-cargo.bounties-served\u0004{0} bounties served!": {
+		"context": "civilian-cargo.bounties-served",
+		"source": "{0} bounties served!",
+		"scopes": [
+			"tgui:interfaces/CivCargoHoldTerminal"
+		]
+	},
+	"civilian-cargo.bounty-served\u0004{0} bounty served!": {
+		"context": "civilian-cargo.bounty-served",
+		"source": "{0} bounty served!",
+		"scopes": [
+			"tgui:interfaces/CivCargoHoldTerminal"
+		]
+	},
+	"civilian-cargo.bounty-target-completed\u0004Bounty Target Found x{0}. x{1} Bounty completed! Please give your bounty cube to cargo for your automated payout shortly.": {
+		"context": "civilian-cargo.bounty-target-completed",
+		"source": "Bounty Target Found x{0}. x{1} Bounty completed! Please give your bounty cube to cargo for your automated payout shortly.",
+		"scopes": [
+			"tgui:interfaces/CivCargoHoldTerminal",
+			"tgui:interfaces/NtosCivCargoHoldTerminal"
+		]
+	},
+	"civilian-cargo.bounty-target-found\u0004Bounty Target Found x{0}.": {
+		"context": "civilian-cargo.bounty-target-found",
+		"source": "Bounty Target Found x{0}.",
+		"scopes": [
+			"tgui:interfaces/CivCargoHoldTerminal",
+			"tgui:interfaces/NtosCivCargoHoldTerminal"
+		]
+	},
 	"civilian-cargo.payout\u0004Payout: {0} cr": {
 		"context": "civilian-cargo.payout",
 		"source": "Payout: {0} cr",
 		"scopes": [
 			"tgui:interfaces/CivCargoHoldTerminal"
+		]
+	},
+	"crayon.category\u0004Drawings": {
+		"context": "crayon.category",
+		"source": "Drawings",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.category\u0004Graffiti": {
+		"context": "crayon.category",
+		"source": "Graffiti",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.category\u0004Graffiti Large Horizontal": {
+		"context": "crayon.category",
+		"source": "Graffiti Large Horizontal",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.category\u0004Oriented": {
+		"context": "crayon.category",
+		"source": "Oriented",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.category\u0004Random": {
+		"context": "crayon.category",
+		"source": "Random",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.category\u0004Runes": {
+		"context": "crayon.category",
+		"source": "Runes",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.category\u0004Symbols": {
+		"context": "crayon.category",
+		"source": "Symbols",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004amyjon": {
+		"context": "crayon.stencil",
+		"source": "amyjon",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004antilizard": {
+		"context": "crayon.stencil",
+		"source": "antilizard",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004arrow": {
+		"context": "crayon.stencil",
+		"source": "arrow",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004bdragon": {
+		"context": "crayon.stencil",
+		"source": "bdragon",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004beepsky": {
+		"context": "crayon.stencil",
+		"source": "beepsky",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004biohazard": {
+		"context": "crayon.stencil",
+		"source": "biohazard",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004blueprint": {
+		"context": "crayon.stencil",
+		"source": "blueprint",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004body": {
+		"context": "crayon.stencil",
+		"source": "body",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004boobs": {
+		"context": "crayon.stencil",
+		"source": "boobs",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004booty": {
+		"context": "crayon.stencil",
+		"source": "booty",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004bottle": {
+		"context": "crayon.stencil",
+		"source": "bottle",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004brush": {
+		"context": "crayon.stencil",
+		"source": "brush",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004carp": {
+		"context": "crayon.stencil",
+		"source": "carp",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004cat": {
+		"context": "crayon.stencil",
+		"source": "cat",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004chevron": {
+		"context": "crayon.stencil",
+		"source": "chevron",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004clawprint": {
+		"context": "crayon.stencil",
+		"source": "clawprint",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004clown": {
+		"context": "crayon.stencil",
+		"source": "clown",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004corgi": {
+		"context": "crayon.stencil",
+		"source": "corgi",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004credit": {
+		"context": "crayon.stencil",
+		"source": "credit",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004cyka": {
+		"context": "crayon.stencil",
+		"source": "cyka",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004danger": {
+		"context": "crayon.stencil",
+		"source": "danger",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004disk": {
+		"context": "crayon.stencil",
+		"source": "disk",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004dwarf": {
+		"context": "crayon.stencil",
+		"source": "dwarf",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004electricdanger": {
+		"context": "crayon.stencil",
+		"source": "electricdanger",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004end": {
+		"context": "crayon.stencil",
+		"source": "end",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004engie": {
+		"context": "crayon.stencil",
+		"source": "engie",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004evac": {
+		"context": "crayon.stencil",
+		"source": "evac",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004face": {
+		"context": "crayon.stencil",
+		"source": "face",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004fireaxe": {
+		"context": "crayon.stencil",
+		"source": "fireaxe",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004firedanger": {
+		"context": "crayon.stencil",
+		"source": "firedanger",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004food": {
+		"context": "crayon.stencil",
+		"source": "food",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004footprint": {
+		"context": "crayon.stencil",
+		"source": "footprint",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004furrypride": {
+		"context": "crayon.stencil",
+		"source": "furrypride",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004ghost": {
+		"context": "crayon.stencil",
+		"source": "ghost",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004guy": {
+		"context": "crayon.stencil",
+		"source": "guy",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004heart": {
+		"context": "crayon.stencil",
+		"source": "heart",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004largebrush": {
+		"context": "crayon.stencil",
+		"source": "largebrush",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004like": {
+		"context": "crayon.stencil",
+		"source": "like",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004line": {
+		"context": "crayon.stencil",
+		"source": "line",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004matt": {
+		"context": "crayon.stencil",
+		"source": "matt",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004med": {
+		"context": "crayon.stencil",
+		"source": "med",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004nay": {
+		"context": "crayon.stencil",
+		"source": "nay",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004paint": {
+		"context": "crayon.stencil",
+		"source": "paint",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004pawprint": {
+		"context": "crayon.stencil",
+		"source": "pawprint",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004peace": {
+		"context": "crayon.stencil",
+		"source": "peace",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004prolizard": {
+		"context": "crayon.stencil",
+		"source": "prolizard",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004radiation": {
+		"context": "crayon.stencil",
+		"source": "radiation",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004Random Anything": {
+		"context": "crayon.stencil",
+		"source": "Random Anything",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004Random Drawing": {
+		"context": "crayon.stencil",
+		"source": "Random Drawing",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004Random Graffiti": {
+		"context": "crayon.stencil",
+		"source": "Random Graffiti",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004Random Letter": {
+		"context": "crayon.stencil",
+		"source": "Random Letter",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004Random Number": {
+		"context": "crayon.stencil",
+		"source": "Random Number",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004Random Oriented": {
+		"context": "crayon.stencil",
+		"source": "Random Oriented",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004Random Punctuation": {
+		"context": "crayon.stencil",
+		"source": "Random Punctuation",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004Random Rune": {
+		"context": "crayon.stencil",
+		"source": "Random Rune",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004Random Symbol": {
+		"context": "crayon.stencil",
+		"source": "Random Symbol",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004revolution": {
+		"context": "crayon.stencil",
+		"source": "revolution",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004rune1": {
+		"context": "crayon.stencil",
+		"source": "rune1",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004rune2": {
+		"context": "crayon.stencil",
+		"source": "rune2",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004rune3": {
+		"context": "crayon.stencil",
+		"source": "rune3",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004rune4": {
+		"context": "crayon.stencil",
+		"source": "rune4",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004rune5": {
+		"context": "crayon.stencil",
+		"source": "rune5",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004rune6": {
+		"context": "crayon.stencil",
+		"source": "rune6",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004safe": {
+		"context": "crayon.stencil",
+		"source": "safe",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004scp": {
+		"context": "crayon.stencil",
+		"source": "scp",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004scroll": {
+		"context": "crayon.stencil",
+		"source": "scroll",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004secborg": {
+		"context": "crayon.stencil",
+		"source": "secborg",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004shop": {
+		"context": "crayon.stencil",
+		"source": "shop",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004shortline": {
+		"context": "crayon.stencil",
+		"source": "shortline",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004shotgun": {
+		"context": "crayon.stencil",
+		"source": "shotgun",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004skull": {
+		"context": "crayon.stencil",
+		"source": "skull",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004smallbrush": {
+		"context": "crayon.stencil",
+		"source": "smallbrush",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004snake": {
+		"context": "crayon.stencil",
+		"source": "snake",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004space": {
+		"context": "crayon.stencil",
+		"source": "space",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004splatter": {
+		"context": "crayon.stencil",
+		"source": "splatter",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004star": {
+		"context": "crayon.stencil",
+		"source": "star",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004stickman": {
+		"context": "crayon.stencil",
+		"source": "stickman",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004taser": {
+		"context": "crayon.stencil",
+		"source": "taser",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004thinline": {
+		"context": "crayon.stencil",
+		"source": "thinline",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004toilet": {
+		"context": "crayon.stencil",
+		"source": "toilet",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004toolbox": {
+		"context": "crayon.stencil",
+		"source": "toolbox",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004trade": {
+		"context": "crayon.stencil",
+		"source": "trade",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004uboa": {
+		"context": "crayon.stencil",
+		"source": "uboa",
+		"scopes": [
+			"tgui:interfaces/Crayon"
+		]
+	},
+	"crayon.stencil\u0004yiffhell": {
+		"context": "crayon.stencil",
+		"source": "yiffhell",
+		"scopes": [
+			"tgui:interfaces/Crayon"
 		]
 	},
 	"crystallizer.amount\u0004{0} moles": {
@@ -151,6 +846,34 @@
 		"source": "{0}min",
 		"scopes": [
 			"tgui:interfaces/DeathmatchLobby"
+		]
+	},
+	"dna-console.mutation-alias\u0004Mutation {0}": {
+		"context": "dna-console.mutation-alias",
+		"source": "Mutation {0}",
+		"scopes": [
+			"tgui:interfaces/DnaConsole/MutationInfo"
+		]
+	},
+	"dna-console.scramble-dna-cooldown\u0004Scramble DNA ({0}s)": {
+		"context": "dna-console.scramble-dna-cooldown",
+		"source": "Scramble DNA ({0}s)",
+		"scopes": [
+			"tgui:interfaces/DnaConsole/DnaScanner"
+		]
+	},
+	"dna-console.scramble-dna\u0004Scramble DNA": {
+		"context": "dna-console.scramble-dna",
+		"source": "Scramble DNA",
+		"scopes": [
+			"tgui:interfaces/DnaConsole/DnaScanner"
+		]
+	},
+	"dna-console.slot\u0004Slot {0}": {
+		"context": "dna-console.slot",
+		"source": "Slot {0}",
+		"scopes": [
+			"tgui:interfaces/DnaConsole/DnaConsoleEnzymes"
 		]
 	},
 	"dynamic-admin.config\u0004Config": {
@@ -300,6 +1023,20 @@
 			"tgui:interfaces/MatMarket"
 		]
 	},
+	"modsuit.chargebar\u0004{0} of {1} ({2}%)": {
+		"context": "modsuit.chargebar",
+		"source": "{0} of {1} ({2}%)",
+		"scopes": [
+			"tgui:interfaces/MODsuit"
+		]
+	},
+	"modsuit.radiation-background\u0004Background: {0}": {
+		"context": "modsuit.radiation-background",
+		"source": "Background: {0}",
+		"scopes": [
+			"tgui:interfaces/MODsuit"
+		]
+	},
 	"nif.power-usage\u0004{0}% ({1}% Usage)": {
 		"context": "nif.power-usage",
 		"source": "{0}% ({1}% Usage)",
@@ -326,6 +1063,48 @@
 		"source": "Payout: {0} cr",
 		"scopes": [
 			"tgui:interfaces/NtosCivCargoHoldTerminal"
+		]
+	},
+	"ntos-dept-order.cooldown-long\u0004long cooldown.": {
+		"context": "ntos-dept-order.cooldown-long",
+		"source": "long cooldown.",
+		"scopes": [
+			"tgui:interfaces/NtosDeptOrder"
+		]
+	},
+	"ntos-dept-order.cooldown-moderate\u0004moderate cooldown.": {
+		"context": "ntos-dept-order.cooldown-moderate",
+		"source": "moderate cooldown.",
+		"scopes": [
+			"tgui:interfaces/NtosDeptOrder"
+		]
+	},
+	"ntos-dept-order.cooldown-short\u0004short cooldown.": {
+		"context": "ntos-dept-order.cooldown-short",
+		"source": "short cooldown.",
+		"scopes": [
+			"tgui:interfaces/NtosDeptOrder"
+		]
+	},
+	"ntos-dept-order.cooldown-very-long\u0004very long cooldown.": {
+		"context": "ntos-dept-order.cooldown-very-long",
+		"source": "very long cooldown.",
+		"scopes": [
+			"tgui:interfaces/NtosDeptOrder"
+		]
+	},
+	"personal-crafting.search-designs\u0004Search in {0} designs...": {
+		"context": "personal-crafting.search-designs",
+		"source": "Search in {0} designs...",
+		"scopes": [
+			"tgui:interfaces/PersonalCrafting/index"
+		]
+	},
+	"personal-crafting.search-recipes\u0004Search in {0} recipes...": {
+		"context": "personal-crafting.search-recipes",
+		"source": "Search in {0} recipes...",
+		"scopes": [
+			"tgui:interfaces/PersonalCrafting/index"
 		]
 	},
 	"portagrav.cell-gravity\u0004{0}% - {1}G": {
@@ -454,6 +1233,20 @@
 			"tgui:interfaces/SpyUplink"
 		]
 	},
+	"stack-crafting.req-sheet\u0004{0} sheet": {
+		"context": "stack-crafting.req-sheet",
+		"source": "{0} sheet",
+		"scopes": [
+			"tgui:interfaces/StackCrafting"
+		]
+	},
+	"stack-crafting.req-sheets\u0004{0} sheets": {
+		"context": "stack-crafting.req-sheets",
+		"source": "{0} sheets",
+		"scopes": [
+			"tgui:interfaces/StackCrafting"
+		]
+	},
 	"storyteller.active-players\u0004{0} (Head: {1}, Sec: {2}, Eng: {3}, Med: {4})": {
 		"context": "storyteller.active-players",
 		"source": "{0} (Head: {1}, Sec: {2}, Eng: {3}, Med: {4})",
@@ -466,6 +1259,27 @@
 		"source": "All tools",
 		"scopes": [
 			"tgui:interfaces/OperatingComputer/PatientStateView"
+		]
+	},
+	"tracked-playtime.admin\u0004Admin": {
+		"context": "tracked-playtime.admin",
+		"source": "Admin",
+		"scopes": [
+			"tgui:interfaces/TrackedPlaytime"
+		]
+	},
+	"tracked-playtime.ghost\u0004Ghost": {
+		"context": "tracked-playtime.ghost",
+		"source": "Ghost",
+		"scopes": [
+			"tgui:interfaces/TrackedPlaytime"
+		]
+	},
+	"tracked-playtime.living\u0004Living": {
+		"context": "tracked-playtime.living",
+		"source": "Living",
+		"scopes": [
+			"tgui:interfaces/TrackedPlaytime"
 		]
 	}
 }

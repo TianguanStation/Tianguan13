@@ -711,7 +711,22 @@ GLOBAL_LIST_INIT(roleban_long_job_lists, list(
 	if(duration > 1) //pluralize the interval if necessary
 		time_message += "s"
 	var/is_server_ban = (roles_to_ban[1] == "Server")
-	var/note_reason = "Banned from [is_server_ban ? "the server" : " Roles: [roles_to_ban.Join(", ")]"] [isnull(duration) ? "permanently" : "for [time_message]"] - [reason]"
+	// ZH EDIT CHANGE START - I18N - localize newly generated ban notes
+	var/note_reason
+	if(GLOB.i18n_server_locale != DEFAULT_UI_LOCALE)
+		var/unit_key = "manual.w3_chat_ban_unit_[LOWER_TEXT(interval)]"
+		var/unit_zh = lang_template(unit_key, GLOB.i18n_server_locale) || LOWER_TEXT(interval)
+		var/duration_zh = isnull(duration) ? LANG("manual.w3_chat_ban_permanent", null) : LANG("manual.w3_chat_ban_for_duration", list(duration, unit_zh))
+		if(is_server_ban)
+			note_reason = LANG("manual.w3_chat_ban_note_server", list(duration_zh, reason))
+		else
+			var/list/localized_roles = list()
+			for(var/role_name in roles_to_ban)
+				localized_roles += lang_localize_job_title(role_name)
+			note_reason = LANG("manual.w3_chat_ban_note_roles", list(localized_roles.Join("、"), duration_zh, reason))
+	else
+		note_reason = "Banned from [is_server_ban ? "the server" : " Roles: [roles_to_ban.Join(", ")]"] [isnull(duration) ? "permanently" : "for [time_message]"] - [reason]"
+	// ZH EDIT CHANGE END
 	var/list/clients_online = GLOB.clients.Copy()
 	var/list/admins_online = list()
 	for(var/client/C in clients_online)

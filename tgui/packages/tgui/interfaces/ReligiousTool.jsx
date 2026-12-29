@@ -72,7 +72,9 @@ const SectTab = (props) => {
       <Stack fill vertical fontSize="15px" textAlign="center">
         <Stack.Item mt={2} fontSize="32px">
           <Icon name={icon} color={ALIGNMENT2COLOR[alignment]} />
-          {` ${name} `}
+          <Box inline mx={1}>
+            {name}
+          </Box>
           <Icon name={icon} color={ALIGNMENT2COLOR[alignment]} />
         </Stack.Item>
         <Stack.Item grow mb={2} color="grey">
@@ -86,8 +88,15 @@ const SectTab = (props) => {
         </Stack.Item>
         <Stack.Item>
           <Section mx={3} mt={-1} title="Wanted Sacrifices">
-            {(!wanted && `${deity} doesn't want any sacrifices.`) ||
-              `${deity} wishes for ${wanted}.`}
+            {!wanted ? (
+              <>
+                <span>{deity}</span> doesn&apos;t want any sacrifices.
+              </>
+            ) : (
+              <>
+                <span>{deity}</span> wishes for <span>{wanted}</span>.
+              </>
+            )}
           </Section>
         </Stack.Item>
       </Stack>
@@ -134,7 +143,7 @@ const SectSelectTab = (props) => {
                     })
                   }
                 >
-                  Select {sect.name}
+                  Select <span>{sect.name}</span>
                 </Button>
               </Stack.Item>
             </Collapsible>
@@ -163,7 +172,7 @@ const RiteTab = (props) => {
                 />
               </Stack.Item>
               <Stack.Item fontSize="18px" color={ALIGNMENT2COLOR[alignment]}>
-                {deity} does not have any invocations.
+                <span>{deity}</span> does not have any invocations.
               </Stack.Item>
             </Stack>
           </Dimmer>

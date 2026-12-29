@@ -562,25 +562,26 @@ GAME_VERB_PROC_DESC(/mob/living/silicon/ai, botcall, "访问机器人控制", "W
 	SIGNAL_HANDLER
 	var/list/cameras = source_area.cameras
 	var/home_name = source_area.name
+	var/alarm_label = lang_alarm_type(alarm_type) // ZH EDIT ADDITION - I18N: preserve canonical alarm_type key for queueAlarm()
 
 	if (length(cameras))
 		var/obj/machinery/camera/cam = cameras[1]
 		if (cam.can_use())
-			queueAlarm("--- [alarm_type] alarm detected in [home_name]! (<A href=byond://?src=[REF(src)];switchcamera=[REF(cam)]>[cam.c_tag]</A>)", alarm_type)
+			queueAlarm(LANG("manual.w3_chat_ai_alarm_cam", list(alarm_label, home_name, REF(src), REF(cam), cam.c_tag)), alarm_type) // ZH EDIT CHANGE - I18N
 		else
 			var/first_run = FALSE
 			var/dat2 = ""
 			for (var/obj/machinery/camera/camera as anything in cameras)
 				dat2 += "[(!first_run) ? "" : " | "]<A href=byond://?src=[REF(src)];switchcamera=[REF(camera)]>[camera.c_tag]</A>"
 				first_run = TRUE
-			queueAlarm("--- [alarm_type] alarm detected in [home_name]! ([dat2])", alarm_type)
+			queueAlarm(LANG("manual.w3_chat_ai_alarm_cams", list(alarm_label, home_name, dat2)), alarm_type) // ZH EDIT CHANGE - I18N
 	else
-		queueAlarm("--- [alarm_type] alarm detected in [home_name]! (No Camera)", alarm_type)
+		queueAlarm(LANG("manual.w3_chat_ai_alarm_nocam", list(alarm_label, home_name)), alarm_type) // ZH EDIT CHANGE - I18N
 	return 1
 
 /mob/living/silicon/ai/proc/alarm_cleared(datum/source, alarm_type, area/source_area)
 	SIGNAL_HANDLER
-	queueAlarm("--- [alarm_type] alarm in [source_area.name] has been cleared.", alarm_type, 0)
+	queueAlarm(LANG("mob.2707e92b7a9df528", list(lang_alarm_type(alarm_type), source_area.name)), alarm_type, 0) // ZH EDIT CHANGE - I18N
 
 //Replaces /mob/living/silicon/ai/verb/change_network() in ai.dm & camera.dm
 //Adds in /mob/living/silicon/ai/proc/ai_network_change() instead

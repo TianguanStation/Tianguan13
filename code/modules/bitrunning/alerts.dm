@@ -19,6 +19,10 @@
 	if(!isliving(living_owner))
 		return
 
-	if(tgui_alert(living_owner, LANG("atom.302b9eb97f90ed84", null), LANG("atom.968e21bfe86f12b8", null), list("Exit", "Remain"), 10 SECONDS) == "Exit")
+	// ZH EDIT CHANGE START - I18N - localize AlertModal buttons while comparing against same label
+	var/exit_btn = LANG("manual.w3_chat_alert_exit", null)
+	var/remain_btn = LANG("manual.w3_chat_alert_remain", null)
+	if(tgui_alert(living_owner, LANG("atom.302b9eb97f90ed84", null), LANG("atom.968e21bfe86f12b8", null), list(exit_btn, remain_btn), 10 SECONDS) == exit_btn)
 		SEND_SIGNAL(living_owner, COMSIG_BITRUNNER_ALERT_SEVER)
+	// ZH EDIT CHANGE END
 

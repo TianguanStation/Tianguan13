@@ -10,6 +10,7 @@ import {
 } from 'tgui-core/components';
 
 import { useBackend } from '../../backend';
+import { defineMessage, translateMessageCurrent } from '../../i18n';
 import {
   CHROMOSOME_NEVER,
   CHROMOSOME_NONE,
@@ -26,6 +27,17 @@ import {
  */
 const isSameMutation = (a, b) => {
   return a.Alias === b.Alias && a.AppliedChromo === b.AppliedChromo;
+};
+
+const formatMutationAlias = (alias) => {
+  const match = typeof alias === 'string' && alias.match(/^Mutation (\d+)$/);
+  if (match) {
+    return translateMessageCurrent(
+      defineMessage('dna-console.mutation-alias', 'Mutation {0}'),
+      [match[1]],
+    );
+  }
+  return alias;
 };
 
 const ChromosomeInfo = (props) => {
@@ -45,6 +57,11 @@ const ChromosomeInfo = (props) => {
           options={mutation.ValidStoredChromos}
           disabled={mutation.ValidStoredChromos.length === 0}
           selected={
+            mutation.ValidStoredChromos.length === 0
+              ? 'No Suitable Chromosomes'
+              : 'Select a chromosome'
+          }
+          displayText={
             mutation.ValidStoredChromos.length === 0
               ? 'No Suitable Chromosomes'
               : 'Select a chromosome'
@@ -85,6 +102,7 @@ const MutationCombiner = (props) => {
       options={mutations.map((mutation) => mutation.Name)}
       disabled={mutations.length === 0}
       selected="Combine mutations"
+      displayText="Combine mutations"
       onSelected={(value) =>
         act(`combine_${source.Source}`, {
           firstref: brefFromName(value),
@@ -115,7 +133,9 @@ export const MutationInfo = (props) => {
   if (mutation.Source === 'occupant' && !mutation.Discovered) {
     return (
       <LabeledList>
-        <LabeledList.Item label="Name">{mutation.Alias}</LabeledList.Item>
+        <LabeledList.Item label="Name">
+          {formatMutationAlias(mutation.Alias)}
+        </LabeledList.Item>
       </LabeledList>
     );
   }
@@ -165,6 +185,7 @@ export const MutationInfo = (props) => {
                   options={advInjectors.map((injector) => injector.name)}
                   disabled={advInjectors.length === 0 || !mutation.Active}
                   selected="Add to advanced injector"
+                  displayText="Add to advanced injector"
                   onSelected={(value) =>
                     act('add_advinj_mut', {
                       mutref: mutation.ByondRef,

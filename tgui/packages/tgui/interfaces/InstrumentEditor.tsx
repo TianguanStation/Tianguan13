@@ -208,7 +208,7 @@ const InstrumentSettings = (props) => {
             </Stack.Item>
           </Stack>
           <Box>
-            {sustain_mode_button}:
+            <span>{sustain_mode_button}</span>:
             <NumberInput
               ml={1}
               step={1}
@@ -304,7 +304,7 @@ const EditingSettings = (props) => {
       <Box>
         {lines.map((line, index) => (
           <Box key={index} fontSize="11px">
-            Line {index}:
+            <span>Line {index}:</span>
             <Button
               onClick={() =>
                 act('modify_line', { line_editing: line.line_count })
@@ -319,7 +319,7 @@ const EditingSettings = (props) => {
             >
               X
             </Button>
-            {line.line_text}
+            <span>{line.line_text}</span>
           </Box>
         ))}
       </Box>

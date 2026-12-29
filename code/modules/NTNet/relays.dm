@@ -35,15 +35,15 @@
 	. = ..()
 	uid = gl_uid++
 	var/list/current_machines = SSmachines.get_machines_by_type(/obj/machinery/ntnet_relay)
-	SSmodular_computers.add_log("New quantum relay activated. Current amount of linked relays: [current_machines.len]")
+	SSmodular_computers.add_log(LANG("manual.w3_chat_ntnet_relay_activated", list(current_machines.len))) // ZH EDIT CHANGE - I18N
 
 /obj/machinery/ntnet_relay/Destroy()
 	. = ..()
 	var/list/machines_left = SSmachines.get_machines_by_type(/obj/machinery/ntnet_relay)
-	SSmodular_computers.add_log("Quantum relay connection severed. Current amount of linked relays: [machines_left.len]")
+	SSmodular_computers.add_log(LANG("manual.w3_chat_ntnet_relay_severed", list(machines_left.len))) // ZH EDIT CHANGE - I18N
 	for(var/datum/computer_file/program/ntnet_dos/D in dos_sources)
 		D.target = null
-		D.error = "Connection to quantum relay severed"
+		D.error = LANG("manual.w3_chat_ntnet_relay_conn_severed", null) // ZH EDIT CHANGE - I18N
 
 ///Proc called to change the value of the `relay_enabled` variable and append behavior related to its change.
 /obj/machinery/ntnet_relay/proc/set_relay_enabled(new_value)
@@ -91,12 +91,12 @@
 	if((dos_overload > dos_capacity) && !dos_failure)
 		set_dos_failure(TRUE)
 		update_appearance()
-		SSmodular_computers.add_log("Quantum relay switched from normal operation mode to overload recovery mode.")
+		SSmodular_computers.add_log(LANG("manual.w3_chat_ntnet_relay_overload_on", null)) // ZH EDIT CHANGE - I18N
 	// If the DoS buffer reaches 0 again, restart.
 	if((dos_overload == 0) && dos_failure)
 		set_dos_failure(FALSE)
 		update_appearance()
-		SSmodular_computers.add_log("Quantum relay switched from overload recovery mode to normal operation mode.")
+		SSmodular_computers.add_log(LANG("manual.w3_chat_ntnet_relay_overload_off", null)) // ZH EDIT CHANGE - I18N
 	return TRUE
 
 /obj/machinery/ntnet_relay/ui_interact(mob/user, datum/tgui/ui)
@@ -122,10 +122,10 @@
 			dos_overload = 0
 			set_dos_failure(FALSE)
 			update_appearance()
-			SSmodular_computers.add_log("Quantum relay manually restarted from overload recovery mode to normal operation mode.")
+			SSmodular_computers.add_log(LANG("manual.w3_chat_ntnet_relay_manual_restart", null)) // ZH EDIT CHANGE - I18N
 			return TRUE
 		if("toggle")
 			set_relay_enabled(!relay_enabled)
-			SSmodular_computers.add_log("Quantum relay manually [relay_enabled ? "enabled" : "disabled"].")
+			SSmodular_computers.add_log(LANG(relay_enabled ? "manual.w3_chat_ntnet_relay_manual_on" : "manual.w3_chat_ntnet_relay_manual_off", null)) // ZH EDIT CHANGE - I18N
 			update_appearance()
 			return TRUE

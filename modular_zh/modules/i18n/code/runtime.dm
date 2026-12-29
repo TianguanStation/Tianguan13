@@ -811,6 +811,10 @@ GLOBAL_LIST_EMPTY(i18n_arg_cache)
 		return translated
 	// 小写形实参（"The [special_role_text] has failed!" 的 LOWER_TEXT 角色名等）：目录按原始
 	// 大写形收录（"Traitor"）→ 首字母大写后再试一次。
+	if(origin == "obj.13163becfd5101f1")
+		translated = lang_localize_blood_string(lookup_arg)
+		if(translated != lookup_arg)
+			return translated
 	var/capped = capitalize(lookup_arg)
 	if(capped != lookup_arg)
 		translated = lang_reverse_text(capped)
@@ -1114,6 +1118,21 @@ GLOBAL_LIST_EMPTY(i18n_scoped_tables)
 		if(localized_off_rest != rest_off)
 			return istext(off_prefix) ? "[off_prefix][localized_off_rest]" : "休假中[localized_off_rest]"
 		return istext(off_prefix) ? "[off_prefix] [rest_off]" : "休假中 [rest_off]"
+	// 已被部分翻出中文前缀的实习/休假职位（如 `"实习生 Emergency Damage Control Technician"`、
+	// `"实习生 Security Officer (Medical)"`）：剥掉中文前缀后递归翻余下英文职位再无空格接回。
+	var/static/list/cjk_job_prefixes = list(
+		"实习生 " = "实习生",
+		"实习 " = "实习",
+		"休假中 " = "休假中",
+	)
+	for(var/cjk_prefix in cjk_job_prefixes)
+		if(findtextEx(trimmed, cjk_prefix) == 1)
+			var/cjk_rest = trim(copytext(trimmed, length(cjk_prefix) + 1))
+			if(length(cjk_rest))
+				var/localized_cjk_rest = lang_localize_job_title(cjk_rest, locale, allow_reverse_fallback)
+				if(localized_cjk_rest != cjk_rest)
+					return "[cjk_job_prefixes[cjk_prefix]][localized_cjk_rest]"
+			break
 	if(copytext(trimmed, -1) == ")")
 		var/open_pos = lang_matching_paren_open(trimmed)
 		if(open_pos > 1 && text2ascii(trimmed, open_pos - 1) == 32)
@@ -1863,6 +1882,37 @@ GLOBAL_VAR_INIT(i18n_type_var_tables_loaded, FALSE)
 			return material_name
 	return lang_localize_display_name(display_name, "[type]", exact_already_checked = !is_type_name)
 
+/// 血迹/混合液体串的本地化：单个液名直查反查表；合并后的 `english_list()` 形态（如 `"oil and blood"`、
+/// `"oil, blood, and slime jelly"`）按分隔符拆开逐项精确反查，只有**全部**项都落地时才按当前 locale 列表格式拼回。
+/proc/lang_localize_blood_string(blood_string)
+	if(!istext(blood_string) || !length(blood_string) || GLOB.i18n_server_locale == DEFAULT_UI_LOCALE)
+		return blood_string
+	var/exact = lang_reverse_text(blood_string)
+	if(exact != blood_string)
+		return exact
+	if(!findtextEx(blood_string, " and ") && !findtextEx(blood_string, ", "))
+		return blood_string
+	var/normalized = replacetextEx(blood_string, ", and ", ", ")
+	normalized = replacetextEx(normalized, " and ", ", ")
+	var/list/parts = splittext(normalized, ", ")
+	if(length(parts) < 2)
+		return blood_string
+	var/list/localized = list()
+	for(var/part in parts)
+		part = trim(part)
+		if(!length(part))
+			return blood_string
+		var/loc_part = lang_reverse_text(part)
+		if(loc_part == part)
+			return blood_string
+		localized += loc_part
+	var/list/formatting = lang_scoped_table("list_formatting.json")
+	var/separator = formatting?["separator"] || "、"
+	var/joiner = formatting?["default_conjunction"] || "和"
+	var/tail = localized[length(localized)]
+	localized.Cut(length(localized))
+	return "[jointext(localized, separator)][joiner][tail]"
+
 /// 血迹类污渍的运行期拼名（见 master_files 的 /obj/effect/decal/cleanable/blood 覆写）。
 ///
 /// 只在 display_name 与「按英文构件拼出来的形态」逐字节相同时才动手 —— 那证明这一串确实是
@@ -1906,7 +1956,7 @@ GLOBAL_VAR_INIT(i18n_type_var_tables_loaded, FALSE)
 	if(rebuilt != display_name)
 		return null
 
-	var/localized_blood = lang_reverse_text(blood_string)
+	var/localized_blood = lang_localize_blood_string(blood_string)
 	if(localized_blood == blood_string)
 		return null
 	. = localized_blood

@@ -309,11 +309,11 @@
 
 /mob/living/silicon/robot/proc/alarm_triggered(datum/source, alarm_type, area/source_area)
 	SIGNAL_HANDLER
-	queueAlarm("--- [alarm_type] alarm detected in [source_area.name]!", alarm_type)
+	queueAlarm(LANG("mob.fc8f672c9d705b45", list(lang_alarm_type(alarm_type), source_area.name)), alarm_type) // ZH EDIT CHANGE - I18N
 
 /mob/living/silicon/robot/proc/alarm_cleared(datum/source, alarm_type, area/source_area)
 	SIGNAL_HANDLER
-	queueAlarm("--- [alarm_type] alarm in [source_area.name] has been cleared.", alarm_type, FALSE)
+	queueAlarm(LANG("mob.2707e92b7a9df528", list(lang_alarm_type(alarm_type), source_area.name)), alarm_type, FALSE) // ZH EDIT CHANGE - I18N
 
 /mob/living/silicon/robot/can_interact_with(atom/A)
 	if (A == modularInterface)

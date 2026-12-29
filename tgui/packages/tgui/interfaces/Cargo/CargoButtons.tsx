@@ -2,6 +2,7 @@ import { Box, Button } from 'tgui-core/components';
 import { formatMoney } from 'tgui-core/format';
 
 import { useBackend } from '../../backend';
+import { defineMessage, translateMessageCurrent } from '../../i18n';
 import type { CargoData } from './types';
 
 export function CargoCartButtons(props) {
@@ -21,10 +22,19 @@ export function CargoCartButtons(props) {
   return (
     <>
       <Box inline mx={1}>
-        {amount === 0 && 'Cart is empty'}
-        {amount === 1 && '1 item'}
-        {amount >= 2 && `${amount} items`}{' '}
-        {total > 0 && `(${formatMoney(total)}${displayed_currency_name})`}
+        <span>
+          {amount === 0
+            ? 'Cart is empty'
+            : amount === 1
+              ? '1 item'
+              : translateMessageCurrent(
+                  defineMessage('cargo.cart-items', '{0} items'),
+                  [amount],
+                )}
+        </span>
+        {total > 0 && (
+          <span>{` (${formatMoney(total)}${displayed_currency_name})`}</span>
+        )}
       </Box>
 
       <Button

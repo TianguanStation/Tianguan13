@@ -358,6 +358,14 @@
 	return TRUE
 
 /mob/living/get_photo_description(obj/item/camera/camera)
+	// ZH EDIT CHANGE START - I18N - localize photo subject & held-item descriptions
+	var/is_hurt = health < (maxHealth * 0.75)
+	if(GLOB.i18n_server_locale != DEFAULT_UI_LOCALE)
+		var/subject_line = LANG(is_hurt ? "manual.w3_chat_photo_see_hurt" : "manual.w3_chat_photo_see", list(src))
+		if(!length(held_items))
+			return subject_line
+		return "[subject_line] [LANG("manual.w3_chat_photo_holding", list(p_They(), p_are(), lang_english_list(held_items)))]"
+	// ZH EDIT CHANGE END
 	var/list/holding = list()
 	var/len = length(held_items)
 	if(len)
@@ -368,7 +376,7 @@
 				holding += ", and \a [held_item]"
 			else
 				holding += ", \a [held_item]"
-	return "You can also see [src] on the photo[health < (maxHealth * 0.75) ? ", looking a bit hurt":""][holding.len ? ". [holding.Join("")].":"."]"
+	return "You can also see [src] on the photo[is_hurt ? ", looking a bit hurt":""][holding.len ? ". [holding.Join("")].":"."]"
 
 //Called when we bump onto an obj
 /mob/living/proc/ObjBump(obj/O)

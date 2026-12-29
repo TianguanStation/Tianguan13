@@ -660,7 +660,12 @@
 		// but you can't see ex. cybernetic legs through clothes
 		if(part.bodyshape == initial(expected_part?.bodyshape) && (part.body_zone in covered))
 			continue
-		texts += span_notice("[p_They()] [p_have()] \a [part].")
+		// ZH EDIT CHANGE START - I18N - localize mismatched limb examine sentence & limb display name
+		if(GLOB.i18n_server_locale != DEFAULT_UI_LOCALE)
+			texts += span_notice(LANG("manual.w3_chat_examine_mismatched_limb", list(p_They(), part.lang_localize_name_for_display(part.name))))
+		else
+			texts += span_notice("[p_They()] [p_have()] \a [part].")
+		// ZH EDIT CHANGE END
 
 	return texts
 

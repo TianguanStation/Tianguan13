@@ -12,6 +12,7 @@ import {
 } from 'tgui-core/components';
 
 import { useBackend } from '../../backend';
+import { defineMessage, translateMessageCurrent } from '../../i18n';
 import { PULSE_DURATION_MAX, PULSE_STRENGTH_MAX } from './constants';
 import { GeneticMakeupInfo } from './GeneticMakeupInfo';
 
@@ -53,8 +54,7 @@ const GeneticMakeupBufferInfo = (props) => {
               })
             }
           >
-            Transfer
-            {!isViableSubject && ' (Delayed)'}
+            {isViableSubject ? 'Transfer' : 'Transfer (Delayed)'}
           </Button>
         </LabeledList.Item>
         <LabeledList.Item label="Identity">
@@ -78,8 +78,7 @@ const GeneticMakeupBufferInfo = (props) => {
               })
             }
           >
-            Transfer
-            {!isViableSubject && ' (Delayed)'}
+            {isViableSubject ? 'Transfer' : 'Transfer (Delayed)'}
           </Button>
         </LabeledList.Item>
         <LabeledList.Item label="Features">
@@ -103,8 +102,7 @@ const GeneticMakeupBufferInfo = (props) => {
               })
             }
           >
-            Transfer
-            {!isViableSubject && ' (Delayed)'}
+            {isViableSubject ? 'Transfer' : 'Transfer (Delayed)'}
           </Button>
         </LabeledList.Item>
         <LabeledList.Item label="Full Makeup">
@@ -128,8 +126,7 @@ const GeneticMakeupBufferInfo = (props) => {
               })
             }
           >
-            Transfer
-            {!isViableSubject && ' (Delayed)'}
+            {isViableSubject ? 'Transfer' : 'Transfer (Delayed)'}
           </Button>
         </LabeledList.Item>
         <LabeledList.Item>
@@ -164,7 +161,14 @@ const GeneticMakeupBuffers = (props) => {
     const makeup = makeupStorage[i];
     const element = (
       <Collapsible
-        title={makeup ? makeup.label || makeup.name : `Slot ${i}`}
+        title={
+          makeup
+            ? makeup.label || makeup.name
+            : translateMessageCurrent(
+                defineMessage('dna-console.slot', 'Slot {0}'),
+                [i],
+              )
+        }
         buttons={
           <>
             {!!(hasDisk && diskHasMakeup) && (

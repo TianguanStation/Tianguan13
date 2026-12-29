@@ -281,7 +281,7 @@
 	// do this before picture is taken so we can reveal revenants for the photo
 	steal_souls(mobs)
 
-	var/list/desc = list("This is a photo of an area of [width] meters by [height] meters.")
+	var/list/desc = list(LANG("manual.w3_chat_photo_area", list(width, height))) // ZH EDIT CHANGE - I18N - ORIGINAL: var/list/desc = list("This is a photo of an area of [width] meters by [height] meters.")
 	for(var/mob/mob as anything in mobs)
 		mobs_spotted += mob
 		if(mob.stat == DEAD)

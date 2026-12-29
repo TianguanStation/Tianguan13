@@ -126,7 +126,7 @@
 	console_notify_timer = null
 
 	var/area/our_area = get_area(src)
-	var/message = "Now available in [our_area]:"
+	var/message = LANG("manual.w3_chat_ore_available_in", list(our_area)) // ZH EDIT CHANGE - I18N
 
 	var/has_minerals = FALSE
 	var/list/appended_list = list()
@@ -136,7 +136,10 @@
 		var/mineral_amount = mat_container.materials[current_material] / SHEET_MATERIAL_AMOUNT
 		if(mineral_amount)
 			has_minerals = TRUE
-		appended_list["[capitalize(material_datum.name)]"] = "[mineral_amount] sheets"
+		// ZH EDIT CHANGE START - I18N - display-only material/sheet breakdown for RequestsConsole ore updates
+		var/mat_label = (GLOB.i18n_server_locale == DEFAULT_UI_LOCALE) ? capitalize(material_datum.name) : lang_material(material_datum.name)
+		appended_list[mat_label] = LANG("manual.w3_chat_ore_sheets_count", list(mineral_amount))
+		// ZH EDIT CHANGE END
 
 	if(!has_minerals)
 		return

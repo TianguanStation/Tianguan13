@@ -285,7 +285,9 @@ const NewscasterWantedScreen = (props) => {
                   <Image src={activeWanted.image ? activeWanted.image : null} />
                   <Box italic>
                     Posted by{' '}
-                    {activeWanted.author ? activeWanted.author : 'N/A'}
+                    <span>
+                      {activeWanted.author ? activeWanted.author : 'N/A'}
+                    </span>
                   </Box>
                 </>
               )}
@@ -574,7 +576,8 @@ const NewscasterChannelMessages = (props) => {
                   </Box>
                 ) : (
                   <>
-                    By: {message.auth} at {message.time}
+                    By: <span>{message.auth}</span> at{' '}
+                    <span>{message.time}</span>
                   </>
                 )}
               </i>
@@ -642,7 +645,8 @@ const NewscasterChannelMessages = (props) => {
                   {message.comments.map((comment) => (
                     <BlockQuote key={comment.index}>
                       <Box italic textColor="white">
-                        By: {comment.auth} at {comment.time}
+                        By: <span>{comment.auth}</span> at{' '}
+                        <span>{comment.time}</span>
                       </Box>
                       <Section ml={2.5}>
                         <Box

@@ -441,7 +441,7 @@
 
 	. = ..()
 	if(!forced)
-		add_log("manual overriding of permissions and modification of device firmware detected. Reboot and reinstall required.")
+		add_log(LANG("manual.w3_chat_ntnet_firmware_override", null)) // ZH EDIT CHANGE - I18N
 	obj_flags |= EMAGGED
 	device_theme = PDA_THEME_SYNDICATE
 	if(user)
@@ -809,7 +809,10 @@
 	if(!get_ntnet_status())
 		return FALSE
 
-	return SSmodular_computers.add_log("[src]: [text]")
+	// ZH EDIT CHANGE START - I18N - localize device display name in NTNet logs without "The " prefix
+	var/src_label = (GLOB.i18n_server_locale != DEFAULT_UI_LOCALE && lang_runtime_can_build_indexes()) ? lang_localize_name_for_display(name) : "[src]"
+	return SSmodular_computers.add_log("[src_label]: [text]")
+	// ZH EDIT CHANGE END
 
 /obj/item/modular_computer/proc/close_all_programs()
 	active_program?.kill_program()

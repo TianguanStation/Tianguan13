@@ -217,15 +217,18 @@
 	// SKYRAT EDIT ADDITION END
 
 	if(prompt_ghost)
-		var/prompt = "Become [prompt_name]?"
-		if(!temp_body && user.can_reenter_corpse && user.mind)
-			prompt += " (Warning, You can no longer be revived!)"
+		// ZH EDIT CHANGE START - I18N - localize ghost role spawn prompt & role name
+		var/no_revive_warning = !temp_body && user.can_reenter_corpse && user.mind
+		var/role_label = (GLOB.i18n_server_locale == DEFAULT_UI_LOCALE) ? prompt_name : lang_localize_arg(prompt_name)
+		var/prompt = LANG(no_revive_warning ? "manual.w3_chat_spawner_become_no_revive" : "manual.w3_chat_spawner_become", list(role_label))
+		// ZH EDIT CHANGE END
 		prompt_fail = tgui_alert(user, prompt, buttons = list("Yes", "No"), timeout = 10 SECONDS) != "Yes"
 
 	if(!prompt_fail && eligible_character && allow_custom_character)
-		var/static_prompt = "Because you haven't taken a role so far, you may spawn in as \
-			[((allow_custom_character & GHOSTROLE_TAKE_PREFS_SPECIES) || species_pref == /datum/species/human) ? "" : "a human version of"] \
-			your customized character with a random name. Would you like to?"
+		// ZH EDIT CHANGE START - I18N
+		var/is_as_human = !((allow_custom_character & GHOSTROLE_TAKE_PREFS_SPECIES) || species_pref == /datum/species/human)
+		var/static_prompt = LANG(is_as_human ? "manual.w3_chat_spawner_custom_char_human" : "manual.w3_chat_spawner_custom_char", null)
+		// ZH EDIT CHANGE END
 		apply_prefs = tgui_alert(user, static_prompt, LANG("obj.03083561daffa6f3", null), list("Yes", "No"), 10 SECONDS) == "Yes"
 
 	if(!prompt_fail && !pre_ghost_take(user))
@@ -328,11 +331,13 @@
 		spawned_mob.mind.set_assigned_role_with_greeting(SSjob.get_job_type(spawner_job_path))
 		spawned_mind.name = spawned_mob.real_name
 	if(show_flavor)
-		var/output_message = span_infoplain("<span class='big bold'>[you_are_text]</span>")
+		// ZH EDIT CHANGE START - I18N - localize boxed ghost-role intro lines before HTML join to prevent template hijacking
+		var/output_message = span_infoplain("<span class='big bold'>[lang_reverse_text(you_are_text)]</span>")
 		if(flavour_text != "")
-			output_message += "\n<span class='infoplain'><b>[flavour_text]</b></span>"
+			output_message += "\n<span class='infoplain'><b>[lang_reverse_text(flavour_text)]</b></span>"
 		if(important_text != "")
-			output_message += "\n[span_userdanger("[important_text]")]"
+			output_message += "\n[span_userdanger("[lang_reverse_text(important_text)]")]"
+		// ZH EDIT CHANGE END
 
 		to_chat(spawned_mob, boxed_message(output_message), type = MESSAGE_TYPE_INFO)
 

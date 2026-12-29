@@ -208,7 +208,7 @@
 		return FALSE
 	if(program_flags & PROGRAM_REQUIRES_NTNET)
 		var/obj/item/card/id/ID = computer.stored_id?.GetID()
-		generate_network_log("Connection opened -- Program ID:[filename] User:[ID?"[ID.registered_name]":"None"]")
+		generate_network_log(LANG("manual.w3_chat_ntnet_conn_open", list(filename, ID ? ID.registered_name : LANG("manual.w3_chat_ntnet_user_none", null)))) // ZH EDIT CHANGE - I18N
 	SEND_SIGNAL(src, COMSIG_COMPUTER_PROGRAM_START, user)
 	return TRUE
 
@@ -234,7 +234,7 @@
 
 	if(program_flags & PROGRAM_REQUIRES_NTNET)
 		var/obj/item/card/id/ID = computer.stored_id?.GetID()
-		generate_network_log("Connection closed -- Program ID: [filename] User:[ID ? "[ID.registered_name]" : "None"]")
+		generate_network_log(LANG("manual.w3_chat_ntnet_conn_close", list(filename, ID ? ID.registered_name : LANG("manual.w3_chat_ntnet_user_none", null)))) // ZH EDIT CHANGE - I18N
 
 	computer.update_appearance(UPDATE_ICON)
 	SEND_SIGNAL(src, COMSIG_COMPUTER_PROGRAM_KILL, user)

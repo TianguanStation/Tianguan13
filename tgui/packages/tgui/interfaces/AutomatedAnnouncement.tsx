@@ -2,6 +2,7 @@ import { sortBy } from 'es-toolkit';
 import { filter } from 'es-toolkit/compat';
 import { useState } from 'react';
 import {
+  Box,
   Button,
   Input,
   LabeledList,
@@ -89,15 +90,19 @@ export const AutomatedAnnouncement = (props) => {
                         <Button
                           icon="info"
                           tooltip={
-                            (entry.generalTooltip
-                              ? `${entry.generalTooltip}\n`
-                              : '') +
-                            Object.entries(entry.varsAndTooltipsMap)
-                              .map(
-                                ([varName, tooltip]) =>
-                                  `%${varName} ${tooltip}`,
-                              )
-                              .join('\n')
+                            <>
+                              {!!entry.generalTooltip && (
+                                <Box>{entry.generalTooltip}</Box>
+                              )}
+                              {Object.entries(entry.varsAndTooltipsMap).map(
+                                ([varName, tooltip]) => (
+                                  <Box key={varName}>
+                                    <span>%{varName}</span>{' '}
+                                    <span>{tooltip}</span>
+                                  </Box>
+                                ),
+                              )}
+                            </>
                           }
                           tooltipPosition="left"
                         />
@@ -124,7 +129,7 @@ export const AutomatedAnnouncement = (props) => {
                         ([lineKey, announcementLine]) => (
                           <Table.Row key={lineKey}>
                             <Table.Cell collapsing color="label">
-                              {lineKey}:
+                              <span>{lineKey}</span>:
                             </Table.Cell>
                             <Table.Cell>
                               <Input

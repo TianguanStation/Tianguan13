@@ -1,5 +1,6 @@
 import {
   BlockQuote,
+  Box,
   Button,
   LabeledList,
   NoticeBox,
@@ -40,11 +41,11 @@ const MessageDisplay = (props: { message: RequestMessage }) => {
     <Stack.Item>
       <Section
         title={
-          message.request_type +
-          ' from ' +
-          message.sender_department +
-          ', ' +
-          message.received_time
+          <>
+            <span>{message.request_type}</span> from{' '}
+            <span>{message.sender_department}</span>,{' '}
+            <span>{message.received_time}</span>
+          </>
         }
       >
         {message.priority === RequestPriority.HIGH && (
@@ -54,7 +55,7 @@ const MessageDisplay = (props: { message: RequestMessage }) => {
           <NoticeBox danger>!!!Extreme Priority!!!</NoticeBox>
         )}
         <BlockQuote>
-          {decodeHtmlEntities(message.content)}
+          <Box>{decodeHtmlEntities(message.content)}</Box>
           {!!message.appended_list && !!append_list_keys.length && (
             <LabeledList>
               {append_list_keys.map((list_key) => (

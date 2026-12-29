@@ -102,6 +102,19 @@
 	desc = "[desc] [used_theme.desc]"
 	icon_state = "[used_theme.default_skin]-plating"
 
+// ZH EDIT ADDITION START - I18N - localize dynamic "MOD [theme] external plating" display names
+/obj/item/mod/construction/plating/lang_localize_name_for_display(display_name)
+	if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE || HAS_TRAIT(src, TRAIT_WAS_RENAMED) || display_name != name)
+		return ..()
+	var/datum/mod_theme/used_theme = GLOB.mod_themes[theme]
+	if(used_theme && display_name == "\improper MOD [used_theme.name] external plating")
+		var/theme_key = "manual.w3_chat_mod_theme_[ckey(used_theme.name)]"
+		var/theme_zh = lang_template(theme_key, GLOB.i18n_server_locale)
+		var/theme_label = (theme_zh && theme_zh != theme_key) ? theme_zh : lang_reverse_text(used_theme.name)
+		return LANG("manual.w3_chat_mod_external_plating_named", list(theme_label))
+	return ..()
+// ZH EDIT ADDITION END
+
 /obj/item/mod/construction/plating/civilian
 	theme = /datum/mod_theme/civilian
 	custom_materials = list(/datum/material/iron = SHEET_MATERIAL_AMOUNT * 3, /datum/material/glass = SHEET_MATERIAL_AMOUNT * 1.5, /datum/material/plasma = SMALL_MATERIAL_AMOUNT * 5)

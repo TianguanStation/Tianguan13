@@ -9,6 +9,7 @@ import {
 } from 'tgui-core/components';
 
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { Window } from '../layouts';
 
 const JOB_REPORT_MENU_FAIL_REASON_TRACKING_DISABLED = 1;
@@ -90,9 +91,15 @@ export const TrackedPlaytime = (props) => {
             <Section title="Total">
               <PlaytimeSection
                 playtimes={{
-                  Ghost: ghostTime,
-                  Living: livingTime,
-                  Admin: adminTime,
+                  [translateMessageCurrent(
+                    defineMessage('tracked-playtime.ghost', 'Ghost'),
+                  )]: ghostTime,
+                  [translateMessageCurrent(
+                    defineMessage('tracked-playtime.living', 'Living'),
+                  )]: livingTime,
+                  [translateMessageCurrent(
+                    defineMessage('tracked-playtime.admin', 'Admin'),
+                  )]: adminTime,
                 }}
               />
             </Section>
