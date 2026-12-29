@@ -47,9 +47,10 @@
 	. = ..()
 
 	QDEL_NULL(constrict_ability)
-	if (!owner_blocked_feet_before_insert)
-		organ_owner.dna.species.no_equip_flags &= ~ITEM_SLOT_FEET
+	if(!QDELING(organ_owner) && organ_owner.dna?.species)
+		if (!owner_blocked_feet_before_insert)
+			organ_owner.dna.species.no_equip_flags &= ~ITEM_SLOT_FEET
+		organ_owner.dna.species.modsuit_slot_exceptions &= ~ITEM_SLOT_FEET
 	owner_blocked_feet_before_insert = FALSE
-	organ_owner.dna.species.modsuit_slot_exceptions &= ~ITEM_SLOT_FEET
 
 	REMOVE_TRAIT(organ_owner, TRAIT_HARD_SOLES, ORGAN_TRAIT)

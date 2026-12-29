@@ -194,12 +194,19 @@
 
 // Updates the mob's chat color in the global cache
 /datum/preferences/safe_transfer_prefs_to(mob/living/carbon/human/character, icon_updates = TRUE, is_antag = FALSE, visuals_only = FALSE)
-	// clear organs that might not be replaced
-	for (var/obj/item/organ/iter_organ as anything in character.organs)
+	// clear mutant bodypart organs that might not be replaced, including when
+	// mutant_bodyparts[feature_key] was already updated to SPRITE_ACCESSORY_NONE
+	// (e.g. ghost_role/special() calling apply_prefs_to() before safe_transfer_prefs_to())
+	for (var/obj/item/organ/iter_organ as anything in character.organs.Copy())
 		var/feature_key = iter_organ.bodypart_overlay?.feature_key
 		if (isnull(feature_key))
 			continue
-		if(character.dna.mutant_bodyparts[feature_key] && character.dna.mutant_bodyparts[feature_key][MUTANT_INDEX_NAME] != SPRITE_ACCESSORY_NONE)
+		var/mutant_key = iter_organ.mutantpart_key
+		if( \
+			!isnull(character.dna.mutant_bodyparts[feature_key]) \
+			|| !isnull(SSaccessories.sprite_accessories[feature_key]) \
+			|| (!isnull(mutant_key) && (!isnull(character.dna.mutant_bodyparts[mutant_key]) || !isnull(SSaccessories.sprite_accessories[mutant_key]))) \
+		)
 			qdel(iter_organ)
 
 	character.dna.mutant_bodyparts.Cut()

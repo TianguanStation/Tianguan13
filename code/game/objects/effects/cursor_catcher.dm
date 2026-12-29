@@ -2,7 +2,7 @@
 /atom/movable/screen/fullscreen/cursor_catcher
 	icon_state = "fullscreen_blocker" // Fullscreen semi transparent icon
 	plane = HUD_PLANE
-	mouse_opacity = MOUSE_OPACITY_ICON
+	mouse_opacity = MOUSE_OPACITY_OPAQUE
 	default_click = TRUE
 	/// The mob whose cursor we are tracking.
 	var/mob/owner

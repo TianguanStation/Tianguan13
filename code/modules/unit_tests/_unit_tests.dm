@@ -430,6 +430,7 @@
 #include "~zh\feedback_293_storyteller_dynamic.dm"
 #include "~zh\feedback_322_323_fixes.dm"
 #include "~zh\feedback_330_331_fixes.dm"
+#include "~zh\feedback_332_333_334_fixes.dm"
 #include "~zh\dmrun_throw_bump_semantics.dm"
 #include "~zh\global_list_immutability.dm"
 // ZH EDIT END
