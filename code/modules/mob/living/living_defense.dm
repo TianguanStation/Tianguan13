@@ -153,7 +153,8 @@
 	if(blocked >= 100)
 		if(proj.is_hostile_projectile())
 			apply_projectile_effects(proj, def_zone, blocked)
-		return .
+		// A full block (shield, riot shield, armor wall, etc.) negates the hit, so it must not overpenetrate.
+		return BULLET_ACT_BLOCK
 
 	var/hit_limb_zone = check_hit_limb_zone_name(def_zone)
 	var/organ_hit_text = ""

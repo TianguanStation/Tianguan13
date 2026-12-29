@@ -117,7 +117,7 @@
 	AddComponent(\
 		/datum/component/ranged_attacks,\
 		casing_type = /obj/item/ammo_casing/c45,\
-		projectile_sound = 'sound/items/weapons/gun/smg/shot.ogg',\
+		projectile_sound = 'sound/items/weapons/gun/smg/c-20r.mp3',\
 		cooldown_time = 3 SECONDS,\
 		burst_shots = 3\
 	)

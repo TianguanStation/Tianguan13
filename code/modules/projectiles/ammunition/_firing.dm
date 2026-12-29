@@ -63,6 +63,10 @@
 		loaded_projectile.stamina *= gun.projectile_damage_multiplier * integrity_mult
 
 		loaded_projectile.speed *= gun.projectile_speed_multiplier * integrity_mult
+		// TianGuan: firearms fire ordinary ballistic bullets 1.5x faster; beams, spells, tasers,
+		// boss projectiles and explosive/special launcher munitions are untouched.
+		if(istype(loaded_projectile, /obj/projectile/bullet) && loaded_projectile.uses_ballistic_rules)
+			loaded_projectile.speed *= gun.bullet_speed_multiplier
 
 		loaded_projectile.wound_bonus += gun.projectile_wound_bonus
 		loaded_projectile.wound_bonus *= loaded_projectile.wound_bonus >= 0 ? 1 : 2 - integrity_mult

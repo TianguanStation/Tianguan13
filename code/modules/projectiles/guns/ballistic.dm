@@ -4,6 +4,8 @@
 /obj/item/gun/ballistic
 	name = "projectile gun"
 	desc = "Now comes in flavors like GUN. Uses 10mm ammo, for some reason."
+	/// Firearm-fired bullets travel 1.5x faster; beams, boss projectiles, spells and thrown objects are untouched.
+	bullet_speed_multiplier = 1.5
 	icon_state = "debug"
 	abstract_type = /obj/item/gun/ballistic
 	w_class = WEIGHT_CLASS_NORMAL
@@ -224,6 +226,54 @@
 /obj/item/gun/ballistic/add_weapon_description()
 	AddElement(/datum/element/weapon_description, attached_proc = PROC_REF(add_notes_ballistic))
 
+/// Whether this ballistic gun is a real handgun (pistol or revolver) that should use the supplied handgun report.
+/// Toy guns, plant peashooters, launchers and plasma pistols keep their own distinct fire sounds.
+/obj/item/gun/ballistic/proc/is_ballistic_handgun()
+	if(gun_flags & NOT_A_REAL_GUN)
+		return FALSE
+	if(istype(src, /obj/item/gun/ballistic/automatic/pistol))
+		return !istype(src, /obj/item/gun/ballistic/automatic/pistol/toy) && \
+			!istype(src, /obj/item/gun/ballistic/automatic/pistol/plasma_thrower) && \
+			!istype(src, /obj/item/gun/ballistic/automatic/pistol/plasma_marksman) && \
+			!istype(src, /obj/item/gun/ballistic/automatic/pistol/ntusp) && \
+			!istype(src, /obj/item/gun/ballistic/automatic/pistol/pepperball) && \
+			!istype(src, /obj/item/gun/ballistic/automatic/pistol/riot)
+	if(istype(src, /obj/item/gun/ballistic/revolver))
+		return !istype(src, /obj/item/gun/ballistic/revolver/grenadelauncher) && \
+			!istype(src, /obj/item/gun/ballistic/revolver/peashooter) && \
+			!istype(src, /obj/item/gun/ballistic/revolver/golden) && \
+			!istype(src, /obj/item/gun/ballistic/revolver/shotgun_revolver)
+	return istype(src, /obj/item/gun/ballistic/automatic/gyropistol) || \
+		istype(src, /obj/item/gun/ballistic/rifle/boltaction/pipegun/pistol)
+
+/// Fire sound for unsuppressed shots. Real ballistic handguns share the supplied report; other guns keep theirs.
+/// Whether this ballistic gun is a sniper-class rifle that should use the supplied sniper report.
+/// Includes conventional sniper, anti-materiel and anti-tank rifles, plus the scoped Lionhunter precision rifles.
+/obj/item/gun/ballistic/proc/is_ballistic_sniper_rifle()
+	return istype(src, /obj/item/gun/ballistic/rifle/sniper_rifle) || \
+		istype(src, /obj/item/gun/ballistic/automatic/sniper_rifle) || \
+		istype(src, /obj/item/gun/ballistic/automatic/lahti) || \
+		istype(src, /obj/item/gun/ballistic/automatic/wylom) || \
+		istype(src, /obj/item/gun/ballistic/rifle/lionhunter)
+
+/// Whether this is a real C-20r SMG; toy C-20r variants keep their toy sound.
+/obj/item/gun/ballistic/proc/is_c20r_smg()
+	return istype(src, /obj/item/gun/ballistic/automatic/c20r) && !istype(src, /obj/item/gun/ballistic/automatic/c20r/toy)
+
+/// Fire sound for unsuppressed shots. Real ballistic handguns, sniper rifles and the C-20r share their supplied reports; other guns keep theirs.
+/obj/item/gun/ballistic/proc/get_unsuppressed_fire_sound()
+	// Guns with dynamic ammunition-dependent fire sounds (such as the detective's .38/.357 revolver)
+	// select fire_sound themselves, so the override must never flatten that switch back to one report.
+	if((initial_fire_sound || alternative_fire_sound) && (fire_sound == initial_fire_sound || fire_sound == alternative_fire_sound))
+		return fire_sound
+	if(is_ballistic_handgun())
+		return 'sound/items/weapons/gun/pistol/shotgun.mp3'
+	if(is_ballistic_sniper_rifle())
+		return 'sound/items/weapons/gun/sniper/sniper.mp3'
+	if(is_c20r_smg())
+		return 'sound/items/weapons/gun/smg/c-20r.mp3'
+	return fire_sound
+
 /obj/item/gun/ballistic/fire_sounds()
 	var/max_ammo = magazine?.max_ammo || initial(spawn_magazine_type.max_ammo)
 	var/current_ammo = get_ammo()
@@ -235,7 +285,7 @@
 		if(play_click && click_on_low_ammo)
 			playsound(src, 'sound/items/weapons/gun/general/ballistic_click.ogg', suppressed_volume, vary_fire_sound, ignore_walls = FALSE, extrarange = SILENCED_SOUND_EXTRARANGE, falloff_distance = 0, frequency = click_frequency_to_use)
 	else
-		playsound(src, fire_sound, fire_sound_volume, vary_fire_sound)
+		playsound(src, get_unsuppressed_fire_sound(), fire_sound_volume, vary_fire_sound)
 		if(play_click && click_on_low_ammo)
 			playsound(src, 'sound/items/weapons/gun/general/ballistic_click.ogg', fire_sound_volume, vary_fire_sound, frequency = click_frequency_to_use)
 

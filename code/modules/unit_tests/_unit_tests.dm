@@ -453,6 +453,7 @@
 #include "~tianguan\uar_marine_footsteps.dm"
 #include "~tianguan\round_logs_archive.dm"
 #include "~tianguan\stun_staff.dm"
+#include "~tianguan\ballistics.dm"
 // TIANGUAN EDIT END
 // END_INCLUDE
 #ifdef REFERENCE_TRACKING_DEBUG //Don't try and parse this file if ref tracking isn't turned on. IE: don't parse ref tracking please mr linter

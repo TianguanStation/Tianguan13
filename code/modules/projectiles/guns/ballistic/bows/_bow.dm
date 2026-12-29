@@ -1,6 +1,8 @@
 // ZH EDIT - I18N CODEMOD - 玩家可见字符串已改写为 LANG()；请勿手改 key，见 modular_zh/modules/i18n/readme.md
 
 /obj/item/gun/ballistic/bow
+	/// Bows are not firearms; their arrows keep their own speed tuning.
+	bullet_speed_multiplier = 1
 	icon = 'icons/obj/weapons/bows/bows.dmi'
 	lefthand_file = 'icons/mob/inhands/weapons/bows_lefthand.dmi'
 	righthand_file = 'icons/mob/inhands/weapons/bows_righthand.dmi'
@@ -66,7 +68,7 @@
 	if(!chambered)
 		balloon_alert(user, LANG("obj.137b024711ce8ad3", null))
 		return
-	balloon_alert(user, LANG(drawn ? "manual.w3_chat_bow_string_released" : "manual.w3_chat_bow_string_drawn", null)) // ZH EDIT CHANGE - I18N
+	balloon_alert(user, "[drawn ? "string released" : "string drawn"]")
 	drawn = !drawn
 	playsound(src, 'sound/items/weapons/gun/bow/bow_draw.ogg', 25, TRUE)
 	update_appearance()
