@@ -3,6 +3,10 @@
 // These verbs are called for all key press and release events
 GAME_VERB_NATIVE_INSTANT(/client, keyDown, "keyDown", null, _key as text, mousepos_x as num, mousepos_y as num, sizex as num, sizey as num)
 
+	// TIANGUAN EDIT ADDITION - guest login notice modal lock
+	if(tianguan_guest_login_locked())
+		return
+
 	client_keysend_amount += 1
 
 	var/cache = client_keysend_amount
@@ -86,6 +90,10 @@ GAME_VERB_NATIVE_INSTANT(/client, keyDown, "keyDown", null, _key as text, mousep
 	mob.update_mouse_pointer()
 
 GAME_VERB_NATIVE_INSTANT(/client, keyUp, "keyUp", null, _key as text, mousepos_x as num, mousepos_y as num, sizex as num, sizey as num)
+
+	// TIANGUAN EDIT ADDITION - guest login notice modal lock
+	if(tianguan_guest_login_locked())
+		return
 
 	var/key_combo = key_combos_held[_key]
 	if(key_combo)

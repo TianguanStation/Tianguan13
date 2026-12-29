@@ -1,0 +1,5 @@
+author: "lanhongqiu"
+date: 2026-12-29
+delete-after: False
+changes:
+  - rscadd: "新增 TGUI 游客登录拦截页：游客登入后弹出至少占游戏画面三分之二、可拖动的模态提示窗口，显示红色感叹号与指定提示文案；窗口出现时其他游戏交互被锁定，点击“我知道了”后退出游戏。"

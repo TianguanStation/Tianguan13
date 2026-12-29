@@ -38,6 +38,17 @@ GLOBAL_LIST_INIT(unrecommended_builds, list(
 /client/Topic(href, href_list, hsrc, hsrc_command)
 	if(!usr || usr != mob) //stops us calling Topic for somebody else's client. Also helps prevent usr=null
 		return
+	// TIANGUAN EDIT ADDITION START - guest login notice modal lock
+	if(tianguan_guest_login_locked())
+		if(href_list["asset_cache_confirm_arrival"])
+			asset_cache_confirm_arrival(href_list["asset_cache_confirm_arrival"])
+			return
+		if(href_list["asset_cache_preload_data"])
+			asset_cache_preload_data(href_list["asset_cache_preload_data"])
+			return
+		if(!tianguan_guest_topic_allowed(href_list))
+			return
+	// TIANGUAN EDIT ADDITION END
 	//SKYRAT EDIT ADDITION BEGIN - MENTOR
 	if(mentor_client_procs(href_list))
 		return
@@ -666,6 +677,10 @@ GLOBAL_LIST_INIT(unrecommended_builds, list(
 	SEND_GLOBAL_SIGNAL(COMSIG_GLOB_CLIENT_CONNECT, src)
 	fully_created = TRUE
 	set_fullscreen()
+	// TIANGUAN EDIT ADDITION START - guest login notice
+	if(tianguan_guest_login_notice_required(key))
+		tianguan_show_guest_login_notice()
+	// TIANGUAN EDIT ADDITION END
 
 //////////////
 //DISCONNECT//
@@ -968,6 +983,9 @@ GLOBAL_LIST_INIT(unrecommended_builds, list(
 	create_message("note", key, system_ckey, message, null, null, 0, 0, null, 0, 0)
 
 /client/Click(atom/object, atom/location, control, params)
+	// TIANGUAN EDIT ADDITION - guest login notice modal lock
+	if(tianguan_guest_login_locked())
+		return
 	if(click_intercept_time)
 		if(click_intercept_time >= world.time)
 			click_intercept_time = 0 //Reset and return. Next click should work, but not this one.
