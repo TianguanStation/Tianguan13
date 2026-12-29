@@ -18,14 +18,13 @@
 - 包头写明 source 目录、生成时间（UTC）、文件数
 - 每个文件一段：`FILE i/N: 相对路径 (字节数)` 分隔行 → 文件内容 → `END 相对路径`
 - **防注入**：文件内容的每一行都以 `| ` 开头，而结构行（`====…`、`FILE …`、`END …`）都不以 `| ` 开头。玩家在聊天/备注里写出分隔符样式文本时只会变成 `| ====…` 的普通内容行，无法伪造或提前闭合分片；解析时剥掉行首 `| ` 即还原原文
-- 按相对路径排序，子目录递归（`job/`、`ahelp/`、`profiler/` 等）
-- 文件名 `data/log_archives/<扁平源路径>_<UTC时间戳>.bundle.txt`
+- 按相对路径排序（`sortTim`），子目录递归（`job/`、`ahelp/`、`profiler/` 等，带深度与文件数上限），并跳过已知二进制扩展名（`.png`/`.dmi`/`.sqlite` 等）以防污染文本包
+- 文件名 `data/log_archives/<扁平源路径>_<UTC时间戳>_<序号>.bundle.txt`
 
 ### 安全 / 限制：
 
-- **只能打包单局（`round-*`）目录**：日志根 `data/logs/`、年/月目录（`data/logs/2026/`、`data/logs/2026/12/`）一律拒绝——那会把多局一起打包并在同步执行时卡住服务器。判据是目录名以 `round-` 开头，或正好等于当前回合的 `GLOB.log_directory`（兼容 `-params` 覆盖日志根的情况）。提示文案见 `client.7aea08c3c3903602`。
-- 不再调用任何外部程序、不把路径交给 shell，所以原来的 shell 安全白名单（`^[A-Za-z0-9_./ -]+$`）已不需要。
-- 合并仍在服务器端**同步**执行，超大文件夹会短暂卡顿（确认弹窗已注明）。
+- **只能打包 `data/logs/` 下的单局（`round-*`）目录或当前回合 `GLOB.log_directory`**：禁止 `..`、`\`、前导 `/` 与控制字符；日志根 `data/logs/`、年/月目录（`data/logs/2026/`、`data/logs/2026/12/`）一律拒绝。提示文案见 `client.7aea08c3c3903602`。
+- 写入过程带 `CHECK_TICK` 与单文件/总大小上限（20 MB / 80 MB），写完通过 `ftime()` 同步落盘以适配 DMRun 异步 I/O。
 - **输出写在 `data/log_archives/`，不在日志树内**：否则会出现在下次浏览列表里、被父目录的打包递归吞进去、并被日志收集一起带走。
 - **清理两道**：发送后 30 分钟定时删除；定时器不跨重启，所以每回合首次使用时会清空整个 `data/log_archives/`。
 - `download_folder_as_archive()` 自己做 `check_rights_for(src, R_ADMIN)` 与 `file_spam_check()`，不依赖调用方；确认框返回后会重新校验目录仍然存在（input-stalling）。
@@ -60,7 +59,7 @@
 
 ### 本模块目录外的依赖文件：
 
-- 无（仅使用内置 `flist()` / `file2text()` / `text2file()` / `fexists()` / `fdel()` 与仓库的 `sort_list()` / `cmp_text_asc()`）
+- 无（仅使用内置 `flist()` / `file2text()` / `text2file()` / `ftime()` / `fexists()` / `fdel()` 与仓库的 `sortTim()` / `cmp_text_asc()`）
 
 ### 测试方式：
 
