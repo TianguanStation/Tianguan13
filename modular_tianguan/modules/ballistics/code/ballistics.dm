@@ -50,11 +50,11 @@ GLOBAL_LIST_INIT(ballistic_armor_ricochet_sounds, list(
 	'sound/items/weapons/ricochet4_4.mp3',
 ))
 GLOBAL_LIST_INIT(ballistic_metal_impact_sounds, list(
-	'sound/items/weapons/effects/ric1.ogg',
-	'sound/items/weapons/effects/ric2.ogg',
-	'sound/items/weapons/effects/ric3.ogg',
-	'sound/items/weapons/effects/ric4.ogg',
-	'sound/items/weapons/effects/ric5.ogg',
+	'sound/items/weapons/effects/ric1.mp3',
+	'sound/items/weapons/effects/ric2.mp3',
+	'sound/items/weapons/effects/ric3.mp3',
+	'sound/items/weapons/effects/ric4.mp3',
+	'sound/items/weapons/effects/ric5.mp3',
 ))
 
 /mob/living

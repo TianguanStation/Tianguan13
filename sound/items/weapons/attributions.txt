@@ -29,3 +29,6 @@ Source: https://github.com/Monolith-Station/Monolith/pull/2369/changes/ff9584192
 
 leviathan_fire.mp3: from "leviathan_fire.ogg", taken from Aurora.3, license: CC-BY-SA-3.0; MP3 re-encoded from the Starlight weapon audio pack.
 Source: https://github.com/Aurorastation/Aurora.3/blob/master/sound/weapons/gunshot/ship_weapons/leviathan_fire.ogg
+
+effects/ric1.mp3, effects/ric2.mp3, effects/ric3.mp3, effects/ric4.mp3, effects/ric5.mp3: from "ric1.ogg" through "ric5.ogg", taken from tgstation, license: CC-BY-SA-3.0; MP3 re-encoded from the Starlight weapon audio pack.
+Source: https://github.com/tgstation/tgstation/tree/7501504b0ea029d2cf1c0336d09db5c0959aa412/sound/weapons/effects
