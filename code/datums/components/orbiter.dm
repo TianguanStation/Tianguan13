@@ -155,12 +155,12 @@
 	if(!new_anchor || QDELETED(new_anchor))
 		return TRUE
 	LAZYSET(orbiter_params, ORBIT_ANCHOR_KEY, new_anchor)
-	RegisterSignal(new_anchor, COMSIG_ATOM_VV_MODIFY_TRANSFORM, PROC_REF(on_anchor_vv_transform))
+	RegisterSignal(new_anchor, COMSIG_ATOM_VV_MODIFY_TRANSFORM, PROC_REF(on_anchor_vv_transform), override = TRUE)
 	if(isliving(new_anchor))
-		RegisterSignal(new_anchor, COMSIG_LIVING_POST_UPDATE_TRANSFORM, PROC_REF(on_anchor_living_transform))
-		RegisterSignal(new_anchor, COMSIG_LIVING_UPDATE_OFFSETS, PROC_REF(on_anchor_living_offsets))
+		RegisterSignal(new_anchor, COMSIG_LIVING_POST_UPDATE_TRANSFORM, PROC_REF(on_anchor_living_transform), override = TRUE)
+		RegisterSignal(new_anchor, COMSIG_LIVING_UPDATE_OFFSETS, PROC_REF(on_anchor_living_offsets), override = TRUE)
 	if(new_anchor != parent)
-		RegisterSignal(new_anchor, COMSIG_QDELETING, PROC_REF(on_anchor_qdeleting))
+		RegisterSignal(new_anchor, COMSIG_QDELETING, PROC_REF(on_anchor_qdeleting), override = TRUE)
 #ifdef DMRUN
 	// DMRUN HOOK
 	dmrun_bind_orbit_anchor(new_anchor)
