@@ -505,6 +505,13 @@
 	var/tmp/dmrun_sound_last_z = null
 	/// Recursion guard while continuing remaining pixel stride after try_bumpsmash.
 	var/tmp/dmrun_bumpsmash_guard = FALSE
+	/// Prevents dmrun_step_direction from overwriting mecha.dir during drive execution (e.g., diagonal wall-sliding).
+	var/tmp/dmrun_drive_lock_dir = FALSE
+
+/obj/vehicle/sealed/mecha/dmrun_face_step(direction)
+	if(dmrun_drive_lock_dir)
+		return
+	return ..()
 
 /obj/vehicle/sealed/mecha/proc/dmrun_collect_ore()
 	if(!dmrun_cell_movement_enabled())
@@ -542,7 +549,7 @@
 /obj/vehicle/sealed/mecha/proc/dmrun_mech_stride(direction, forcerotate)
 	if((internal_damage & MECHA_INT_CONTROL_LOST) || (!allow_diagonal_movement && ISDIAGONALDIR(direction)))
 		return 0
-	if(dir != direction)
+	if(dir != get_movement_facing(direction))
 		if((!strafe || forcerotate) && !pivot_step)
 			return 0
 		if(strafe)
@@ -579,7 +586,11 @@
 		var/start_px = isturf(loc) ? dmrun_pixel_x(src) : null
 		var/start_py = isturf(loc) ? dmrun_pixel_y(src) : null
 		var/start_z = z
+		var/prev_lock_dir = dmrun_drive_lock_dir
+		dmrun_drive_lock_dir = TRUE
 		. = !!dmrun_step_direction(direction, stride, !strafe)
+		if(!QDELETED(src))
+			dmrun_drive_lock_dir = prev_lock_dir
 		if(.)
 			var/moved_px = stride
 			if(!QDELETED(src) && isturf(loc) && z == start_z && !isnull(start_px) && !isnull(start_py))

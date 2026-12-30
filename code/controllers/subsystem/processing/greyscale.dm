@@ -85,15 +85,33 @@ PROCESSING_SUBSYSTEM_DEF(greyscale)
 	var/cached_file = gags_cache[uid]
 	if(cached_file)
 		return cached_file
+	var/datum/greyscale_config/config = configurations[type]
 	var/output_path = "tmp/gags/icons/gags-[uid].dmi"
 	var/iconforge_output = rustg_iconforge_gags(type, colors, output_path)
-	// Handle errors from IconForge
+	// Handle errors from IconForge: log, attempt a one-shot config reload + retry, then fall back to DM GAGS.
 	if(iconforge_output != "OK")
-		CRASH(iconforge_output)
-	// We'll just explicitly do fcopy_rsc here, so the game doesn't have to do it again later from the cached file.
-	var/rsc_gags_icon = fcopy_rsc(file(output_path))
-	gags_cache[uid] = rsc_gags_icon
-	return rsc_gags_icon
+		stack_trace("IconForge GAGS generation failed for [type] ([colors]): [iconforge_output]")
+		if(config && config.raw_json_string && config.string_icon_file)
+			var/reload_output = rustg_iconforge_load_gags_config(type, config.raw_json_string, config.string_icon_file)
+			if(reload_output == "OK")
+				iconforge_output = rustg_iconforge_gags(type, colors, output_path)
+				if(iconforge_output != "OK")
+					stack_trace("IconForge GAGS retry failed for [type] ([colors]): [iconforge_output]")
+			else
+				stack_trace("IconForge GAGS config reload failed for [type]: [reload_output]")
+	if(iconforge_output == "OK")
+		// We'll just explicitly do fcopy_rsc here, so the game doesn't have to do it again later from the cached file.
+		var/rsc_gags_icon = fcopy_rsc(file(output_path))
+		if(rsc_gags_icon)
+			gags_cache[uid] = rsc_gags_icon
+			return rsc_gags_icon
+		stack_trace("IconForge GAGS fcopy_rsc returned null for [type] ([colors]) at [output_path]")
+	if(!config)
+		CRASH("Missing greyscale configuration for [type]")
+	var/fallback_icon = config.Generate(colors)
+	if(fallback_icon)
+		gags_cache[uid] = config.icon_cache[colors] || fallback_icon
+	return fallback_icon
 #else
 	return configurations[type].Generate(colors)
 #endif

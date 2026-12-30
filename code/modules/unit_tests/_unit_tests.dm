@@ -437,6 +437,7 @@
 #include "~zh\feedback_316_drone_chat_faction.dm"
 #include "~zh\dmrun_throw_bump_semantics.dm"
 #include "~zh\global_list_immutability.dm"
+#include "~zh\feedback_351_352_353_fixes.dm"
 // ZH EDIT END
 // TIANGUAN EDIT START
 #include "~tianguan\admin_id_editor.dm"

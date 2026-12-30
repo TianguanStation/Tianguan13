@@ -398,34 +398,61 @@
 	. = ..()
 	if(!greyscale_colors)
 		return
+	var/generated_icon
 	if(greyscale_config_worn)
-		worn_icon = SSgreyscale.GetColoredIconByType(greyscale_config_worn, greyscale_colors)
+		generated_icon = SSgreyscale.GetColoredIconByType(greyscale_config_worn, greyscale_colors)
+		if(generated_icon)
+			worn_icon = generated_icon
 	// SKYRAT EDIT ADD START
 	if(greyscale_config_worn_digi)
-		worn_icon_digi = SSgreyscale.GetColoredIconByType(greyscale_config_worn_digi, greyscale_colors)
+		generated_icon = SSgreyscale.GetColoredIconByType(greyscale_config_worn_digi, greyscale_colors)
+		if(generated_icon)
+			worn_icon_digi = generated_icon
 	if(greyscale_config_worn_muzzled)
-		worn_icon_muzzled = SSgreyscale.GetColoredIconByType(greyscale_config_worn_muzzled, greyscale_colors)
+		generated_icon = SSgreyscale.GetColoredIconByType(greyscale_config_worn_muzzled, greyscale_colors)
+		if(generated_icon)
+			worn_icon_muzzled = generated_icon
 	if(greyscale_config_worn_monkey)
-		worn_icon_monkey = SSgreyscale.GetColoredIconByType(greyscale_config_worn_monkey, greyscale_colors)
+		generated_icon = SSgreyscale.GetColoredIconByType(greyscale_config_worn_monkey, greyscale_colors)
+		if(generated_icon)
+			worn_icon_monkey = generated_icon
 	if(greyscale_config_worn_vox)
-		worn_icon_vox = SSgreyscale.GetColoredIconByType(greyscale_config_worn_vox, greyscale_colors)
+		generated_icon = SSgreyscale.GetColoredIconByType(greyscale_config_worn_vox, greyscale_colors)
+		if(generated_icon)
+			worn_icon_vox = generated_icon
 	if(greyscale_config_worn_better_vox)
-		worn_icon_better_vox = SSgreyscale.GetColoredIconByType(greyscale_config_worn_better_vox, greyscale_colors)
+		generated_icon = SSgreyscale.GetColoredIconByType(greyscale_config_worn_better_vox, greyscale_colors)
+		if(generated_icon)
+			worn_icon_better_vox = generated_icon
 	if(greyscale_config_worn_teshari)
-		worn_icon_teshari = SSgreyscale.GetColoredIconByType(greyscale_config_worn_teshari, greyscale_colors)
+		generated_icon = SSgreyscale.GetColoredIconByType(greyscale_config_worn_teshari, greyscale_colors)
+		if(generated_icon)
+			worn_icon_teshari = generated_icon
 	if(greyscale_config_worn_taur_snake)
-		worn_icon_taur_snake = SSgreyscale.GetColoredIconByType(greyscale_config_worn_taur_snake, greyscale_colors)
+		generated_icon = SSgreyscale.GetColoredIconByType(greyscale_config_worn_taur_snake, greyscale_colors)
+		if(generated_icon)
+			worn_icon_taur_snake = generated_icon
 	if(greyscale_config_worn_taur_paw)
-		worn_icon_taur_paw = SSgreyscale.GetColoredIconByType(greyscale_config_worn_taur_paw, greyscale_colors)
+		generated_icon = SSgreyscale.GetColoredIconByType(greyscale_config_worn_taur_paw, greyscale_colors)
+		if(generated_icon)
+			worn_icon_taur_paw = generated_icon
 	if(greyscale_config_worn_taur_hoof)
-		worn_icon_taur_hoof = SSgreyscale.GetColoredIconByType(greyscale_config_worn_taur_hoof, greyscale_colors)
+		generated_icon = SSgreyscale.GetColoredIconByType(greyscale_config_worn_taur_hoof, greyscale_colors)
+		if(generated_icon)
+			worn_icon_taur_hoof = generated_icon
 	if(greyscale_config_worn_taur_big)
-		worn_icon_taur_big = SSgreyscale.GetColoredIconByType(greyscale_config_worn_taur_big, greyscale_colors)
+		generated_icon = SSgreyscale.GetColoredIconByType(greyscale_config_worn_taur_big, greyscale_colors)
+		if(generated_icon)
+			worn_icon_taur_big = generated_icon
 	// SKYRAT EDIT ADD END
 	if(greyscale_config_inhand_left)
-		lefthand_file = SSgreyscale.GetColoredIconByType(greyscale_config_inhand_left, greyscale_colors)
+		generated_icon = SSgreyscale.GetColoredIconByType(greyscale_config_inhand_left, greyscale_colors)
+		if(generated_icon)
+			lefthand_file = generated_icon
 	if(greyscale_config_inhand_right)
-		righthand_file = SSgreyscale.GetColoredIconByType(greyscale_config_inhand_right, greyscale_colors)
+		generated_icon = SSgreyscale.GetColoredIconByType(greyscale_config_inhand_right, greyscale_colors)
+		if(generated_icon)
+			righthand_file = generated_icon
 	// BUBBER EDIT ADDITION - Fire COMSIG_ATOM_UPDATED_ICON after all GAGS icons update so update_icon_updates_onmob can refresh worn overlays
 	SEND_SIGNAL(src, COMSIG_ATOM_UPDATED_ICON)
 

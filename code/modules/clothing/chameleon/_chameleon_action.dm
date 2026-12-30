@@ -158,21 +158,21 @@
 		item_target.inhand_icon_state = picked_item::inhand_icon_state
 
 		if(picked_item::greyscale_colors)
-			if(picked_item.greyscale_config_worn)
+			if(picked_item::greyscale_config_worn)
 				item_target.worn_icon = SSgreyscale.GetColoredIconByType(
 					picked_item::greyscale_config_worn,
 					picked_item::greyscale_colors,
-				)
+				) || item_target.worn_icon
 			if(picked_item::greyscale_config_inhand_left)
 				item_target.lefthand_file = SSgreyscale.GetColoredIconByType(
 					picked_item::greyscale_config_inhand_left,
 					picked_item::greyscale_colors,
-				)
+				) || item_target.lefthand_file
 			if(picked_item::greyscale_config_inhand_right)
 				item_target.righthand_file = SSgreyscale.GetColoredIconByType(
 					picked_item::greyscale_config_inhand_right,
 					picked_item::greyscale_colors,
-				)
+				) || item_target.righthand_file
 
 		item_target.flags_inv = picked_item::flags_inv
 		item_target.hair_mask = picked_item::hair_mask
@@ -187,7 +187,7 @@
 		atom_target.icon = SSgreyscale.GetColoredIconByType(
 			picked_item::greyscale_config,
 			picked_item::greyscale_colors,
-		)
+		) || picked_item::icon
 
 	else
 		atom_target.icon = picked_item::icon

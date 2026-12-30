@@ -80,6 +80,14 @@
 		return
 	SEND_SIGNAL(user, COMSIG_MOB_DROVE_MECH, src)
 
+/// Returns the 4-way cardinal facing direction corresponding to a movement direction.
+/obj/vehicle/sealed/mecha/proc/get_movement_facing(direction)
+	if(direction & EAST)
+		return EAST
+	if(direction & WEST)
+		return WEST
+	return direction
+
 /obj/vehicle/sealed/mecha/vehicle_move(direction, forcerotate = FALSE)
 	if(!COOLDOWN_FINISHED(src, cooldown_vehicle_move))
 		return FALSE
@@ -128,10 +136,12 @@
 				keyheld = TRUE
 				break
 
+	var/facing_dir = get_movement_facing(direction)
+
 	//if we're not facing the way we're going rotate us
 	// if we're not strafing or if we are forced to rotate or if we are holding down the key
-	if(dir != direction && (!strafe || forcerotate || keyheld))
-		setDir(direction)
+	if(dir != facing_dir && (!strafe || forcerotate || keyheld))
+		setDir(facing_dir)
 		if(!(mecha_flags & QUIET_TURNS))
 			playsound(src, turnsound, 40, TRUE)
 		if(keyheld || !pivot_step) //If we pivot step, we don't return here so we don't just come to a stop
