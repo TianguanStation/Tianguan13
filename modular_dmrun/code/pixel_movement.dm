@@ -36,6 +36,8 @@
 	var/tmp/dmrun_pixel_push_guard = FALSE
 	/// Next world.time when this client mob may scan nearby viewport turfs for oversized scaled hazards.
 	var/tmp/dmrun_scaled_scan_cd = 0
+	/// Active /datum/component/orbiter instances whose visual_anchor is this movable (for pixel step sync).
+	var/tmp/list/dmrun_anchored_orbit_comps
 
 /// Movement budget at an occupied edge. Keep no strong reference to the blocker.
 /datum/dmrun_edge_approach
@@ -73,6 +75,7 @@
 		dmrun_sync_rider_step(src, buckled.step_x, buckled.step_y)
 	else if(!isturf(loc) && (step_x || step_y))
 		dmrun_set_cell_step(src, 0, 0)
+		dmrun_sync_orbiters()
 
 /mob/living/carbon/human/on_lying_down(new_lying_angle)
 	. = ..()
@@ -101,6 +104,16 @@
 /mob/living/dmrun_can_pixel_move()
 	return ..() && !remote_control && !incorporeal_move && !buckled
 
+/// Synchronizes pixel sub-tile offsets (step_x/step_y) of all orbiters anchored to this movable.
+/atom/movable/proc/dmrun_sync_orbiters()
+	if(!length(dmrun_anchored_orbit_comps))
+		return
+	for(var/datum/component/orbiter/comp as anything in dmrun_anchored_orbit_comps)
+		if(QDELETED(comp))
+			LAZYREMOVE(dmrun_anchored_orbit_comps, comp)
+			continue
+		comp.dmrun_sync_all_orbit_steps()
+
 /// Updates a rider's sub-tile cell step and emits COMSIG_DMRUN_PIXEL_STEP when the offset actually changes.
 /proc/dmrun_sync_rider_step(atom/movable/rider, target_sx, target_sy)
 	if(QDELETED(rider))
@@ -109,11 +122,13 @@
 	var/old_sy = rider.step_y
 	if(!dmrun_set_cell_step(rider, target_sx, target_sy))
 		return FALSE
+	if(!QDELETED(rider))
+		rider.dmrun_sync_orbiters()
 	if(!QDELETED(rider) && isturf(rider.loc) && (rider.step_x != old_sx || rider.step_y != old_sy) && LAZYACCESS(rider._listen_lookup, COMSIG_DMRUN_PIXEL_STEP))
 		SEND_SIGNAL(rider, COMSIG_DMRUN_PIXEL_STEP, old_sx, old_sy, rider.step_x, rider.step_y)
 	return TRUE
 
-/// Synchronizes pixel offsets of attached movables (buckled riders, trailers, etc.) sharing this atom's turf.
+/// Synchronizes pixel offsets of attached movables (buckled riders, orbiters, trailers, etc.) sharing this atom's turf.
 /atom/movable/proc/dmrun_sync_attachments()
 	if(length(buckled_mobs))
 		var/list/riders = length(buckled_mobs) > 1 ? buckled_mobs.Copy() : buckled_mobs
@@ -123,6 +138,7 @@
 			dmrun_sync_rider_step(rider, step_x, step_y)
 			if(QDELETED(src))
 				return
+	dmrun_sync_orbiters()
 
 /// The riding component copies its offset to the buckled rider. A refused
 /// drive attempt must leave both poses intact. Unbuckling clears this offset.
@@ -3108,6 +3124,10 @@
 				dmrun_set_cell_step(src, ride.step_x, ride.step_y)
 				dmrun_sync_attachments()
 				return
+		// Keep active orbiters aligned with their visual anchor's sub-tile step across tile crossings.
+		if(orbiting && !QDELETED(orbiting) && isturf(newloc) && newloc == get_turf(orbiting.parent))
+			orbiting.dmrun_sync_orbit_step(src)
+			return
 		// Non-pixel native movement (forceMove, conveyors, lockers, throwing, etc.)
 		// clears leftover sub-tile offsets so tile logic and visuals stay aligned.
 		if((step_x || step_y) && !dmrun_has_riding_step())

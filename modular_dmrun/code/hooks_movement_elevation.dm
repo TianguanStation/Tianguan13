@@ -12,13 +12,19 @@
 	var/pixel_motion = dmrun_cell_movement_enabled()
 	var/mob/living/living_mob = isliving(mob) ? mob : null
 	var/can_incorp_pixel = pixel_motion && living_mob && isturf(living_mob.loc) && !living_mob.anchored && !living_mob.throwing && !living_mob.currently_z_moving && (living_mob.incorporeal_move == INCORPOREAL_MOVE_BASIC || living_mob.incorporeal_move == INCORPOREAL_MOVE_JAUNT)
-	if((mob.step_x || mob.step_y) && (!pixel_motion || (!mob.dmrun_can_pixel_move() && !mob.dmrun_has_riding_step() && !can_incorp_pixel)))
+	if((mob.step_x || mob.step_y) && (!pixel_motion || (!mob.dmrun_can_pixel_move() && !mob.dmrun_has_riding_step() && !can_incorp_pixel && !mob.orbiting)))
 		dmrun_set_cell_step(mob, 0, 0)
 	return pixel_motion
 
 /// Executes a continuous pixel step for a dead observer under /client/Move.
 /client/proc/dmrun_observer_pixel_move(direct, old_move_delay, dmrun_continued_hold)
 	var/mob/dead/observer/observer = mob
+	if(observer.orbiting)
+		var/saved_sx = observer.step_x
+		var/saved_sy = observer.step_y
+		observer.orbiting.end_orbit(observer)
+		if(!QDELETED(observer) && isturf(observer.loc) && (saved_sx || saved_sy))
+			dmrun_set_cell_step(observer, saved_sx, saved_sy)
 	// Continuing keyboard input keeps a full stride across skipped subsystem ticks.
 	// Direct Move() calls still use their original tick-based behavior.
 	var/continued = isnull(dmrun_continued_hold) ? old_move_delay == world.time : dmrun_continued_hold && dmrun_previous_observer_step == observer
@@ -452,6 +458,53 @@
 
 
 // ============================================================================
+// 4B. Orbiter Pixel-Step Synchronization (`code/datums/components/orbiter.dm`)
+// ============================================================================
+
+/// Registers this orbiter component on its movable visual anchor for sub-tile step_x/step_y updates.
+/datum/component/orbiter/proc/dmrun_bind_orbit_anchor(atom/anchor)
+	if(!ismovable(anchor))
+		return
+	var/atom/movable/movable_anchor = anchor
+	LAZYOR(movable_anchor.dmrun_anchored_orbit_comps, src)
+
+/// Unregisters this orbiter component from its movable visual anchor.
+/datum/component/orbiter/proc/dmrun_unbind_orbit_anchor(atom/anchor)
+	if(!ismovable(anchor))
+		return
+	var/atom/movable/movable_anchor = anchor
+	LAZYREMOVE(movable_anchor.dmrun_anchored_orbit_comps, src)
+
+/// Synchronizes a single orbiter's step_x/step_y with the current visual anchor on the same turf.
+/datum/component/orbiter/proc/dmrun_sync_orbit_step(atom/movable/orbiter)
+	if(QDELETED(orbiter))
+		return
+	if(!dmrun_cell_movement_enabled())
+		if(orbiter.step_x || orbiter.step_y)
+			dmrun_set_cell_step(orbiter, 0, 0)
+		return
+	var/atom/anchor = visual_anchor || get_visual_anchor()
+	var/atom/movable/movable_anchor = ismovable(anchor) ? anchor : null
+	if(movable_anchor && isturf(movable_anchor.loc) && orbiter.loc == movable_anchor.loc)
+		if(orbiter.step_x != movable_anchor.step_x || orbiter.step_y != movable_anchor.step_y)
+			dmrun_set_cell_step(orbiter, movable_anchor.step_x, movable_anchor.step_y)
+	else if(orbiter.step_x || orbiter.step_y)
+		dmrun_set_cell_step(orbiter, 0, 0)
+
+/// Synchronizes step_x/step_y for all orbiters tracked by this component.
+/datum/component/orbiter/proc/dmrun_sync_all_orbit_steps()
+	for(var/atom/movable/movable_orbiter as anything in orbiter_list)
+		dmrun_sync_orbit_step(movable_orbiter)
+
+/// Resets an orbiter's sub-tile step offset when leaving orbit (not during temporary refreshes).
+/datum/component/orbiter/proc/dmrun_reset_orbit_step(atom/movable/orbiter, refreshing = FALSE)
+	if(refreshing || QDELETED(orbiter))
+		return
+	if(orbiter.step_x || orbiter.step_y)
+		dmrun_set_cell_step(orbiter, 0, 0)
+
+
+// ============================================================================
 // 5. Movable Atoms (`code/game/atoms_movable.dm`)
 // ============================================================================
 
@@ -845,6 +898,7 @@
 		if(!QDELETED(attached_movable) && attached_movable.loc == loc)
 			attached_movable.set_glide_size(glide_size)
 			dmrun_set_cell_step(attached_movable, step_x, step_y)
+			attached_movable.dmrun_sync_orbiters()
 	var/list/tbox = dmrun_pixel_box(src)
 	for(var/mob/living/living_mob in loc.contents)
 		if(living_mob == pulledby || living_mob.anchored || living_mob.buckled)
@@ -852,6 +906,8 @@
 		if(living_mob.body_position == LYING_DOWN || (tbox && dmrun_boxes_overlap(tbox, dmrun_nav_box(living_mob))))
 			living_mob.set_glide_size(glide_size)
 			dmrun_set_cell_step(living_mob, step_x, step_y)
+			living_mob.dmrun_sync_orbiters()
+	dmrun_sync_orbiters()
 
 /// Evaluates scale-based glass table shattering; returns FALSE (tiny, safe), TRUE (giant, shattered), or null (normal check).
 /obj/structure/table/glass/proc/dmrun_check_scale_break(mob/living/M)

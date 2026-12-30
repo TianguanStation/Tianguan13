@@ -656,8 +656,8 @@ GAME_VERB(/mob/dead/observer, restore_ghost_appearance, "恢复幽灵角色", "G
 	if (!istype(target) || (is_secret_level(target.z) && !client?.holder))
 		return
 
-	var/list/icon_dimensions = get_icon_dimensions(target.icon)
-	var/orbitsize = (icon_dimensions["width"] + icon_dimensions["height"]) * 0.5
+	var/list/icon_dimensions = target.icon ? get_icon_dimensions(target.icon) : null
+	var/orbitsize = islist(icon_dimensions) ? (icon_dimensions["width"] + icon_dimensions["height"]) * 0.5 : ICON_SIZE_ALL
 	orbitsize -= (orbitsize/ICON_SIZE_ALL)*(ICON_SIZE_ALL*0.25)
 
 	var/rot_seg
@@ -680,9 +680,12 @@ GAME_VERB(/mob/dead/observer, restore_ghost_appearance, "恢复幽灵角色", "G
 	setDir(2)//reset dir so the right directional sprites show up
 	return ..()
 
-/mob/dead/observer/stop_orbit(datum/component/orbiter/orbits)
+/mob/dead/observer/stop_orbit(datum/component/orbiter/orbits, refreshing = FALSE)
 	. = ..()
+	if(refreshing)
+		return
 	//restart our floating animation after orbit is done.
+	pixel_x = base_pixel_x
 	pixel_y = base_pixel_y
 	// if we were autoobserving, reset perspective
 	if (!isnull(client) && !isnull(client.eye))

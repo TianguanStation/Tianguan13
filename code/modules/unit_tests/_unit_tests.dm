@@ -433,6 +433,7 @@
 #include "~zh\feedback_332_333_334_fixes.dm"
 #include "~zh\feedback_336_337_338_339_341_fixes.dm"
 #include "~zh\feedback_349_layering_fixes.dm"
+#include "~zh\orbit_centering.dm"
 #include "~zh\feedback_316_drone_chat_faction.dm"
 #include "~zh\dmrun_throw_bump_semantics.dm"
 #include "~zh\global_list_immutability.dm"
