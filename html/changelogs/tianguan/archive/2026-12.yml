@@ -148,3 +148,5 @@
   - balance: 削弱电击长棍：现在无法格挡投射物（Magna-staff 保持原格挡能力）；开启状态下攻击其他生物时有 1% 概率误击自己头部并清空耐力。
   mohu19:
   - bugfix: 管理员的回合日志打包下载改为纯 DM 文本包（不再依赖 Trusted 模式与系统 tar），收紧为只允许打包单局 round-* 目录并自动跳过二进制文件。
+  sernseek:
+  - spellcheck: 补齐天关专属午餐盒偏好设置（PreferencesMenu）21 项款式与配餐名称的中文翻译，并同步刷新 DMRun 原生中文显示词表（i18n/zh-Hans.json）。
