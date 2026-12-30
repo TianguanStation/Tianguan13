@@ -461,19 +461,21 @@
 // 4B. Orbiter Pixel-Step Synchronization (`code/datums/components/orbiter.dm`)
 // ============================================================================
 
-/// Registers this orbiter component on its movable visual anchor for sub-tile step_x/step_y updates.
+/// Registers COMSIG_DMRUN_PIXEL_STEP on the movable visual anchor for sub-tile step_x/step_y updates.
 /datum/component/orbiter/proc/dmrun_bind_orbit_anchor(atom/anchor)
 	if(!ismovable(anchor))
 		return
-	var/atom/movable/movable_anchor = anchor
-	LAZYOR(movable_anchor.dmrun_anchored_orbit_comps, src)
+	RegisterSignal(anchor, COMSIG_DMRUN_PIXEL_STEP, PROC_REF(dmrun_on_anchor_pixel_step), override = TRUE)
 
-/// Unregisters this orbiter component from its movable visual anchor.
+/// Unregisters COMSIG_DMRUN_PIXEL_STEP from the movable visual anchor.
 /datum/component/orbiter/proc/dmrun_unbind_orbit_anchor(atom/anchor)
 	if(!ismovable(anchor))
 		return
-	var/atom/movable/movable_anchor = anchor
-	LAZYREMOVE(movable_anchor.dmrun_anchored_orbit_comps, src)
+	UnregisterSignal(anchor, COMSIG_DMRUN_PIXEL_STEP)
+
+/datum/component/orbiter/proc/dmrun_on_anchor_pixel_step(atom/movable/source, old_sx, old_sy, new_sx, new_sy)
+	SIGNAL_HANDLER
+	dmrun_sync_all_orbit_steps()
 
 /// Synchronizes a single orbiter's step_x/step_y with the current visual anchor on the same turf.
 /datum/component/orbiter/proc/dmrun_sync_orbit_step(atom/movable/orbiter)
@@ -483,7 +485,7 @@
 		if(orbiter.step_x || orbiter.step_y)
 			dmrun_set_cell_step(orbiter, 0, 0)
 		return
-	var/atom/anchor = visual_anchor || get_visual_anchor()
+	var/atom/anchor = get_tracked_visual_anchor() || get_visual_anchor()
 	var/atom/movable/movable_anchor = ismovable(anchor) ? anchor : null
 	if(movable_anchor && isturf(movable_anchor.loc) && orbiter.loc == movable_anchor.loc)
 		if(orbiter.step_x != movable_anchor.step_x || orbiter.step_y != movable_anchor.step_y)

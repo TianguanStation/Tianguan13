@@ -14,20 +14,20 @@
 	TEST_ASSERT_NOTNULL(ghost.orbiting, "Ghost should be orbiting baseline 1.0x human.")
 	TEST_ASSERT_EQUAL(ghost.pixel_x, ghost.base_pixel_x, "Baseline 1.0x human orbit should keep pixel_x at base.")
 	TEST_ASSERT_EQUAL(ghost.pixel_y, ghost.base_pixel_y, "Baseline 1.0x human orbit should keep pixel_y at base.")
-	TEST_ASSERT_EQUAL(ghost.orbiting.orbiter_effective_radii[ghost], 24, "Baseline 1.0x 32x32 human orbit radius should be 24px.")
+	TEST_ASSERT_EQUAL(ghost.orbiting.get_orbiter_effective_radius(ghost), 24, "Baseline 1.0x 32x32 human orbit radius should be 24px.")
 
 	// 2. Dynamic mid-orbit growth to 2.0x: visual center shifts up +16px and radius doubles to 48px.
 	target.update_transform(2)
 	TEST_ASSERT_EQUAL(target.current_size, 2, "Target current_size should be 2.")
 	TEST_ASSERT_EQUAL(ghost.pixel_x, ghost.base_pixel_x, "2.0x standing human orbit pixel_x should stay centered.")
 	TEST_ASSERT_EQUAL(ghost.pixel_y, ghost.base_pixel_y + 16, "2.0x standing human orbit pixel_y should track +16px vertical transform translation.")
-	TEST_ASSERT_EQUAL(ghost.orbiting.orbiter_effective_radii[ghost], 48, "2.0x human orbit radius should scale to 48px.")
+	TEST_ASSERT_EQUAL(ghost.orbiting.get_orbiter_effective_radius(ghost), 48, "2.0x human orbit radius should scale to 48px.")
 
 	// 3. Dynamic mid-orbit shrink to 0.5x: visual center shifts down -8px and radius clamps to 0.75x (18px).
 	target.update_transform(0.25)
 	TEST_ASSERT_EQUAL(target.current_size, 0.5, "Target current_size should be 0.5.")
 	TEST_ASSERT_EQUAL(ghost.pixel_y, ghost.base_pixel_y - 8, "0.5x standing human orbit pixel_y should track -8px vertical transform translation.")
-	TEST_ASSERT_EQUAL(ghost.orbiting.orbiter_effective_radii[ghost], 18, "0.5x human orbit radius should clamp to 0.75x (18px).")
+	TEST_ASSERT_EQUAL(ghost.orbiting.get_orbiter_effective_radius(ghost), 18, "0.5x human orbit radius should clamp to 0.75x (18px).")
 
 	// 4. Grow back to 2.0x and test lying down + standing up + living pixel offsets.
 	target.update_transform(4)
@@ -49,13 +49,13 @@
 	var/list/locker_dims = get_icon_dimensions(locker.icon)
 	var/expected_locker_dy = round(locker.pixel_y + locker.pixel_z + (locker_dims["height"] - ICON_SIZE_Y) * 0.5, 1)
 	target.forceMove(locker)
-	TEST_ASSERT_EQUAL(ghost.orbiting.visual_anchor, locker, "Orbit visual_anchor should switch to containing closet.")
+	TEST_ASSERT_EQUAL(ghost.orbiting.get_tracked_visual_anchor(), locker, "Orbit visual_anchor should switch to containing closet.")
 	TEST_ASSERT_EQUAL(ghost.pixel_y, ghost.base_pixel_y + expected_locker_dy, "Orbit center inside closet should align to closet's visual center.")
-	TEST_ASSERT_EQUAL(ghost.orbiting.orbiter_effective_radii[ghost], 24, "Orbit radius inside non-living closet should revert to 24px.")
+	TEST_ASSERT_EQUAL(ghost.orbiting.get_orbiter_effective_radius(ghost), 24, "Orbit radius inside non-living closet should revert to 24px.")
 	target.forceMove(center)
-	TEST_ASSERT_EQUAL(ghost.orbiting.visual_anchor, target, "Orbit visual_anchor should return to target after exiting closet.")
+	TEST_ASSERT_EQUAL(ghost.orbiting.get_tracked_visual_anchor(), target, "Orbit visual_anchor should return to target after exiting closet.")
 	TEST_ASSERT_EQUAL(ghost.pixel_y, ghost.base_pixel_y + 16, "Orbit center should restore +16px after exiting closet.")
-	TEST_ASSERT_EQUAL(ghost.orbiting.orbiter_effective_radii[ghost], 48, "Orbit radius should restore 48px after exiting closet.")
+	TEST_ASSERT_EQUAL(ghost.orbiting.get_orbiter_effective_radius(ghost), 48, "Orbit radius should restore 48px after exiting closet.")
 
 	// 6. Transferring observers to a differently sized target re-centers and re-scales cleanly.
 	var/mob/living/carbon/human/mini_target = allocate(/mob/living/carbon/human/consistent, locate(bl.x + 3, bl.y + 2, bl.z))
@@ -63,7 +63,7 @@
 	target.transfer_observers_to(mini_target)
 	TEST_ASSERT_EQUAL(ghost.loc, mini_target.loc, "Transferred ghost should move to new target's turf.")
 	TEST_ASSERT_EQUAL(ghost.pixel_y, ghost.base_pixel_y - 8, "Transferred ghost should re-center to mini target (-8px).")
-	TEST_ASSERT_EQUAL(ghost.orbiting.orbiter_effective_radii[ghost], 18, "Transferred ghost should re-scale radius to mini target (18px).")
+	TEST_ASSERT_EQUAL(ghost.orbiting.get_orbiter_effective_radius(ghost), 18, "Transferred ghost should re-scale radius to mini target (18px).")
 
 	// 7. Ending orbit cleanly restores ghost pixel_x, pixel_y, and orbiting state.
 	ghost.orbiting.end_orbit(ghost)

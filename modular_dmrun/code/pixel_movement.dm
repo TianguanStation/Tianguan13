@@ -36,8 +36,6 @@
 	var/tmp/dmrun_pixel_push_guard = FALSE
 	/// Next world.time when this client mob may scan nearby viewport turfs for oversized scaled hazards.
 	var/tmp/dmrun_scaled_scan_cd = 0
-	/// Active /datum/component/orbiter instances whose visual_anchor is this movable (for pixel step sync).
-	var/tmp/list/dmrun_anchored_orbit_comps
 
 /// Movement budget at an occupied edge. Keep no strong reference to the blocker.
 /datum/dmrun_edge_approach
@@ -106,13 +104,8 @@
 
 /// Synchronizes pixel sub-tile offsets (step_x/step_y) of all orbiters anchored to this movable.
 /atom/movable/proc/dmrun_sync_orbiters()
-	if(!length(dmrun_anchored_orbit_comps))
-		return
-	for(var/datum/component/orbiter/comp as anything in dmrun_anchored_orbit_comps)
-		if(QDELETED(comp))
-			LAZYREMOVE(dmrun_anchored_orbit_comps, comp)
-			continue
-		comp.dmrun_sync_all_orbit_steps()
+	if(orbiters && !QDELETED(orbiters))
+		orbiters.dmrun_sync_all_orbit_steps()
 
 /// Updates a rider's sub-tile cell step and emits COMSIG_DMRUN_PIXEL_STEP when the offset actually changes.
 /proc/dmrun_sync_rider_step(atom/movable/rider, target_sx, target_sy)

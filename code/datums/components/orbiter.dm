@@ -4,20 +4,18 @@
 #define ORBIT_RADIUS_MIN_SCALE 0.75
 /// Maximum scale multiplier applied to orbit radius when orbiting a resized living mob.
 #define ORBIT_RADIUS_MAX_SCALE 3.0
+/// Internal key inside orbiter_params storing the currently tracked visual anchor atom.
+/// Kept inside existing orbiter_params so live hot-reload adds zero new instance vars.
+#define ORBIT_ANCHOR_KEY "__orbit_visual_anchor"
 
 /datum/component/orbiter
 	can_transfer = TRUE
 	dupe_mode = COMPONENT_DUPE_UNIQUE_PASSARGS
 	/// Assoc list of all orbiters -> their initial matrix
 	var/list/orbiter_list
-	/// Assoc list of orbiters -> their orbiting parameters (stores unscaled base radius)
+	/// Assoc list of orbiters -> list(base_radius, clockwise, rotation_speed, rotation_segments, pre_rotation, applied_dx, applied_dy, effective_radius),
+	/// plus ORBIT_ANCHOR_KEY -> current outermost visible anchor atom.
 	var/list/orbiter_params
-	/// Assoc list of orbiters -> list(dx, dy) pixel offset currently applied to center the orbit on the target
-	var/list/orbiter_center_offsets
-	/// Assoc list of orbiters -> effective radius currently applied to their spin transform
-	var/list/orbiter_effective_radii
-	/// Outermost visible atom on the target's turf tracked for visual center, size scaling, and pixel step sync
-	var/atom/visual_anchor
 	/// Movement tracker used to check when our owner moves
 	var/datum/movement_detector/tracker
 
@@ -32,8 +30,6 @@
 
 	orbiter_list = list()
 	orbiter_params = list()
-	orbiter_center_offsets = list()
-	orbiter_effective_radii = list()
 
 	begin_orbit(orbiter, radius, clockwise, rotation_speed, rotation_segments, pre_rotation)
 
@@ -70,14 +66,13 @@
 		end_orbit(i)
 	orbiter_list = null
 	orbiter_params = null
-	orbiter_center_offsets = null
-	orbiter_effective_radii = null
 	return ..()
 
 /datum/component/orbiter/InheritComponent(datum/component/orbiter/newcomp, original, atom/movable/orbiter, radius, clockwise, rotation_speed, rotation_segments, pre_rotation)
 	if(!newcomp)
 		begin_orbit(arglist(args.Copy(3)))
 		return
+	LAZYINITLIST(orbiter_params)
 	// The following only happens on component transfers
 	for(var/o in newcomp.orbiter_list)
 		var/atom/movable/incoming_orbiter = o
@@ -86,22 +81,21 @@
 		newcomp.UnregisterSignal(incoming_orbiter, list(COMSIG_MOVABLE_MOVED, COMSIG_ATOM_BEFORE_SHUTTLE_MOVE, COMSIG_ATOM_AFTER_SHUTTLE_MOVE))
 		RegisterSignal(incoming_orbiter, COMSIG_MOVABLE_MOVED, PROC_REF(orbiter_move_react))
 		RegisterSignal(incoming_orbiter, COMSIG_ATOM_BEFORE_SHUTTLE_MOVE, PROC_REF(orbiter_before_shuttle_move))
+		if(newcomp.orbiter_params && newcomp.orbiter_params[incoming_orbiter])
+			orbiter_params[incoming_orbiter] = newcomp.orbiter_params[incoming_orbiter]
 
 	orbiter_list += newcomp.orbiter_list
-	orbiter_params += newcomp.orbiter_params
-	if(length(newcomp.orbiter_center_offsets))
-		orbiter_center_offsets += newcomp.orbiter_center_offsets
-	if(length(newcomp.orbiter_effective_radii))
-		orbiter_effective_radii += newcomp.orbiter_effective_radii
 	newcomp.orbiter_list = null
 	newcomp.orbiter_params = null
-	newcomp.orbiter_center_offsets = null
-	newcomp.orbiter_effective_radii = null
 	sync_all_orbiters(refresh_radius = TRUE)
 
 /datum/component/orbiter/PostTransfer(datum/new_parent)
 	if(!isatom(new_parent) || isarea(new_parent) || !get_turf(new_parent))
 		return COMPONENT_INCOMPATIBLE
+
+/// Returns the currently tracked visual anchor (or null if unbound).
+/datum/component/orbiter/proc/get_tracked_visual_anchor()
+	return LAZYACCESS(orbiter_params, ORBIT_ANCHOR_KEY)
 
 /// Returns the outermost visible atom on the target's turf (the target itself on a turf, or its outermost container).
 /datum/component/orbiter/proc/get_visual_anchor()
@@ -110,40 +104,66 @@
 		anchor = anchor.loc
 	return anchor
 
+/// Returns the effective radius currently applied to orbiter (or null if not orbiting).
+/datum/component/orbiter/proc/get_orbiter_effective_radius(atom/movable/orbiter)
+	var/list/params = LAZYACCESS(orbiter_params, orbiter)
+	if(!length(params))
+		return null
+	if(length(params) >= 8)
+		return params[8]
+	return params[1]
+
+/// Ensures orbiter's param list has slots for (base_radius, cw, speed, segs, pre_rot, dx, dy, eff_radius).
+/datum/component/orbiter/proc/ensure_orbiter_params(atom/movable/orbiter)
+	var/list/params = LAZYACCESS(orbiter_params, orbiter)
+	if(!length(params))
+		return null
+	while(length(params) < 5)
+		params += null
+	if(length(params) < 6)
+		params += 0
+	if(length(params) < 7)
+		params += 0
+	if(length(params) < 8)
+		params += params[1]
+	return params
+
 /// Unregisters transform/offset/pixel-step tracking from the current visual anchor.
 /datum/component/orbiter/proc/clear_visual_anchor()
-	if(!visual_anchor)
+	var/atom/anchor = get_tracked_visual_anchor()
+	if(!anchor)
 		return
 #ifdef DMRUN
 	// DMRUN HOOK
-	dmrun_unbind_orbit_anchor(visual_anchor)
+	dmrun_unbind_orbit_anchor(anchor)
 #endif
-	UnregisterSignal(visual_anchor, list(
+	UnregisterSignal(anchor, list(
 		COMSIG_ATOM_VV_MODIFY_TRANSFORM,
 		COMSIG_LIVING_POST_UPDATE_TRANSFORM,
 		COMSIG_LIVING_UPDATE_OFFSETS,
 		COMSIG_QDELETING,
 	))
-	visual_anchor = null
+	LAZYREMOVE(orbiter_params, ORBIT_ANCHOR_KEY)
 
-/// Updates visual_anchor to the outermost visible atom on the target's turf. Returns TRUE if the anchor changed.
+/// Updates visual anchor to the outermost visible atom on the target's turf. Returns TRUE if the anchor changed.
 /datum/component/orbiter/proc/update_visual_anchor(sync_orbiters = TRUE)
 	var/atom/new_anchor = get_visual_anchor()
-	if(new_anchor == visual_anchor)
+	var/atom/cur_anchor = get_tracked_visual_anchor()
+	if(new_anchor == cur_anchor)
 		return FALSE
 	clear_visual_anchor()
 	if(!new_anchor || QDELETED(new_anchor))
 		return TRUE
-	visual_anchor = new_anchor
-	RegisterSignal(visual_anchor, COMSIG_ATOM_VV_MODIFY_TRANSFORM, PROC_REF(on_anchor_vv_transform))
-	if(isliving(visual_anchor))
-		RegisterSignal(visual_anchor, COMSIG_LIVING_POST_UPDATE_TRANSFORM, PROC_REF(on_anchor_living_transform))
-		RegisterSignal(visual_anchor, COMSIG_LIVING_UPDATE_OFFSETS, PROC_REF(on_anchor_living_offsets))
-	if(visual_anchor != parent)
-		RegisterSignal(visual_anchor, COMSIG_QDELETING, PROC_REF(on_anchor_qdeleting))
+	LAZYSET(orbiter_params, ORBIT_ANCHOR_KEY, new_anchor)
+	RegisterSignal(new_anchor, COMSIG_ATOM_VV_MODIFY_TRANSFORM, PROC_REF(on_anchor_vv_transform))
+	if(isliving(new_anchor))
+		RegisterSignal(new_anchor, COMSIG_LIVING_POST_UPDATE_TRANSFORM, PROC_REF(on_anchor_living_transform))
+		RegisterSignal(new_anchor, COMSIG_LIVING_UPDATE_OFFSETS, PROC_REF(on_anchor_living_offsets))
+	if(new_anchor != parent)
+		RegisterSignal(new_anchor, COMSIG_QDELETING, PROC_REF(on_anchor_qdeleting))
 #ifdef DMRUN
 	// DMRUN HOOK
-	dmrun_bind_orbit_anchor(visual_anchor)
+	dmrun_bind_orbit_anchor(new_anchor)
 #endif
 	if(sync_orbiters)
 		sync_all_orbiters(refresh_radius = TRUE)
@@ -187,7 +207,7 @@
 /datum/component/orbiter/proc/get_effective_radius(base_radius)
 	if(!isnum(base_radius) || base_radius <= 0)
 		return base_radius
-	var/atom/anchor = visual_anchor || get_visual_anchor()
+	var/atom/anchor = get_tracked_visual_anchor() || get_visual_anchor()
 	if(isliving(anchor))
 		var/mob/living/living_anchor = anchor
 		if(living_anchor.current_size > 0 && living_anchor.current_size != RESIZE_DEFAULT_SIZE)
@@ -196,7 +216,7 @@
 
 /// Computes the list(dx, dy) pixel_x/pixel_y delta needed so orbiter's spin pivot aligns with the visual anchor's center.
 /datum/component/orbiter/proc/compute_orbit_center_offset(atom/movable/orbiter, override_px, override_py, override_pw, override_pz)
-	var/atom/anchor = visual_anchor || get_visual_anchor()
+	var/atom/anchor = get_tracked_visual_anchor() || get_visual_anchor()
 	if(!anchor || QDELETED(anchor))
 		return list(0, 0)
 
@@ -214,9 +234,9 @@
 		anchor_cx += anchor_matrix.c
 		anchor_cy += anchor_matrix.f
 
-	var/list/prev = orbiter_center_offsets[orbiter]
-	var/prev_x = prev ? prev[1] : 0
-	var/prev_y = prev ? prev[2] : 0
+	var/list/params = ensure_orbiter_params(orbiter)
+	var/prev_x = params ? params[6] : 0
+	var/prev_y = params ? params[7] : 0
 	var/orbiter_base_px = orbiter.pixel_x - prev_x
 	var/orbiter_base_py = orbiter.pixel_y - prev_y
 	var/list/orbiter_dims = get_atom_icon_size(orbiter)
@@ -229,17 +249,20 @@
 /datum/component/orbiter/proc/sync_orbiter_center(atom/movable/orbiter, animate_time = 0, override_px, override_py, override_pw, override_pz)
 	if(QDELETED(orbiter))
 		return
+	var/list/params = ensure_orbiter_params(orbiter)
+	if(!params)
+		return
 	var/list/new_offset = compute_orbit_center_offset(orbiter, override_px, override_py, override_pw, override_pz)
 	var/new_dx = new_offset[1]
 	var/new_dy = new_offset[2]
-	var/list/prev = orbiter_center_offsets[orbiter]
-	var/prev_x = prev ? prev[1] : 0
-	var/prev_y = prev ? prev[2] : 0
+	var/prev_x = params[6]
+	var/prev_y = params[7]
 	if(new_dx == prev_x && new_dy == prev_y)
 		return
 	var/target_px = orbiter.pixel_x + (new_dx - prev_x)
 	var/target_py = orbiter.pixel_y + (new_dy - prev_y)
-	orbiter_center_offsets[orbiter] = list(new_dx, new_dy)
+	params[6] = new_dx
+	params[7] = new_dy
 	if(animate_time > 0)
 		animate(orbiter, pixel_x = target_px, pixel_y = target_py, time = animate_time, easing = SINE_EASING, flags = ANIMATION_PARALLEL)
 	else
@@ -248,8 +271,8 @@
 
 /// Applies the orbital transform and looping SpinAnimation for orbiter at effective_radius.
 /datum/component/orbiter/proc/apply_orbit_spin(atom/movable/orbiter, effective_radius)
-	var/list/params = orbiter_params[orbiter]
-	if(!length(params))
+	var/list/params = ensure_orbiter_params(orbiter)
+	if(!params)
 		return
 	var/clockwise = params[2]
 	var/rotation_speed = params[3]
@@ -263,7 +286,7 @@
 		shift.Turn(clockwise ? 90 : -90)
 	shift.Translate(0, effective_radius)
 	orbiter.transform = shift
-	orbiter_effective_radii[orbiter] = effective_radius
+	params[8] = effective_radius
 	orbiter.SpinAnimation(rotation_speed, -1, clockwise, rotation_segments, parallel = FALSE)
 
 /// Synchronizes all active orbiters' center offsets, pixel steps, and optionally radii.
@@ -272,10 +295,10 @@
 		if(QDELETED(movable_orbiter))
 			continue
 		if(refresh_radius)
-			var/list/params = orbiter_params[movable_orbiter]
-			if(length(params))
+			var/list/params = ensure_orbiter_params(movable_orbiter)
+			if(params)
 				var/new_radius = get_effective_radius(params[1])
-				if(new_radius != orbiter_effective_radii[movable_orbiter])
+				if(new_radius != params[8])
 					apply_orbit_spin(movable_orbiter, new_radius)
 		sync_orbiter_center(movable_orbiter, animate_time, override_px, override_py, override_pw, override_pz)
 #ifdef DMRUN
@@ -290,7 +313,8 @@
 		else
 			orbiter.orbiting.end_orbit(orbiter)
 
-	orbiter_params[orbiter] = list(radius, clockwise, rotation_speed, rotation_segments, pre_rotation)
+	LAZYINITLIST(orbiter_params)
+	orbiter_params[orbiter] = list(radius, clockwise, rotation_speed, rotation_segments, pre_rotation, 0, 0, radius)
 	orbiter_list[orbiter] = TRUE
 	orbiter.orbiting = src
 
@@ -330,10 +354,15 @@
 /datum/component/orbiter/proc/orbiter_after_shuttle_move(atom/source)
 	SIGNAL_HANDLER
 	UnregisterSignal(source, COMSIG_ATOM_AFTER_SHUTTLE_MOVE)
-	begin_orbit(arglist(list(source) + orbiter_params[source]))
+	var/list/params = LAZYACCESS(orbiter_params, source)
+	if(length(params))
+		begin_orbit(arglist(list(source) + params.Copy(1, min(length(params) + 1, 6))))
 
 /datum/component/orbiter/proc/end_orbit(atom/movable/orbiter, refreshing = FALSE)
-	if(!orbiter_list[orbiter])
+	if(!LAZYACCESS(orbiter_list, orbiter))
+		if(orbiter?.orbiting == src)
+			orbiter.orbiting = null
+			orbiter.orbit_target = null
 		return
 	UnregisterSignal(orbiter, list(COMSIG_MOVABLE_MOVED, COMSIG_ATOM_BEFORE_SHUTTLE_MOVE, COMSIG_ATOM_AFTER_SHUTTLE_MOVE))
 	if(parent)
@@ -341,15 +370,17 @@
 	orbiter.SpinAnimation(0, 0)
 	if(istype(orbiter_list[orbiter],/matrix)) //This is ugly.
 		orbiter.transform = orbiter_list[orbiter]
-	var/list/applied_offset = orbiter_center_offsets[orbiter]
-	if(applied_offset)
-		orbiter.pixel_x -= applied_offset[1]
-		orbiter.pixel_y -= applied_offset[2]
-		orbiter_center_offsets -= orbiter
-	orbiter_effective_radii -= orbiter
+	var/list/params = LAZYACCESS(orbiter_params, orbiter)
+	if(length(params) >= 7)
+		if(params[6])
+			orbiter.pixel_x -= params[6]
+			params[6] = 0
+		if(params[7])
+			orbiter.pixel_y -= params[7]
+			params[7] = 0
 	orbiter_list -= orbiter
 	if(!refreshing)
-		orbiter_params -= orbiter
+		LAZYREMOVE(orbiter_params, orbiter)
 	orbiter.stop_orbit(src, refreshing)
 	orbiter.orbiting = null
 #ifdef DMRUN
@@ -392,10 +423,10 @@
 		if(movable_orbiter.loc != newturf)
 			movable_orbiter.abstract_move(newturf)
 		if(anchor_changed)
-			var/list/params = orbiter_params[movable_orbiter]
-			if(length(params))
+			var/list/params = ensure_orbiter_params(movable_orbiter)
+			if(params)
 				var/new_radius = get_effective_radius(params[1])
-				if(new_radius != orbiter_effective_radii[movable_orbiter])
+				if(new_radius != params[8])
 					apply_orbit_spin(movable_orbiter, new_radius)
 			sync_orbiter_center(movable_orbiter, animate_time = 0)
 #ifdef DMRUN
@@ -422,6 +453,7 @@
 
 #undef ORBIT_RADIUS_MIN_SCALE
 #undef ORBIT_RADIUS_MAX_SCALE
+#undef ORBIT_ANCHOR_KEY
 
 /////////////////////
 
