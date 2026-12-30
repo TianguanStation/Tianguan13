@@ -181,6 +181,7 @@
 	var/obj/structure/grille/p_ft_grille = new(wg_mid)
 	var/obj/structure/window/reinforced/fulltile/p_ft_window = new(wg_mid)
 	var/obj/projectile/bullet/p_ft = new(wg_mid)
+	p_ft.uses_ballistic_rules = FALSE // Synthetic raycast probe: isolate DMRun collision semantics from ballistic ricochet/penetration rolls.
 	p_ft.original = wg_east
 	p_ft.setDir(EAST)
 	var/mid_cx = (wg_mid.x - 1) * ICON_SIZE_X
@@ -195,6 +196,7 @@
 	var/obj/structure/grille/p_dir_grille = new(wg_mid)
 	var/obj/structure/window/reinforced/p_dir_window = new(wg_mid, WEST)
 	var/obj/projectile/bullet/p_dir = new(wg_mid)
+	p_dir.uses_ballistic_rules = FALSE // Synthetic raycast probe: isolate DMRun collision semantics from ballistic ricochet/penetration rolls.
 	p_dir.original = wg_east
 	p_dir.setDir(EAST)
 	p_dir.dmrun_check_ray_hits(mid_cx - 20, mid_cy, mid_cx + 4, mid_cy, wg_mid, FALSE)

@@ -221,11 +221,13 @@
 	qdel(DC)
 
 	// === 6. P0-1 regression: diagonal projectiles blocked by 0px sealed corners of closed airlocks / fulltile windows ===
+	// Synthetic collision-test rounds opt out of probabilistic ballistics so this check isolates 0px corner blocking.
 	var/turf/t_ne = locate(bx + 4, by + 4, bz)
 	var/turf/t_ne2 = locate(bx + 5, by + 5, bz)
 	var/obj/machinery/door/airlock/al_e = allocate(/obj/machinery/door/airlock, t_east)
 	var/obj/machinery/door/airlock/al_n = allocate(/obj/machinery/door/airlock, t_north)
 	var/obj/projectile/bullet/diag_al = allocate(/obj/projectile/bullet, t_mid)
+	diag_al.uses_ballistic_rules = FALSE
 	diag_al.aim_projectile(t_ne2, t_mid)
 	diag_al.fire()
 	var/entered_ne_al = FALSE
@@ -246,6 +248,7 @@
 	var/obj/structure/window/reinforced/fulltile/win_e = allocate(/obj/structure/window/reinforced/fulltile, t_east)
 	var/obj/structure/window/reinforced/fulltile/win_n = allocate(/obj/structure/window/reinforced/fulltile, t_north)
 	var/obj/projectile/bullet/diag_win = allocate(/obj/projectile/bullet, t_mid)
+	diag_win.uses_ballistic_rules = FALSE
 	diag_win.aim_projectile(t_ne2, t_mid)
 	diag_win.fire()
 	var/entered_ne_win = FALSE
@@ -279,6 +282,7 @@
 	// Open doorway corner (only 1 flank blocked by closed airlock, other flank open): diagonal bullet must pass cleanly.
 	var/obj/machinery/door/airlock/al_one = allocate(/obj/machinery/door/airlock, t_east)
 	var/obj/projectile/bullet/diag_open = allocate(/obj/projectile/bullet, t_mid)
+	diag_open.uses_ballistic_rules = FALSE
 	diag_open.aim_projectile(t_ne2, t_mid)
 	diag_open.fire()
 	var/reached_ne_open = !QDELETED(diag_open) && (diag_open.loc == t_ne || diag_open.loc == t_ne2)

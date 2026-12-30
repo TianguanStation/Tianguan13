@@ -149,7 +149,7 @@
 
 /mob/living/basic/trooper/syndicate/ranged/smg
 	casingtype = /obj/item/ammo_casing/c45
-	projectilesound = 'sound/items/weapons/gun/smg/shot.ogg'
+	projectilesound = 'sound/items/weapons/gun/smg/c-20r.mp3'
 	ai_controller = /datum/ai_controller/basic_controller/trooper/ranged/burst
 	burst_shots = 3
 	ranged_cooldown = 3 SECONDS
