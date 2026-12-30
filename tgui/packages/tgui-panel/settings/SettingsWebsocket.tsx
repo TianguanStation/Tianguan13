@@ -11,18 +11,20 @@ import {
   wsReconnect,
   wsUpdate,
 } from 'tgui-panel/websocket/helpers';
+import { usePanelT } from '../i18n'; // ZH EDIT ADDITION - I18N
 import { useSettings } from './use-settings';
 
 export function SettingsWebsocket(props) {
   const { settings, updateSettings } = useSettings();
   const { statLinked, statFontSize, statTabsStyle } = settings;
+  const t = usePanelT(); // ZH EDIT ADDITION - I18N
 
   return (
     <Section fill>
       <Stack fill vertical>
         <Stack.Item>
           <LabeledList>
-            <LabeledList.Item label="Websocket Client">
+            <LabeledList.Item label={t('Websocket Client')}>
               <Button.Checkbox
                 checked={settings.websocketEnabled}
                 color="transparent"
@@ -32,7 +34,7 @@ export function SettingsWebsocket(props) {
                   wsUpdate(websocketEnabled);
                 }}
               >
-                Enabled
+                {t('Enabled')}
               </Button.Checkbox>
               <Button
                 icon={'question'}
@@ -52,7 +54,7 @@ export function SettingsWebsocket(props) {
                 }}
               />
             </LabeledList.Item>
-            <LabeledList.Item label="Websocket Server">
+            <LabeledList.Item label={t('Websocket Server')}>
               <Stack.Item>
                 <Stack>
                   <Input
@@ -68,14 +70,14 @@ export function SettingsWebsocket(props) {
                 </Stack>
               </Stack.Item>
             </LabeledList.Item>
-            <LabeledList.Item label="Websocket Controls">
+            <LabeledList.Item label={t('Websocket Controls')}>
               <Button
                 ml={0.5}
                 icon={'globe'}
                 color={'good'}
                 onClick={wsReconnect}
               >
-                Force Reconnect
+                {t('Force Reconnect')}
               </Button>
               <Button
                 ml={0.5}
@@ -83,7 +85,7 @@ export function SettingsWebsocket(props) {
                 color={'bad'}
                 onClick={wsDisconnect}
               >
-                Force Disconnect
+                {t('Force Disconnect')}
               </Button>
             </LabeledList.Item>
           </LabeledList>

@@ -12,6 +12,7 @@ import {
 import { toFixed } from 'tgui-core/math';
 import { capitalize } from 'tgui-core/string';
 import { chatRenderer } from '../chat/renderer';
+import { usePanelT } from '../i18n'; // ZH EDIT ADDITION - I18N
 import { FONTS, THEMES } from './constants';
 import { resetPaneSplitters, setEditPaneSplitters } from './scaling';
 import { exportChatSettings, importChatSettings } from './settingsImExport';
@@ -22,11 +23,12 @@ export function SettingsGeneral(props) {
   const [freeFont, setFreeFont] = useState(false);
 
   const [editingPanes, setEditingPanes] = useState(false);
+  const t = usePanelT(); // ZH EDIT ADDITION - I18N
 
   return (
     <Section>
       <LabeledList>
-        <LabeledList.Item label="Theme">
+        <LabeledList.Item label={t('Theme')}>
           {THEMES.map((THEME) => (
             <Button
               key={THEME}
@@ -38,11 +40,11 @@ export function SettingsGeneral(props) {
                 })
               }
             >
-              {capitalize(THEME)}
+              {t(capitalize(THEME))}
             </Button>
           ))}
         </LabeledList.Item>
-        <LabeledList.Item label="UI sizes">
+        <LabeledList.Item label={t('UI sizes')}>
           <Stack>
             <Stack.Item>
               <Button
@@ -55,21 +57,25 @@ export function SettingsGeneral(props) {
                 color={editingPanes ? 'red' : undefined}
                 icon={editingPanes ? 'save' : undefined}
               >
-                {editingPanes ? 'Save' : 'Adjust UI Sizes'}
+                {editingPanes ? t('Save') : t('Adjust UI Sizes')}
               </Button>
             </Stack.Item>
             <Stack.Item>
               <Button onClick={resetPaneSplitters} icon="refresh" color="red">
-                Reset
+                {t('Reset')}
               </Button>
             </Stack.Item>
           </Stack>
         </LabeledList.Item>
-        <LabeledList.Item label="Font style">
+        <LabeledList.Item label={t('Font style')}>
           <Stack.Item>
             {!freeFont ? (
               <Collapsible
-                title={settings.fontFamily}
+                title={
+                  settings.fontFamily === 'Default'
+                    ? t('Default')
+                    : settings.fontFamily
+                }
                 width="100%"
                 buttons={
                   <Button
@@ -79,7 +85,7 @@ export function SettingsGeneral(props) {
                       setFreeFont(!freeFont);
                     }}
                   >
-                    Custom font
+                    {t('Custom font')}
                   </Button>
                 }
               >
@@ -95,7 +101,7 @@ export function SettingsGeneral(props) {
                       })
                     }
                   >
-                    {FONT}
+                    {FONT === 'Default' ? t('Default') : FONT}
                   </Button>
                 ))}
               </Collapsible>
@@ -118,13 +124,13 @@ export function SettingsGeneral(props) {
                     setFreeFont(!freeFont);
                   }}
                 >
-                  Custom font
+                  {t('Custom font')}
                 </Button>
               </Stack>
             )}
           </Stack.Item>
         </LabeledList.Item>
-        <LabeledList.Item label="Font size" verticalAlign="middle">
+        <LabeledList.Item label={t('Font size')} verticalAlign="middle">
           <Stack textAlign="center">
             <Stack.Item grow>
               <Slider
@@ -141,7 +147,7 @@ export function SettingsGeneral(props) {
             </Stack.Item>
           </Stack>
         </LabeledList.Item>
-        <LabeledList.Item label="Line height">
+        <LabeledList.Item label={t('Line height')}>
           <Slider
             width="100%"
             step={0.01}
@@ -162,38 +168,39 @@ export function SettingsGeneral(props) {
         <Stack.Item mt={0.15}>
           <Button
             icon="compact-disc"
-            tooltip="Export chat settings"
+            tooltip={t('Export chat settings')}
             onClick={exportChatSettings}
           >
-            Export settings
+            {t('Export settings')}
           </Button>
         </Stack.Item>
         <Stack.Item mt={0.15}>
           <Button.File
             accept=".json"
-            tooltip="Import chat settings"
+            tooltip={t('Import chat settings')}
             icon="arrow-up-from-bracket"
             onSelectFiles={importChatSettings}
           >
-            Import settings
+            {t('Import settings')}
           </Button.File>
         </Stack.Item>
         <Stack.Item grow mt={0.15}>
           <Button
             icon="save"
-            tooltip="Export current tab history into HTML file"
+            tooltip={t('Export current tab history into HTML file')}
             onClick={() => chatRenderer.saveToDisk()}
           >
-            Save chat log
+            {t('Save chat log')}
           </Button>
         </Stack.Item>
         <Stack.Item mt={0.15}>
           <Button.Confirm
             icon="trash"
-            tooltip="Erase current tab history"
+            confirmContent={t('Confirm?')}
+            tooltip={t('Erase current tab history')}
             onClick={() => chatRenderer.clearChat()}
           >
-            Clear chat
+            {t('Clear chat')}
           </Button.Confirm>
         </Stack.Item>
       </Stack>

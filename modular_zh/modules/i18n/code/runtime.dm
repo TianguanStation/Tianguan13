@@ -1201,6 +1201,30 @@ GLOBAL_LIST_EMPTY(i18n_scoped_tables)
 /proc/lang_statpanel_tab_labels()
 	return lang_scoped_table("statpanel_tabs.json")
 
+/// 状态栏命令按钮显示译名（scoped:statpanel_verbs）；底层 onclick 命令名保持英文不变。
+/proc/lang_statpanel_verb_labels()
+	return lang_scoped_table("statpanel_verbs.json")
+
+/// 聊天面板（tgui-panel 独立 bundle）显示译名（scoped:tgui_panel_labels）。
+/proc/lang_tgui_panel_labels()
+	return lang_scoped_table("tgui_panel_labels.json")
+
+/// 皮肤按钮（interface/skin.dmf infobuttons / inputbuttons）显示译名（scoped:skin_labels）。
+/proc/lang_skin_labels()
+	return lang_scoped_table("skin_labels.json")
+
+/// 按当前服务器语言通过 winset() 覆写右侧皮肤按钮显示文字，不改动底层 command 标识符。
+/proc/lang_apply_skin_labels(client/target)
+	if(!target)
+		return
+	var/list/labels = lang_skin_labels()
+	if(!length(labels))
+		return
+	for(var/control_id in labels)
+		var/label = labels[control_id]
+		if(istext(label) && length(label))
+			winset(target, control_id, "text=\"[label]\"")
+
 /// BYOND 文法宏（\the \a \improper 等，无参、由引擎按名词上下文在**编译期/输出期**处理）。模板从 JSON
 /// 加载后引擎不再处理 → 会字面显示。中文无冠词/复数、且上下文已丢失，直接剥掉。`\b` 防 \theory 等误伤；
 /// 已转义的反斜杠（\\）开头不会被这里的单反斜杠模式吃掉。只列已知文法宏，不碰 \n \t \" 等真转义。

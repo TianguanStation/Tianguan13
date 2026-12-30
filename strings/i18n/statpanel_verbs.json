@@ -1,0 +1,25 @@
+{
+	"_comment": [
+		"状态栏（html/statbrowser.js）命令按钮的显示译名。按 locale 分组，键=英文 verb 名。",
+		"只替换按钮显示文字（textContent），点击触发的命令名（onclick / command）保持英文不变，",
+		"避免破坏皮肤按钮（Character-Preferences / Game-Preferences / go2relay）、快捷键宏与命令行调用。",
+		"OOC / LOOC / Plug13 等专有名词故意不登记，保持原名。"
+	],
+	"zh-Hans": {
+		"Vote": "发起投票",
+		"Toggle Fullscreen": "切换全屏",
+		"Clear Poll Ignores": "清除投票忽略",
+		"MOTD": "每日公告",
+		"Character Preferences": "角色偏好设置",
+		"Game Preferences": "游戏偏好设置",
+		"Dirty Varedits": "列出已修改变量",
+		"Toggle Listening": "切换监听",
+		"Toggle Bluespace Magnets": "切换蓝空间磁铁",
+		"report-issue": "反馈问题",
+		"go2relay": "切换线路",
+		"spin chamber": "旋转弹巢",
+		"Examine": "检查",
+		"Pull": "拖拽",
+		"Point": "指向"
+	}
+}

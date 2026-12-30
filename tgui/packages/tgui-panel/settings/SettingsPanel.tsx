@@ -6,6 +6,7 @@
 
 import { Section, Stack, Tabs } from 'tgui-core/components';
 import { ChatPageSettings } from '../chat/ChatPageSettings';
+import { usePanelT } from '../i18n'; // ZH EDIT ADDITION - I18N
 import { SETTINGS_TABS } from './constants';
 import { SettingsGeneral } from './SettingsGeneral';
 import { SettingsStatPanel } from './SettingsStatPanel';
@@ -19,6 +20,7 @@ export function SettingsPanel(props) {
     updateSettings,
   } = useSettings();
   const { activeTab } = view;
+  const t = usePanelT(); // ZH EDIT ADDITION - I18N
 
   return (
     <Stack fill>
@@ -38,7 +40,7 @@ export function SettingsPanel(props) {
                   })
                 }
               >
-                {tab.name}
+                {t(tab.name)}
               </Tabs.Tab>
             ))}
           </Tabs>

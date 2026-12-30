@@ -15,6 +15,7 @@ import { useChatPersistence } from './chat/use-chat-persistence';
 import { EmotesToolbar, useEmotes } from './emotes'; // SPLURT EDIT:  CUSTOM EMOTE PANEL
 import { gameAtom } from './game/atoms';
 import { useKeepAlive } from './game/use-keep-alive';
+import { usePanelT } from './i18n'; // ZH EDIT ADDITION - I18N
 import { Notifications } from './Notifications';
 import { PingIndicator } from './ping/PingIndicator';
 import { ReconnectButton } from './reconnect';
@@ -29,6 +30,7 @@ export function Panel(props) {
   const emotes = useEmotes(); // SPLURT EDIT:  CUSTOM EMOTE PANEL
   const { settings } = useSettings();
   const [settingsVisible, setSettingsVisible] = useAtom(settingsVisibleAtom);
+  const t = usePanelT(); // ZH EDIT ADDITION - I18N
   useChatPersistence();
   useKeepAlive();
 
@@ -50,7 +52,7 @@ export function Panel(props) {
                   color="grey"
                   selected={emotes.visible}
                   icon="asterisk"
-                  tooltip="Emote Panel"
+                  tooltip={t('Emote Panel')}
                   tooltipPosition="bottom-start"
                   onClick={() => emotes.toggle()}
                 />
@@ -61,7 +63,7 @@ export function Panel(props) {
                   color="grey"
                   selected={audioVisible}
                   icon="music"
-                  tooltip="Music player"
+                  tooltip={t('Music player')}
                   tooltipPosition="bottom-start"
                   onClick={() => setAudioVisible((v) => !v)}
                 />
@@ -70,7 +72,9 @@ export function Panel(props) {
                 <Button
                   icon={settingsVisible ? 'times' : 'cog'}
                   selected={settingsVisible}
-                  tooltip={settingsVisible ? 'Close settings' : 'Open settings'}
+                  tooltip={
+                    settingsVisible ? t('Close settings') : t('Open settings')
+                  }
                   tooltipPosition="bottom-start"
                   onClick={() => setSettingsVisible((v) => !v)}
                 />
@@ -106,14 +110,16 @@ export function Panel(props) {
             <Notifications>
               {game.connectionLostAt && (
                 <Notifications.Item rightSlot={<ReconnectButton />}>
-                  You are either AFK, experiencing lag or the connection has
-                  closed.
+                  {t(
+                    'You are either AFK, experiencing lag or the connection has closed.',
+                  )}
                 </Notifications.Item>
               )}
               {game.roundRestartedAt && (
                 <Notifications.Item>
-                  The connection has been closed because the server is
-                  restarting. Please wait while you automatically reconnect.
+                  {t(
+                    'The connection has been closed because the server is restarting. Please wait while you automatically reconnect.',
+                  )}
                 </Notifications.Item>
               )}
             </Notifications>

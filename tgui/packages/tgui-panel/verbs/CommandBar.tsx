@@ -15,6 +15,7 @@ import {
   useState,
 } from 'react';
 
+import { usePanelT } from '../i18n'; // ZH EDIT ADDITION - I18N
 import {
   adminTargetsAtom,
   adminVerbsAtom,
@@ -181,6 +182,7 @@ function useSuggestions(
 }
 
 export function CommandBar() {
+  const t = usePanelT(); // ZH EDIT ADDITION - I18N
   const verbs = useAtomValue(adminVerbsAtom);
   const focusSignal = useAtomValue(focusCommandBarAtom);
   const clearSignal = useAtomValue(clearCommandBarAtom);
@@ -674,7 +676,7 @@ export function CommandBar() {
         type="button"
         style={{ color: MODE_COLORS[mode] }}
       >
-        {mode}
+        {t(mode)}
       </button>
     </div>
   );

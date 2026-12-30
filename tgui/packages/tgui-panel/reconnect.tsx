@@ -1,4 +1,5 @@
 import { Button } from 'tgui-core/components';
+import { usePanelT } from './i18n'; // ZH EDIT ADDITION - I18N
 
 let url: string | null = null;
 
@@ -12,6 +13,7 @@ setInterval(() => {
 }, 5000);
 
 export function ReconnectButton() {
+  const t = usePanelT(); // ZH EDIT ADDITION - I18N
   if (!url) {
     return null;
   }
@@ -24,12 +26,12 @@ export function ReconnectButton() {
           Byond.command('.reconnect');
         }}
       >
-        Reconnect
+        {t('Reconnect')}
       </Button>
       <Button
         color="white"
         icon="power-off"
-        tooltip="Relaunch game"
+        tooltip={t('Relaunch game')}
         tooltipPosition="bottom-end"
         onClick={() => {
           location.href = `byond://${url}`;

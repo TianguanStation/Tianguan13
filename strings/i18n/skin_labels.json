@@ -1,0 +1,19 @@
+{
+	"_comment": [
+		"interface/skin.dmf 右侧工具条（infobuttons）与旧版聊天输入模式按钮（inputbuttons）的显示译名。",
+		"按 locale 分组，键=控件全名（窗口.元素）；/client/New() 在连接时经 winset() 覆写 .text，",
+		"不改动底层 command 标识符，也不改动 .dmf 的英文默认值（locale == en 时不覆写）。",
+		"专有名词（Wiki / OOC）故意不登记，保持原名。"
+	],
+	"zh-Hans": {
+		"infobuttons.options": "菜单",
+		"infobuttons.hotkeys": "角色",
+		"infobuttons.settings": "设置",
+		"infobuttons.relays": "线路",
+		"infobuttons.fullscreen-toggle": "全屏",
+		"infobuttons.reconnect": "重连",
+		"inputbuttons.saybutton": "说话",
+		"inputbuttons.whisperbutton": "低语",
+		"inputbuttons.mebutton": "动作"
+	}
+}

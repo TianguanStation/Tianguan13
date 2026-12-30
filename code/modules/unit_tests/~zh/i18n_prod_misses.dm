@@ -611,3 +611,30 @@
 	TEST_ASSERT_EQUAL(lang_localize_chain("1 High-Performance Liquid Chromatography Machine（机器电路板）.", locale, allow_template = TRUE), "1 高效液相色谱仪（机器电路板）.", "Serial-prefixed item with CJK paren suffix must translate")
 	var/bounty_mixed = lang_localize_chain("A bundle of compressed hardlight data, containing a completed bounty. Sell this on the cargo shuttle to claim it! 销售标签表明这是奖励。", locale, allow_template = TRUE)
 	TEST_ASSERT(!findtext(bounty_mixed, "compressed hardlight data") && findtext(bounty_mixed, "销售标签表明这是奖励。"), "Multi-sentence English catalog prefix before CJK tail must translate: [bounty_mixed]")
+
+	// Right-pane skin buttons, statpanel tabs/verbs, and tgui-panel scoped tables.
+	var/list/skin_labels = lang_skin_labels()
+	TEST_ASSERT_EQUAL(skin_labels["infobuttons.reconnect"], "重连", "Skin Reconnect button must localize")
+	TEST_ASSERT_EQUAL(skin_labels["infobuttons.options"], "菜单", "Skin Menu button must localize")
+	TEST_ASSERT_EQUAL(skin_labels["inputbuttons.saybutton"], "说话", "Legacy Say button must localize")
+	TEST_ASSERT_NULL(skin_labels["infobuttons.wiki"], "Skin Wiki proper noun must remain untranslated")
+	TEST_ASSERT_NULL(skin_labels["inputbuttons.oocbutton"], "Skin OOC proper noun must remain untranslated")
+
+	var/list/tab_labels = lang_statpanel_tab_labels()
+	TEST_ASSERT_EQUAL(tab_labels["Ghost"], "幽灵", "Statpanel Ghost tab must localize")
+	TEST_ASSERT_NULL(tab_labels["OOC"], "Statpanel OOC tab must stay English")
+
+	var/list/verb_labels = lang_statpanel_verb_labels()
+	TEST_ASSERT_EQUAL(verb_labels["Vote"], "发起投票", "Statpanel Vote verb must localize")
+	TEST_ASSERT_EQUAL(verb_labels["go2relay"], "切换线路", "Statpanel go2relay verb must localize")
+	TEST_ASSERT_EQUAL(verb_labels["Toggle Fullscreen"], "切换全屏", "Statpanel Toggle Fullscreen verb must localize")
+	TEST_ASSERT_NULL(verb_labels["OOC"], "Statpanel OOC verb must stay English")
+	TEST_ASSERT_NULL(verb_labels["LOOC"], "Statpanel LOOC verb must stay English")
+
+	var/list/panel_labels = lang_tgui_panel_labels()
+	TEST_ASSERT_EQUAL(panel_labels["Command"], "指令", "Chat CommandBar Command mode must localize")
+	TEST_ASSERT_EQUAL(panel_labels["Say"], "说话", "Chat CommandBar Say mode must localize")
+	TEST_ASSERT_EQUAL(panel_labels["Me"], "动作", "Chat CommandBar Me mode must localize")
+	TEST_ASSERT_EQUAL(panel_labels["Reconnect"], "重连", "Chat Reconnect button must localize")
+	TEST_ASSERT_NULL(panel_labels["OOC"], "Chat CommandBar OOC mode must stay English")
+	TEST_ASSERT_NULL(panel_labels["LOOC"], "Chat LOOC label must stay English")
