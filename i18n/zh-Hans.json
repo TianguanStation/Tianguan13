@@ -32965,8 +32965,10 @@
 		"Point": "指向",
 		"Pull": "拖拽",
 		"Toggle Bluespace Magnets": "切换蓝空间磁铁",
+		"Toggle Fullscreen": "切换全屏",
 		"Toggle Listening": "切换监听",
-		"Vote": "投票",
+		"Vote": "发起投票",
+		"go2relay": "切换线路",
 		"report-issue": "反馈问题",
 		"spin chamber": "旋转弹巢"
 	}
