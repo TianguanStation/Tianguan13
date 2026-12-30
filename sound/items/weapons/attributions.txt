@@ -13,22 +13,8 @@ ricochet1_1.mp3, ricochet2_2.mp3, ricochet3_3.mp3, ricochet4_4.mp3: made by Just
 Source: https://github.com/ss14Starlight/space-station-14
 MP3 versions re-encoded from the original OGG files in the Starlight weapon audio pack.
 
-gun/pistol/shotgun.mp3: from "shotgun.ogg" in Space Station 14 (Starlight branch), sourced from CEV-Eris; MP3 re-encoded from the Starlight weapon audio pack.
-Source: https://github.com/discordia-space/CEV-Eris/blob/01f7518e0f8177734a6579aba2bbf76024aa96c4/sound/weapons/guns/fire/shotgunp_fire.ogg
-License not explicitly listed in the Starlight attribution files; Starlight's default asset license is CC-BY-SA-3.0 unless otherwise noted.
-
-gun/sniper/sniper.mp3: from "sniper.ogg" in Space Station 14 (Starlight branch), sourced from CEV-Eris; MP3 re-encoded from the Starlight weapon audio pack.
-Source: https://github.com/discordia-space/CEV-Eris/blob/01f7518e0f8177734a6579aba2bbf76024aa96c4/sound/weapons/guns/fire/sniper_fire.ogg
-License not explicitly listed in the Starlight attribution files; Starlight's default asset license is CC-BY-SA-3.0 unless otherwise noted.
-
 gun/smg/c-20r.mp3: from "c-20r.ogg", taken from CM-SS13, license: CC-BY-SA-3.0; MP3 re-encoded from the Starlight weapon audio pack.
 Source: https://gitlab.com/cmdevs/colonial-warfare/-/tree/32cb5892413243cc74bb2d11df8e3085f8ef1164/sound/weapons
 
-gun/l6/l6.mp3: from "l6.ogg", copyright Starch70 on Monolith, license: CC-BY-NC-4.0; MP3 re-encoded from the Starlight weapon audio pack.
-Source: https://github.com/Monolith-Station/Monolith/pull/2369/changes/ff9584192f8d63d21d4ef30b3473209ff771bcaf
-
 leviathan_fire.mp3: from "leviathan_fire.ogg", taken from Aurora.3, license: CC-BY-SA-3.0; MP3 re-encoded from the Starlight weapon audio pack.
 Source: https://github.com/Aurorastation/Aurora.3/blob/master/sound/weapons/gunshot/ship_weapons/leviathan_fire.ogg
-
-effects/ric1.mp3, effects/ric2.mp3, effects/ric3.mp3, effects/ric4.mp3, effects/ric5.mp3: from "ric1.ogg" through "ric5.ogg", taken from tgstation, license: CC-BY-SA-3.0; MP3 re-encoded from the Starlight weapon audio pack.
-Source: https://github.com/tgstation/tgstation/tree/7501504b0ea029d2cf1c0336d09db5c0959aa412/sound/weapons/effects

@@ -68,7 +68,7 @@
 	if(!chambered)
 		balloon_alert(user, LANG("obj.137b024711ce8ad3", null))
 		return
-	balloon_alert(user, "[drawn ? "string released" : "string drawn"]")
+	balloon_alert(user, LANG(drawn ? "manual.w3_chat_bow_string_released" : "manual.w3_chat_bow_string_drawn", null))
 	drawn = !drawn
 	playsound(src, 'sound/items/weapons/gun/bow/bow_draw.ogg', 25, TRUE)
 	update_appearance()

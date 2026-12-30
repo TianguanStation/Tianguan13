@@ -1,6 +1,13 @@
 /// Regression coverage for the ballistic white trail, cover penetration, ricochet and overpenetration rules.
 /datum/unit_test/tianguan_ballistics
 
+/// Pixel length represented by a ballistic trail's current transform matrix (the tracer sprite is ICON_SIZE_ALL long at scale 1).
+/datum/unit_test/tianguan_ballistics/proc/get_trail_matrix_length(obj/projectile/bullet/bullet)
+	var/matrix/trail_matrix = bullet.ballistic_trail_matrix
+	if(!trail_matrix)
+		return 0
+	return sqrt(trail_matrix.b ** 2 + trail_matrix.e ** 2) * ICON_SIZE_ALL
+
 /datum/unit_test/tianguan_ballistics/Run()
 	var/turf/start_turf = run_loc_floor_bottom_left
 	var/turf/next_turf = get_step(start_turf, EAST)
@@ -47,15 +54,34 @@
 		TEST_ASSERT_EQUAL(straight_trail.pixel_x, ICON_SIZE_X / 2, "The trail midpoint should follow the bullet's actual pixel X position")
 		TEST_ASSERT_EQUAL(straight_trail.pixel_y, ICON_SIZE_Y / 4, "The trail midpoint should follow the bullet's actual pixel Y position instead of snapping to the grid")
 		TEST_ASSERT(straight_trail.alpha < 255, "The white bullet trail should have reduced, smoke-like opacity")
+		var/expected_initial_length = sqrt(ICON_SIZE_X ** 2 + (ICON_SIZE_Y / 2) ** 2)
+		var/actual_initial_length = get_trail_matrix_length(straight_round)
+		TEST_ASSERT(abs(actual_initial_length - expected_initial_length) < 0.5, "The trail matrix should span the full initial [expected_initial_length]px segment, got [actual_initial_length]px")
 		// Extending a straight leg must reuse the same trail atom and matrix instead of allocating per tick.
 		straight_round.update_bullet_trail(straight_start_wx + ICON_SIZE_X, straight_start_wy + ICON_SIZE_Y / 2, straight_start_wx + ICON_SIZE_X * 2, straight_start_wy + ICON_SIZE_Y, north_turf.z)
 		TEST_ASSERT_EQUAL(straight_round.ballistic_trail, straight_trail, "Extending a straight trail should reuse the existing trail atom")
 		var/actual_trail_mid_x = (straight_trail.x - 1) * ICON_SIZE_X + straight_trail.pixel_x
 		var/actual_trail_mid_y = (straight_trail.y - 1) * ICON_SIZE_Y + straight_trail.pixel_y
 		TEST_ASSERT(abs(actual_trail_mid_x - (straight_start_wx + ICON_SIZE_X)) < 0.5 && abs(actual_trail_mid_y - (straight_start_wy + ICON_SIZE_Y / 2)) < 0.5, "The persistent trail midpoint should move as the trail extends")
+		var/expected_two_tick_length = sqrt((ICON_SIZE_X * 2) ** 2 + ICON_SIZE_Y ** 2)
+		var/actual_two_tick_length = get_trail_matrix_length(straight_round)
+		TEST_ASSERT(abs(actual_two_tick_length - expected_two_tick_length) < 0.5, "The trail matrix should span the full two-tick [expected_two_tick_length]px trail, got [actual_two_tick_length]px")
+		// From the third tick onwards the trail must keep spanning the whole leg instead of shrinking as it grows.
+		var/previous_end_wx = straight_start_wx + ICON_SIZE_X * 2
+		var/previous_end_wy = straight_start_wy + ICON_SIZE_Y
+		for(var/tick in 3 to 5)
+			var/extended_end_wx = straight_start_wx + ICON_SIZE_X * tick
+			var/extended_end_wy = straight_start_wy + ICON_SIZE_Y * tick / 2
+			straight_round.update_bullet_trail(previous_end_wx, previous_end_wy, extended_end_wx, extended_end_wy, north_turf.z)
+			previous_end_wx = extended_end_wx
+			previous_end_wy = extended_end_wy
+			var/expected_tick_length = sqrt((extended_end_wx - straight_start_wx) ** 2 + (extended_end_wy - straight_start_wy) ** 2)
+			var/actual_tick_length = get_trail_matrix_length(straight_round)
+			TEST_ASSERT_EQUAL(straight_round.ballistic_trail, straight_trail, "Extending a straight trail to tick [tick] should reuse the existing trail atom")
+			TEST_ASSERT(abs(actual_tick_length - expected_tick_length) < 0.5, "The trail matrix at tick [tick] should span the full [expected_tick_length]px trail, got [actual_tick_length]px")
 		// A bounce/direction change must finish the old leg and start a new trail atom from the corner.
-		var/turn_start_wx = straight_start_wx + ICON_SIZE_X * 2
-		var/turn_start_wy = straight_start_wy + ICON_SIZE_Y
+		var/turn_start_wx = straight_start_wx + ICON_SIZE_X * 5
+		var/turn_start_wy = straight_start_wy + ICON_SIZE_Y * 5 / 2
 		straight_round.update_bullet_trail(turn_start_wx, turn_start_wy, turn_start_wx + ICON_SIZE_X, turn_start_wy - ICON_SIZE_Y, north_turf.z)
 		var/obj/effect/projectile/tracer/bullet/turned_trail = straight_round.ballistic_trail
 		TEST_ASSERT_NOTNULL(turned_trail, "A direction change should start a new trail leg")
@@ -147,9 +173,13 @@
 	var/obj/projectile/bullet/shotgun_beanbag/beanbag_round = allocate(/obj/projectile/bullet/shotgun_beanbag, start_turf)
 	var/obj/projectile/bullet/pellet/flechette/flechette_round = allocate(/obj/projectile/bullet/pellet/flechette, start_turf)
 	var/obj/projectile/bullet/frangible_slug/frangible_round = allocate(/obj/projectile/bullet/frangible_slug, start_turf)
+	var/obj/projectile/bullet/c585trappiste/incapacitator/incapacitator_round = allocate(/obj/projectile/bullet/c585trappiste/incapacitator, start_turf)
+	var/obj/projectile/bullet/c27_54cesarzowa/rubber/cesarzowa_rubber_round = allocate(/obj/projectile/bullet/c27_54cesarzowa/rubber, start_turf)
+	var/obj/projectile/bullet/security/rubber/security_rubber_round = allocate(/obj/projectile/bullet/security/rubber, start_turf)
 	TEST_ASSERT_EQUAL(buckshot_round.caliber_mm, 8.4, "Buckshot pellets should use a shot-pellet caliber instead of the 12-gauge bore")
 	TEST_ASSERT_EQUAL(flechette_round.caliber_mm, 4, "Flechette darts should use their dart caliber instead of the 12-gauge bore")
-	for(var/obj/projectile/bullet/non_penetrating as anything in list(buckshot_round, rubber_shot_round, beanbag_round, flechette_round, frangible_round))
+	for(var/obj/projectile/bullet/non_penetrating as anything in list(buckshot_round, rubber_shot_round, beanbag_round, flechette_round, frangible_round, incapacitator_round, cesarzowa_rubber_round, security_rubber_round))
+		TEST_ASSERT(!non_penetrating.ballistic_cover_penetration && !non_penetrating.ballistic_overpenetration, "[non_penetrating.type] should not be allowed to penetrate cover or bodies")
 		TEST_ASSERT_EQUAL(non_penetrating.get_ballistic_cover_penetration_chance(test_window), 0, "[non_penetrating.type] should never penetrate glass")
 		TEST_ASSERT_EQUAL(non_penetrating.get_ballistic_overpenetration_chance(target), 0, "[non_penetrating.type] should never overpenetrate a human")
 		TEST_ASSERT_EQUAL(non_penetrating.prehit_pierce(test_window), PROJECTILE_PIERCE_NONE, "[non_penetrating.type] should not roll cover penetration")
@@ -164,6 +194,9 @@
 	QDEL_NULL(beanbag_round)
 	QDEL_NULL(rubber_shot_round)
 	QDEL_NULL(buckshot_round)
+	QDEL_NULL(security_rubber_round)
+	QDEL_NULL(cesarzowa_rubber_round)
+	QDEL_NULL(incapacitator_round)
 
 	// Pepperball and confetti rounds completely opt out of white trails, ricochet audio and penetration.
 	var/obj/projectile/bullet/pepperball/pepperball_round = allocate(/obj/projectile/bullet/pepperball, start_turf)
@@ -245,7 +278,13 @@
 	glass_penetrator.leaves_white_trail = FALSE
 	TEST_ASSERT(glass_penetrator.aim_projectile(test_window, start_turf), "The glass penetration test bullet should aim at the window")
 	glass_penetrator.fire()
-	glass_penetrator.process_movement(ICON_SIZE_ALL)
+	// As with the human target below, DMRUN can stop at the turf border before the entry probe resolves; advance until hit.
+	for(var/i in 1 to 10)
+		if(QDELETED(glass_penetrator) || glass_penetrator.deletion_queued || QDELETED(test_window) || test_window.get_integrity() < test_window.max_integrity)
+			break
+		if(glass_penetrator.loc != start_turf && glass_penetrator.loc != next_turf)
+			break
+		glass_penetrator.process_movement(ICON_SIZE_ALL)
 	TEST_ASSERT(QDELETED(test_window) || test_window.get_integrity() < test_window.max_integrity, "The glass penetration test should damage the window")
 	TEST_ASSERT(!QDELETED(glass_penetrator) && !glass_penetrator.deletion_queued, "A bullet that penetrates glass should keep flying")
 	QDEL_NULL(glass_penetrator)
@@ -265,7 +304,14 @@
 	human_penetrator.leaves_white_trail = FALSE
 	TEST_ASSERT(human_penetrator.aim_projectile(pierced_target, start_turf), "The overpenetration test bullet should aim at the target")
 	human_penetrator.fire()
-	human_penetrator.process_movement(ICON_SIZE_ALL)
+	// DMRUN can stop a single movement call as soon as it crosses into the target's turf (px = -16), before the
+	// hit is resolved; keep advancing until the target is hit or the bullet has left the target's turf.
+	for(var/i in 1 to 10)
+		if(QDELETED(human_penetrator) || human_penetrator.deletion_queued || pierced_target.get_brute_loss() > 0)
+			break
+		if(human_penetrator.loc != start_turf && human_penetrator.loc != next_turf)
+			break
+		human_penetrator.process_movement(ICON_SIZE_ALL)
 	TEST_ASSERT(pierced_target.get_brute_loss() > 0, "The overpenetration test bullet should damage the target it passes through")
 	TEST_ASSERT(!QDELETED(human_penetrator) && !human_penetrator.deletion_queued, "A bullet that overpenetrates a human should keep flying")
 	QDEL_NULL(human_penetrator)
@@ -365,6 +411,24 @@
 		near_west_turf.z,
 	)
 	TEST_ASSERT_EQUAL(length(shooter_notified), 0, "The shooter should not hear a near-miss cue from their own bullet")
+
+	// A teammate directly behind the shooter, within 24px of where the bullet starts, must not hear a cue as the bullet flies away.
+	var/turf/behind_shooter_turf = get_step(near_east_turf, EAST)
+	var/behind_start_x = (near_east_turf.x - 1) * ICON_SIZE_X + 24
+	var/behind_path_y = (near_east_turf.y - 1) * ICON_SIZE_Y
+	var/obj/projectile/bullet/c9mm/behind_round = allocate(/obj/projectile/bullet/c9mm, behind_shooter_turf)
+	behind_round.leaves_white_trail = FALSE
+	near_human.next_near_miss_sound = 0
+	var/list/behind_notified = behind_round.handle_projectile_near_miss(
+		behind_start_x,
+		behind_path_y,
+		behind_start_x + ICON_SIZE_X,
+		behind_path_y,
+		behind_shooter_turf.z,
+	)
+	TEST_ASSERT_EQUAL(length(behind_notified), 0, "A teammate behind the shooter should not hear a near-miss cue as the bullet flies away")
+	TEST_ASSERT(!behind_round.near_miss_heard || !behind_round.near_miss_heard[WEAKREF(near_human)], "A target behind the projectile segment should not receive a near-miss cue")
+	QDEL_NULL(behind_round)
 
 	var/obj/projectile/bullet/c9mm/hit_round = allocate(/obj/projectile/bullet/c9mm, near_west_turf)
 	hit_round.leaves_white_trail = FALSE
@@ -605,18 +669,24 @@
 	TEST_ASSERT(blocked_round.get_ballistic_overpenetration_chance(blocker) >= 99, "The blocked test round should otherwise have a guaranteed overpenetration roll")
 	TEST_ASSERT(blocked_round.aim_projectile(blocker, shooter_turf), "The blocked test round should aim at the shield bearer")
 	blocked_round.fire()
-	blocked_round.process_movement(ICON_SIZE_ALL * 2)
+	for(var/i in 1 to 10)
+		if(QDELETED(blocked_round) || blocked_round.deletion_queued || blocker.get_brute_loss() > 0)
+			break
+		if(blocked_round.loc != shooter_turf && blocked_round.loc != blocker_turf)
+			break
+		blocked_round.process_movement(ICON_SIZE_ALL * 2)
 	TEST_ASSERT(blocker.get_brute_loss() > 0, "The blocked bullet should still reach and hit the shield bearer for chip damage")
 	TEST_ASSERT(QDELETED(blocked_round) || blocked_round.deletion_queued, "A full shield block should stop the bullet instead of letting it pierce through")
 	TEST_ASSERT_EQUAL(bystander.get_brute_loss(), 0, "A bullet stopped by a shield must not damage the teammate behind the blocker")
 
-/// Regression coverage for the 1.5x projectile speed rule and firearm fire sound replacements.
+/// Regression coverage for the 1.5x projectile speed rule and the remaining firearm fire sound handling.
 /datum/unit_test/tianguan_ballistics_speed_and_sounds
 
 /datum/unit_test/tianguan_ballistics_speed_and_sounds/Run()
-	var/handgun_sound = 'sound/items/weapons/gun/pistol/shotgun.mp3'
-	var/l6_sound = 'sound/items/weapons/gun/l6/l6.mp3'
-	var/sniper_sound = 'sound/items/weapons/gun/sniper/sniper.mp3'
+	var/original_pistol_sound = 'sound/items/weapons/gun/pistol/shot.ogg'
+	var/original_revolver_sound = 'sound/items/weapons/gun/revolver/shot_alt.ogg'
+	var/original_l6_sound = 'sound/items/weapons/gun/l6/shot.ogg'
+	var/original_sniper_sound = 'sound/items/weapons/gun/sniper/shot.ogg'
 	var/c20r_sound = 'sound/items/weapons/gun/smg/c-20r.mp3'
 	var/hellfire_sound = 'sound/items/weapons/leviathan_fire.mp3'
 
@@ -625,10 +695,9 @@
 	TEST_ASSERT_EQUAL(SSprojectiles.max_pixels_per_tick, ICON_SIZE_ALL * 5, "The existing projectile per-tick safety cap should remain unchanged")
 
 	var/obj/item/gun/ballistic/automatic/pistol/pistol = allocate(/obj/item/gun/ballistic/automatic/pistol)
-	TEST_ASSERT(pistol.is_ballistic_handgun(), "A ballistic pistol should be treated as a handgun")
-	TEST_ASSERT_EQUAL(pistol.get_unsuppressed_fire_sound(), handgun_sound, "An unsuppressed ballistic pistol should use the supplied handgun sound")
-	TEST_ASSERT_EQUAL(pistol.fire_sound, 'sound/items/weapons/gun/pistol/shot.ogg', "The handgun override should not overwrite the base fire_sound")
-	TEST_ASSERT_NOTEQUAL(pistol.suppressed_sound, handgun_sound, "Suppressed pistols should keep their dedicated suppressed sound")
+	TEST_ASSERT_EQUAL(pistol.get_unsuppressed_fire_sound(), original_pistol_sound, "An unsuppressed ballistic pistol should keep its original handgun report")
+	TEST_ASSERT_EQUAL(pistol.fire_sound, original_pistol_sound, "The pistol should keep its original fire_sound")
+	TEST_ASSERT_NOTEQUAL(pistol.suppressed_sound, original_pistol_sound, "Suppressed pistols should keep their dedicated suppressed sound")
 	TEST_ASSERT_EQUAL(pistol.bullet_speed_multiplier, 1.5, "Ballistic firearms should carry the 1.5x bullet speed multiplier")
 
 	// Only gun-fired physical bullets are sped up. Direct/boss bullets and non-bullet projectiles stay at their base speed.
@@ -653,43 +722,35 @@
 	TEST_ASSERT_EQUAL(energy_casing.loaded_projectile.speed, energy_base_speed, "Beams and other non-bullet projectiles should not receive the firearm bullet speed boost")
 
 	var/obj/item/gun/ballistic/automatic/pistol/deagle/deagle = allocate(/obj/item/gun/ballistic/automatic/pistol/deagle)
-	TEST_ASSERT_EQUAL(deagle.get_unsuppressed_fire_sound(), handgun_sound, "Pistol subtypes that override fire_sound should still use the supplied handgun sound")
+	TEST_ASSERT_EQUAL(deagle.get_unsuppressed_fire_sound(), deagle.fire_sound, "Pistol subtypes that override fire_sound should keep their own report")
 
 	var/obj/item/gun/ballistic/revolver/revolver = allocate(/obj/item/gun/ballistic/revolver)
-	TEST_ASSERT(revolver.is_ballistic_handgun(), "A ballistic revolver should be treated as a handgun")
-	TEST_ASSERT_EQUAL(revolver.get_unsuppressed_fire_sound(), handgun_sound, "An unsuppressed ballistic revolver should use the supplied handgun sound")
-	TEST_ASSERT_NOTEQUAL(revolver.suppressed_sound, handgun_sound, "Suppressed revolvers should keep their dedicated suppressed sound")
+	TEST_ASSERT_EQUAL(revolver.get_unsuppressed_fire_sound(), original_revolver_sound, "An unsuppressed ballistic revolver should keep its original report")
+	TEST_ASSERT_EQUAL(revolver.fire_sound, original_revolver_sound, "The revolver should keep its original fire_sound")
+	TEST_ASSERT_NOTEQUAL(revolver.suppressed_sound, original_revolver_sound, "Suppressed revolvers should keep their dedicated suppressed sound")
 
 	var/obj/item/gun/ballistic/automatic/gyropistol/gyropistol = allocate(/obj/item/gun/ballistic/automatic/gyropistol)
-	TEST_ASSERT(gyropistol.is_ballistic_handgun(), "The gyrojet pistol should use the handgun sound")
-	TEST_ASSERT_EQUAL(gyropistol.get_unsuppressed_fire_sound(), handgun_sound, "The gyrojet pistol should use the supplied handgun sound")
+	TEST_ASSERT_EQUAL(gyropistol.get_unsuppressed_fire_sound(), gyropistol.fire_sound, "The gyrojet pistol should keep its original launch sound")
 
 	var/obj/item/gun/ballistic/rifle/boltaction/pipegun/pistol/pipe_pistol = allocate(/obj/item/gun/ballistic/rifle/boltaction/pipegun/pistol)
-	TEST_ASSERT(pipe_pistol.is_ballistic_handgun(), "The pipe pistol should use the handgun sound")
-	TEST_ASSERT_EQUAL(pipe_pistol.get_unsuppressed_fire_sound(), handgun_sound, "The pipe pistol should use the supplied handgun sound")
+	TEST_ASSERT_EQUAL(pipe_pistol.get_unsuppressed_fire_sound(), pipe_pistol.fire_sound, "The pipe pistol should keep its original fire_sound")
 
 	var/obj/item/gun/ballistic/automatic/pistol/toy/toy_pistol = allocate(/obj/item/gun/ballistic/automatic/pistol/toy)
-	TEST_ASSERT(!toy_pistol.is_ballistic_handgun(), "Toy pistols are not real handguns and should keep their toy sound")
 	TEST_ASSERT_EQUAL(toy_pistol.get_unsuppressed_fire_sound(), 'sound/items/syringeproj.ogg', "The toy pistol should keep its original sound")
 
 	var/obj/item/gun/ballistic/automatic/pistol/riot/riot_toy_pistol = allocate(/obj/item/gun/ballistic/automatic/pistol/riot)
-	TEST_ASSERT(!riot_toy_pistol.is_ballistic_handgun(), "The foam riot pistol is not a real handgun and should keep its toy sound")
 	TEST_ASSERT_EQUAL(riot_toy_pistol.get_unsuppressed_fire_sound(), 'sound/items/weapons/gun/pistol/shot.ogg', "The foam riot pistol should keep its original sound")
 
 	var/obj/item/gun/ballistic/automatic/pistol/ntusp/hardlight_pistol = allocate(/obj/item/gun/ballistic/automatic/pistol/ntusp)
-	TEST_ASSERT(!hardlight_pistol.is_ballistic_handgun(), "The hardlight NT22-HCS pistol is not a conventional handgun")
 	TEST_ASSERT_EQUAL(hardlight_pistol.get_unsuppressed_fire_sound(), hardlight_pistol.fire_sound, "The hardlight pistol should keep its original sound")
 
 	var/obj/item/gun/ballistic/automatic/pistol/pepperball/pepperball_gun = allocate(/obj/item/gun/ballistic/automatic/pistol/pepperball)
-	TEST_ASSERT(!pepperball_gun.is_ballistic_handgun(), "The pepperball gun is not a conventional firearm and should keep its report")
 	TEST_ASSERT_EQUAL(pepperball_gun.get_unsuppressed_fire_sound(), 'sound/effects/pop_expl.ogg', "The pepperball gun should keep its original sound")
 
 	var/obj/item/gun/ballistic/revolver/golden/golden_revolver = allocate(/obj/item/gun/ballistic/revolver/golden)
-	TEST_ASSERT(!golden_revolver.is_ballistic_handgun(), "The golden novelty revolver should keep its unique report")
 	TEST_ASSERT_EQUAL(golden_revolver.get_unsuppressed_fire_sound(), 'sound/items/weapons/resonator_blast.ogg', "The golden revolver should keep its original sound")
 
 	var/obj/item/gun/ballistic/revolver/shotgun_revolver/shotgun_revolver = allocate(/obj/item/gun/ballistic/revolver/shotgun_revolver)
-	TEST_ASSERT(!shotgun_revolver.is_ballistic_handgun(), "The 12-gauge shotgun revolver is not a conventional handgun")
 	TEST_ASSERT_EQUAL(shotgun_revolver.get_unsuppressed_fire_sound(), 'modular_skyrat/modules/sec_haul/sound/revolver_fire.ogg', "The shotgun revolver should keep its original sound")
 
 	var/obj/item/gun/ballistic/revolver/c38/detective/detective_revolver = allocate(/obj/item/gun/ballistic/revolver/c38/detective)
@@ -698,58 +759,49 @@
 	TEST_ASSERT_EQUAL(detective_revolver.get_unsuppressed_fire_sound(), detective_revolver.alternative_fire_sound, "Switching the detective revolver to .357 should also switch its fire sound")
 
 	var/obj/item/gun/ballistic/revolver/grenadelauncher/grenade_launcher = allocate(/obj/item/gun/ballistic/revolver/grenadelauncher)
-	TEST_ASSERT(!grenade_launcher.is_ballistic_handgun(), "Grenade launchers are not handguns and should keep their launch sound")
 	TEST_ASSERT_EQUAL(grenade_launcher.get_unsuppressed_fire_sound(), 'sound/items/weapons/gun/general/grenade_launch.ogg', "The grenade launcher should keep its original sound")
 
 	var/obj/item/gun/ballistic/revolver/peashooter/peashooter = allocate(/obj/item/gun/ballistic/revolver/peashooter)
-	TEST_ASSERT(!peashooter.is_ballistic_handgun(), "The plant peashooter is not a real handgun and should keep its original sound")
 	TEST_ASSERT_EQUAL(peashooter.get_unsuppressed_fire_sound(), 'sound/items/weapons/peashoot.ogg', "The peashooter should keep its original sound")
 
 	var/obj/item/gun/ballistic/automatic/pistol/plasma_thrower/plasma_pistol = allocate(/obj/item/gun/ballistic/automatic/pistol/plasma_thrower)
-	TEST_ASSERT(!plasma_pistol.is_ballistic_handgun(), "Plasma pistols are not ballistic handguns and should keep their own sound")
 	TEST_ASSERT_EQUAL(plasma_pistol.get_unsuppressed_fire_sound(), 'modular_zubbers/sound/weapons/incinerate.ogg', "The plasma pistol should keep its original sound")
 
 	var/obj/item/gun/ballistic/automatic/l6_saw/l6_saw = allocate(/obj/item/gun/ballistic/automatic/l6_saw)
-	TEST_ASSERT(!l6_saw.is_ballistic_handgun(), "The L6 SAW is a machine gun and should not use the handgun sound")
-	TEST_ASSERT_EQUAL(l6_saw.fire_sound, l6_sound, "The L6 SAW should use the supplied L6 sound")
-	TEST_ASSERT_EQUAL(l6_saw.get_unsuppressed_fire_sound(), l6_sound, "The L6 SAW should not be overridden by the handgun sound rule")
+	TEST_ASSERT_EQUAL(l6_saw.fire_sound, original_l6_sound, "The L6 SAW should keep its original L6 report")
+	TEST_ASSERT_EQUAL(l6_saw.get_unsuppressed_fire_sound(), original_l6_sound, "The L6 SAW should play its original fire_sound")
 
 	var/obj/item/gun/ballistic/rifle/sniper_rifle/sniper_rifle = allocate(/obj/item/gun/ballistic/rifle/sniper_rifle)
-	TEST_ASSERT(sniper_rifle.is_ballistic_sniper_rifle(), "The anti-materiel sniper rifle should be treated as a sniper rifle")
-	TEST_ASSERT_EQUAL(sniper_rifle.get_unsuppressed_fire_sound(), sniper_sound, "The anti-materiel sniper rifle should use the supplied sniper sound")
-	TEST_ASSERT_EQUAL(sniper_rifle.fire_sound, 'sound/items/weapons/gun/sniper/shot.ogg', "The sniper override should not overwrite the base fire_sound")
-	TEST_ASSERT_NOTEQUAL(sniper_rifle.suppressed_sound, sniper_sound, "Suppressed sniper rifles should keep their dedicated suppressed sound")
+	TEST_ASSERT_EQUAL(sniper_rifle.get_unsuppressed_fire_sound(), original_sniper_sound, "The anti-materiel sniper rifle should keep its original sniper report")
+	TEST_ASSERT_EQUAL(sniper_rifle.fire_sound, original_sniper_sound, "The sniper rifle should keep its original fire_sound")
+	TEST_ASSERT_NOTEQUAL(sniper_rifle.suppressed_sound, original_sniper_sound, "Suppressed sniper rifles should keep their dedicated suppressed sound")
 
 	var/obj/item/gun/ballistic/rifle/sniper_rifle/syndicate/syndicate_sniper = allocate(/obj/item/gun/ballistic/rifle/sniper_rifle/syndicate)
-	TEST_ASSERT_EQUAL(syndicate_sniper.get_unsuppressed_fire_sound(), sniper_sound, "Syndicate sniper rifle variants should use the supplied sniper sound")
+	TEST_ASSERT_EQUAL(syndicate_sniper.get_unsuppressed_fire_sound(), syndicate_sniper.fire_sound, "Syndicate sniper rifle variants should keep their own report")
 
 	var/obj/item/gun/ballistic/automatic/sniper_rifle/auto_sniper = allocate(/obj/item/gun/ballistic/automatic/sniper_rifle)
-	TEST_ASSERT(auto_sniper.is_ballistic_sniper_rifle(), "The automatic sniper rifle subtype should be treated as a sniper rifle")
-	TEST_ASSERT_EQUAL(auto_sniper.get_unsuppressed_fire_sound(), sniper_sound, "The automatic sniper rifle should use the supplied sniper sound")
+	TEST_ASSERT_EQUAL(auto_sniper.get_unsuppressed_fire_sound(), auto_sniper.fire_sound, "The automatic sniper rifle should keep its own report")
 
 	var/obj/item/gun/ballistic/automatic/sniper_rifle/modular/syndicate/modular_sniper = allocate(/obj/item/gun/ballistic/automatic/sniper_rifle/modular/syndicate)
-	TEST_ASSERT_EQUAL(modular_sniper.get_unsuppressed_fire_sound(), sniper_sound, "Sniper rifle subtypes with custom fire sounds should still use the supplied sniper sound")
-	TEST_ASSERT_EQUAL(modular_sniper.fire_sound, 'modular_skyrat/modules/aesthetics/guns/sound/sniperrifle.ogg', "The sniper override should not overwrite custom fire_sound data")
+	TEST_ASSERT_EQUAL(modular_sniper.get_unsuppressed_fire_sound(), modular_sniper.fire_sound, "Sniper rifle subtypes with custom fire sounds should keep them")
+	TEST_ASSERT_EQUAL(modular_sniper.fire_sound, 'modular_skyrat/modules/aesthetics/guns/sound/sniperrifle.ogg', "The modular sniper rifle should keep its custom fire_sound data")
 
 	var/obj/item/gun/ballistic/automatic/lahti/lahti = allocate(/obj/item/gun/ballistic/automatic/lahti)
-	TEST_ASSERT_EQUAL(lahti.get_unsuppressed_fire_sound(), sniper_sound, "The Lahti anti-tank rifle should use the supplied sniper sound")
+	TEST_ASSERT_EQUAL(lahti.get_unsuppressed_fire_sound(), lahti.fire_sound, "The Lahti anti-tank rifle should keep its own report")
 
 	var/obj/item/gun/ballistic/automatic/wylom/wylom = allocate(/obj/item/gun/ballistic/automatic/wylom)
-	TEST_ASSERT_EQUAL(wylom.get_unsuppressed_fire_sound(), sniper_sound, "The Wyłom anti-materiel rifle should use the supplied sniper sound")
+	TEST_ASSERT_EQUAL(wylom.get_unsuppressed_fire_sound(), wylom.fire_sound, "The Wyłom anti-materiel rifle should keep its own report")
 
 	var/obj/item/gun/ballistic/rifle/lionhunter/lionhunter = allocate(/obj/item/gun/ballistic/rifle/lionhunter)
-	TEST_ASSERT(lionhunter.is_ballistic_sniper_rifle(), "The scoped Lionhunter precision rifle should be treated as a sniper rifle")
-	TEST_ASSERT_EQUAL(lionhunter.get_unsuppressed_fire_sound(), sniper_sound, "The Lionhunter rifle should use the supplied sniper sound")
+	TEST_ASSERT_EQUAL(lionhunter.get_unsuppressed_fire_sound(), lionhunter.fire_sound, "The Lionhunter rifle should keep its own report")
 
 	var/obj/item/gun/ballistic/rifle/lionhunter/clockwork/brass_rifle = allocate(/obj/item/gun/ballistic/rifle/lionhunter/clockwork)
-	TEST_ASSERT_EQUAL(brass_rifle.get_unsuppressed_fire_sound(), sniper_sound, "The clockwork brass rifle should use the supplied sniper sound")
+	TEST_ASSERT_EQUAL(brass_rifle.get_unsuppressed_fire_sound(), brass_rifle.fire_sound, "The clockwork brass rifle should keep its own report")
 
 	var/obj/item/gun/ballistic/rifle/pulse_sniper/pulse_sniper = allocate(/obj/item/gun/ballistic/rifle/pulse_sniper)
-	TEST_ASSERT(!pulse_sniper.is_ballistic_sniper_rifle(), "The pulse sniper fires energy and should not use the ballistic sniper sound")
 	TEST_ASSERT_EQUAL(pulse_sniper.get_unsuppressed_fire_sound(), 'modular_tianguan/modules/faction_heliostatic/assets/modules/modular_weapons/sounds/pulse_shoot.ogg', "The pulse sniper should keep its original energy sound")
 
 	var/obj/item/gun/ballistic/rifle/boltaction/pipegun/pipegun = allocate(/obj/item/gun/ballistic/rifle/boltaction/pipegun)
-	TEST_ASSERT(!pipegun.is_ballistic_sniper_rifle(), "The pipegun is not a sniper rifle and should keep its original sound")
 	TEST_ASSERT_EQUAL(pipegun.get_unsuppressed_fire_sound(), 'sound/items/weapons/gun/sniper/shot.ogg', "The pipegun should keep its original sound")
 
 	var/obj/item/gun/ballistic/automatic/c20r/c20r = allocate(/obj/item/gun/ballistic/automatic/c20r)
@@ -784,7 +836,12 @@
 	var/turf/test_turf = get_step(projectile_turf, NORTH)
 	var/original_turf_type = test_turf.type
 
-	TEST_ASSERT_EQUAL(length(GLOB.ballistic_metal_impact_sounds), 5, "The five supplied metal impact sounds should be registered")
+	TEST_ASSERT_EQUAL(length(GLOB.ballistic_metal_impact_sounds), 5, "The five existing ricochet sounds should be reused for metal impacts")
+	var/datum/sound_effect/ricochet_sfx = GLOB.sfx_datum_by_key[SFX_RICOCHET]
+	TEST_ASSERT_NOTNULL(ricochet_sfx, "The existing SFX_RICOCHET sound key should be registered")
+	if(ricochet_sfx)
+		for(var/metal_sound as anything in GLOB.ballistic_metal_impact_sounds)
+			TEST_ASSERT(metal_sound in ricochet_sfx.file_paths, "Metal impact sound [metal_sound] should reuse one of the existing SFX_RICOCHET files")
 
 	var/obj/projectile/bullet/c9mm/metal_round = allocate(/obj/projectile/bullet/c9mm, projectile_turf)
 	var/obj/projectile/bullet/c22ls/non_ballistic_round = allocate(/obj/projectile/bullet/c22ls, projectile_turf)

@@ -50,11 +50,11 @@ GLOBAL_LIST_INIT(ballistic_armor_ricochet_sounds, list(
 	'sound/items/weapons/ricochet4_4.mp3',
 ))
 GLOBAL_LIST_INIT(ballistic_metal_impact_sounds, list(
-	'sound/items/weapons/effects/ric1.mp3',
-	'sound/items/weapons/effects/ric2.mp3',
-	'sound/items/weapons/effects/ric3.mp3',
-	'sound/items/weapons/effects/ric4.mp3',
-	'sound/items/weapons/effects/ric5.mp3',
+	'sound/items/weapons/effects/ric1.ogg',
+	'sound/items/weapons/effects/ric2.ogg',
+	'sound/items/weapons/effects/ric3.ogg',
+	'sound/items/weapons/effects/ric4.ogg',
+	'sound/items/weapons/effects/ric5.ogg',
 ))
 
 /mob/living
@@ -212,8 +212,10 @@ GLOBAL_LIST_INIT(ballistic_metal_impact_sounds, list(
 	if(iswallturf(target))
 		// Reinforced, titanium, plastitanium, hexacrete and other hardened walls share the high difficulty.
 		return is_hard_ballistic_wall(target) ? 100 : 70
-	if(istype(target, /obj/structure/window) && target.explosion_block >= 2)
-		return 100
+	if(istype(target, /obj/structure/window))
+		var/obj/structure/window/window_target = target
+		if(window_target.explosion_block >= 2)
+			return 100
 	if(istype(target, /obj/machinery/door/window) || istype(target, /obj/structure/window/reinforced) || istype(target, /obj/structure/window/plasma))
 		return 40
 	if(istype(target, /obj/structure/window))
@@ -509,8 +511,9 @@ GLOBAL_LIST_INIT(ballistic_metal_impact_sounds, list(
 		var/body_center_x = (body_box[1] + body_box[3]) * 0.5
 		var/body_center_y = (body_box[2] + body_box[4]) * 0.5
 		var/body_projection = ((body_center_x - start_wx) * segment_dx + (body_center_y - start_wy) * segment_dy) / segment_length_squared
-		// A target still ahead of the segment has not been passed yet: wait until the projectile actually reaches or misses it.
-		if(body_projection > 1)
+		// Only targets the segment actually passes can receive a cue. Targets ahead have not been reached yet;
+		// targets behind the segment start (for example a teammate standing behind the shooter) are never passed by it.
+		if(body_projection > 1 || body_projection < 0)
 			continue
 		var/distance = near_miss_segment_box_distance(start_wx, start_wy, end_wx, end_wy, body_box[1], body_box[2], body_box[3], body_box[4])
 		if(distance > NEAR_MISS_CLEARANCE)
@@ -683,16 +686,16 @@ GLOBAL_LIST_INIT(ballistic_metal_impact_sounds, list(
 	var/trail_dy = ballistic_trail_end_wy - ballistic_trail_start_wy
 	var/trail_length = sqrt(trail_dx * trail_dx + trail_dy * trail_dy)
 	var/new_scale = max(0.001, trail_length / ICON_SIZE_ALL)
-	var/scale_ratio = new_scale / max(0.001, ballistic_trail_scale)
 	ballistic_trail_scale = new_scale
-	// apply_vars scaled then rotated the vertical sprite once. Scaling the matrix's local Y columns by the
-	// relative length keeps the same angle while reusing the matrix object for the whole straight flight leg.
+	// apply_vars scaled then rotated the vertical sprite once. base_b/base_e are normalized by the initial
+	// leg scale when the trail is created, so multiplying by new_scale directly keeps the same angle while
+	// giving the matrix the full current leg length on every tick (no compounding relative-scale shrink).
 	var/matrix/trail_transform = ballistic_trail_matrix
 	trail_transform.a = ballistic_trail_base_a
-	trail_transform.b = ballistic_trail_base_b * scale_ratio
+	trail_transform.b = ballistic_trail_base_b * new_scale
 	trail_transform.c = 0
 	trail_transform.d = ballistic_trail_base_d
-	trail_transform.e = ballistic_trail_base_e * scale_ratio
+	trail_transform.e = ballistic_trail_base_e * new_scale
 	trail_transform.f = 0
 	ballistic_trail.transform = trail_transform
 
@@ -747,11 +750,12 @@ GLOBAL_LIST_INIT(ballistic_metal_impact_sounds, list(
 		ballistic_trail_active = FALSE
 		QDEL_NULL(ballistic_trail)
 		return
-	// Derive the rotation/shear columns once from apply_vars' result, then only rescale those columns on updates.
+	// Derive the rotation/shear columns once from apply_vars' result. The Y columns contain the initial leg
+	// scaling, so normalize them by that scale and multiply by the current total length on every update.
 	ballistic_trail_base_a = ballistic_trail_matrix.a
-	ballistic_trail_base_b = ballistic_trail_matrix.b
+	ballistic_trail_base_b = ballistic_trail_matrix.b / max(0.001, ballistic_trail_scale)
 	ballistic_trail_base_d = ballistic_trail_matrix.d
-	ballistic_trail_base_e = ballistic_trail_matrix.e
+	ballistic_trail_base_e = ballistic_trail_matrix.e / max(0.001, ballistic_trail_scale)
 	update_bullet_trail_position()
 
 /// Schedules fade-out for the current trail atom and clears all per-leg trail state.
@@ -915,6 +919,19 @@ GLOBAL_LIST_INIT(ballistic_metal_impact_sounds, list(
 	ballistic_overpenetration = FALSE
 
 /obj/projectile/bullet/frangible_slug
+	ballistic_cover_penetration = FALSE
+	ballistic_overpenetration = FALSE
+
+// These less-lethal rubber/incapacitator rounds also keep their trail and impact audio but never pierce cover or bodies.
+/obj/projectile/bullet/c585trappiste/incapacitator
+	ballistic_cover_penetration = FALSE
+	ballistic_overpenetration = FALSE
+
+/obj/projectile/bullet/c27_54cesarzowa/rubber
+	ballistic_cover_penetration = FALSE
+	ballistic_overpenetration = FALSE
+
+/obj/projectile/bullet/security/rubber
 	ballistic_cover_penetration = FALSE
 	ballistic_overpenetration = FALSE
 

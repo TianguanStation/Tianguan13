@@ -347,7 +347,7 @@
 	desc = "A member of Nanotrasen's Private Security, one of their underfunded Assault Division officers. If you see them, they're probably here to kill everything on-sight. They are armed with a L6 SAW."
 	casingtype = /obj/item/ammo_casing/m7mm
 	burst_shots = 4
-	projectilesound = 'sound/items/weapons/gun/l6/l6.mp3'
+	projectilesound = 'sound/items/weapons/gun/l6/shot.ogg'
 	r_hand = /obj/item/gun/ballistic/automatic/l6_saw
 
 /mob/living/basic/trooper/nanotrasen/energy/assault
