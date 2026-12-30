@@ -12,6 +12,7 @@ import { EventEmitter } from 'tgui-core/events';
 import { classes } from 'tgui-core/react';
 import { store } from '../events/store';
 import { scrollTrackingAtom } from './atom';
+import { panelT } from '../i18n'; // ZH EDIT ADDITION - I18N
 import {
   COMBINE_MAX_MESSAGES,
   COMBINE_MAX_TIME_WINDOW,
@@ -63,6 +64,7 @@ function createMessageNode() {
 function createReconnectedNode() {
   const node = document.createElement('div');
   node.className = 'Chat__reconnected';
+  node.dataset.label = panelT('Reconnected'); // ZH EDIT ADDITION - I18N
   return node;
 }
 

@@ -9,8 +9,8 @@
 	density = TRUE
 	anchored = TRUE
 	pass_flags_self = LETPASSTHROW|PASSSTRUCTURE
-	layer = ABOVE_TREE_LAYER
-	plane = ABOVE_GAME_PLANE
+	layer = ABOVE_MOB_LAYER
+	plane = GAME_PLANE
 	/// armor is a little bit less than a grille. max_integrity about half that of a grille.
 	armor_type = /datum/armor/structure_railing
 	max_integrity = 25
@@ -35,6 +35,9 @@
 	climbable = FALSE
 	custom_materials = list(/datum/material/iron = HALF_SHEET_MATERIAL_AMOUNT)
 
+/obj/structure/railing/corner/is_north_edge_layer(direction)
+	return !!(direction & (NORTH | EAST))
+
 
 /obj/structure/railing/corner/unbreakable
 	resistance_flags = INDESTRUCTIBLE
@@ -42,11 +45,17 @@
 /obj/structure/railing/corner/end //end of a segment of railing without making a loop
 	icon_state = "railing_end"
 
+/obj/structure/railing/corner/end/is_north_edge_layer(direction)
+	return !!(direction & (NORTH | WEST))
+
 /obj/structure/railing/corner/end/unbreakable
 	resistance_flags = INDESTRUCTIBLE
 
 /obj/structure/railing/corner/end/flip //same as above but flipped around
 	icon_state = "railing_end_flip"
+
+/obj/structure/railing/corner/end/flip/is_north_edge_layer(direction)
+	return !!(direction & (NORTH | EAST))
 
 /obj/structure/railing/corner/end/flip/unbreakable
 	resistance_flags = INDESTRUCTIBLE
@@ -76,6 +85,20 @@
 	AddElement(/datum/element/contextual_screentip_tools, tool_behaviors)
 
 	AddElement(/datum/element/simple_rotation, ROTATION_NEEDS_ROOM)
+	RegisterSignal(src, COMSIG_ATOM_DIR_CHANGE, PROC_REF(on_change_layer))
+	adjust_dir_layer(dir)
+
+/obj/structure/railing/proc/on_change_layer(datum/source, old_dir, new_dir)
+	SIGNAL_HANDLER
+	adjust_dir_layer(new_dir)
+
+/// Returns TRUE when the railing sprite sits along the north edge of its tile
+/// and must render behind mobs standing on the same tile.
+/obj/structure/railing/proc/is_north_edge_layer(direction)
+	return !!(direction & NORTH)
+
+/obj/structure/railing/proc/adjust_dir_layer(direction)
+	layer = is_north_edge_layer(direction) ? min(BELOW_MOB_LAYER, initial(layer)) : initial(layer)
 
 /obj/structure/railing/examine(mob/user)
 	. = ..()
@@ -196,21 +219,7 @@
 	icon = 'icons/obj/structures.dmi'
 	icon_state = "wooden_railing"
 	item_deconstruct = /obj/item/stack/sheet/mineral/wood
-	layer = ABOVE_MOB_LAYER
-	plane = GAME_PLANE
 	custom_materials = list(/datum/material/wood = SHEET_MATERIAL_AMOUNT * 2)
-
-/obj/structure/railing/wooden_fence/Initialize(mapload)
-	. = ..()
-	RegisterSignal(src, COMSIG_ATOM_DIR_CHANGE, PROC_REF(on_change_layer))
-	adjust_dir_layer(dir)
-
-/obj/structure/railing/wooden_fence/proc/on_change_layer(datum/source, old_dir, new_dir)
-	SIGNAL_HANDLER
-	adjust_dir_layer(new_dir)
-
-/obj/structure/railing/wooden_fence/proc/adjust_dir_layer(direction)
-	layer = (direction & NORTH) ? MOB_LAYER : initial(layer)
 
 
 /obj/structure/railing/corner/end/wooden_fence

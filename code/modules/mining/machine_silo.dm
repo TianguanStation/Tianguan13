@@ -259,18 +259,27 @@
 
 	data["logs"] = list()
 	for(var/datum/ore_silo_log/entry as anything in GLOB.silo_access_logs[REF(src)])
+		// ZH EDIT CHANGE START - I18N: localize raw materials and job assignment for UI display without mutating stored log data
+		var/list/display_user_data = entry.user_data
+		if(GLOB.i18n_server_locale != DEFAULT_UI_LOCALE && islist(entry.user_data))
+			display_user_data = list()
+			for(var/u_key in entry.user_data)
+				display_user_data[u_key] = entry.user_data[u_key]
+			if(istext(display_user_data["assignment"]))
+				display_user_data["assignment"] = lang_localize_job_title(display_user_data["assignment"])
 		data["logs"] += list(
 			list(
-				"raw_materials" = entry.get_raw_materials(""),
+				"raw_materials" = entry.get_localized_raw_materials(""),
 				"machine_name" = entry.machine_name,
 				"area_name" = entry.area_name,
 				"action" = entry.action,
 				"amount" = entry.amount,
 				"time" = entry.timestamp,
 				"noun" = entry.noun,
-				"user_data" = entry.user_data,
+				"user_data" = display_user_data,
 			)
 		)
+		// ZH EDIT CHANGE END
 	data["banned_users"] = banned_users
 	data["ID_required"] = ID_required
 
@@ -368,7 +377,8 @@
 	// like ban people who haven't joined the round yet
 	var/haxxor_card_ban_immunity = !isnull(target_user_data[CHAMELEON_OVERRIDE])
 
-	to_chat(user, span_warning(LANG("obj.d499369f0d6693ba", list(target_is_banned ? "un" : "", target_user_data["name"]))))
+	// ZH EDIT CHANGE - I18N: split ban/unban keys so "un" fragment is never passed as a LANG arg
+	to_chat(user, span_warning(LANG(target_is_banned ? "manual.w4_silo_unban_account" : "manual.w4_silo_ban_account", list(target_user_data["name"]))))
 	// No feedback if emagged
 	if(emagged)
 		if(!haxxor_card_ban_immunity && isnum(target_bank_id))
@@ -622,3 +632,17 @@
 		separator = ", "
 		msg += "[amount < 0 ? "-" : "+"][val] [M.name]"
 	return msg.Join()
+
+// ZH EDIT ADDITION START - I18N: localized material breakdown for TGUI display while keeping get_raw_materials() canonical English for server logs
+/datum/ore_silo_log/proc/get_localized_raw_materials(separator)
+	if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE)
+		return get_raw_materials(separator)
+	var/list/msg = list()
+	for(var/key in materials)
+		var/datum/material/M = key
+		var/val = round(materials[key]) / SHEET_MATERIAL_AMOUNT
+		msg += separator
+		separator = "，"
+		msg += "[amount < 0 ? "-" : "+"][val] [lang_material(M.name)]"
+	return msg.Join()
+// ZH EDIT ADDITION END

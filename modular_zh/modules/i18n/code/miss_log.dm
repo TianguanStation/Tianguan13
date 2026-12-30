@@ -205,7 +205,7 @@ GLOBAL_VAR_INIT(i18n_miss_tag_regex, regex(@"<[^>]*>|&[#A-Za-z0-9]+;", "g"))
 /// 调用很频繁（聊天里每个人名实参都会走到），所以判定结果要记住：记过的值只计数，判为「不是文案」
 /// 的值进一张有上限的表，下次直接跳过，不再逐字符检查。
 /proc/lang_log_miss_value(text, source, origin, slot, field)
-	if(!GLOB.i18n_log_misses || !istext(text))
+	if(!GLOB.i18n_log_misses || !lang_runtime_is_ready() || !istext(text))
 		return
 	if(!isnull(GLOB.i18n_miss_counts[text]))
 		lang_log_miss(text, source, null, origin, slot, field)
@@ -263,6 +263,9 @@ GLOBAL_VAR_INIT(i18n_miss_tag_regex, regex(@"<[^>]*>|&[#A-Za-z0-9]+;", "g"))
 /// 重算翻译，若每次也重扫，采集就成了热路径上的固定开销。超长 key 存 md5，不存原文。备忘表满了就不再
 /// 扫新句子：宁可少采，也不拖慢。
 /proc/lang_log_miss_scan(text, source, key, origin, field)
+	// 目录尚未完成预热（bootstrap 或初始化中断）时不记录，避免把已译词条误记为漏翻风暴。
+	if(!lang_runtime_is_ready())
+		return
 	// 有效 run 至少有两个词；无任何分隔符时避免 regex.Replace + splittext 分配。
 	if(!istext(text) || (!findtext(text, " ") && !findtext(text, "\t") && !findtext(text, "\n")))
 		return

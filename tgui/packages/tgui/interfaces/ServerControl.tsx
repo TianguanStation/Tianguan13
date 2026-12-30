@@ -110,9 +110,8 @@ export const ServerControl = (props) => {
                     className="candystripe"
                   />
                   <Table.Cell>
-                    {' '}
-                    {console.console_name} - Location:{' '}
-                    {console.console_location}{' '}
+                    <span>{console.console_name}</span> - Location:{' '}
+                    <span>{console.console_location}</span>
                   </Table.Cell>
                   <Button
                     mt={1}

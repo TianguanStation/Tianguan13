@@ -61,12 +61,17 @@
 	var/rate = 0.04
 
 /datum/plant_gene/reagent/get_name()
-	var/formatted_name
-	if(!(mutability_flags & PLANT_GENE_REMOVABLE))
-		formatted_name += "Fragile "
 	var/datum/reagent/reagent = reagent_id
-	formatted_name += "[reagent.name] production [rate*100]%"
-	return formatted_name
+	// ZH EDIT CHANGE START - I18N: localize reagent plant gene labels ("Vitamin production 6%" -> "维生素产量 6%")
+	if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE)
+		var/formatted_name
+		if(!(mutability_flags & PLANT_GENE_REMOVABLE))
+			formatted_name += "Fragile "
+		formatted_name += "[reagent.name] production [rate*100]%"
+		return formatted_name
+	var/prefix = !(mutability_flags & PLANT_GENE_REMOVABLE) ? LANG("manual.w4_plant_gene_fragile_prefix", null) : ""
+	return "[prefix][lang_reverse_text(reagent.name)][LANG("manual.w4_plant_gene_production_suffix", list(rate * 100))]"
+	// ZH EDIT CHANGE END
 
 /*
  * Set our reagent's ID and name to the passed reagent.

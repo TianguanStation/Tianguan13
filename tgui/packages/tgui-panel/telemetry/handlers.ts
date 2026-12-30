@@ -6,6 +6,7 @@
 
 import { storage } from 'common/storage';
 import { createLogger } from 'tgui/logging';
+import { setPanelTranslations } from '../i18n'; // ZH EDIT ADDITION - I18N
 import { MAX_CONNECTIONS_STORED } from './constants';
 import { type ConnectionRecord, connectionsMatch } from './helpers';
 
@@ -51,11 +52,17 @@ type TelemetryUpdatePayload = {
   config: {
     client: ConnectionRecord;
   };
+  i18n?: unknown; // ZH EDIT ADDITION - I18N
 };
 
 export async function handleTelemetryData(
   payload: TelemetryUpdatePayload,
 ): Promise<void> {
+  // ZH EDIT ADDITION START - I18N
+  if (payload && 'i18n' in payload) {
+    setPanelTranslations(payload.i18n);
+  }
+  // ZH EDIT ADDITION END
   // Extract client data
   const client = payload?.config?.client;
   if (!client) {

@@ -1,4 +1,5 @@
 import {
+  Box,
   Button,
   Collapsible,
   Divider,
@@ -48,9 +49,14 @@ export const ImplantPad = (props) => {
         </Stack>
         <Divider />
         <Section>
-          Saved Deathrattle Group: {saved_deathrattle_group || 'None'}
-          <br />
-          Current Deathrattle Group: {current_deathrattle_group || 'None'}
+          <Box>
+            Saved Deathrattle Group:{' '}
+            <span>{saved_deathrattle_group || 'None'}</span>
+          </Box>
+          <Box>
+            Current Deathrattle Group:{' '}
+            <span>{current_deathrattle_group || 'None'}</span>
+          </Box>
         </Section>
         <Stack>
           <Stack.Item>

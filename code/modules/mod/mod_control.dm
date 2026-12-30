@@ -726,7 +726,7 @@
 	return core?.get_chargebar_color() || "transparent"
 
 /obj/item/mod/control/proc/get_chargebar_string()
-	return core?.get_chargebar_string() || "No Core Detected"
+	return core?.get_chargebar_string() || LANG("manual.w4_mod_chargebar_no_core", null) // ZH EDIT CHANGE - I18N
 
 /**
  * Updates the wearer's hud according to the current state of the MODsuit

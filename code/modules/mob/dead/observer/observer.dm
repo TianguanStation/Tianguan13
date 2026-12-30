@@ -153,7 +153,7 @@ GLOBAL_VAR_INIT(observer_default_invisibility, INVISIBILITY_OBSERVER)
 
 /mob/dead/observer/get_photo_description(obj/item/camera/camera)
 	if(!invisibility || camera.see_ghosts)
-		return photo_description
+		return lang_reverse_text(photo_description) // ZH EDIT CHANGE - I18N
 
 /mob/dead/observer/narsie_act()
 	var/old_color = color
@@ -318,18 +318,24 @@ GAME_VERB_DESC(/mob/living, ghost, "幽灵", "Relinquish your life and enter the
 		ghostize(TRUE) // Can return with TRUE
 		return TRUE
 	// SKYRAT EDIT ADDITION END
-	var/response = tgui_alert(usr, LANG("mob.31b9795cd482e26a", null), LANG("mob.34dcf73aa2c2f978", null), list("Ghost", "Stay in Body"))
-	if(response != "Ghost")
+	// ZH EDIT CHANGE START - I18N - localize AlertModal buttons while matching returned choice against same label
+	var/ghost_btn = LANG("manual.w3_chat_alert_ghost", null)
+	var/stay_btn = LANG("manual.w3_chat_alert_stay_in_body", null)
+	var/response = tgui_alert(usr, LANG("mob.31b9795cd482e26a", null), LANG("mob.34dcf73aa2c2f978", null), list(ghost_btn, stay_btn))
+	if(response != ghost_btn)
 		return FALSE//didn't want to ghost after-all
 	ghostize(FALSE) // FALSE parameter is so we can never re-enter our body. U ded.
 	return TRUE
 
 GAME_VERB_DESC(/mob/eye, ghost, "幽灵", "Relinquish your life and enter the land of the dead.", "OOC")
 
-	var/response = tgui_alert(usr, LANG("mob.6b44eb188a9eb27b", null), LANG("mob.34dcf73aa2c2f978", null), list("Ghost", "Stay in Body"))
-	if(response != "Ghost")
+	var/ghost_btn = LANG("manual.w3_chat_alert_ghost", null)
+	var/stay_btn = LANG("manual.w3_chat_alert_stay_in_body", null)
+	var/response = tgui_alert(usr, LANG("mob.6b44eb188a9eb27b", null), LANG("mob.34dcf73aa2c2f978", null), list(ghost_btn, stay_btn))
+	if(response != ghost_btn)
 		return
 	ghostize(FALSE)
+	// ZH EDIT CHANGE END
 
 /mob/dead/observer/Move(NewLoc, direct, glide_size_override = 32, update_dir = TRUE)
 	if(updatedir && update_dir)
@@ -431,14 +437,17 @@ GAME_VERB(/mob/dead/observer, do_not_resuscitate, "拒绝复苏", "Ghost")
 	if(flashwindow)
 		window_flash(client)
 	if(message)
-		to_chat(src, span_ghostalert("[message]"))
+		// ZH EDIT CHANGE START - I18N - localize revival alert before span_ghostalert to avoid template capture
+		var/display_message = lang_reverse_text(message)
+		to_chat(src, span_ghostalert("[display_message]"))
 		if(source)
 			var/atom/movable/screen/alert/A = throw_alert("[REF(source)]_revival", /atom/movable/screen/alert/revival)
 			if(A)
 				var/ui_style = client?.prefs?.read_preference(/datum/preference/choiced/ui_style)
 				if(ui_style)
 					A.icon = ui_style2icon(ui_style)
-				A.desc = message
+				A.desc = display_message
+		// ZH EDIT CHANGE END
 				var/old_layer = source.layer
 				var/old_plane = source.plane
 				source.layer = FLOAT_LAYER

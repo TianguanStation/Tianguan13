@@ -15,6 +15,7 @@ import {
 } from 'tgui-core/components';
 
 import { useBackend } from '../../backend';
+import { defineMessage, translateMessageCurrent } from '../../i18n';
 import { getCatalogRevision } from '../../i18n/catalog';
 import { Window } from '../../layouts';
 import { CATEGORY_ICONS_COOKING, CATEGORY_ICONS_CRAFTING } from './constants';
@@ -208,11 +209,18 @@ export function PersonalCrafting(props: any) {
                   <Input
                     autoFocus
                     expensive
-                    placeholder={
-                      'Search in ' +
-                      data.recipes.length +
-                      (mode === MODE.cooking ? ' recipes...' : ' designs...')
-                    }
+                    placeholder={translateMessageCurrent(
+                      mode === MODE.cooking
+                        ? defineMessage(
+                            'personal-crafting.search-recipes',
+                            'Search in {0} recipes...',
+                          )
+                        : defineMessage(
+                            'personal-crafting.search-designs',
+                            'Search in {0} designs...',
+                          ),
+                      [data.recipes.length],
+                    )}
                     value={searchText}
                     onChange={(value) => {
                       setPages(1);

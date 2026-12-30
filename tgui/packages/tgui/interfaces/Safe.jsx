@@ -3,6 +3,7 @@ import { Box, Button, Icon, Image, Section } from 'tgui-core/components';
 
 import { resolveAsset } from '../assets';
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { Window } from '../layouts';
 
 export const Safe = (properties) => {
@@ -49,7 +50,12 @@ const Dialer = (properties) => {
       <Button
         disabled={open || (right && !locked) || broken}
         icon={`arrow-${right ? 'right' : 'left'}`}
-        content={`${right ? 'Right' : 'Left'} ${amount}`}
+        content={translateMessageCurrent(
+          right
+            ? defineMessage('safe.dial-right', 'Right {0}')
+            : defineMessage('safe.dial-left', 'Left {0}'),
+          [amount],
+        )}
         iconPosition={right ? 'right' : 'left'}
         onClick={() =>
           act(!right ? 'turnright' : 'turnleft', {
@@ -101,7 +107,7 @@ const Contents = (properties) => {
               ml="-6px"
               mr="0.5rem"
             />
-            {item.name}
+            <span>{item.name}</span>
           </Button>
           <br />
         </Fragment>

@@ -8,18 +8,27 @@
 	var/scantype
 	/// Message to display when the experiment begins
 	var/start_message_template
+	/// ZH EDIT ADDITION - I18N - manual catalog key for start message ({0}=machine, {1}=exp_on)
+	var/start_message_key
 	/// The probability of the experiment reaching critical state
 	var/critical_prob
 	/// Message to display when the critical state triggers
 	var/critical_message_template
+	/// ZH EDIT ADDITION - I18N - manual catalog key for critical message ({0}=exp_on)
+	var/critical_message_key
 	/// The span for the visible message
 	var/start_message_type = MSG_TYPE_NOTICE
 	/// This reaction handler has bespoke handing
 	var/is_special = FALSE
 
 /datum/experimentor_result_handler/proc/execute(obj/machinery/rnd/experimentor/machine, obj/item/exp_on)
-	var/final_message = replacetext(start_message_template, "%ITEM%", exp_on)
-	machine.show_start_message(final_message, start_message_type)
+	// ZH EDIT CHANGE START - I18N
+	if(start_message_key)
+		machine.show_start_message(LANG(start_message_key, list(machine, exp_on)), start_message_type, include_src = FALSE)
+	else
+		var/final_message = replacetext(start_message_template, "%ITEM%", exp_on)
+		machine.show_start_message(final_message, start_message_type)
+	// ZH EDIT CHANGE END
 
 	var/critical = machine.is_critical_reaction(exp_on)
 	if(critical && prob(critical_prob))
@@ -29,9 +38,13 @@
 	handle_malfunctions(machine, exp_on)
 
 /datum/experimentor_result_handler/proc/handle_critical(obj/machinery/rnd/experimentor/machine, obj/item/exp_on)
-	if(critical_message_template)
+	// ZH EDIT CHANGE START - I18N
+	if(critical_message_key)
+		machine.visible_message(span_notice(LANG(critical_message_key, list(exp_on))))
+	else if(critical_message_template)
 		var/final_critical_message = replacetext(critical_message_template, "%ITEM%", exp_on)
 		machine.visible_message(span_notice(final_critical_message))
+	// ZH EDIT CHANGE END
 
 /datum/experimentor_result_handler/proc/handle_malfunctions(obj/machinery/rnd/experimentor/machine, obj/item/exp_on)
 	return
@@ -42,8 +55,10 @@
 	fa_icon = "hand"
 	scantype = SCANTYPE_POKE
 	start_message_template = "prods at %ITEM% with mechanical arms."
+	start_message_key = "manual.w3_chat_exp_start_poke"
 	critical_prob = EFFECT_PROB_LOW
 	critical_message_template = "%ITEM% is gripped in just the right way, enhancing its focus."
+	critical_message_key = "manual.w3_chat_exp_crit_poke"
 
 /datum/experimentor_result_handler/scan/poke/handle_critical(obj/machinery/rnd/experimentor/machine, obj/item/exp_on)
 	..()
@@ -80,9 +95,11 @@
 	fa_icon = "radiation"
 	scantype = SCANTYPE_IRRADIATE
 	start_message_template = "reflects radioactive rays at %ITEM%!"
+	start_message_key = "manual.w3_chat_exp_start_irradiate"
 	start_message_type = MSG_TYPE_DANGER
 	critical_prob = EFFECT_PROB_VERYLOW
 	critical_message_template = "%ITEM% has activated an unknown subroutine!"
+	critical_message_key = "manual.w3_chat_exp_crit_irradiate"
 
 /datum/experimentor_result_handler/scan/irradiate/handle_critical(obj/machinery/rnd/experimentor/machine, obj/item/exp_on)
 	..()
@@ -125,9 +142,11 @@
 	fa_icon = "cloud"
 	scantype = SCANTYPE_GAS
 	start_message_template = "fills its chamber with gas, %ITEM% included."
+	start_message_key = "manual.w3_chat_exp_start_gas"
 	start_message_type = MSG_TYPE_WARNING
 	critical_prob = EFFECT_PROB_LOW
 	critical_message_template = "%ITEM% achieves the perfect mix!"
+	critical_message_key = "manual.w3_chat_exp_crit_gas"
 
 /datum/experimentor_result_handler/scan/gas/handle_critical(obj/machinery/rnd/experimentor/machine, obj/item/exp_on)
 	..()
@@ -183,9 +202,11 @@
 	fa_icon = "fire"
 	scantype = SCANTYPE_HEAT
 	start_message_template = "raises %ITEM%'s temperature."
+	start_message_key = "manual.w3_chat_exp_start_heat"
 	start_message_type = MSG_TYPE_NOTICE
 	critical_prob = EFFECT_PROB_LOW
 	critical_message_template = "%ITEM%'s emergency coolant system gives off a small ding!"
+	critical_message_key = "manual.w3_chat_exp_crit_temp"
 
 /datum/experimentor_result_handler/scan/heat/handle_critical(obj/machinery/rnd/experimentor/machine, obj/item/exp_on)
 	..()
@@ -248,9 +269,11 @@
 	fa_icon = "snowflake"
 	scantype = SCANTYPE_COLD
 	start_message_template = "lowers %ITEM%'s temperature."
+	start_message_key = "manual.w3_chat_exp_start_cold"
 	start_message_type = MSG_TYPE_NOTICE
 	critical_prob = EFFECT_PROB_LOW
 	critical_message_template = "%ITEM%'s emergency coolant system gives off a small ding!"
+	critical_message_key = "manual.w3_chat_exp_crit_temp"
 
 /datum/experimentor_result_handler/scan/cold/handle_critical(obj/machinery/rnd/experimentor/machine, obj/item/exp_on)
 	..()
@@ -299,9 +322,11 @@
 	fa_icon = "trash"
 	scantype = SCANTYPE_OBLITERATE
 	start_message_template = "activates the crushing mechanism, %ITEM% is destroyed!"
+	start_message_key = "manual.w3_chat_exp_start_obliterate"
 	start_message_type = MSG_TYPE_WARNING
 	critical_prob = EFFECT_PROB_LOW
 	critical_message_template = "%ITEM%'s crushing mechanism slowly and smoothly descends, flattening the %ITEM%!"
+	critical_message_key = "manual.w3_chat_exp_crit_obliterate"
 
 /datum/experimentor_result_handler/scan/obliterate/handle_critical(obj/machinery/rnd/experimentor/machine, obj/item/exp_on)
 	..()
@@ -339,12 +364,18 @@
 /datum/experimentor_result_handler/scan/discover
 	scantype = SCANTYPE_DISCOVER
 	start_message_template = "scans the %ITEM%, revealing its true nature!"
+	start_message_key = "manual.w3_chat_exp_start_discover"
 	start_message_type = MSG_TYPE_NOTICE
 	is_special = TRUE
 
 /datum/experimentor_result_handler/scan/discover/execute(obj/machinery/rnd/experimentor/machine, obj/item/exp_on)
-	var/final_message = replacetext(start_message_template, "%ITEM%", exp_on)
-	machine.show_start_message(final_message, start_message_type)
+	// ZH EDIT CHANGE START - I18N
+	if(start_message_key)
+		machine.show_start_message(LANG(start_message_key, list(machine, exp_on)), start_message_type, include_src = FALSE)
+	else
+		var/final_message = replacetext(start_message_template, "%ITEM%", exp_on)
+		machine.show_start_message(final_message, start_message_type)
+	// ZH EDIT CHANGE END
 	playsound(machine, 'sound/effects/supermatter.ogg', 50, 3, -1)
 
 	var/obj/item/assembly/relic/loaded_artifact = machine.loaded_item

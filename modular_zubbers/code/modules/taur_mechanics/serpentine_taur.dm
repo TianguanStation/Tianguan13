@@ -7,7 +7,8 @@
 
 /obj/item/organ/taur_body/serpentine/on_mob_remove(mob/living/carbon/organ_owner, special, movement_flags)
 	organ_owner.RemoveElement(/datum/element/footstep,  FOOTSTEP_MOB_SNAKE, 15, -6)
-	organ_owner.AddElement(/datum/element/footstep, FOOTSTEP_MOB_HUMAN, 1, -6)
+	if(!QDELING(organ_owner))
+		organ_owner.AddElement(/datum/element/footstep, FOOTSTEP_MOB_HUMAN, 1, -6)
 
 	return ..()
 

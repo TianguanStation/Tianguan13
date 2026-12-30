@@ -33,6 +33,10 @@
   },
   "AI name": "AI 名称",
   "AK-105": "AK-105",
+  "Albuterol": {
+    "zh": "舒喘灵",
+    "note": "治疗哮喘的药物，翻译成沙丁胺醇会和 Salbutamol 重名，所以使用沙丁胺醇的旧名舒喘灵"
+  },
   "ALPHA COMPLEX": "阿尔法复合体",
   "AMD": "AMD",
   "AMPS": "异常材料防护系统",

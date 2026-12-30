@@ -58,7 +58,8 @@
 				executed = TRUE
 				target.dos_sources.Add(src)
 				if(SSmodular_computers.intrusion_detection_enabled)
-					SSmodular_computers.add_log("IDS WARNING - Excess traffic flood targeting relay [target.uid] detected from device: [computer.name]")
+					var/dev_label = (GLOB.i18n_server_locale == DEFAULT_UI_LOCALE) ? computer.name : computer.lang_localize_name_for_display(computer.name)
+					SSmodular_computers.add_log(LANG("manual.w3_chat_ntnet_ids_dos", list(target.uid, dev_label))) // ZH EDIT CHANGE - I18N
 					SSmodular_computers.intrusion_detection_alarm = TRUE
 			return TRUE
 

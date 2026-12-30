@@ -7,6 +7,7 @@
 import { useAtomValue } from 'jotai';
 import { Button, Collapsible, Flex, Knob, Section } from 'tgui-core/components';
 import { toFixed } from 'tgui-core/math';
+import { usePanelT } from '../i18n'; // ZH EDIT ADDITION - I18N
 import { useSettings } from '../settings/use-settings';
 import { metaAtom, playingAtom } from './atoms';
 import { player } from './handlers';
@@ -24,6 +25,7 @@ export function NowPlayingWidget(props) {
   } = meta || {};
 
   const playing = useAtomValue(playingAtom);
+  const t = usePanelT(); // ZH EDIT ADDITION - I18N
 
   const date = !Number.isNaN(upload_date)
     ? upload_date?.substring(0, 4) +
@@ -46,7 +48,7 @@ export function NowPlayingWidget(props) {
           }}
         >
           {
-            <Collapsible title={title || 'Unknown Track'} color="blue">
+            <Collapsible title={title || t('Unknown Track')} color="blue">
               <Section>
                 {link !== 'Song Link Hidden' && (
                   <Flex.Item grow={1} color="label">
@@ -54,23 +56,23 @@ export function NowPlayingWidget(props) {
                   </Flex.Item>
                 )}
                 <Flex.Item grow={1} color="label">
-                  Duration: {duration}
+                  {t('Duration:')} {duration}
                 </Flex.Item>
                 {artist !== 'Song Artist Hidden' &&
                   artist !== 'Unknown Artist' && (
                     <Flex.Item grow={1} color="label">
-                      Artist: {artist}
+                      {t('Artist:')} {artist}
                     </Flex.Item>
                   )}
                 {album !== 'Song Album Hidden' && album !== 'Unknown Album' && (
                   <Flex.Item grow={1} color="label">
-                    Album: {album}
+                    {t('Album:')} {album}
                   </Flex.Item>
                 )}
                 {upload_date !== 'Song Upload Date Hidden' &&
                   upload_date !== 'Unknown Date' && (
                     <Flex.Item grow={1} color="label">
-                      Uploaded: {date}
+                      {t('Uploaded:')} {date}
                     </Flex.Item>
                   )}
               </Section>
@@ -79,12 +81,16 @@ export function NowPlayingWidget(props) {
         </Flex.Item>
       ) : (
         <Flex.Item grow={1} color="label">
-          Nothing to play.
+          {t('Nothing to play.')}
         </Flex.Item>
       )}
       {playing && (
         <Flex.Item mx={0.5} fontSize="0.9em">
-          <Button tooltip="Stop" icon="stop" onClick={() => player.stop()} />
+          <Button
+            tooltip={t('Stop')}
+            icon="stop"
+            onClick={() => player.stop()}
+          />
         </Flex.Item>
       )}
       <Flex.Item mx={0.5} fontSize="0.9em">

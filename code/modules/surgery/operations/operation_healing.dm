@@ -108,25 +108,25 @@
 	return FALSE
 
 /datum/surgery_operation/basic/tend_wounds/on_preop(mob/living/patient, mob/living/surgeon, tool, list/operation_args)
-	var/woundtype
+	// ZH EDIT CHANGE START - I18N
 	var/brute_heal = operation_args[OPERATION_BRUTE_HEAL] > 0
 	var/burn_heal = operation_args[OPERATION_BURN_HEAL] > 0
+	var/wound_key
 	if(brute_heal && burn_heal)
-		woundtype = "wounds"
+		wound_key = "wounds"
 	else if(brute_heal)
-		woundtype = "bruises"
+		wound_key = "bruises"
 	else //why are you trying to 0,0...?
-		woundtype = "burns"
+		wound_key = "burns"
 	display_results(
 		surgeon,
 		patient,
-		span_notice("You attempt to patch some of [patient]'s [woundtype]."),
-		span_notice("[surgeon] attempts to patch some of [patient]'s [woundtype]."),
-		span_notice("[surgeon] attempts to patch some of [patient]'s [woundtype]."),
+		span_notice(LANG("manual.tend_wounds_preop_self_[wound_key]", list(patient))),
+		span_notice(LANG("manual.tend_wounds_preop_other_[wound_key]", list(surgeon, patient))),
+		span_notice(LANG("manual.tend_wounds_preop_other_[wound_key]", list(surgeon, patient))),
 	)
-	display_pain(patient, "Your [woundtype] sting like hell!")
-
-#define CONDITIONAL_DAMAGE_MESSAGE(brute, burn, combo_msg, brute_msg, burn_msg) "[(brute > 0 && burn > 0) ? combo_msg : (brute > 0 ? brute_msg : burn_msg)]"
+	display_pain(patient, LANG("manual.tend_wounds_pain_[wound_key]", null))
+	// ZH EDIT CHANGE END
 
 /// Returns a string letting the surgeon know roughly how much longer the surgery is estimated to take at the going rate
 /datum/surgery_operation/basic/tend_wounds/proc/get_progress(mob/living/surgeon, mob/living/patient, brute_healed, burn_healed)
@@ -136,32 +136,35 @@
 	if(burn_healed > 0)
 		estimated_remaining_steps = max(estimated_remaining_steps, (patient.get_fire_loss() / burn_healed)) // whichever is higher between brute or burn steps
 
-	var/progress_text
+	// ZH EDIT CHANGE START - I18N
+	var/progress_text = ""
 
 	if(show_stats(surgeon, patient))
 		if(brute_healed > 0 && patient.get_brute_loss() > 0)
-			progress_text += ". Remaining brute: <font color='#ff3333'>[patient.get_brute_loss()]</font>"
+			progress_text += LANG("manual.tend_wounds_remaining_brute", list(patient.get_brute_loss()))
 		if(burn_healed > 0 && patient.get_fire_loss() > 0)
-			progress_text += ". Remaining burn: <font color='#ff9933'>[patient.get_fire_loss()]</font>"
+			progress_text += LANG("manual.tend_wounds_remaining_burn", list(patient.get_fire_loss()))
 		return progress_text
 
+	var/dmg_kind = (brute_healed > 0 && burn_healed > 0) ? "combo" : (brute_healed > 0 ? "brute" : "burn")
 	switch(estimated_remaining_steps)
 		if(-INFINITY to 1)
-			return
+			return ""
 		if(1 to 3)
-			progress_text += ", finishing up the last few [CONDITIONAL_DAMAGE_MESSAGE(brute_healed, burn_healed, "signs of damage", "scrapes", "burn marks")]"
+			progress_text += LANG("manual.tend_wounds_prog_1_[dmg_kind]", null)
 		if(3 to 6)
-			progress_text += ", counting down the last few [CONDITIONAL_DAMAGE_MESSAGE(brute_healed, burn_healed, "patches of trauma", "bruises", "blisters")] left to treat"
+			progress_text += LANG("manual.tend_wounds_prog_2_[dmg_kind]", null)
 		if(6 to 9)
-			progress_text += ", continuing to plug away at [patient.p_their()] extensive [CONDITIONAL_DAMAGE_MESSAGE(brute_healed, burn_healed, "injuries", "rupturing", "roasting")]"
+			progress_text += LANG("manual.tend_wounds_prog_3_[dmg_kind]", list(patient.p_their()))
 		if(9 to 12)
-			progress_text += ", steadying yourself for the long surgery ahead"
+			progress_text += LANG("manual.tend_wounds_prog_4", null)
 		if(12 to 15)
-			progress_text += ", though [patient.p_they()] still look[patient.p_s()] more like [CONDITIONAL_DAMAGE_MESSAGE(brute_healed, burn_healed, "smooshed baby food", "ground beef", "burnt steak")] than a person"
+			progress_text += LANG("manual.tend_wounds_prog_5_[dmg_kind]", list(patient.p_they(), patient.p_s()))
 		if(15 to INFINITY)
-			progress_text += ", though you feel like you're barely making a dent in treating [patient.p_their()] [CONDITIONAL_DAMAGE_MESSAGE(brute_healed, burn_healed, "broken", "pulped", "charred")] body"
+			progress_text += LANG("manual.tend_wounds_prog_6_[dmg_kind]", list(patient.p_their()))
 
 	return progress_text
+	// ZH EDIT CHANGE END
 
 /// Checks whether we show precise damage stats during the surgery
 /datum/surgery_operation/basic/tend_wounds/proc/show_stats(mob/living/surgeon, mob/living/patient)
@@ -189,21 +192,15 @@
 			return TRUE
 	return FALSE
 
-#undef CONDITIONAL_DAMAGE_MESSAGE
-
 /datum/surgery_operation/basic/tend_wounds/on_success(mob/living/patient, mob/living/surgeon, tool, list/operation_args)
-	var/user_msg = "You succeed in fixing some of [patient]'s wounds" //no period, add initial space to "addons"
-	var/target_msg = "[surgeon] fixes some of [patient]'s wounds" //see above
-
 	var/brute_healed = operation_args[OPERATION_BRUTE_HEAL]
 	var/burn_healed = operation_args[OPERATION_BURN_HEAL]
 
 	var/dead_multiplier = patient.stat == DEAD ? 0.2 : 1.0
 	var/accessibility_modifier = 1.0
-	if(!patient.is_location_accessible(BODY_ZONE_CHEST, IGNORED_OPERATION_CLOTHING_SLOTS))
+	var/clothed = !patient.is_location_accessible(BODY_ZONE_CHEST, IGNORED_OPERATION_CLOTHING_SLOTS)
+	if(clothed)
 		accessibility_modifier = 0.55
-		user_msg += " as best as you can while [patient.p_they()] [patient.p_have()] clothing on"
-		target_msg += " as best as [surgeon.p_they()] can while [patient.p_they()] [patient.p_have()] clothing on"
 
 	var/brute_multiplier = operation_args[OPERATION_BRUTE_MULTIPLIER] * dead_multiplier * accessibility_modifier
 	var/burn_multiplier = operation_args[OPERATION_BURN_MULTIPLIER] * dead_multiplier * accessibility_modifier
@@ -213,7 +210,15 @@
 
 	patient.heal_bodypart_damage(brute_healed, burn_healed)
 
-	user_msg += get_progress(surgeon, patient, brute_healed, burn_healed)
+	// ZH EDIT CHANGE START - I18N
+	var/progress_suffix = get_progress(surgeon, patient, brute_healed, burn_healed)
+	var/user_msg = clothed \
+		? LANG("manual.tend_wounds_success_self_clothed", list(patient, patient.p_they(), patient.p_have(), progress_suffix)) \
+		: LANG("manual.tend_wounds_success_self", list(patient, progress_suffix))
+	var/target_msg = clothed \
+		? LANG("manual.tend_wounds_success_other_clothed", list(surgeon, patient, surgeon.p_they(), patient.p_they(), patient.p_have())) \
+		: LANG("manual.tend_wounds_success_other", list(surgeon, patient))
+	// ZH EDIT CHANGE END
 
 	if(HAS_MIND_TRAIT(surgeon, TRAIT_MORBID) && patient.stat != DEAD) //Morbid folk don't care about tending the dead as much as tending the living
 		surgeon.add_mood_event("morbid_tend_wounds", /datum/mood_event/morbid_tend_wounds)
@@ -221,18 +226,18 @@
 	display_results(
 		surgeon,
 		patient,
-		span_notice("[user_msg]."),
-		span_notice("[target_msg]."),
-		span_notice("[target_msg]."),
+		span_notice(user_msg),
+		span_notice(target_msg),
+		span_notice(target_msg),
 	)
 
 /datum/surgery_operation/basic/tend_wounds/on_failure(mob/living/patient, mob/living/surgeon, tool, list/operation_args)
 	display_results(
 		surgeon,
 		patient,
-		span_warning("You screwed up!"),
-		span_warning("[surgeon] screws up!"),
-		span_notice("[surgeon] fixes some of [patient]'s wounds."),
+		span_warning(LANG("manual.tend_wounds_fail_self", null)), // ZH EDIT CHANGE - I18N
+		span_warning(LANG("manual.tend_wounds_fail_other", list(surgeon))), // ZH EDIT CHANGE - I18N
+		span_notice(LANG("manual.tend_wounds_success_other", list(surgeon, patient))), // ZH EDIT CHANGE - I18N
 		target_detailed = TRUE,
 	)
 	var/brute_dealt = operation_args[OPERATION_BRUTE_HEAL] * 0.8

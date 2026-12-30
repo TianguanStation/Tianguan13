@@ -132,6 +132,15 @@ GLOBAL_LIST_EMPTY(req_console_ckey_departments)
 	if(mapload)
 		find_and_mount_on_atom()
 
+// ZH EDIT ADDITION START - I18N - localize "[department] requests console" display names
+/obj/machinery/requests_console/lang_localize_name_for_display(display_name)
+	if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE || HAS_TRAIT(src, TRAIT_WAS_RENAMED) || display_name != name)
+		return ..()
+	if(department && display_name == "\improper [department] requests console")
+		return LANG("manual.w3_chat_requests_console_name", list(lang_reverse_text(department)))
+	return ..()
+// ZH EDIT ADDITION END
+
 /obj/machinery/requests_console/Destroy()
 	QDEL_LIST(messages)
 	GLOB.req_console_all -= src
@@ -310,8 +319,8 @@ GLOBAL_LIST_EMPTY(req_console_ckey_departments)
 				var/mob/living/L = usr
 				message = L.treat_message(message)["message"]
 
-			minor_announce(message, LANG("obj.559317fbfda5c290", list(department)), html_encode = FALSE, sound_override = ANNOUNCER_DEPARTMENTAL) // SKYRAT EDIT CHANGE - Announcer Sounds
-			GLOB.news_network.submit_article(message, department, NEWSCASTER_STATION_ANNOUNCEMENTS, null)
+			minor_announce(message, LANG("obj.559317fbfda5c290", list(lang_reverse_text(department))), html_encode = FALSE, sound_override = ANNOUNCER_DEPARTMENTAL) // ZH EDIT CHANGE - I18N // SKYRAT EDIT CHANGE - Announcer Sounds
+			GLOB.news_network.submit_article(message, lang_reverse_text(department), NEWSCASTER_STATION_ANNOUNCEMENTS, null) // ZH EDIT CHANGE - I18N
 			usr.log_talk(message, LOG_SAY, tag="station announcement from [src]")
 			message_admins("[ADMIN_LOOKUPFLW(usr)] has made a station announcement from [src] at [AREACOORD(usr)].")
 			deadchat_broadcast(" made a station announcement from [span_name("[get_area_name(usr, TRUE)]")].", span_name("[usr.real_name]"), usr, message_type=DEADCHAT_ANNOUNCEMENT)

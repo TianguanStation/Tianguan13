@@ -113,15 +113,20 @@ GLOBAL_LIST_EMPTY(announcement_systems)
 /obj/machinery/announcement_system/ui_data()
 	var/list/configs = list()
 	for(var/datum/aas_config_entry/config in config_entries)
+		// ZH EDIT CHANGE START - I18N - localize display-only generalTooltip and varsAndTooltipsMap values (keep %VAR keys canonical)
+		var/list/localized_tooltips = list()
+		for(var/var_key in config.vars_and_tooltips_map)
+			localized_tooltips[var_key] = lang_reverse_text(config.vars_and_tooltips_map[var_key])
 		configs += list(list(
 			name = lang_localize_display_name(config.name), // ZH EDIT - I18N: 纯显示（act 走 entryRef/lineKey）。ORIGINAL: name = config.name,
 			entryRef = REF(config),
 			enabled = config.enabled,
 			modifiable = config.modifiable,
 			announcementLinesMap = config.announcement_lines_map,
-			generalTooltip = config.general_tooltip,
-			varsAndTooltipsMap = config.vars_and_tooltips_map
+			generalTooltip = config.general_tooltip ? lang_reverse_text(config.general_tooltip) : null,
+			varsAndTooltipsMap = localized_tooltips
 		))
+		// ZH EDIT CHANGE END
 	return list("config_entries" = configs)
 
 /obj/machinery/announcement_system/ui_static_data(mob/user)
@@ -278,7 +283,9 @@ GLOBAL_LIST_EMPTY(announcement_systems)
 		// lang_localize_arg 全程精确匹配（状态词→代词→整串反查→剥冠词），查不到原样返回；
 		// 公告是纯显示、无 act() 回传，值被译不会破坏任何比较。locale==en 时整链 no-op。
 		// ORIGINAL: announcement_message = replacetext_char(announcement_message, "%[variable]", variables_map[variable] || "\[NO DATA\]")
-		announcement_message = replacetext_char(announcement_message, "%[variable]", lang_localize_arg(variables_map[variable]) || "\[NO DATA\]")
+		var/raw_value = variables_map[variable]
+		var/localized_value = (variable == "RANK") ? lang_localize_job_title(raw_value) : lang_localize_arg(raw_value)
+		announcement_message = replacetext_char(announcement_message, "%[variable]", localized_value || "\[NO DATA\]")
 	return announcement_message
 
 /// Called when the announcement system is emagged or EMPed.

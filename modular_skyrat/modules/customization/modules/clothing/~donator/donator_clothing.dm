@@ -1869,7 +1869,7 @@ MAPPING_DIRECTIONAL_HELPERS(/obj/structure/sign/poster/contraband/korpstech, 32)
 		return
 
 	var/obj/item/food/griddle_toast/toaster_implant/toast = new(get_turf(imp_in))
-	var/adjective = pick("crispy", "delicious", "fresh")
+	var/adjective = LANG(pick("manual.toast_adj_crispy", "manual.toast_adj_delicious", "manual.toast_adj_fresh"), null) // ZH EDIT CHANGE - I18N
 	imp_in.visible_message(span_notice(LANG("obj.f964e979406b5e6f", list(imp_in, adjective))), span_notice(LANG("obj.80d1ae06fb3d27d2", list(adjective))))
 
 	playsound(imp_in, 'sound/machines/ding.ogg', vol = 75, vary = FALSE, pressure_affected = FALSE, use_reverb = FALSE)

@@ -23,7 +23,10 @@
 
 	chat_color = process_chat_color(value, sat_shift = 1, lum_shift = 1)
 	chat_color_darkened = process_chat_color(value, sat_shift = 0.85, lum_shift = 0.85)
-	chat_color_name = name
+	var/chat_color_key = real_name || name
+	chat_color_name = chat_color_key
+	if(chat_color_key && chat_color_key != "Unknown")
+		GLOB.chat_colors_by_mob_name[chat_color_key] = list(chat_color, chat_color_darkened)
 	return TRUE
 
 #define CHAT_COLOR_NORMAL 1
@@ -33,7 +36,9 @@
 /datum/chatmessage/proc/get_chat_color_string(name, darkened)
 	var/chat_color_strings = GLOB.chat_colors_by_mob_name[name]
 	if(chat_color_strings)
-		return darkened ? chat_color_strings[CHAT_COLOR_DARKENED] : chat_color_strings[CHAT_COLOR_NORMAL]
+		var/cached_color = darkened ? chat_color_strings[CHAT_COLOR_DARKENED] : chat_color_strings[CHAT_COLOR_NORMAL]
+		if(cached_color)
+			return cached_color
 	if(darkened)
 		return colorize_string(name, 0.85, 0.85)
 
@@ -86,8 +91,8 @@
 	// There are special cases for greyscale and the red/blue/violet range
 	if(hue == NCM_COLOR_HUE_GREY)
 		processed_luminance = max(luminance, NCM_COLOR_LUM_MIN_GREY) // greys have a lower floor on the allowed luminance value than the default
-	else if(NCM_COLOR_HUE_RANGE_UPPER > hue > NCM_COLOR_HUE_RANGE_LOWER)
-		processed_luminance = min(luminance, NCM_COLOR_LUM_MAX_DARK_RANGE) // colors in the deep reds/blues/violets range will have a slightly higher luminance floor than the default
+	else if(hue > NCM_COLOR_HUE_RANGE_LOWER && hue < NCM_COLOR_HUE_RANGE_UPPER)
+		processed_luminance = max(luminance, NCM_COLOR_LUM_MAX_DARK_RANGE) // colors in the deep reds/blues/violets range will have a slightly higher luminance floor than the default
 	else
 		processed_luminance = max(luminance, NCM_COLOR_LUM_MIN) // everything else gets the default floor
 

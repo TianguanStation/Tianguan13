@@ -145,6 +145,8 @@
 
 	for(var/design_path in designs)
 		var/datum/design/design = SSresearch.techweb_designs[design_path]
+		if(isnull(design))
+			continue
 		if(design.make_reagent)
 			continue
 
@@ -499,10 +501,21 @@
 		balloon_alert(user, LANG("obj.c67b5d274d6e724b", null))
 		return ITEM_INTERACT_BLOCKING
 
+	busy = FALSE
 	var/obj/item/disk/design_disk/disky = tool
+	if(QDELETED(disky))
+		update_static_data_for_all_viewers()
+		return ITEM_INTERACT_BLOCKING
+
 	var/list/not_imported
 	for(var/design_path in disky.blueprints)
+		if(istype(design_path, /datum/design))
+			var/datum/design/legacy_design = design_path
+			design_path = legacy_design.type
 		var/datum/design/disk_design = SSresearch.techweb_designs[design_path]
+		if(isnull(disk_design))
+			stack_trace("Autolathe attempted to import invalid design '[design_path]' from [disky] ([disky.type])")
+			continue
 		if(disk_design.build_type & AUTOLATHE)
 			LAZYSET(imported_designs, design_path, TRUE)
 		else
@@ -511,7 +524,6 @@
 	if(not_imported)
 		to_chat(user, span_warning(LANG("obj.bb8dde5e94edfd08", list(LAZYLEN(not_imported) > 1 ? "s" : "", english_list(not_imported)))))
 
-	busy = FALSE
 	update_static_data_for_all_viewers()
 	return ITEM_INTERACT_SUCCESS
 

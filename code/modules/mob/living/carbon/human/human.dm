@@ -749,13 +749,17 @@
 	if(!I.loc || buckled)
 		return FALSE
 	if(I == wear_suit)
-		visible_message(span_danger(LANG("mob.73932c95857cbd55", list(src, cuff_break ? "break" : "remove", I))))
-		to_chat(src, span_notice(LANG("mob.5e680a27fb6982c5", list(cuff_break ? "break" : "remove", I))))
+		// ZH EDIT CHANGE START - I18N
+		visible_message(span_danger(LANG(cuff_break ? "manual.cuffs_break_visible" : "manual.cuffs_remove_visible", list(src, I))))
+		to_chat(src, span_notice(LANG(cuff_break ? "manual.cuffs_break_self" : "manual.cuffs_remove_self", list(I))))
+		// ZH EDIT CHANGE END
 		return TRUE
 	// SKYRAT EDIT ADDITION: NOW GLOVES CAN RESTRAIN PLAYERS
 	if(I == gloves)
-		visible_message(span_danger(LANG("mob.73932c95857cbd55", list(src, cuff_break ? "break" : "remove", I))))
-		to_chat(src, span_notice(LANG("mob.5e680a27fb6982c5", list(cuff_break ? "break" : "remove", I))))
+		// ZH EDIT CHANGE START - I18N
+		visible_message(span_danger(LANG(cuff_break ? "manual.cuffs_break_visible" : "manual.cuffs_remove_visible", list(src, I))))
+		to_chat(src, span_notice(LANG(cuff_break ? "manual.cuffs_break_self" : "manual.cuffs_remove_self", list(I))))
+		// ZH EDIT CHANGE END
 		return TRUE
 	// SKYRAT EDIT ADDITION END
 
@@ -986,7 +990,6 @@
 		return
 
 	var/carrydelay = 5 SECONDS //if you have latex you are faster at grabbing
-	var/skills_space
 	var/fitness_level = mind?.get_skill_level(/datum/skill/athletics) - 1
 	var/experience_reward = ATHLETICS_SKILL_MISC_EXP
 	if(HAS_TRAIT(src, TRAIT_QUICKER_CARRY))
@@ -1004,10 +1007,15 @@
 		carrydelay *= potential_spine.athletics_boost_multiplier
 		experience_reward += experience_reward * potential_spine.athletics_boost_multiplier
 
+	// ZH EDIT CHANGE START - I18N
+	var/lift_visible_key = "manual.fireman_lift_visible"
+	var/lift_self_key = "manual.fireman_lift_self"
 	if(carrydelay <= 3 SECONDS)
-		skills_space = " very quickly"
+		lift_visible_key = "manual.fireman_lift_visible_very_quickly"
+		lift_self_key = "manual.fireman_lift_self_very_quickly"
 	else if(carrydelay <= 4 SECONDS)
-		skills_space = " quickly"
+		lift_visible_key = "manual.fireman_lift_visible_quickly"
+		lift_self_key = "manual.fireman_lift_self_quickly"
 	//SKYRAT EDIT ADDITION
 #ifdef DMRUN
 	var/target_scale = dmrun_mob_scale(target)
@@ -1025,8 +1033,9 @@
 		return
 #endif
 	//SKYRAT EDIT END
-	visible_message(span_notice(LANG("mob.4bcde1ab571e6e64", list(src, skills_space, target, p_their()))),
-		span_notice(LANG("mob.e648f57204d36d36", list(skills_space, target))))
+	visible_message(span_notice(LANG(lift_visible_key, list(src, target, p_their()))),
+		span_notice(LANG(lift_self_key, list(target))))
+	// ZH EDIT CHANGE END
 	if(!do_after(src, carrydelay, target))
 		visible_message(span_warning(LANG("mob.25e2f6f66fce38e6", list(src, target))))
 		return

@@ -303,11 +303,13 @@
 		to_chat(user, span_warning(LANG("obj.870487595e26e68b", list(src))))
 		return
 
-	to_chat(user, span_notice(LANG("obj.0844a9b749a3769e", list(tied ? "un" : "", fastening_verb(), fastening_type, src))))
+	// ZH EDIT CHANGE START - I18N: split tied/untied keys so "un" fragment is never passed as a LANG arg
+	to_chat(user, span_notice(LANG(tied ? "manual.w4_shoes_begin_unfasten" : "manual.w4_shoes_begin_fasten", list(fastening_type, src))))
 
 	if(do_after(user, lace_time, target = src,extra_checks = CALLBACK(src, PROC_REF(still_shoed), user)))
-		to_chat(user, span_notice(LANG("obj.5728a7d8c1f8b6db", list(tied ? "un" : "", fasten_verb(), fastening_type, src))))
+		to_chat(user, span_notice(LANG(tied ? "manual.w4_shoes_unfasten" : "manual.w4_shoes_fasten", list(fastening_type, src))))
 		adjust_laces(tied ? SHOES_UNTIED : SHOES_TIED, user)
+	// ZH EDIT CHANGE END
 
 /obj/item/clothing/shoes/apply_fantasy_bonuses(bonus)
 	. = ..()

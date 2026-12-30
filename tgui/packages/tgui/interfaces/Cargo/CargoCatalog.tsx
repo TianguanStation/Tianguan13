@@ -428,7 +428,7 @@ function CatalogList(props: CatalogListProps & Props) {
           >
             <Stack fill textAlign="right">
               <Stack.Item grow textAlign="left">
-                {pack.name}
+                <span>{pack.name}</span>
                 {pack.searchGroup && (
                   <Box inline color="label" ml={0.75} fontSize="0.9em">
                     {pack.searchGroup}

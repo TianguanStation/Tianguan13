@@ -109,7 +109,7 @@
 		to_chat(owner, span_warning(LANG("datum.0d80fa5adfff4f51", list(cast_on, HAS_TRAIT(owner, TRAIT_EVIL) ? "It's nice to find someone who is like-minded." : "What is wrong with this person?"))))
 
 	var/list/log_info = list()
-	var/list/discovered_info = list("<i>You plunge into [cast_on]'s mind and discover...</i>")
+	var/list/discovered_info = list(LANG("manual.mindread_plunge", list(cast_on))) // ZH EDIT CHANGE - I18N
 	if(prob(20))
 		// chance to alert the read-ee
 		to_chat(cast_on, span_danger(LANG("datum.33325e19167b16b7", null)))
@@ -117,7 +117,7 @@
 
 	var/list/recent_speech = cast_on.copy_recent_speech(copy_amount = 3, line_chance = 50)
 	if(length(recent_speech))
-		discovered_info += "...Drifting memories of past conversations:"
+		discovered_info += LANG("manual.mindread_memories_header", null) // ZH EDIT CHANGE - I18N
 		var/list/speech_block = list()
 		for(var/spoken_memory in recent_speech)
 			speech_block += "&emsp;\"[spoken_memory]\"..."
@@ -126,8 +126,10 @@
 
 	if(iscarbon(cast_on))
 		var/mob/living/carbon/carbon_cast_on = cast_on
-		discovered_info += "...Intent to <b>[carbon_cast_on.combat_mode ? "harm" : "help"]</b>."
-		discovered_info += "...True identity of <b>[carbon_cast_on.mind.name]</b>."
+		// ZH EDIT CHANGE START - I18N
+		discovered_info += LANG(carbon_cast_on.combat_mode ? "manual.mindread_intent_harm" : "manual.mindread_intent_help", null)
+		discovered_info += LANG("manual.mindread_identity", list(carbon_cast_on.mind.name))
+		// ZH EDIT CHANGE END
 		log_info += "Intent: \"[carbon_cast_on.combat_mode ? "harm" : "help"]\""
 		log_info += "Identity: \"[carbon_cast_on.mind.name]\""
 

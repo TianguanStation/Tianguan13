@@ -19,6 +19,11 @@ import type { BooleanLike } from 'tgui-core/react';
 import { capitalize } from 'tgui-core/string';
 
 import { useBackend } from '../backend';
+import {
+  defineMessage,
+  translateCurrent,
+  translateMessageCurrent,
+} from '../i18n';
 import { Window } from '../layouts';
 import type { Beaker, BeakerReagent } from './common/BeakerDisplay';
 
@@ -261,14 +266,17 @@ const ChemMasterContent = (props: {
                   />
                 )}
                 <Box inline mx={1}>
-                  {`${
-                    Math.round(
-                      Math.min(
-                        selectedContainerVolume,
-                        buffer.currentVolume / itemCount,
-                      ) * 100,
-                    ) / 100
-                  } u. each`}
+                  {translateMessageCurrent(
+                    defineMessage('chem-master.units-each', '{0} u. each'),
+                    [
+                      Math.round(
+                        Math.min(
+                          selectedContainerVolume,
+                          buffer.currentVolume / itemCount,
+                        ) * 100,
+                      ) / 100,
+                    ],
+                  )}
                 </Box>
                 <Button
                   icon="flask"
@@ -324,7 +332,13 @@ const ChemMasterContent = (props: {
                 textShadow: '1px 1px 0 black',
               }}
             >
-              {`Printing ${printingProgress} out of ${printingTotal}`}
+              {translateMessageCurrent(
+                defineMessage(
+                  'chem-master.printing-progress',
+                  'Printing {0} out of {1}',
+                ),
+                [printingProgress, printingTotal],
+              )}
             </Box>
           </ProgressBar>
         </Section>
@@ -346,9 +360,11 @@ const ReagentEntry = (props: ReagentProps) => {
   return (
     <Table.Row key={chemical.ref}>
       <Table.Cell color="label">
-        {`${chemical.name} `}
-        <AnimatedNumber value={chemical.volume} initial={0} />
-        {'u'}
+        <span>{chemical.name}</span>{' '}
+        <span>
+          <AnimatedNumber value={chemical.volume} initial={0} />
+          {'u'}
+        </span>
       </Table.Cell>
       <Table.Cell collapsing>
         <Button
@@ -450,7 +466,10 @@ const ContainerButton = (props: CategoryButtonProps) => {
   return (
     <Tooltip
       key={container.ref}
-      content={`${capitalize(container.name)}\xa0(${container.volume}u)`}
+      content={translateMessageCurrent(
+        defineMessage('chem-master.container-tooltip', '{0} ({1}u)'),
+        [translateCurrent(capitalize(container.name)), container.volume],
+      )}
     >
       <ImageButton
         dmIcon={container.icon}
@@ -527,7 +546,12 @@ const AnalysisResults = (props: {
           {metaRate} units/second
         </LabeledList.Item>
         <LabeledList.Item label="Overdose Threshold">
-          {overdose > 0 ? `${overdose} units` : 'N/A'}
+          {overdose > 0
+            ? translateMessageCurrent(
+                defineMessage('chem-master.overdose-units', '{0} units'),
+                [overdose],
+              )
+            : 'N/A'}
         </LabeledList.Item>
         <LabeledList.Item label="Addiction Types">
           {addictionTypes.length ? addictionTypes.toString() : 'N/A'}

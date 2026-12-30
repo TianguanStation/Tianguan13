@@ -387,10 +387,12 @@
 			balloon_alert(user, LANG("obj.7dd60dd859724567", null))
 			return ITEM_INTERACT_BLOCKING
 	set_anchored(!anchored)
+	// ZH EDIT CHANGE START - I18N: split anchored/unanchored keys so "un" fragment is never passed as a LANG arg
 	user.visible_message(
-		span_notice(LANG("obj.7f4a0e52aa7a06a3", list(user, anchored ? null : "un", anchored ? " into place" : null))),
-		span_notice(LANG("obj.ddbfc3b2ba71d82f", list(anchored ? null : "un", anchored ? " into place" : null))),
+		span_notice(LANG(anchored ? "manual.w4_solar_wrench_visible" : "manual.w4_solar_unwrench_visible", list(user))),
+		span_notice(LANG(anchored ? "manual.w4_solar_wrench_self" : "manual.w4_solar_unwrench_self", null)),
 	)
+	// ZH EDIT CHANGE END
 	tool.play_tool_sound(src, 75)
 	return ITEM_INTERACT_SUCCESS
 

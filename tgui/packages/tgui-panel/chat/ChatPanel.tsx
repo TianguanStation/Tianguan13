@@ -7,6 +7,7 @@
 import { useAtom, useAtomValue } from 'jotai';
 import { useEffect, useRef } from 'react';
 import { Button } from 'tgui-core/components';
+import { usePanelT } from '../i18n'; // ZH EDIT ADDITION - I18N
 import {
   chatPagesRecordAtom,
   currentPageIdAtom,
@@ -22,6 +23,7 @@ type Props = {
 
 export function ChatPanel(props: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  const t = usePanelT(); // ZH EDIT ADDITION - I18N
   const scrollTracking = useAtomValue(scrollTrackingAtom);
   // Page stuff
   const currentPageId = useAtomValue(currentPageIdAtom);
@@ -68,7 +70,7 @@ export function ChatPanel(props: Props) {
           icon="arrow-down"
           onClick={() => chatRenderer.scrollToBottom()}
         >
-          Scroll to bottom
+          {t('Scroll to bottom')}
         </Button>
       )}
     </>

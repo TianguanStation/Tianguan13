@@ -365,12 +365,47 @@ SUBSYSTEM_DEF(gamemode)
 		if(forced_next_events[track] && event_track_points[track] < point_thresholds[track])
 			event_track_points[track] = point_thresholds[track]
 
+/// Runs admin-scheduled roundstart events queued in `scheduled_events` (works even in Extended or halted mode).
+/datum/controller/subsystem/gamemode/proc/handle_admin_scheduled_roundstart_events()
+	var/ran = 0
+	for(var/datum/scheduled_event/sch_event as anything in scheduled_events.Copy())
+		if(QDELETED(sch_event) || !sch_event.event?.roundstart)
+			continue
+		var/datum/round_event_control/scheduled_control = sch_event.event
+		remove_scheduled_event(sch_event)
+		message_admins("Storyteller running admin-scheduled roundstart event [scheduled_control].")
+		log_dynamic("Storyteller running admin-scheduled roundstart event [scheduled_control].")
+		TriggerEvent(scheduled_control)
+		ran++
+	return ran
+
+/// Runs admin-forced (`force_next`) roundstart events when automatic storyteller distribution is disabled or halted.
+/datum/controller/subsystem/gamemode/proc/handle_admin_forced_roundstart_events()
+	var/ran = 0
+	for(var/track in event_tracks)
+		var/datum/round_event_control/forced = forced_next_events[track]
+		if(!forced?.roundstart)
+			continue
+		forced_next_events -= track
+		message_admins("Storyteller running admin-forced roundstart event [forced] on [track] track.")
+		log_dynamic("Storyteller running admin-forced roundstart event [forced] on [track] track.")
+		TriggerEvent(forced)
+		ran++
+	return ran
+
 /// Because roundstart events need 2 steps of firing for purposes of antags, here is the first step handled, happening before occupation division.
 /datum/controller/subsystem/gamemode/proc/handle_pre_setup_roundstart_events()
+	var/scheduled_ran = handle_admin_scheduled_roundstart_events()
 	if(storyteller.disable_distribution)
+		handle_admin_forced_roundstart_events()
 		return
 	if(storyteller_halted)
-		message_admins("WARNING: Didn't roll roundstart events (including antagonists) due to the storyteller being halted.")
+		var/forced_ran = handle_admin_forced_roundstart_events()
+		var/admin_ran = scheduled_ran + forced_ran
+		if(!admin_ran)
+			message_admins("WARNING: Didn't roll roundstart events (including antagonists) due to the storyteller being halted.")
+		else
+			message_admins("Storyteller is halted: executed [admin_ran] admin roundstart event(s) and skipped automatic rolls.")
 		return
 	log_dynamic("Initializing storyteller [storyteller.name] with the following multipliers! [english_list_assoc(storyteller.tag_multipliers)]")
 	while(TRUE)

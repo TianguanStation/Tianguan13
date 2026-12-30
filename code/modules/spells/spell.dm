@@ -414,11 +414,18 @@
 				invoker.whisper(used_invocation_message, forced = "spell ([src])")
 
 		if(INVOCATION_EMOTE)
+			// ZH EDIT CHANGE START - I18N - localize spell emote invocation before substituting %CASTER / pronouns
+			var/visible_invocation = used_invocation_message
+			var/self_invocation = invocation_self_message
+			if(GLOB.i18n_server_locale != DEFAULT_UI_LOCALE)
+				visible_invocation = lang_reverse_text(visible_invocation)
+				self_invocation = lang_reverse_text(self_invocation)
 			invoker.visible_message(
-				capitalize(REPLACE_PRONOUNS(replacetext(used_invocation_message, "%CASTER", "[invoker]"), invoker)),
-				capitalize(REPLACE_PRONOUNS(replacetext(invocation_self_message, "%CASTER", "[invoker]"), invoker)),
+				capitalize(REPLACE_PRONOUNS(replacetext(visible_invocation, "%CASTER", "[invoker]"), invoker)),
+				capitalize(REPLACE_PRONOUNS(replacetext(self_invocation, "%CASTER", "[invoker]"), invoker)),
 				visible_message_flags = ALWAYS_SHOW_SELF_MESSAGE,
 			)
+			// ZH EDIT CHANGE END
 
 /// Checks if the current OWNER of the spell is in a valid state to say the spell's invocation
 /datum/action/cooldown/spell/proc/try_invoke(mob/living/invoker, feedback = TRUE)

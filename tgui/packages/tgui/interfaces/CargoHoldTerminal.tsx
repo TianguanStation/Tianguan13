@@ -8,7 +8,33 @@ import {
 import type { BooleanLike } from 'tgui-core/react';
 
 import { useBackend } from '../backend';
+import {
+  defineMessage,
+  translateCurrent,
+  translateMessageCurrent,
+} from '../i18n';
 import { Window } from '../layouts';
+
+const formatCargoHoldReport = (report: string | undefined) => {
+  if (!report) {
+    return report;
+  }
+  if (report.startsWith('Predicted value: ')) {
+    const rest = report.slice('Predicted value: '.length);
+    return translateMessageCurrent(
+      defineMessage('cargo-hold.predicted-value', 'Predicted value: {0}'),
+      [rest],
+    );
+  }
+  if (report.startsWith('Sold: ')) {
+    const rest = report.slice('Sold: '.length);
+    return translateMessageCurrent(
+      defineMessage('cargo-hold.sold', 'Sold: {0}'),
+      [rest === 'Nothing' ? translateCurrent('Nothing') : rest],
+    );
+  }
+  return report;
+};
 
 type Data = {
   points: number;
@@ -58,7 +84,7 @@ export const CargoHoldTerminal = (props) => {
               {pad ? 'Online' : 'Not Found'}
             </LabeledList.Item>
             <LabeledList.Item label="Cargo Report">
-              {status_report}
+              {formatCargoHoldReport(status_report)}
             </LabeledList.Item>
           </LabeledList>
         </Section>

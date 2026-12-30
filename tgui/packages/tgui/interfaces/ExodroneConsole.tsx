@@ -629,8 +629,12 @@ const TravelTargetSelectionScreen = (props: {
             title="Home"
             buttons={
               <Box>
-                ETA:{' '}
-                {formatTime(site.distance * drone_travel_coefficent, 'short')}
+                <Box inline>
+                  ETA:{' '}
+                  <span>
+                    {formatTime(site.distance * drone_travel_coefficent, 'short')}
+                  </span>
+                </Box>
                 <Button
                   ml={1}
                   onClick={() => travel_to(null)}
@@ -649,7 +653,9 @@ const TravelTargetSelectionScreen = (props: {
             title={destination.name}
             buttons={
               <>
-                ETA: {formatTime(travel_cost(destination), 'short')}
+                <Box inline>
+                  ETA: <span>{formatTime(travel_cost(destination), 'short')}</span>
+                </Box>
                 <Button
                   ml={1}
                   onClick={() => travel_to(destination.ref)}
@@ -692,7 +698,7 @@ const TravelDimmer = (props: { drone: DroneTravel }) => {
             <Icon color="yellow" name="route" size={10} />
           </Stack.Item>
           <Stack.Item fontSize="18px" color="yellow">
-            Travel Time: {formatTime(travel_time_left)}
+            Travel Time: <span>{formatTime(travel_time_left)}</span>
           </Stack.Item>
         </Stack>
       </Dimmer>
@@ -711,7 +717,7 @@ const TimeoutScreen = (props: { drone: DroneBusy }) => {
             <Icon color="green" name="cog" size={10} />
           </Stack.Item>
           <Stack.Item fontSize="18px" color="green">
-            {wait_message} ({formatTime(wait_time_left)})
+            <span>{wait_message}</span> ({formatTime(wait_time_left)})
           </Stack.Item>
         </Stack>
       </Dimmer>

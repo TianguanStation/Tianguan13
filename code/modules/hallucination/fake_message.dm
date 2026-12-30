@@ -22,7 +22,7 @@
 	var/list/message_pool = list()
 	if(suspicious_personnel)
 		if(adjacent_to_us)
-			message_pool[span_warning("You feel a tiny prick!")] = 5
+			message_pool[span_warning(LANG("datum.d366f84feb09c62c", null))] = 5 // ZH EDIT CHANGE - I18N
 
 		var/obj/item/storage/equipped_backpack = suspicious_personnel.get_item_by_slot(ITEM_SLOT_BACK)
 		if(istype(equipped_backpack))
@@ -50,23 +50,25 @@
 				/obj/item/spellbook,
 			)
 			var/obj/item/stashed_item = pick(stash_item_paths)
-			message_pool[span_notice("[suspicious_personnel] puts the [initial(stashed_item.name)] into [equipped_backpack].")] = 5
+			message_pool[span_notice(LANG("manual.hallucination_stash_item", list(suspicious_personnel, initial(stashed_item.name), equipped_backpack)))] = 5 // ZH EDIT CHANGE - I18N
 
-		message_pool["[span_bold("[suspicious_personnel]")] [pick("sneezes", "coughs")]."] = 1
+		message_pool[LANG(pick("manual.hallucination_nearby_sneezes", "manual.hallucination_nearby_coughs"), list(suspicious_personnel))] = 1 // ZH EDIT CHANGE - I18N
 
-	message_pool[span_notice("You hear something squeezing through the ducts...")] = 1
+	// ZH EDIT CHANGE START - I18N
+	message_pool[span_notice(LANG("datum.118be0372c7c80af", null))] = 1
 
-	message_pool[span_warning("Your [pick("arm", "leg", "back", "head")] itches.")] = 1
-	message_pool[span_warning("You feel [pick("hot", "cold", "dry", "wet", "woozy", "faint")].")] = 1
-	message_pool[span_warning("Your stomach rumbles.")] = 1
-	message_pool[span_warning("Your head hurts.")] = 1
-	message_pool[span_warning("You hear a faint buzz in your head.")] = 1
+	message_pool[span_warning(LANG(pick("manual.hallucination_itch_arm", "manual.hallucination_itch_leg", "manual.hallucination_itch_back", "manual.hallucination_itch_head"), null))] = 1
+	message_pool[span_warning(LANG(pick("manual.hallucination_feel_hot", "manual.hallucination_feel_cold", "manual.hallucination_feel_dry", "manual.hallucination_feel_wet", "manual.hallucination_feel_woozy", "manual.hallucination_feel_faint"), null))] = 1
+	message_pool[span_warning(LANG("datum.200b6fea99986e8f", null))] = 1
+	message_pool[span_warning(LANG("datum.60d845f35de563d2", null))] = 1
+	message_pool[span_warning(LANG("datum.777142d12f0830b1", null))] = 1
 
 	if(prob(10))
-		message_pool[span_warning("Behind you.")] = 1
-		message_pool[span_warning("You hear a faint laughter.")] = 1
-		message_pool[span_warning("You hear skittering on the ceiling.")] = 1
-		message_pool[span_warning("You see an inhumanly tall silhouette moving in the distance.")] = 2
+		message_pool[span_warning(LANG("datum.7114d2c852696310", null))] = 1
+		message_pool[span_warning(LANG("datum.cbf92621d1af0569", null))] = 1
+		message_pool[span_warning(LANG("datum.f3671d5454ec6aff", null))] = 1
+		message_pool[span_warning(LANG("datum.647a1cfa871b16e4", null))] = 2
+	// ZH EDIT CHANGE END
 
 	if(prob(30))
 		var/some_help = pick_list_replacements(HALLUCINATION_FILE, "advice")

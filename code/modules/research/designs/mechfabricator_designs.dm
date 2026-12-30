@@ -1833,7 +1833,9 @@
 	. = ..()
 	var/obj/item/mod/construction/plating/armor_type = build_path
 	var/datum/mod_theme/theme = GLOB.mod_themes[initial(armor_type.theme)]
-	desc = LANG("datum.ac33c823207d9390", list(theme.desc))
+	// ZH EDIT CHANGE - I18N: localize theme.desc directly without re-passing translated text containing ASCII (MOD/EVA) through lang_localize_arg
+	var/theme_desc = (GLOB.i18n_server_locale != DEFAULT_UI_LOCALE) ? lang_reverse_text(theme.desc) : theme.desc
+	desc = "[LANG("manual.w4_mod_plating_desc_prefix", null)][theme_desc]"
 
 /datum/design/mod_plating/civilian
 	name = "MOD Civilian Plating"
@@ -1952,7 +1954,9 @@
 /datum/design/module/New()
 	. = ..()
 	var/obj/item/mod/module/module = build_path
-	desc = LANG("datum.d29ee95676afb56c", list(initial(module.desc), initial(module.complexity)))
+	// ZH EDIT CHANGE - I18N: resolve module desc via type_vars table first (handles HTML tags like bluespace holding and escaped quotes) without re-passing through lang_localize_arg
+	var/module_desc = (GLOB.i18n_server_locale != DEFAULT_UI_LOCALE) ? (lang_type_display_text(module, lang_type_desc_keys()) || lang_reverse_text(initial(module.desc))) : initial(module.desc)
+	desc = "[module_desc] [LANG("manual.w4_mod_design_complexity", list(initial(module.complexity)))]"
 
 /datum/design/module/mod_storage
 	name = "Compact Storage Module"

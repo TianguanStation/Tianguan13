@@ -334,6 +334,7 @@ GLOBAL_LIST_INIT(unrecommended_builds, list(
 	persistent_client.set_client(src)
 
 	winset(src, null, list("browser-options" = "find,refresh"))
+	lang_apply_skin_labels(src) // ZH EDIT ADDITION - i18n: localize right-pane skin buttons (infobuttons/inputbuttons) without changing commands
 
 	// Instantiate stat panel
 	stat_panel = new(src, "statbrowser")
@@ -1254,7 +1255,7 @@ GLOBAL_LIST_INIT(unrecommended_builds, list(
 		verblist[++verblist.len] = list(verb_to_init.category, verb_to_init.name)
 	// ZH EDIT CHANGE - i18n: 附带页签显示译名表（locale==en 时为空 list，JS 侧回落原名）
 	// - ORIGINAL: src.stat_panel.send_message("init_verbs", list(panel_tabs = panel_tabs, verblist = verblist))
-	src.stat_panel.send_message("init_verbs", list(panel_tabs = panel_tabs, verblist = verblist, tab_labels = lang_statpanel_tab_labels()))
+	src.stat_panel.send_message("init_verbs", list(panel_tabs = panel_tabs, verblist = verblist, tab_labels = lang_statpanel_tab_labels(), verb_labels = lang_statpanel_verb_labels()))
 
 	var/list/panel_verbs = list()
 	for(var/procpath/verb_to_init as anything in verbstoprocess)

@@ -139,3 +139,17 @@
 		QDEL_NULL(anomaly_core)
 	if (anchor)
 		move_chance = 0
+
+// ZH EDIT ADDITION START - I18N - localize dynamic "stable/hollow <anomaly>" display names
+/obj/effect/anomaly/lang_localize_name_for_display(display_name)
+	if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE || HAS_TRAIT(src, TRAIT_WAS_RENAMED) || display_name != name)
+		return ..()
+	var/base_name = initial(name)
+	if(display_name == "hollow [base_name]")
+		var/base_label = lang_type_display_text(src, lang_type_name_keys()) || lang_reverse_text(base_name)
+		return LANG("manual.anomaly_hollow_name", list(base_label))
+	if(display_name == "stable [base_name]")
+		var/base_label = lang_type_display_text(src, lang_type_name_keys()) || lang_reverse_text(base_name)
+		return LANG("manual.anomaly_stable_name", list(base_label))
+	return ..()
+// ZH EDIT ADDITION END

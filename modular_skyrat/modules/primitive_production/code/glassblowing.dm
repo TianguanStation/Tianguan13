@@ -377,7 +377,17 @@
 		in_use = FALSE
 		return FALSE
 
-	to_chat(user, span_notice(LANG("obj.8b820c989748b0b7", list(step_id, src))))
+	// ZH EDIT CHANGE START - I18N
+	var/static/list/step_lang_keys = list(
+		STEP_BLOW = "manual.glassblowing_step_blow",
+		STEP_SPIN = "manual.glassblowing_step_spin",
+		STEP_PADDLE = "manual.glassblowing_step_paddle",
+		STEP_SHEAR = "manual.glassblowing_step_shear",
+		STEP_JACKS = "manual.glassblowing_step_jacks",
+	)
+	var/step_label = step_lang_keys[step_id] ? LANG(step_lang_keys[step_id], null) : step_id
+
+	to_chat(user, span_notice(LANG("obj.8b820c989748b0b7", list(step_label, src))))
 	if(!do_after(user, actioning_speed, target = src))
 		fail_message("You interrupt an action!", user)
 		REMOVE_TRAIT(tool_to_use, TRAIT_CURRENTLY_GLASSBLOWING, TRAIT_GLASSBLOWING)
@@ -393,7 +403,8 @@
 	REMOVE_TRAIT(tool_to_use, TRAIT_CURRENTLY_GLASSBLOWING, TRAIT_GLASSBLOWING)
 	in_use = FALSE
 
-	to_chat(user, span_notice(LANG("obj.692749539607e6e1", list(step_id, src))))
+	to_chat(user, span_notice(LANG("obj.692749539607e6e1", list(step_label, src))))
+	// ZH EDIT CHANGE END
 	user.mind?.adjust_experience(/datum/skill/production, 10)
 
 

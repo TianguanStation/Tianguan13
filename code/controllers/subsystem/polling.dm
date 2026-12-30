@@ -65,7 +65,7 @@ SUBSYSTEM_DEF(polling)
 	if(role && !role_name_text)
 		role_name_text = role
 	if(role_name_text && !question)
-		question = "Do you want to play as [span_notice(lang_reverse_text(role_name_text))]?" // ZH EDIT CHANGE - I18N - reverse the role name at the source: it is wrapped in span_notice() so the {0} arg the boundary engine captures carries HTML and can't be reversed - ORIGINAL: question = "Do you want to play as [span_notice(role_name_text)]?"
+		question = "Do you want to play as [span_notice(lang_localize_display_name(role_name_text))]?" // ZH EDIT CHANGE - I18N - localize dynamic/composed role names (e.g. Malfunction: Cyber Tac, clone of ...) before wrapping in span_notice() - ORIGINAL: question = "Do you want to play as [span_notice(role_name_text)]?"
 	if(!question)
 		question = "Do you want to play as a special role?"
 	log_ghost_poll("Candidate poll started.", data = list(

@@ -461,7 +461,9 @@ export function CreateObject(props: CreateObjectProps) {
                     obj
                   ) : (
                     <>
-                      {allObjects[obj]?.display_name || allObjects[obj]?.name}
+                      <span>
+                        {allObjects[obj]?.display_name || allObjects[obj]?.name}
+                      </span>
                       <span
                         className="label label-info"
                         style={{

@@ -167,7 +167,9 @@
 	if(!ruined)
 		original_name = name // can't use initial because of random posters
 		name = "poster - [name]"
-		desc = LANG("obj.0ac1f70f3d534b29", list(desc))
+		// ZH EDIT CHANGE - I18N: resolve poster subtype desc via type_vars table first and avoid re-feeding already-localized text (which may contain ASCII like NT/TCG) into lang_localize_arg
+		var/localized_desc = (GLOB.i18n_server_locale != DEFAULT_UI_LOCALE) ? (lang_type_display_text(cutdown_type, lang_type_desc_keys()) || lang_reverse_text(desc)) : desc
+		desc = "[LANG("manual.w4_poster_desc_prefix", null)][localized_desc]"
 
 	AddElement(/datum/element/beauty, 300)
 

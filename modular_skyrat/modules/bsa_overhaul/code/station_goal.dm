@@ -8,13 +8,15 @@
 	name = "Bluespace Artillery"
 
 /datum/station_goal/bluespace_cannon/get_report()
+	// ZH EDIT CHANGE START - I18N
 	return list(
-		"<blockquote>Our military presence is inadequate in your sector.",
-		"We need you to construct BSA-[rand(1,99)] Artillery position aboard your station.",
+		"<blockquote>[LANG("manual.station_goal_bsa_intro", null)]",
+		LANG("manual.station_goal_bsa_construct", list(rand(1, 99))),
 		"",
-		"Base parts are available for shipping via cargo.",
-		"-Nanotrasen Naval Command</blockquote>",
+		LANG("manual.station_goal_bsa_cargo", null),
+		"[LANG("manual.station_goal_bsa_signoff", null)]</blockquote>",
 	).Join("\n")
+	// ZH EDIT CHANGE END
 
 /datum/station_goal/bluespace_cannon/on_report()
 	//Unlock BSA parts

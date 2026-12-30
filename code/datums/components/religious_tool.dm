@@ -238,11 +238,18 @@
 	if(!length(easy_access_sect?.desired_items))
 		return //specifically null so the data sends as such
 	var/list/item_names = list()
+	// ZH EDIT CHANGE START - I18N - localize desired sacrifice item names and qualifier phrases
 	for(var/atom/sac_type as anything in easy_access_sect.desired_items)
 		var/append = easy_access_sect.desired_items[sac_type]
-		var/entry = "[initial(sac_type.name)]s [append]"
-		item_names += entry
-	return english_list(item_names)
+		if(GLOB.i18n_server_locale != DEFAULT_UI_LOCALE)
+			var/base_name = initial(sac_type.name)
+			var/base_zh = lang_reverse_text(base_name)
+			var/append_zh = append ? lang_reverse_text(append) : ""
+			item_names += append_zh ? LANG("manual.w3_chat_religion_wanted_item", list(append_zh, base_zh)) : base_zh
+		else
+			item_names += "[initial(sac_type.name)]s [append]"
+	return (GLOB.i18n_server_locale != DEFAULT_UI_LOCALE) ? lang_english_list(item_names) : english_list(item_names)
+	// ZH EDIT CHANGE END
 
 /**
  * Appends to examine so the user knows it can be used for religious purposes.

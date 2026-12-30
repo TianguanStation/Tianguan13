@@ -82,7 +82,7 @@
 				header += SUBHEADER_ANNOUNCEMENT_TITLE(title)
 		if(ANNOUNCEMENT_TYPE_CAPTAIN)
 			header = MAJOR_ANNOUNCEMENT_TITLE("Captain's Announcement")
-			GLOB.news_network.submit_article(text, "Captain's Announcement", NEWSCASTER_STATION_ANNOUNCEMENTS, null)
+			GLOB.news_network.submit_article(text, lang_reverse_text("Captain's Announcement"), NEWSCASTER_STATION_ANNOUNCEMENTS, null) // ZH EDIT CHANGE - I18N
 		if(ANNOUNCEMENT_TYPE_SYNDICATE)
 			header = MAJOR_ANNOUNCEMENT_TITLE("Syndicate Captain's Announcement")
 		else
@@ -104,10 +104,12 @@
 	dispatch_announcement_to_players(finalized_announcement, players, sound, tts_listeners = tts_listeners, tts_cue = tts_cue)
 
 	if(isnull(sender_override) && players == GLOB.player_list)
+		// ZH EDIT CHANGE START - I18N - localize newscaster author labels for command announcements
 		if(length(title) > 0)
-			GLOB.news_network.submit_article(title + "<br><br>" + text, "[command_name()]", NEWSCASTER_STATION_ANNOUNCEMENTS, null)
+			GLOB.news_network.submit_article(title + "<br><br>" + text, lang_reverse_text("[command_name()]"), NEWSCASTER_STATION_ANNOUNCEMENTS, null)
 		else
-			GLOB.news_network.submit_article(text, "[command_name()] Update", NEWSCASTER_STATION_ANNOUNCEMENTS, null)
+			GLOB.news_network.submit_article(text, LANG("manual.w3_chat_command_update", list(lang_reverse_text(command_name()))), NEWSCASTER_STATION_ANNOUNCEMENTS, null)
+		// ZH EDIT CHANGE END
 
 /**
  * Print a report to all the communications consoles, and optionally send an announcement to players about it. This is used for the roundstart report, but can also be used for other reports in the future.

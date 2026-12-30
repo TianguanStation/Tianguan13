@@ -772,7 +772,7 @@
 			breath_effect_prob = 25
 		if(breath_temperature < cold_level_1_threshold)
 			if(prob(sqrt(breath_effect_prob) * 4))
-				to_chat(breather, span_warning(LANG("obj.9c83850117ac4cb1", list(cold_message, name))))
+				to_chat(breather, span_warning(LANG("obj.9c83850117ac4cb1", list(cold_message, GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? name : lang_localize_name_for_display(name))))) // ZH EDIT CHANGE - I18N
 				if(prob(50))
 					breather.emote("shiver")
 			if(prob(breath_effect_prob))
@@ -798,7 +798,7 @@
 			heat_message_prob = 25
 		if(breath_temperature > heat_level_1_threshold)
 			if(prob(sqrt(heat_message_prob) * 4))
-				to_chat(breather, span_warning(LANG("obj.9c83850117ac4cb1", list(hot_message, name))))
+				to_chat(breather, span_warning(LANG("obj.9c83850117ac4cb1", list(hot_message, GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? name : lang_localize_name_for_display(name))))) // ZH EDIT CHANGE - I18N
 
 	// The air you breathe out should match your body temperature
 	breath.temperature = breather.bodytemperature

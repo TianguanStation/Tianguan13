@@ -11,6 +11,36 @@ import { useBackend } from '../backend';
 import { defineMessage, translateMessageCurrent } from '../i18n';
 import { NtosWindow } from '../layouts';
 
+const formatBountyStatusReport = (report) => {
+  if (!report) {
+    return report;
+  }
+  const trimmed = report.trim();
+  const bountyMatch = trimmed.match(
+    /^Bounty Targets? Found x(\d+)\.(?:\s+x(\d+) Bount(?:y|ies) completed! Please give your bounty cubes? to cargo for your automated payout shortly\.)?$/,
+  );
+  if (bountyMatch) {
+    const [, found, completed] = bountyMatch;
+    if (completed) {
+      return translateMessageCurrent(
+        defineMessage(
+          'civilian-cargo.bounty-target-completed',
+          'Bounty Target Found x{0}. x{1} Bounty completed! Please give your bounty cube to cargo for your automated payout shortly.',
+        ),
+        [found, completed],
+      );
+    }
+    return translateMessageCurrent(
+      defineMessage(
+        'civilian-cargo.bounty-target-found',
+        'Bounty Target Found x{0}.',
+      ),
+      [found],
+    );
+  }
+  return report;
+};
+
 export const NtosCivCargoHoldTerminal = (props) => {
   const { act, data } = useBackend();
   const { status_report, id_inserted, id_bounty_info, picking } = data;
@@ -38,7 +68,7 @@ export const NtosCivCargoHoldTerminal = (props) => {
             >
               <LabeledList>
                 <LabeledList.Item label="Cargo Report">
-                  {status_report}
+                  {formatBountyStatusReport(status_report)}
                 </LabeledList.Item>
               </LabeledList>
             </Section>

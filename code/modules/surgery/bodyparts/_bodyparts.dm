@@ -298,6 +298,23 @@
 	update_icon_dropped()
 	refresh_bleed_rate()
 
+// ZH EDIT ADDITION START - I18N - localize "[limb_id] [zone]" species/robotic bodypart names cleanly
+/obj/item/bodypart/lang_localize_name_for_display(display_name)
+	if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE || HAS_TRAIT(src, TRAIT_WAS_RENAMED) || display_name != name)
+		return ..()
+	var/expected_zone = parse_zone(body_zone)
+	if(limb_id && expected_zone && display_name == "[limb_id] [expected_zone]")
+		var/zone_zh = lang_zone(expected_zone)
+		var/limb_key = "manual.w3_chat_limb_id_[limb_id]"
+		var/limb_zh = lang_template(limb_key, GLOB.i18n_server_locale)
+		if(limb_zh && limb_zh != limb_key)
+			return "[limb_zh][zone_zh]"
+		var/rev_limb = lang_reverse_text(limb_id)
+		if(rev_limb != limb_id)
+			return "[rev_limb][zone_zh]"
+	return ..()
+// ZH EDIT ADDITION END
+
 /obj/item/bodypart/Destroy()
 	if(owner && !QDELETED(owner))
 		forced_removal(special = FALSE, dismembered = TRUE, move_to_floor = FALSE)

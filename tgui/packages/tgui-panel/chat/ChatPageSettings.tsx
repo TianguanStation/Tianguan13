@@ -12,6 +12,7 @@ import {
   Section,
   Stack,
 } from 'tgui-core/components';
+import { usePanelT } from '../i18n'; // ZH EDIT ADDITION - I18N
 import { MESSAGE_TYPES } from './constants';
 import { useChatPages } from './use-chat-pages';
 
@@ -24,6 +25,7 @@ export function ChatPageSettings(props) {
     removeChatPage,
     toggleAcceptedType,
   } = useChatPages();
+  const t = usePanelT(); // ZH EDIT ADDITION - I18N
 
   return (
     <Section>
@@ -33,7 +35,7 @@ export function ChatPageSettings(props) {
             <Button
               color="blue"
               icon="angles-left"
-              tooltip="Reorder tab to the left"
+              tooltip={t('Reorder tab to the left')}
               onClick={moveChatLeft}
             />
           </Stack.Item>
@@ -54,7 +56,7 @@ export function ChatPageSettings(props) {
             <Button
               color="blue"
               icon="angles-right"
-              tooltip="Reorder tab to the right"
+              tooltip={t('Reorder tab to the right')}
               onClick={moveChatRight}
             />
           </Stack.Item>
@@ -63,26 +65,26 @@ export function ChatPageSettings(props) {
           <Button.Checkbox
             checked={page.hideUnreadCount}
             icon={page.hideUnreadCount ? 'bell-slash' : 'bell'}
-            tooltip="Disables unread counter"
+            tooltip={t('Disables unread counter')}
             onClick={() =>
               updateChatPage({
                 hideUnreadCount: !page.hideUnreadCount,
               })
             }
           >
-            Mute
+            {t('Mute')}
           </Button.Checkbox>
         </Stack.Item>
         {!page.isMain && (
           <Stack.Item>
             <Button color="red" icon="times" onClick={removeChatPage}>
-              Remove
+              {t('Remove')}
             </Button>
           </Stack.Item>
         )}
       </Stack>
       <Divider />
-      <Section title="Messages to display">
+      <Section title={t('Messages to display')}>
         {MESSAGE_TYPES.filter(
           (typeDef) => !typeDef.important && !typeDef.admin,
         ).map((typeDef) => (
@@ -91,10 +93,10 @@ export function ChatPageSettings(props) {
             checked={page.acceptedTypes[typeDef.type]}
             onClick={() => toggleAcceptedType(typeDef.type)}
           >
-            {typeDef.name}
+            {t(typeDef.name)}
           </Button.Checkbox>
         ))}
-        <Collapsible mt={1} color="transparent" title="Admin stuff">
+        <Collapsible mt={1} color="transparent" title={t('Admin stuff')}>
           {MESSAGE_TYPES.filter(
             (typeDef) => !typeDef.important && typeDef.admin,
           ).map((typeDef) => (
@@ -103,7 +105,7 @@ export function ChatPageSettings(props) {
               checked={page.acceptedTypes[typeDef.type]}
               onClick={() => toggleAcceptedType(typeDef.type)}
             >
-              {typeDef.name}
+              {t(typeDef.name)}
             </Button.Checkbox>
           ))}
         </Collapsible>

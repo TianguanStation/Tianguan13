@@ -342,12 +342,14 @@
 	REMOVE_TRAIT(owner, TRAIT_NO_SLIP_WATER, TRAIT_STATUS_EFFECT(id))
 
 /datum/status_effect/fire_handler/wet_stacks/get_examine_text(mob/examiner)
+	// ZH EDIT CHANGE START - I18N
 	if(stacks <= WET_STACKS_DAMP)
-		return "[owner.p_They()] seem[owner.p_s()] damp."
+		return LANG("manual.examine_wet_damp", list(owner.p_They(), owner.p_s()))
 	else if(stacks >= WET_STACKS_SOAKED)
-		return "[owner.p_They()] look[owner.p_s()] completely soaked."
+		return LANG("manual.examine_wet_soaked", list(owner.p_They(), owner.p_s()))
 	else
-		return "[owner.p_They()] appear[owner.p_s()] to be dripping wet."
+		return LANG("manual.examine_wet_dripping", list(owner.p_They(), owner.p_s()))
+	// ZH EDIT CHANGE END
 
 /datum/status_effect/fire_handler/wet_stacks/cache_stacks()
 	. = ..()

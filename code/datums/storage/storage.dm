@@ -184,6 +184,7 @@
 		return
 
 	inited.item_flags |= IN_STORAGE
+	inited.reset_pixel_offsets()
 	RegisterSignal(inited, COMSIG_MOUSEDROPPED_ONTO, PROC_REF(mousedrop_receive))
 
 /// Automatically ran on all object insertions: flag marking and view refreshing.
@@ -194,6 +195,7 @@
 		return
 
 	arrived.item_flags |= IN_STORAGE
+	arrived.reset_pixel_offsets()
 	arrived.on_enter_storage(src)
 	RegisterSignal(arrived, COMSIG_MOUSEDROPPED_ONTO, PROC_REF(mousedrop_receive))
 	SEND_SIGNAL(arrived, COMSIG_ITEM_STORED, src)
@@ -702,8 +704,7 @@ GLOBAL_LIST_EMPTY(cached_storage_typecaches)
 	for(var/obj/item/thing in real_location)
 		if(!attempt_remove(thing, drop_loc, silent = TRUE, visual_updates = FALSE))
 			continue
-		thing.pixel_x = thing.base_pixel_x + rand(-8, 8)
-		thing.pixel_y = thing.base_pixel_y + rand(-8, 8)
+		thing.set_turf_pixel_offset(rand(-8, 8), rand(-8, 8))
 
 	block_insert_remove_updates = FALSE
 	if(update_storage)

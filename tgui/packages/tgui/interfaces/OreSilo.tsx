@@ -168,7 +168,7 @@ const MachineDisplay = (props: MachineProps) => {
   if (index >= 0) {
     machineName = machineName.substring(0, index);
   }
-  machineName = `${machineName.trimEnd()} (${machine.location})`;
+  machineName = machineName.trimEnd();
 
   return (
     <Box className="FabricatorRecipe">
@@ -189,7 +189,9 @@ const MachineDisplay = (props: MachineProps) => {
             src={`data:image/jpeg;base64,${machine.icon}`}
           />
         </Box>
-        <Box className="FabricatorRecipe__Label">{machineName}</Box>
+        <Box className="FabricatorRecipe__Label">
+          <span>{machineName}</span> (<span>{machine.location}</span>)
+        </Box>
       </Box>
 
       <Tooltip
@@ -341,7 +343,9 @@ const UserItem = (props: UserData) => {
   const { banned_users } = data;
   return (
     <Stack align="center">
-      <Stack.Item>{name},</Stack.Item>
+      <Stack.Item>
+        <span>{name}</span>,
+      </Stack.Item>
       <Stack.Item>{assignment}</Stack.Item>
       {!id_read_failure && !silicon_override && (
         <Stack.Item>
@@ -350,8 +354,9 @@ const UserItem = (props: UserData) => {
             onClick={() => act('toggle_ban', { user_data: props })}
             lineHeight={1.6}
           >
-            {banned_users.includes(account_id) ? 'Unrestrict' : 'Restrict'}{' '}
-            access
+            {banned_users.includes(account_id)
+              ? 'Unrestrict access'
+              : 'Restrict access'}
           </Button>
         </Stack.Item>
       )}
@@ -365,8 +370,7 @@ const formatAmount = (action: string, amount: number) => {
   if (!isSheetAction) {
     return rawAmount;
   }
-  const proportionalAmount = rawAmount / 100;
-  return ` ${proportionalAmount} `;
+  return rawAmount / 100;
 };
 
 const LogEntry = (props: Log) => {
@@ -411,11 +415,15 @@ const LogEntry = (props: Log) => {
             <Icon name="arrow-right" ml={1} mr={1} />
           </Stack.Item>
           <Stack.Item grow style={{ display: 'flex', alignItems: 'center' }}>
-            {` ${formatAmount(action, amount)} ${noun}`}
+            <Box as="span" mr={0.5}>
+              {formatAmount(action, amount)}
+            </Box>
+            <span>{noun}</span>
           </Stack.Item>
           <Stack.Item style={{ display: 'flex', alignItems: 'center' }}>
             <Button icon="user" color="gray">
-              {user_data.name} ({user_data.assignment})
+              <span>{user_data.name}</span> (<span>{user_data.assignment}</span>
+              )
             </Button>
           </Stack.Item>
         </Stack>

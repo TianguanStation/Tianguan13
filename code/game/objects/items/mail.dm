@@ -175,7 +175,7 @@
 
 /// Accepts a mind to initialize goodies for a piece of mail.
 /obj/item/mail/proc/initialize_for_recipient(datum/mind/recipient)
-	name = LANG("obj.f8df833da95927d9", list(initial(name), recipient.name, recipient.assigned_role.title)) // ZH EDIT CHANGE - I18N - ORIGINAL: name = "[initial(name)] for [recipient.name] ([recipient.assigned_role.title])"
+	name = LANG("obj.f8df833da95927d9", list(initial(name), recipient.name, lang_localize_job_title(recipient.assigned_role.title))) // ZH EDIT CHANGE - I18N - ORIGINAL: name = "[initial(name)] for [recipient.name] ([recipient.assigned_role.title])"
 	recipient_ref = WEAKREF(recipient)
 
 	var/mob/living/body = recipient.current

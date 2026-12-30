@@ -403,19 +403,22 @@
 		if(cached_blood_volume <= BLOOD_VOLUME_SAFE && cached_blood_volume > BLOOD_VOLUME_OKAY)
 			level_format = LANG("manual.health_analyzer_blood_low", list(blood_percent, cached_blood_volume))
 			if (blood_type.restoration_chem)
-				level_format = conditional_tooltip(level_format, "Recommendation: [blood_type.restoration_chem::name] supplement.", tochat)
+				// ZH EDIT CHANGE - I18N: wire blood restoration recommendation tooltip directly to LANG
+				level_format = conditional_tooltip(level_format, LANG("_root.a431aaece463cd38", list(blood_type.restoration_chem::name)), tochat)
 		else if(cached_blood_volume <= BLOOD_VOLUME_OKAY)
 			level_format = LANG("manual.health_analyzer_blood_critical", list(blood_percent, cached_blood_volume))
 			var/recommendation = list()
 			if (blood_type.restoration_chem)
 				recommendation += LANG("_root.05da585062b36da0", list(blood_type.restoration_chem::name))
 			if (blood_type.restoration_chem == /datum/reagent/iron)
-				recommendation += "[/datum/reagent/medicine/salglu_solution::name]"
+				// ZH EDIT CHANGE - I18N: localize Saline-Glucose Solution before joining recommendation list
+				recommendation += lang_reverse_text(/datum/reagent/medicine/salglu_solution::name)
 			if (length(recommendation))
 				recommendation += LANG("_root.f56971abbc6ecbba", list(blood_type.get_blood_name()))
 			else
 				recommendation += LANG("_root.25495c523617585e", list(blood_type.get_blood_name()))
-			level_format = conditional_tooltip(level_format, "Recommendation: [english_list(recommendation, and_text = " or ")].", tochat)
+			// ZH EDIT CHANGE - I18N: use lang_english_list and LANG("_root.a5358cbfaeba8203") to avoid mixed-language ", ... or ..."
+			level_format = conditional_tooltip(level_format, LANG("_root.a5358cbfaeba8203", list(lang_english_list(recommendation, and_text = " or "))), tochat)
 		else
 			level_format = "[blood_percent]%, [cached_blood_volume] cl"
 
@@ -425,7 +428,8 @@
 				var/list/compatible_types_readable = list()
 				for(var/datum/blood_type/comp_blood_type as anything in blood_type.compatible_types)
 					compatible_types_readable |= initial(comp_blood_type.name)
-				blood_type_format = span_tooltip("Can receive from types [lang_english_list(compatible_types_readable)].", blood_type_format)
+				// ZH EDIT CHANGE - I18N: localize blood compatibility tooltip without feeding blood-type codes back into lang_localize_arg
+				blood_type_format = span_tooltip("[LANG("manual.w4_scan_blood_compat_prefix", null)][lang_english_list(compatible_types_readable)][LANG("manual.w4_scan_period", null)]", blood_type_format)
 
 		render_list += LANG("_root.5fb7490182fcd8b8", list(cached_blood_volume < BLOOD_VOLUME_SAFE ? "alert" : "info", blood_type.get_blood_name(), level_format, blood_type_format))
 
@@ -445,7 +449,8 @@
 		var/charge_format = "[display_power(charge)] / [display_power(ETHEREAL_CHARGE_FULL)]"
 
 		if(charge_dangerous)
-			var/recommendation = "Recommendation: "
+			// ZH EDIT CHANGE START - I18N: localize ethereal charge recommendation prefix/suffix cleanly
+			var/recommendation = LANG("manual.w4_scan_rec_prefix", null)
 			switch(charge)
 				if(-INFINITY to ETHEREAL_CHARGE_LOWPOWER)
 					recommendation += LANG("_root.fb5af5c8f9ff8fb3", null)
@@ -453,8 +458,10 @@
 					recommendation += LANG("_root.fa287e01bc0d32f7", null)
 				if(ETHEREAL_CHARGE_OVERLOAD to ETHEREAL_CHARGE_DANGEROUS)
 					recommendation += LANG("_root.9451da0223e5b6eb", null)
-					recommendation = uppertext(recommendation)
-			charge_format = span_tooltip("[recommendation] followed with toxins treatment.", charge_format)
+					if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE)
+						recommendation = uppertext(recommendation)
+			charge_format = span_tooltip("[recommendation][LANG("manual.w4_scan_ethereal_tox_suffix", null)]", charge_format)
+			// ZH EDIT CHANGE END
 
 		render_list += LANG("_root.8f7bfa5491be2c7f", list(charge_dangerous ? "alert" : "info", charge_format))
 

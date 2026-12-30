@@ -395,3 +395,246 @@
 	TEST_ASSERT(lang_contains_cjk(lang_reverse_text("unleashes a chilling howl, calling for aid!")), "Wolf howl emote must translate")
 	TEST_ASSERT(lang_contains_cjk(LANG("manual.blood_stained_prefix", list("nanite slurry"))), "Blood-stained prefix must translate")
 	TEST_ASSERT(lang_contains_cjk(LANG("manual.pellet_hit_multi_limb", list(3, "target", "左臂"))), "Pellet hit limb must translate")
+
+	// 5. Wave-2 prod misses: paradox clone & poll UI, dynamic names, Heretic V2, LogViewer skip, chat/actions.
+	TEST_ASSERT_EQUAL(lang_reverse_text("Sign Up"), "报名", "Poll Sign Up button must translate")
+	TEST_ASSERT_EQUAL(lang_reverse_text("Teleport"), "传送", "Poll Teleport button must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("clone of Jed Hill (Medical Doctor)", locale, allow_template = TRUE), "Jed Hill (医疗医生)的克隆体", "Paradox clone poll role must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("Jed Hill, the Medical Doctor", locale, allow_template = TRUE), "Jed Hill，医疗医生", "Paradox clone target name+job must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("Bojar Miasma, the Vain", locale, allow_template = TRUE), "Bojar Miasma, the Vain", "Non-job epithet after ', the ' must stay untouched")
+	TEST_ASSERT_EQUAL(lang_localize_chain("Off-Duty Station Engineer", locale, allow_template = TRUE), "休假中站点工程师", "Off-Duty job title must translate in fallback/TGUI chain")
+	TEST_ASSERT_EQUAL(lang_localize_chain("Empty AI Shell-155: ", locale, allow_template = TRUE), "空 AI 外壳-155: ", "Trailing-space colon AI shell status must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("XT-489 Default Shell-155: ", locale, allow_template = TRUE), "XT-489 默认外壳-155: ", "Deployed AI shell with trailing-space colon must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("emergency crate - Purchased by BVdevil Hall - #2384", locale, allow_template = TRUE), "紧急板条箱 - 购买者：BVdevil Hall - #2384", "Crate order serial must strip ' - #id' cleanly")
+	TEST_ASSERT_EQUAL(lang_localize_chain("wt-550 magazine crate (regular) - #5306", locale, allow_template = TRUE), "WT-550 弹匣箱（常规） - #5306", "Order-numbered crate without buyer must translate")
+	var/crystal_zh = lang_localize_chain("Masterwork Healium crystal", locale, allow_template = TRUE)
+	TEST_ASSERT(lang_contains_cjk(crystal_zh) && !findtext(crystal_zh, "Masterwork") && !findtext(crystal_zh, "crystal"), "Crystallizer quality crystal must translate: [crystal_zh]")
+	var/lit_zh = lang_localize_chain("lit flare", locale, allow_template = TRUE)
+	TEST_ASSERT(lang_contains_cjk(lit_zh) && !findtext(lit_zh, "lit") && !findtext(lit_zh, "flare"), "Lit item prefix must translate: [lit_zh]")
+	var/hollow_zh = lang_localize_chain("hollow bioscrambler anomaly", locale, allow_template = TRUE)
+	TEST_ASSERT(lang_contains_cjk(hollow_zh) && !findtext(hollow_zh, "hollow"), "Hollow anomaly prefix must translate: [hollow_zh]")
+	var/packed_zh = lang_localize_chain("opium-packed corn cob pipe", locale, allow_template = TRUE)
+	TEST_ASSERT(lang_contains_cjk(packed_zh) && !findtext(packed_zh, "opium-packed"), "Reagent-packed pipe must translate: [packed_zh]")
+	var/cake_zh = lang_localize_chain("small apple vegan cake", locale, allow_template = TRUE)
+	TEST_ASSERT(lang_contains_cjk(cake_zh) && !findtext(cake_zh, "vegan cake"), "Custom food size+ingredient must translate: [cake_zh]")
+	var/tree_stump_zh = lang_localize_chain("palm tree stump", locale, allow_template = TRUE)
+	TEST_ASSERT(lang_contains_cjk(tree_stump_zh) && !findtext(tree_stump_zh, "stump"), "Tree stump suffix must translate: [tree_stump_zh]")
+	TEST_ASSERT_EQUAL(lang_localize_display_name("Unregistered fax 9i9H1"), "未注册传真机 9i9H1", "Unregistered fax template must translate")
+	TEST_ASSERT_EQUAL(lang_reverse_text("Hemoglobin Iced Tea"), "血红蛋白冰茶", "Hemoglobin Iced Tea must no longer be excluded from reverse lookup")
+	TEST_ASSERT(GLOB.i18n_payload_skip_interfaces["LogViewer"], "LogViewer must be in payload_skip_interfaces")
+	TEST_ASSERT(lang_contains_cjk(LANG("manual.heretic_roundend_acolyte_success", list("灰烬"))), "Heretic roundend key must translate")
+	TEST_ASSERT(lang_contains_cjk(lang_reverse_text("Pre-Trial")), "Fax network label must translate")
+	TEST_ASSERT(lang_contains_cjk(lang_reverse_text("upper body (left leg)")), "Taur bodypart label must translate")
+	TEST_ASSERT_EQUAL(lang_zone("upper body (left leg)"), "上半身（左腿）", "Scoped taur zone must translate")
+	TEST_ASSERT(lang_contains_cjk(LANG("manual.hallucination_itch_back", null)), "Hallucination itch prompt must translate")
+	TEST_ASSERT(lang_contains_cjk(LANG("manual.hallucination_feel_woozy", null)), "Hallucination feel prompt must translate")
+
+	// 6. Wave-3 prod misses: parenthesized job titles (leading space, nested parens, CJK Intern prefix),
+	//    Orbit bracket mob names, dynamic meat/reagent/action/manual/clothing/crate/fillet/fantasy/list-input labels.
+	TEST_ASSERT_EQUAL(lang_localize_chain(" (Chief Medical Officer)", locale, allow_template = TRUE), " (首席医疗官)", "Leading-space parenthesized job title must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain(" (Union Requisitions Officer)", locale, allow_template = TRUE), " (工会物资征调官)", "Leading-space Union Requisitions Officer must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain(" (Search and Rescue Technician)", locale, allow_template = TRUE), " (搜救技术员)", "Leading-space Search and Rescue Technician must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain(" (Special Operations Medic)", locale, allow_template = TRUE), " (特战医疗兵)", "Leading-space Special Operations Medic must translate")
+	var/sec_spec_paren = lang_localize_chain(" (Security Specialist (Science))", locale, allow_template = TRUE)
+	TEST_ASSERT(findtext(sec_spec_paren, " (") == 1 && !findtext(sec_spec_paren, "Security Specialist") && !findtext(sec_spec_paren, "Science"), "Nested parenthesized department job must translate: [sec_spec_paren]")
+	TEST_ASSERT_EQUAL(lang_localize_chain(" (Intern Emergency Damage Control Technician)", locale, allow_template = TRUE), " (实习生紧急损管技术员)", "Leading-space Intern job title in parens must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain(" (实习生 Emergency Damage Control Technician)", locale, allow_template = TRUE), " (实习生紧急损管技术员)", "CJK-prefixed Intern job title in parens must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("(实习生 Security Officer (Medical))", locale, allow_template = TRUE), "(实习生安保官（医疗）)", "CJK-prefixed nested Security Officer (Medical) must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("(实习生 Special Operations Medic)", locale, allow_template = TRUE), "(实习生特战医疗兵)", "CJK-prefixed Special Operations Medic must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("(实习生 Security Officer (Engineering))", locale, allow_template = TRUE), "(实习生安保官（工程）)", "CJK-prefixed nested Security Officer (Engineering) must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("Konata Smo: Union Requisitions Officer", locale, allow_template = TRUE), "Konata Smo: 工会物资征调官", "Colon-separated Name: Job must translate job title")
+	TEST_ASSERT_EQUAL(lang_localize_chain("Swift Cor: Intern Emergency Damage Control Technician", locale, allow_template = TRUE), "Swift Cor: 实习生紧急损管技术员", "Colon-separated Name: Intern Job must translate job title")
+
+	// Orbit bracketed mob names.
+	var/rat_orbit = lang_localize_chain("Shogun Miasma, the Vain \[feral regal rat (96)\]", locale, allow_template = TRUE)
+	TEST_ASSERT(findtext(rat_orbit, "Shogun Miasma, the Vain \[") == 1 && findtext(rat_orbit, "(96)\]") && !findtext(rat_orbit, "regal rat"), "Orbit bracketed mob type must translate while keeping character title: [rat_orbit]")
+	var/drone_orbit = lang_localize_chain("Kabu Weien \[Drone (CBOS-397)\]", locale, allow_template = TRUE)
+	TEST_ASSERT(findtext(drone_orbit, "Kabu Weien \[") == 1 && findtext(drone_orbit, "(CBOS-397)\]") && !findtext(drone_orbit, "Drone"), "Orbit bracketed drone tag must translate: [drone_orbit]")
+
+	// Mob meat, Natural alcohol reagents/bottles, maintenance pill bottles, fillets, manuals, actions, crates, clothing prefixes, fantasy coins.
+	TEST_ASSERT_EQUAL(lang_localize_chain("Paul Drinkwater meat", locale, allow_template = TRUE), "Paul Drinkwater的肉", "Mob meat must preserve identity name and translate meat")
+	TEST_ASSERT_EQUAL(lang_localize_chain("Karin Eku meat", locale, allow_template = TRUE), "Karin Eku的肉", "Second mob meat sample must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("Eat meat", locale, allow_template = TRUE), "Eat meat", "Ordinary non-identity phrase ending in meat must stay untouched")
+	TEST_ASSERT_EQUAL(lang_localize_chain("Natural Plum wine", locale, allow_template = TRUE), "天然梅子酒", "Natural alcohol reagent prefix must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("Natural Plum wine bottle", locale, allow_template = TRUE), "天然梅子酒瓶", "Natural alcohol reagent bottle must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("bottle of lucky pills", locale, allow_template = TRUE), "一瓶幸运药丸", "Maintenance pill bottle must translate dynamically")
+	TEST_ASSERT_EQUAL(lang_localize_chain("catfish fillet", locale, allow_template = TRUE), "鲶鱼片", "Fish fillet suffix must translate dynamically")
+	TEST_ASSERT_EQUAL(lang_localize_chain("Use internal health analyzer", locale, allow_template = TRUE), "使用内置健康分析仪", "Organ Use action must translate")
+	var/use_cns = lang_localize_chain("Use CNS skillchip connector implant", locale, allow_template = TRUE)
+	TEST_ASSERT(findtext(use_cns, "使用") == 1 && !findtext(use_cns, "Use "), "Organ Use action with implant must translate: [use_cns]")
+	TEST_ASSERT_EQUAL(lang_localize_chain("Open Traitor Information", locale, allow_template = TRUE), "打开叛徒信息", "Antag info action must translate Traitor")
+	TEST_ASSERT_EQUAL(lang_localize_chain("Open Nightmare Information", locale, allow_template = TRUE), "打开梦魇信息", "Antag info action must translate Nightmare")
+	TEST_ASSERT_EQUAL(lang_localize_chain("Open Acolyte Information", locale, allow_template = TRUE), "打开侍僧信息", "Antag info action must translate Acolyte")
+	TEST_ASSERT_EQUAL(lang_localize_chain("Galactic Common manual", locale, allow_template = TRUE), "银河通用语手册", "Language manual must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("deluxe Galactic Common manual", locale, allow_template = TRUE), "豪华银河通用语手册", "Deluxe language manual must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("seamless high-heeled jackboots", locale, allow_template = TRUE), "无缝高跟长筒靴", "Seamless clothing prefix must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("unmelting divine archer coat", locale, allow_template = TRUE), "不融神圣弓箭手外套", "Unmelting clothing prefix must translate coat")
+	TEST_ASSERT_EQUAL(lang_localize_chain("unmelting divine archer hood", locale, allow_template = TRUE), "不融神圣弓箭手兜帽", "Unmelting clothing prefix must translate hood")
+	TEST_ASSERT_EQUAL(lang_localize_chain("shredded binoclard lenses", locale, allow_template = TRUE), "碎裂的复古圆框镜片", "Shredded clothing prefix must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("tracking implant crate", locale, allow_template = TRUE), "追踪植入物箱", "Dynamic supply crate suffix must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("NT HR Department Fax Machine", locale, allow_template = TRUE), "NT 人力资源部传真机", "Fax Machine department suffix must translate")
+	var/mythril_inf = lang_localize_chain("mythril inferior coin -1", locale, allow_template = TRUE)
+	TEST_ASSERT(findtext(mythril_inf, "秘银") && findtext(mythril_inf, "劣质") && findtext(mythril_inf, "币") && findtext(mythril_inf, "-1"), "Fantasy mythril inferior coin must translate: [mythril_inf]")
+	var/mythril_fool = lang_localize_chain("mythril enfeebled coin of the fool -9", locale, allow_template = TRUE)
+	TEST_ASSERT(findtext(mythril_fool, "秘银") && (findtext(mythril_fool, "虚弱") || findtext(mythril_fool, "衰弱")) && findtext(mythril_fool, "愚者") && findtext(mythril_fool, "币") && findtext(mythril_fool, "-9"), "Fantasy mythril enfeebled coin of the fool must translate: [mythril_fool]")
+	var/slay_coin = lang_localize_chain("blessed coin of goliath slaying +3", locale, allow_template = TRUE)
+	TEST_ASSERT(findtext(slay_coin, "受祝福的") && findtext(slay_coin, "屠戮歌利亚") && findtext(slay_coin, "硬币") && findtext(slay_coin, "+3"), "Dynamic fantasy slaying suffix must translate: [slay_coin]")
+
+	// Merged blood decal strings ("oil and blood", "blood and slime jelly").
+	TEST_ASSERT_EQUAL(lang_localize_blood_string("oil and blood"), "油、血液", "Merged blood string must localize both liquid types")
+	TEST_ASSERT_EQUAL(lang_localize_arg("blood and slime jelly", "obj.13163becfd5101f1", 1), "血液与史莱姆胶质", "Blood decal examine arg must localize merged blood list")
+
+	// ListInputWindow ID trim & chameleon picker labels + scoped color options.
+	TEST_ASSERT_EQUAL(lang_localize_list_input_label("Admiral (centcom)"), "海军上将 (centcom)", "ListInputWindow ID trim must translate title and preserve trim icon state")
+	TEST_ASSERT_EQUAL(lang_localize_list_input_label("Chief Engineer (stationengineer)"), "总工程师 (stationengineer)", "ListInputWindow stationengineer trim must translate")
+	TEST_ASSERT_EQUAL(lang_localize_list_input_label("Atmospheric Technician (atmospherictechnician)"), "大气技师 (atmospherictechnician)", "ListInputWindow atmos trim must translate")
+	var/cham_bp = lang_localize_list_input_label("blue banner backpack (backpack-banner blue)")
+	TEST_ASSERT(lang_contains_cjk(cham_bp) && findtext(cham_bp, "(backpack-banner blue)"), "ListInputWindow chameleon backpack must translate name and keep icon state: [cham_bp]")
+	TEST_ASSERT_EQUAL(lang_localize_list_input_label("green"), "绿色", "ListInputWindow scoped color option must translate")
+
+	// 7. Wave-4 prod misses: mask/laptop display boundary, miss logger readiness gate,
+	//    TGUI StripMenu items / alist / atom / <br> segment overlay / CSS class skip,
+	//    safe multi-word job title arg lookup, and dynamic compound/stat templates.
+	var/obj/item/clothing/mask/breath/wave4_breath = allocate(/obj/item/clothing/mask/breath)
+	TEST_ASSERT_EQUAL(wave4_breath.lang_localize_name_for_display(wave4_breath.name), "呼吸面罩", "Breath mask display boundary must resolve via type_vars")
+	var/obj/item/modular_computer/laptop/preset/civilian/wave4_laptop = allocate(/obj/item/modular_computer/laptop/preset/civilian)
+	TEST_ASSERT_EQUAL(wave4_laptop.lang_localize_name_for_display(wave4_laptop.name), "笔记本电脑", "Laptop display boundary must resolve via type_vars")
+	var/obj/item/clothing/mask/surgical/wave4_sterile = allocate(/obj/item/clothing/mask/surgical)
+	TEST_ASSERT_EQUAL(wave4_sterile.lang_localize_name_for_display(wave4_sterile.name), "无菌口罩", "Sterile mask display boundary must resolve via type_vars")
+	var/obj/item/clothing/head/utility/welding/wave4_welding = allocate(/obj/item/clothing/head/utility/welding)
+	TEST_ASSERT_EQUAL(wave4_welding.lang_localize_name_for_display(wave4_welding.name), "焊接头盔", "Welding helmet display boundary must resolve via type_vars")
+
+	// Miss logger must stay silent when runtime is not READY (prevents boot-crash miss storms).
+	var/w4_saved_state = GLOB.i18n_runtime_state
+	var/w4_saved_log_misses = GLOB.i18n_log_misses
+	var/w4_probe_miss = "zxqv unready boot probe"
+	GLOB.i18n_runtime_state = I18N_RUNTIME_INITIALIZING
+	GLOB.i18n_log_misses = TRUE
+	lang_log_miss_value(w4_probe_miss, "display")
+	lang_log_miss_scan(w4_probe_miss, "fallback", w4_probe_miss)
+	GLOB.i18n_runtime_state = w4_saved_state
+	GLOB.i18n_log_misses = w4_saved_log_misses
+	TEST_ASSERT(isnull(GLOB.i18n_miss_counts[w4_probe_miss]), "Miss logger must ignore events while runtime is not READY")
+
+	// StripMenu structured data["items"] populates overlay without mutating data["items"]; flat string items stay skipped.
+	var/list/strip_payload = list(
+		"items" = list(
+			"mask" = list("icon" = "AAA", "name" = "breath mask", "alternate" = list("enable_internals")),
+			"back" = list("icon" = "BBB", "name" = "satchel"),
+			"shoes" = list("icon" = "CCC", "name" = "black shoes"),
+			"gloves" = list("icon" = "DDD", "name" = "black gloves"),
+		),
+	)
+	var/list/strip_overlay = list()
+	lang_reverse_tree(strip_payload, null, strip_overlay)
+	TEST_ASSERT_EQUAL(strip_payload["items"]["mask"]["name"], "breath mask", "StripMenu items must never be mutated in place")
+	TEST_ASSERT_EQUAL(strip_overlay["breath mask"], "呼吸面罩", "StripMenu breath mask must populate overlay")
+	TEST_ASSERT_EQUAL(strip_overlay["satchel"], "单肩挎包", "StripMenu satchel must populate overlay")
+	TEST_ASSERT_EQUAL(strip_overlay["black shoes"], "黑色鞋子", "StripMenu black shoes must populate overlay")
+	TEST_ASSERT_EQUAL(strip_overlay["black gloves"], "黑色手套", "StripMenu black gloves must populate overlay")
+	var/list/flat_items_overlay = list()
+	lang_reverse_tree(list("items" = list("breath mask", "satchel")), null, flat_items_overlay)
+	TEST_ASSERT(!length(flat_items_overlay), "Flat string items list (ListInputWindow/CheckboxInput) must remain skipped")
+
+	// /alist traversal (OreSilo user_data) and /atom overlay registration (DestructiveAnalyzer loaded_item).
+	var/alist/silo_user_data = alist("name" = "John Walker", "assignment" = "Tarkon Ensign")
+	var/list/alist_overlay = list()
+	lang_reverse_tree(list("user_data" = silo_user_data), null, alist_overlay)
+	TEST_ASSERT_EQUAL(alist_overlay["Tarkon Ensign"], "塔孔少尉", "lang_reverse_tree must traverse /alist entries into overlay")
+	var/list/atom_overlay = list()
+	lang_reverse_tree(list("loaded_item" = wave4_breath), null, atom_overlay)
+	TEST_ASSERT_EQUAL(atom_overlay["breath mask"], "呼吸面罩", "lang_reverse_tree must register /atom display names into overlay")
+
+	// Multi-line <br> overlay segment registration (NtosRecords mi_dis / ma_dis).
+	var/list/records_payload = list("mi_dis" = "Patient is a current smoker.<br>Patient is an alcoholic.")
+	var/list/records_overlay = list()
+	lang_reverse_tree(records_payload, null, records_overlay)
+	TEST_ASSERT_EQUAL(records_payload["mi_dis"], "Patient is a current smoker.<br>Patient is an alcoholic.", "NtosRecords mi_dis must stay unmutated in overlay mode")
+	TEST_ASSERT(lang_contains_cjk(records_overlay["Patient is a current smoker."]), "Individual <br> quirk line 1 must populate overlay")
+	TEST_ASSERT(lang_contains_cjk(records_overlay["Patient is an alcoholic."]), "Individual <br> quirk line 2 must populate overlay")
+
+	// CSS icon class keys and spritesheet class tokens must skip translation and miss logging.
+	var/w4_css_saved_log = GLOB.i18n_log_misses
+	GLOB.i18n_log_misses = TRUE
+	var/list/css_overlay = list()
+	var/list/css_payload = list(
+		"achievements" = list(
+			list("icon_class" = "achievements76x76 achievement-town", "name" = "breath mask"),
+			list("class_name" = "design40x32 rapidsyringe"),
+			list("badge" = "achievements76x76 achievement-default"),
+		),
+	)
+	lang_reverse_tree(css_payload, null, css_overlay, null, "TGUI Achievements", "static_data")
+	// Legacy string_cache (no overlay) must not log tgui misses either.
+	lang_reverse_tree(list("ork" = "zxqv bigger dakka test"))
+	GLOB.i18n_log_misses = w4_css_saved_log
+	TEST_ASSERT(isnull(GLOB.i18n_miss_counts["achievements76x76 achievement-town"]), "Achievements icon_class must never log as miss")
+	TEST_ASSERT(isnull(GLOB.i18n_miss_counts["design40x32 rapidsyringe"]), "Techweb spritesheet class_name must never log as miss")
+	TEST_ASSERT(isnull(GLOB.i18n_miss_counts["achievements76x76 achievement-default"]), "Spritesheet CSS class value must never log as miss")
+	TEST_ASSERT(isnull(GLOB.i18n_miss_counts["zxqv bigger dakka test"]), "Non-overlay load_strings_file traversal must not log tgui misses")
+	TEST_ASSERT_EQUAL(css_overlay["breath mask"], "呼吸面罩", "Sibling display fields beside icon_class must still localize")
+
+	// Safe multi-word job title arg lookup while keeping single-token IDs & exclusions strictly intact.
+	TEST_ASSERT_EQUAL(lang_localize_arg("Commanding Officer"), "指挥官", "Multi-word job title arg must localize via job_titles")
+	TEST_ASSERT_EQUAL(lang_localize_arg("Security Medic"), "Security Medic", "Excluded job title must stay excluded in lang_localize_arg")
+	TEST_ASSERT_EQUAL(lang_reverse_text("red"), "red", "Wire color identifier must stay excluded from global reverse")
+	TEST_ASSERT_EQUAL(lang_localize_arg("wire_red"), "wire_red", "Technical identifier token must stay untouched in lang_localize_arg")
+	TEST_ASSERT_EQUAL(lang_localize_arg("Baker"), "Baker", "Single-word job_titles-only entry must not leak into lang_localize_arg")
+
+	// Dynamic compound patterns in fallback.dm.
+	TEST_ASSERT_EQUAL(lang_localize_chain("Micah DELTA - Commanding Officer", locale, allow_template = TRUE), "Micah DELTA - 指挥官", "Name - Job title must translate job while keeping person name")
+	TEST_ASSERT_EQUAL(lang_localize_chain("Warning - the reactor is overheating", locale, allow_template = TRUE), "Warning - the reactor is overheating", "Prose with dash must not be mis-parsed as Name - Job")
+	TEST_ASSERT_EQUAL(lang_localize_chain("MiniSat - Hallway Port Bow", locale, allow_template = TRUE), "微卫星 - 左舷舰首走廊", "MiniSat camera hallway tag must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("Minisat - External Port Bow", locale, allow_template = TRUE), "微卫星 - 左舷舰首外部", "Minisat external camera tag must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("Solars - Starboard Quarter", locale, allow_template = TRUE), "太阳能阵列 - 右舷舰尾", "Solars Starboard Quarter camera tag must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("Solars - Starboard Bow", locale, allow_template = TRUE), "太阳能阵列 - 右舷舰首", "Solars Starboard Bow camera tag must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("Solars - Port Quarter", locale, allow_template = TRUE), "太阳能阵列 - 左舷舰尾", "Solars Port Quarter camera tag must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("Commons - Night Club Aft", locale, allow_template = TRUE), "公共区 - 夜店后部", "Commons Night Club camera tag must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("MiniSat - zxqv unknown room", locale, allow_template = TRUE), "MiniSat - zxqv unknown room", "Unknown camera location must stay untouched")
+	TEST_ASSERT_EQUAL(lang_localize_chain("Sky Bulge (Wielded)", locale, allow_template = TRUE), "Sky Bulge（双手持握）", "Proper-noun weapon (Wielded) suffix must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("fire axe (Wielded)", locale, allow_template = TRUE), "消防斧（双手持握）", "Catalog weapon (Wielded) must translate both parts")
+	TEST_ASSERT_EQUAL(lang_localize_chain("unknown zxqv (Wielded)", locale, allow_template = TRUE), "unknown zxqv (Wielded)", "Lowercase uncataloged phrase (Wielded) must stay untouched")
+	TEST_ASSERT_EQUAL(lang_localize_chain("painting - YES!YES!YES!", locale, allow_template = TRUE), "画作 - YES!YES!YES!", "Painting title with exclamation marks must translate prefix")
+	TEST_ASSERT_EQUAL(lang_localize_chain("SR-2 'Lan Hong Qiu'", locale, allow_template = TRUE), "安全记录-2 'Lan Hong Qiu'", "Printed security record paper must translate SR prefix")
+	TEST_ASSERT_EQUAL(lang_localize_chain("0.18 iron (0 to fill)", locale, allow_template = TRUE), "0.18 铁（补满需 0）", "AmmoWorkbench single-material cost must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("0.1 iron (1.7 to fill), 0.02 titanium (0.34 to fill)", locale, allow_template = TRUE), "0.1 铁（补满需 1.7），0.02 钛（补满需 0.34）", "AmmoWorkbench multi-material cost must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("-0.41 iron, -0.27 glass", locale, allow_template = TRUE), "-0.41 铁, -0.27 玻璃", "OreSilo material delta log must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("400 kJ of 400 kJ (100%)", locale, allow_template = TRUE), "400 kJ / 共 400 kJ (100%)", "MODsuit energy ratio with percent must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("223.60 kJ of 398.60 kJ", locale, allow_template = TRUE), "223.60 kJ / 共 398.60 kJ", "Mecha energy ratio without percent must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("Unlocked by 50 players so far", locale, allow_template = TRUE), "目前已有 50 名玩家解锁", "Achievement unlock count must translate")
+	var/ach_cmp = lang_localize_chain("1.22% compared to the achievement unlocked by the most players: \"How Do I Switch Hands???)\"", locale, allow_template = TRUE)
+	TEST_ASSERT(findtext(ach_cmp, "最多玩家解锁成就") && findtext(ach_cmp, "1.22%"), "Achievement comparison tooltip must translate: [ach_cmp]")
+	TEST_ASSERT_EQUAL(lang_localize_chain("- Vitamin production 6% -", locale, allow_template = TRUE), "- 维生素产量 6% -", "Plant examine reagent production must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("Fragile Nutriment production 4%", locale, allow_template = TRUE), "易逝营养物产量 4%", "PlantAnalyzer fragile reagent production must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain(" 1 Tarkon Industries Protolathe", locale, allow_template = TRUE), " 1 塔孔工业原型机", "Leading-space serial-prefixed machine name must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain(" 1 Departmental Circuit Imprinter - 科学", locale, allow_template = TRUE), " 1 部门电路刻录机 - 科学", "Leading-space partially-translated machine name must translate")
+	TEST_ASSERT_EQUAL(lang_localize_chain("1 High-Performance Liquid Chromatography Machine（机器电路板）.", locale, allow_template = TRUE), "1 高效液相色谱仪（机器电路板）.", "Serial-prefixed item with CJK paren suffix must translate")
+	var/bounty_mixed = lang_localize_chain("A bundle of compressed hardlight data, containing a completed bounty. Sell this on the cargo shuttle to claim it! 销售标签表明这是奖励。", locale, allow_template = TRUE)
+	TEST_ASSERT(!findtext(bounty_mixed, "compressed hardlight data") && findtext(bounty_mixed, "销售标签表明这是奖励。"), "Multi-sentence English catalog prefix before CJK tail must translate: [bounty_mixed]")
+
+	// Right-pane skin buttons, statpanel tabs/verbs, and tgui-panel scoped tables.
+	var/list/skin_labels = lang_skin_labels()
+	TEST_ASSERT_EQUAL(skin_labels["infobuttons.reconnect"], "重连", "Skin Reconnect button must localize")
+	TEST_ASSERT_EQUAL(skin_labels["infobuttons.options"], "菜单", "Skin Menu button must localize")
+	TEST_ASSERT_EQUAL(skin_labels["inputbuttons.saybutton"], "说话", "Legacy Say button must localize")
+	TEST_ASSERT_NULL(skin_labels["infobuttons.wiki"], "Skin Wiki proper noun must remain untranslated")
+	TEST_ASSERT_NULL(skin_labels["inputbuttons.oocbutton"], "Skin OOC proper noun must remain untranslated")
+
+	var/list/tab_labels = lang_statpanel_tab_labels()
+	TEST_ASSERT_EQUAL(tab_labels["Ghost"], "幽灵", "Statpanel Ghost tab must localize")
+	TEST_ASSERT_NULL(tab_labels["OOC"], "Statpanel OOC tab must stay English")
+
+	var/list/verb_labels = lang_statpanel_verb_labels()
+	TEST_ASSERT_EQUAL(verb_labels["Vote"], "发起投票", "Statpanel Vote verb must localize")
+	TEST_ASSERT_EQUAL(verb_labels["go2relay"], "切换线路", "Statpanel go2relay verb must localize")
+	TEST_ASSERT_EQUAL(verb_labels["Toggle Fullscreen"], "切换全屏", "Statpanel Toggle Fullscreen verb must localize")
+	TEST_ASSERT_NULL(verb_labels["OOC"], "Statpanel OOC verb must stay English")
+	TEST_ASSERT_NULL(verb_labels["LOOC"], "Statpanel LOOC verb must stay English")
+
+	var/list/panel_labels = lang_tgui_panel_labels()
+	TEST_ASSERT_EQUAL(panel_labels["Command"], "指令", "Chat CommandBar Command mode must localize")
+	TEST_ASSERT_EQUAL(panel_labels["Say"], "说话", "Chat CommandBar Say mode must localize")
+	TEST_ASSERT_EQUAL(panel_labels["Me"], "动作", "Chat CommandBar Me mode must localize")
+	TEST_ASSERT_EQUAL(panel_labels["Reconnect"], "重连", "Chat Reconnect button must localize")
+	TEST_ASSERT_NULL(panel_labels["OOC"], "Chat CommandBar OOC mode must stay English")
+	TEST_ASSERT_NULL(panel_labels["LOOC"], "Chat LOOC label must stay English")

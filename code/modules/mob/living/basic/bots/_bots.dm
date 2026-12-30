@@ -202,7 +202,7 @@ GLOBAL_LIST_INIT(command_strings, list(
  * Returns a string of flavor text for emagged bots as defined by policy.
  */
 /mob/living/basic/bot/proc/get_emagged_message()
-	return get_policy(ROLE_EMAGGED_BOT) || "You are a malfunctioning bot! Disrupt everyone and cause chaos!"
+	return lang_reverse_text(get_policy(ROLE_EMAGGED_BOT) || "You are a malfunctioning bot! Disrupt everyone and cause chaos!") // ZH EDIT CHANGE - I18N
 
 /mob/living/basic/bot/proc/turn_on(mob/user)
 	if(stat == DEAD)

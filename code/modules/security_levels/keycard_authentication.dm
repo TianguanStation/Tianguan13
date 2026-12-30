@@ -160,11 +160,22 @@ GLOBAL_DATUM_INIT(keycard_events, /datum/events, new)
 	triggerer.log_message("triggered and [key_name(confirmer)] confirmed event [event].", LOG_GAME)
 	message_admins("[ADMIN_LOOKUPFLW(triggerer)] triggered and [ADMIN_LOOKUPFLW(confirmer)] confirmed event [event]")
 
+	// ZH EDIT CHANGE START - I18N - localize canonical keycard event display label in deadchat without altering event identifier
+	var/static/list/event_lang_keys = list(
+		KEYCARD_RED_ALERT = "manual.keycard_event_red_alert",
+		KEYCARD_EMERGENCY_MAINTENANCE_ACCESS = "manual.keycard_event_maint_access",
+		KEYCARD_BSA_UNLOCK = "manual.keycard_event_bsa_unlock",
+		KEYCARD_PIN_UNRESTRICT = "manual.keycard_event_pin_unrestrict",
+		KEYCARD_ENG_OVERRIDE = "manual.keycard_event_eng_override",
+	)
+	var/event_display = event_lang_keys[event] ? LANG(event_lang_keys[event], null) : event
+
 	var/area/A1 = get_area(triggerer)
-	deadchat_broadcast(" triggered [event] at [span_name("[A1.name]")].", span_name("[triggerer]"), triggerer, message_type=DEADCHAT_ANNOUNCEMENT)
+	deadchat_broadcast(LANG("obj.0fbcb9cb6e47dd87", list(event_display, span_name("[A1.name]"))), span_name("[triggerer]"), triggerer, message_type=DEADCHAT_ANNOUNCEMENT)
 
 	var/area/A2 = get_area(confirmer)
-	deadchat_broadcast(" confirmed [event] at [span_name("[A2.name]")].", span_name("[confirmer]"), confirmer, message_type=DEADCHAT_ANNOUNCEMENT)
+	deadchat_broadcast(LANG("obj.73153a965ba13675", list(event_display, span_name("[A2.name]"))), span_name("[confirmer]"), confirmer, message_type=DEADCHAT_ANNOUNCEMENT)
+	// ZH EDIT CHANGE END
 	switch(event)
 		if(KEYCARD_RED_ALERT)
 			SSsecurity_level.set_level(SEC_LEVEL_RED)

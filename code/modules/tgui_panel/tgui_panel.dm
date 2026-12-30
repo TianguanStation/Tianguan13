@@ -117,6 +117,7 @@
 					"locked" = FALSE,
 				),
 			),
+			"i18n" = lang_tgui_panel_labels(), // ZH EDIT ADDITION - i18n: independent tgui-panel bundle labels
 		))
 		send_player_info()
 		send_hotkey_mode()

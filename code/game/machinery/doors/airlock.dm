@@ -708,7 +708,7 @@
 	if(closeOtherId)
 		. += span_warning(LANG("obj.24546dd66f139acd", list(sanitize(closeOtherId))))
 	else if(cyclelinkedairlock)
-		. += span_warning(LANG("obj.6a5c682ac8fdcb52", list(cyclelinkedairlock.name)))
+		. += span_warning(LANG("obj.6a5c682ac8fdcb52", list(cyclelinkedairlock))) // ZH EDIT CHANGE - I18N: pass atom so lang_localize_name_for_display runs instead of raw .name
 	else
 		. += span_warning(LANG("obj.ece5ff8a0524df88", null))
 	if(obj_flags & EMAGGED)

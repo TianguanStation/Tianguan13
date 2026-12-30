@@ -122,6 +122,11 @@
 	AddElement(/datum/element/organ_set_bonus, /datum/status_effect/organ_set_bonus/fly)
 	AddElement(/datum/element/update_icon_blocker)
 
+/obj/item/organ/heart/fly/lang_localize_name_for_display(display_name)
+	if(GLOB.i18n_server_locale != DEFAULT_UI_LOCALE && !HAS_TRAIT(src, TRAIT_WAS_RENAMED) && display_name == name)
+		return lang_localize_odd_organ_name(display_name) || ..()
+	return ..()
+
 /obj/item/organ/lungs/fly
 	desc = FLY_INFUSED_ORGAN_DESC
 
@@ -130,6 +135,11 @@
 	name = odd_organ_name()
 	icon_state = FLY_INFUSED_ORGAN_ICON
 	AddElement(/datum/element/organ_set_bonus, /datum/status_effect/organ_set_bonus/fly)
+
+/obj/item/organ/lungs/fly/lang_localize_name_for_display(display_name)
+	if(GLOB.i18n_server_locale != DEFAULT_UI_LOCALE && !HAS_TRAIT(src, TRAIT_WAS_RENAMED) && display_name == name)
+		return lang_localize_odd_organ_name(display_name) || ..()
+	return ..()
 
 /obj/item/organ/liver/fly
 	desc = FLY_INFUSED_ORGAN_DESC
@@ -141,6 +151,11 @@
 	icon_state = FLY_INFUSED_ORGAN_ICON
 	AddElement(/datum/element/organ_set_bonus, /datum/status_effect/organ_set_bonus/fly)
 
+/obj/item/organ/liver/fly/lang_localize_name_for_display(display_name)
+	if(GLOB.i18n_server_locale != DEFAULT_UI_LOCALE && !HAS_TRAIT(src, TRAIT_WAS_RENAMED) && display_name == name)
+		return lang_localize_odd_organ_name(display_name) || ..()
+	return ..()
+
 /obj/item/organ/stomach/fly
 	desc = FLY_INFUSED_ORGAN_DESC
 
@@ -149,6 +164,11 @@
 	name = odd_organ_name()
 	icon_state = FLY_INFUSED_ORGAN_ICON
 	AddElement(/datum/element/organ_set_bonus, /datum/status_effect/organ_set_bonus/fly)
+
+/obj/item/organ/stomach/fly/lang_localize_name_for_display(display_name)
+	if(GLOB.i18n_server_locale != DEFAULT_UI_LOCALE && !HAS_TRAIT(src, TRAIT_WAS_RENAMED) && display_name == name)
+		return lang_localize_odd_organ_name(display_name) || ..()
+	return ..()
 
 /obj/item/organ/stomach/fly/after_eat(edible)
 	var/mob/living/carbon/body = owner
@@ -171,6 +191,11 @@
 	icon_state = FLY_INFUSED_ORGAN_ICON
 	AddElement(/datum/element/organ_set_bonus, /datum/status_effect/organ_set_bonus/fly)
 
+/obj/item/organ/appendix/fly/lang_localize_name_for_display(display_name)
+	if(GLOB.i18n_server_locale != DEFAULT_UI_LOCALE && !HAS_TRAIT(src, TRAIT_WAS_RENAMED) && display_name == name)
+		return lang_localize_odd_organ_name(display_name) || ..()
+	return ..()
+
 /obj/item/organ/appendix/fly/update_appearance(updates=ALL)
 	return ..(updates & ~(UPDATE_NAME|UPDATE_ICON)) //don't set name or icon thank you
 
@@ -182,6 +207,11 @@
 	. = ..()
 	name = odd_organ_name()
 	icon_state = FLY_INFUSED_ORGAN_ICON
+
+/obj/item/organ/fly/lang_localize_name_for_display(display_name)
+	if(GLOB.i18n_server_locale != DEFAULT_UI_LOCALE && !HAS_TRAIT(src, TRAIT_WAS_RENAMED) && display_name == name)
+		return lang_localize_odd_organ_name(display_name) || ..()
+	return ..()
 
 /obj/item/organ/fly/groin //appendix is the only groin organ so we gotta have one of these too lol
 	zone = BODY_ZONE_PRECISE_GROIN

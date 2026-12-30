@@ -144,7 +144,7 @@
 	LAZYADD(dna.mutations, src)
 	SEND_SIGNAL(src, COMSIG_MUTATION_GAINED, acquirer)
 	if(text_gain_indication)
-		to_chat(owner, text_gain_indication)
+		to_chat(owner, lang_localize_chat_sentence(text_gain_indication)) // ZH EDIT CHANGE - I18N
 	if(LAZYLEN(species_allowed))
 		RegisterSignal(owner, COMSIG_SPECIES_GAIN, PROC_REF(on_species_change))
 	if(mutation_icon && mutation_icon_state)
@@ -174,7 +174,7 @@
 	if(mutation_icon && mutation_icon_state)
 		owner.update_appearance(UPDATE_OVERLAYS)
 	if(text_lose_indication && owner.stat != DEAD)
-		to_chat(owner, text_lose_indication)
+		to_chat(owner, lang_localize_chat_sentence(text_lose_indication)) // ZH EDIT CHANGE - I18N
 	if(mutation_traits)
 		owner.remove_traits(mutation_traits, GENETIC_MUTATION)
 

@@ -77,6 +77,8 @@
 	alert_type = null
 	tick_interval = 0.25 SECONDS
 	on_remove_on_mob_delete = TRUE
+	remove_on_fullheal = TRUE
+	heal_flag_necessary = HEAL_CC_STATUS
 	/// What atom is tasing us?
 	VAR_PRIVATE/datum/taser
 	/// What atom is using the atom tasing us? Sometimes the same as the taser, such as with turrets.
@@ -315,13 +317,14 @@
 	SIGNAL_HANDLER
 	if(QDELING(src))
 		return
-	// ZH EDIT CHANGE START - I18N
-	var/falls_to_floor = isfloorturf(owner.loc)
-	owner.visible_message(
-		span_warning(falls_to_floor ? LANG("manual.tase_end_fall_visible", list(capitalize(electrode_name), owner, owner.loc)) : LANG("manual.tase_end_visible", list(capitalize(electrode_name), owner))),
-		span_notice(falls_to_floor ? LANG("manual.tase_end_fall_self", list(capitalize(electrode_name), owner.loc)) : LANG("manual.tase_end_self", list(capitalize(electrode_name)))),
-	)
-	// ZH EDIT CHANGE END
+	if(!QDELETED(owner))
+		// ZH EDIT CHANGE START - I18N
+		var/falls_to_floor = isfloorturf(owner.loc)
+		owner.visible_message(
+			span_warning(falls_to_floor ? LANG("manual.tase_end_fall_visible", list(capitalize(electrode_name), owner, owner.loc)) : LANG("manual.tase_end_visible", list(capitalize(electrode_name), owner))),
+			span_notice(falls_to_floor ? LANG("manual.tase_end_fall_self", list(capitalize(electrode_name), owner.loc)) : LANG("manual.tase_end_self", list(capitalize(electrode_name)))),
+		)
+		// ZH EDIT CHANGE END
 	qdel(src)
 
 /datum/status_effect/tased/proc/try_remove_taser(datum/source)

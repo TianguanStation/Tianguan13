@@ -416,7 +416,7 @@
 	var/update_flag = NONE
 	var/forced = FALSE
 	if(updates & UPDATE_ICON_STATE)
-		update_flag |= UPDATE_BUTTON_ICON
+		update_flag |= UPDATE_BUTTON_ICON | UPDATE_BUTTON_OVERLAY
 		forced = TRUE
 	if(updates & UPDATE_OVERLAYS)
 		update_flag |= UPDATE_BUTTON_OVERLAY

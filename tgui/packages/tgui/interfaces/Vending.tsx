@@ -161,9 +161,13 @@ export const UserDetails = () => {
           <Icon name="id-card" size={1.5} />
         </Stack.Item>
         <Stack.Item>
-          {user
-            ? `${user.name || 'Unknown'} | ${user.job}`
-            : 'No ID detected! Contact the Head of Personnel.'}
+          {user ? (
+            <>
+              <span>{user.name || 'Unknown'}</span> | <span>{user.job}</span>
+            </>
+          ) : (
+            'No ID detected! Contact the Head of Personnel.'
+          )}
         </Stack.Item>
       </Stack>
     </NoticeBox>
@@ -209,8 +213,10 @@ const ProductDisplay = (props: {
         <Stack>
           {!all_products_free && user && (
             <Stack.Item fontSize="16px" color="green">
-              {user?.cash || 0}
-              {displayed_currency_name}
+              <span>
+                {user?.cash || 0}
+                {displayed_currency_name}
+              </span>
               <Icon name={displayed_currency_icon} color="gold" />
             </Stack.Item>
           )}

@@ -13,9 +13,51 @@ import {
 } from 'tgui-core/components';
 
 import { useBackend, useSharedState } from '../backend';
-import { useT } from '../i18n';
+import {
+  defineMessage,
+  translateCurrent,
+  translateMessageCurrent,
+  useT,
+} from '../i18n';
 import { Window } from '../layouts';
 import { MaterialAccessBar } from './Fabrication/MaterialAccessBar';
+
+const formatMatsList = (matsList) => {
+  if (!matsList || typeof matsList !== 'string') {
+    return matsList;
+  }
+  const parts = matsList.split(', ');
+  let matchedAny = false;
+  const formatted = parts.map((part) => {
+    const match = part.match(/^([\d.]+)\s+(.+?)\s+\(([\d.]+)\s+to fill\)$/);
+    if (!match) {
+      return part;
+    }
+    matchedAny = true;
+    const [, perRound, matName, toFill] = match;
+    return translateMessageCurrent(
+      defineMessage('ammo-workbench.mat-cost-fill', '{0} {1} ({2} to fill)'),
+      [perRound, translateCurrent(matName), toFill],
+    );
+  });
+  return matchedAny ? formatted.join(', ') : matsList;
+};
+
+const formatRecyclePreview = (preview) => {
+  if (!preview || typeof preview !== 'string') {
+    return preview;
+  }
+  return preview
+    .split(', ')
+    .map((part) => {
+      const match = part.match(/^([\d.]+)\s+(.+)$/);
+      if (!match) {
+        return part;
+      }
+      return `${match[1]} ${translateCurrent(match[2])}`;
+    })
+    .join(', ');
+};
 
 export const AmmoWorkbench = (props) => {
   const [tab, setTab] = useSharedState('tab', 1);
@@ -55,7 +97,7 @@ export const AmmoWorkbench = (props) => {
                   color={silo_connected ? 'good' : 'bad'}
                 >
                   <Icon name="wifi" mr={0.5} />
-                  {silo_connected ? 'LINKED' : 'LOCAL'}
+                  <span>{silo_connected ? 'LINKED' : 'LOCAL'}</span>
                 </Box>
               </Tooltip>
               <Box
@@ -202,9 +244,21 @@ export const AmmunitionsTab = (props) => {
             <Button
               icon="recycle"
               tooltip={
-                `Empties the container and reclaims ${recyclePercent}% of its rounds' base materials` +
-                (recycle_preview ? ` (${recycle_preview})` : '') +
-                '.'
+                recycle_preview
+                  ? translateMessageCurrent(
+                      defineMessage(
+                        'ammo-workbench.recycle-tooltip-preview',
+                        "Empties the container and reclaims {0}% of its rounds' base materials ({1}).",
+                      ),
+                      [recyclePercent, formatRecyclePreview(recycle_preview)],
+                    )
+                  : translateMessageCurrent(
+                      defineMessage(
+                        'ammo-workbench.recycle-tooltip',
+                        "Empties the container and reclaims {0}% of its rounds' base materials.",
+                      ),
+                      [recyclePercent],
+                    )
               }
               tooltipPosition="bottom-end"
               disabled={!mag_loaded || !current_rounds || system_busy}
@@ -241,7 +295,7 @@ export const AmmunitionsTab = (props) => {
                 </Flex.Item>
                 <Flex.Item bold mr={2} style={{ letterSpacing: '1px' }}>
                   {'// '}
-                  {barState}
+                  <span>{barState}</span>
                 </Flex.Item>
                 <Flex.Item bold>
                   {current_rounds} / {max_rounds}
@@ -285,7 +339,7 @@ export const AmmunitionsTab = (props) => {
           available_rounds.map((available_round) => (
             <Box key={available_round.typepath} mb={0.5}>
               <Tooltip
-                content={available_round.mats_list}
+                content={formatMatsList(available_round.mats_list)}
                 position="bottom-start"
               >
                 <Button
@@ -310,7 +364,7 @@ export const AmmunitionsTab = (props) => {
                       boxShadow: `0 0 3px ${available_round.tip_color || '#888780'}`,
                     }}
                   />
-                  {available_round.name}
+                  <span>{available_round.name}</span>
                 </Button>
               </Tooltip>
             </Box>

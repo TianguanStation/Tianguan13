@@ -121,7 +121,7 @@ function DepartmentEntry(props: DepartmentEntryProps) {
       <StyleableSection
         title={
           <>
-            {name}
+            <span>{name}</span>
             <span
               style={{
                 fontSize: '1rem',
@@ -215,7 +215,8 @@ export function JobSelection(props) {
               {
                 // SKYRAT EDIT ADDITION - Alert level on jobs menu
                 <NoticeBox color={data.alert_level.color}>
-                  The current alert level is: {data.alert_level.name}
+                  The current alert level is:{' '}
+                  <span>{data.alert_level.name}</span>
                 </NoticeBox>
               }
               <Box as="span" color="label">

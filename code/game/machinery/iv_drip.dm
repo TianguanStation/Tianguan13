@@ -362,7 +362,7 @@ GAME_VERB_SRC(/obj/machinery/iv_drip, toggle_mode, view(1), "切换模式", null
 		return
 	mode = !mode
 	update_appearance(UPDATE_ICON)
-	to_chat(usr, span_notice(LANG("obj.850b48bd2fd219e3", list(mode ? "injecting" : "taking blood"))))
+	to_chat(usr, span_notice(LANG(mode ? "manual.iv_drip_mode_injecting" : "manual.iv_drip_mode_taking_blood", null))) // ZH EDIT CHANGE - I18N
 
 /obj/machinery/iv_drip/examine(mob/user)
 	. = ..()
@@ -373,7 +373,7 @@ GAME_VERB_SRC(/obj/machinery/iv_drip, toggle_mode, view(1), "切换模式", null
 	if(get_dist(user, src) > 2)
 		return
 #endif
-	. += LANG("obj.120458d2dd2fe467", list(src, mode ? "injecting" : "taking blood"))
+	. += LANG(mode ? "manual.iv_drip_examine_injecting" : "manual.iv_drip_examine_taking_blood", list(src)) // ZH EDIT CHANGE - I18N
 	if(reagent_container)
 		if(reagent_container.reagents && reagent_container.reagents.reagent_list.len)
 			. += span_notice(LANG("obj.6bd9d525b2dc38d4", list(reagent_container, reagent_container.reagents.total_volume)))

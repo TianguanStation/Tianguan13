@@ -981,6 +981,16 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 	. = ..()
 	name = packeditem ? "[packeditem]-packed [initial(name)]" : "empty [initial(name)]"
 
+// ZH EDIT ADDITION START - I18N - localize dynamic empty / <item>-packed pipe names at display boundary
+/obj/item/cigarette/pipe/lang_localize_name_for_display(display_name)
+	if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE || HAS_TRAIT(src, TRAIT_WAS_RENAMED) || display_name != name)
+		return ..()
+	var/base_label = lang_type_display_text(src, lang_type_name_keys()) || lang_reverse_text(initial(name))
+	if(packeditem)
+		return LANG("manual.pipe_packed_name", list(packeditem, base_label))
+	return LANG("manual.pipe_empty_name", list(base_label))
+// ZH EDIT ADDITION END
+
 /obj/item/cigarette/pipe/put_out(mob/user, done_early = FALSE)
 	lit = FALSE
 	if(done_early)
@@ -988,7 +998,7 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 
 	else
 		if(user)
-			to_chat(user, span_notice(LANG("obj.a821e0acd40c0998", list(name))))
+			to_chat(user, span_notice(LANG("obj.a821e0acd40c0998", list(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE ? name : lang_localize_name_for_display(name))))) // ZH EDIT CHANGE - I18N
 		packeditem = null
 	update_appearance(UPDATE_ICON)
 	set_light_on(FALSE)

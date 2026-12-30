@@ -11,6 +11,7 @@ import {
 } from 'tgui-core/components';
 import { classes } from 'tgui-core/react';
 
+import { getCurrentLocale, translateCurrent } from '../../../i18n/catalog';
 import { CharacterPreview } from '../../common/CharacterPreview';
 import { LoadingScreen } from '../../common/LoadingScreen';
 import {
@@ -90,6 +91,8 @@ function FoodList(props: FoodListProps) {
     return null;
   }
 
+  const separator = getCurrentLocale().startsWith('zh') ? '、' : ', ';
+
   return (
     <Tooltip
       position="bottom-end"
@@ -99,11 +102,13 @@ function FoodList(props: FoodListProps) {
           <Divider />
           <Box>
             {food
-              .reduce((names, food) => {
+              .reduce((names: string[], food) => {
                 const foodName = FOOD_NAMES[food];
-                return foodName ? names.concat(foodName) : names;
+                return foodName
+                  ? names.concat(translateCurrent(foodName))
+                  : names;
               }, [])
-              .join(', ')}
+              .join(separator)}
           </Box>
         </Box>
       }

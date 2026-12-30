@@ -197,7 +197,7 @@
 	if(module_type == MODULE_ACTIVE)
 		mod.selected_module = null
 		if(display_message)
-			balloon_alert(mod.wearer, device ? "[device] retracted" : "[src] deactivated")
+			balloon_alert(mod.wearer, device ? LANG("manual.w3_chat_mod_device_retracted", list(device)) : LANG("manual.w3_chat_mod_module_deactivated", list(src))) // ZH EDIT CHANGE - I18N
 		if(device)
 			mod.wearer.transferItemToLoc(device, src, force = TRUE)
 			UnregisterSignal(mod.wearer, COMSIG_ATOM_EXITED)

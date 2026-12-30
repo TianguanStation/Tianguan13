@@ -20,6 +20,11 @@ import { formatSiUnit } from 'tgui-core/format';
 import type { BooleanLike } from 'tgui-core/react';
 
 import { useBackend } from '../backend';
+import {
+  defineMessage,
+  translateCurrent,
+  translateMessageCurrent,
+} from '../i18n';
 import { Window } from '../layouts';
 
 type MODsuitData = {
@@ -367,6 +372,20 @@ const radiationLevels = (param) => {
   }
 };
 
+const formatChargebarString = (chargebarString: string | undefined) => {
+  if (!chargebarString) {
+    return chargebarString;
+  }
+  const match = chargebarString.match(/^(.+?)\s+of\s+(.+?)\s+\((\d+)%\)$/);
+  if (match) {
+    return translateMessageCurrent(
+      defineMessage('modsuit.chargebar', '{0} of {1} ({2}%)'),
+      [match[1], match[2], match[3]],
+    );
+  }
+  return chargebarString;
+};
+
 const SuitStatusSection = (props) => {
   const { act, data } = useBackend<MODsuitData>();
   const {
@@ -417,7 +436,7 @@ const SuitStatusSection = (props) => {
               textShadow: '1px 1px 0 black',
             }}
           >
-            {chargebar_string}
+            {formatChargebarString(chargebar_string)}
           </ProgressBar>
         </LabeledList.Item>
         <LabeledList.Item label="ID Lock">
@@ -650,7 +669,17 @@ const UserStatusSection = (props) => {
               <NoticeBox danger>User Irradiated</NoticeBox>
             ) : background_radiation_level ? (
               <NoticeBox>
-                {`Background: ${radiationLevels(background_radiation_level)}`}
+                {translateMessageCurrent(
+                  defineMessage(
+                    'modsuit.radiation-background',
+                    'Background: {0}',
+                  ),
+                  [
+                    translateCurrent(
+                      radiationLevels(background_radiation_level) || '',
+                    ),
+                  ],
+                )}
               </NoticeBox>
             ) : (
               <NoticeBox info>Not Detected</NoticeBox>

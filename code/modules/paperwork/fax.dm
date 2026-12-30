@@ -371,11 +371,15 @@ GLOBAL_VAR_INIT(fax_autoprinting, FALSE)
 
 			history_add("Send", params["name"])
 
-			GLOB.requests.fax_request(usr.client, "sent a fax message from [fax_name]/[fax_id] to [params["name"]]", list("paper" = fax_paper, "destination_id" = params["id"], "sender_name" = fax_name))
+			// ZH EDIT CHANGE START - I18N - localize fax request and admin notice strings
+			var/sender_display = lang_reverse_text(fax_name)
+			var/dest_display = lang_reverse_text(params["name"])
+			GLOB.requests.fax_request(usr.client, LANG("manual.w3_chat_fax_sent_request", list(sender_display, fax_id, dest_display)), list("paper" = fax_paper, "destination_id" = params["id"], "sender_name" = fax_name))
 			to_chat(GLOB.admins,
-				span_adminnotice(LANG("obj.025b382f35c03b37", list(icon2html(src.icon, GLOB.admins), ADMIN_FULLMONTY(usr), span_linkify("sent a fax message from [fax_name]/[fax_id][ADMIN_FLW(src)] to [html_encode(params["name"])]"), ADMIN_SHOW_PAPER(fax_paper), ADMIN_PRINT_FAX(fax_paper, fax_name, params["id"])))),
+				span_adminnotice(LANG("obj.025b382f35c03b37", list(icon2html(src.icon, GLOB.admins), ADMIN_FULLMONTY(usr), span_linkify(LANG("manual.w3_chat_fax_sent_admin", list(sender_display, fax_id, ADMIN_FLW(src), html_encode(dest_display)))), ADMIN_SHOW_PAPER(fax_paper), ADMIN_PRINT_FAX(fax_paper, fax_name, params["id"])))),
 				type = MESSAGE_TYPE_PRAYER,
 				confidential = TRUE)
+			// ZH EDIT CHANGE END
 			for(var/client/staff as anything in GLOB.admins)
 				if(staff?.prefs.read_preference(/datum/preference/toggle/comms_notification))
 					SEND_SOUND(staff, sound('sound/misc/server-ready.ogg'))

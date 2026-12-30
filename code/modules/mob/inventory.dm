@@ -190,8 +190,7 @@
 	if(!has_equipped(I, ITEM_SLOT_HANDS, initial = visuals_only))
 		return FALSE
 	update_held_items()
-	I.pixel_x = I.base_pixel_x
-	I.pixel_y = I.base_pixel_y
+	I.reset_pixel_offsets()
 	if(QDELETED(I)) // this is here because some ABSTRACT items like slappers and circle hands could be moved from hand to hand then delete, which meant you'd have a null in your hand until you cleared it (say, by dropping it)
 		held_items[hand_index] = null
 		return FALSE
@@ -391,8 +390,7 @@
 		return FALSE
 	if(QDELETED(to_transfer)) // Some items may get deleted upon getting unequipped.
 		return FALSE
-	to_transfer.pixel_x = to_transfer.base_pixel_x + x_offset
-	to_transfer.pixel_y = to_transfer.base_pixel_y + y_offset
+	to_transfer.set_turf_pixel_offset(x_offset, y_offset)
 	to_transfer.do_drop_animation(src)
 	return TRUE
 
@@ -557,6 +555,7 @@
 /mob/proc/has_equipped(obj/item/item, slot, initial = FALSE)
 	SHOULD_CALL_PARENT(TRUE)
 	item.item_flags |= IN_INVENTORY
+	item.reset_pixel_offsets()
 	. = item.on_equipped(src, slot, initial)
 	if(.)
 		update_equipment_speed_mods()

@@ -725,14 +725,20 @@
 	var/list/requirements_string = list()
 
 	to_chat(user, span_mansus(LANG("datum.6a274d9bfbe3dc1c", list(name))))
+	var/localize_ritual = GLOB.i18n_server_locale != DEFAULT_UI_LOCALE
 	for(var/obj/item/path as anything in required_atoms)
 		var/amount_needed = required_atoms[path]
 		to_chat(user, span_hypnophrase(LANG("datum.091a8f1db41179a7", list(amount_needed, initial(path.name)))))
-		requirements_string += "[amount_needed == 1 ? "":"[amount_needed] "][initial(path.name)]\s"
+		if(localize_ritual)
+			var/localized_item = lang_localize_display_name(initial(path.name))
+			requirements_string += amount_needed == 1 ? localized_item : LANG("manual.heretic_ritual_req_count", list(amount_needed, localized_item))
+		else
+			requirements_string += "[amount_needed == 1 ? "":"[amount_needed] "][initial(path.name)]\s"
 
 	to_chat(user, span_mansus(LANG("datum.9260ae255193d395", list(KNOWLEDGE_RITUAL_POINTS))))
 
-	transmute_text = "Transmute [english_list(requirements_string)]."
+	var/requirements_joined = localize_ritual ? jointext(requirements_string, LANG("manual.surgery_state_sep", null)) : english_list(requirements_string)
+	transmute_text = LANG("manual.heretic_knowledge_ritual_transmute", list(requirements_joined))
 	desc = LANG("datum.5e555f6c57741b25", list(KNOWLEDGE_RITUAL_POINTS))
 
 /datum/heretic_knowledge/knowledge_ritual/can_be_invoked(datum/antagonist/heretic/invoker)

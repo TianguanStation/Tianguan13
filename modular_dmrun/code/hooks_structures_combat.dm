@@ -569,7 +569,7 @@
 		if(dx || dy)
 			from_x += dx
 			from_y += dy
-			if(abs(from_x - pixel_x) < 4 && abs(from_y - pixel_y) < 4)
+			if(abs(from_x - pixel_x) < 4 && abs(from_y - (pixel_y + pixel_z)) < 4)
 				from_y += 10
 		else
 			from_y += 10

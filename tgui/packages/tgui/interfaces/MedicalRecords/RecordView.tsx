@@ -260,17 +260,23 @@ export const MedicalRecordView = (props) => {
             </LabeledList.Item>
             <LabeledList.Item label="Minor Disabilities">
               {minor_disabilities_array.map((disability, index) => (
-                <Box key={index}>&#8226; {disability}</Box>
+                <Box key={index}>
+                  &#8226; <span>{disability}</span>
+                </Box>
               ))}
             </LabeledList.Item>
             <LabeledList.Item label="Major Disabilities">
               {major_disabilities_array.map((disability, index) => (
-                <Box key={index}>&#8226; {disability}</Box>
+                <Box key={index}>
+                  &#8226; <span>{disability}</span>
+                </Box>
               ))}
             </LabeledList.Item>
             <LabeledList.Item label="Quirks">
               {quirk_notes_array.map((quirk, index) => (
-                <Box key={index}>&#8226; {quirk}</Box>
+                <Box key={index}>
+                  &#8226; <span>{quirk}</span>
+                </Box>
               ))}
             </LabeledList.Item>
             {/* SKYRAT EDIT START - RP Records (Not pretty but it's there) */}

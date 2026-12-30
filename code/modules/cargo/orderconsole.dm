@@ -305,11 +305,15 @@
 		if(account?.account_job)
 			personal_department = SSeconomy.get_dep_account(account.account_job.paycheck_department)
 			if(!(personal_department.account_holder == "Cargo Budget"))
-				var/dept_choice = tgui_alert(user, LANG("obj.b7de779abff270c2", null), LANG("obj.a672d0c44ba60bac", null), list("Cargo Budget", "[personal_department.account_holder]"))
+				// ZH EDIT CHANGE START - I18N - localize budget AlertModal buttons without mutating account_holder
+				var/cargo_btn = lang_reverse_text("Cargo Budget")
+				var/dept_btn = lang_reverse_text(personal_department.account_holder)
+				var/dept_choice = tgui_alert(user, LANG("obj.b7de779abff270c2", null), LANG("obj.a672d0c44ba60bac", null), list(cargo_btn, dept_btn))
 				if(!dept_choice)
 					return
-				if(dept_choice == "Cargo Budget")
+				if(dept_choice == cargo_btn)
 					personal_department = null
+				// ZH EDIT CHANGE END
 
 
 		if(isliving(user))

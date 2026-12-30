@@ -321,6 +321,28 @@ GLOBAL_VAR(command_name)
 /proc/odd_organ_name()
 	return "[pick(GLOB.gross_adjectives)], [pick(GLOB.gross_adjectives)] organ"
 
+// ZH EDIT ADDITION START - I18N - localize dynamic "[gross_adj], [gross_adj] organ" display names
+/proc/lang_localize_odd_organ_name(display_name)
+	if(!istext(display_name) || GLOB.i18n_server_locale == DEFAULT_UI_LOCALE)
+		return null
+	var/name_len = length(display_name)
+	if(name_len <= 6 || copytext(display_name, name_len - 5) != " organ")
+		return null
+	var/adjs = copytext(display_name, 1, name_len - 5)
+	var/sep = findtext(adjs, ", ")
+	if(!sep)
+		return null
+	var/adj1 = copytext(adjs, 1, sep)
+	var/adj2 = copytext(adjs, sep + 2)
+	var/key1 = "manual.w3_chat_gross_adj_[adj1]"
+	var/key2 = "manual.w3_chat_gross_adj_[adj2]"
+	var/zh1 = lang_template(key1, GLOB.i18n_server_locale)
+	var/zh2 = lang_template(key2, GLOB.i18n_server_locale)
+	if(!zh1 || !zh2)
+		return null
+	return LANG("manual.w3_chat_odd_organ_name", list(zh1, zh2))
+// ZH EDIT ADDITION END
+
 /proc/hive_name()
 	return "[pick(GLOB.hive_names)]-hive"
 

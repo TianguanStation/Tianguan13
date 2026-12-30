@@ -287,12 +287,18 @@
 		return FALSE
 	if(!COOLDOWN_FINISHED(src, next_shot_cd))
 		return TRUE
+	if(!isturf(shooter.loc))
+		stop_autofiring()
+		return FALSE
 	if(QDELETED(target) || get_turf(target) != target_loc) //Target moved or got destroyed since we last aimed.
 		target = target_loc //So we keep firing on the emptied tile until we move our mouse and find a new target.
 	if(get_dist(shooter, target) <= 0)
 		target = get_step(shooter, shooter.dir) //Shoot in the direction faced if the mouse is on the same tile as we are.
 		target_loc = target
-	else if(!CAN_THEY_SEE(target, shooter))
+		if(!target)
+			stop_autofiring()
+			return FALSE
+	else if(!in_client_view_range(shooter, target, clicker))
 		stop_autofiring() //Elvis has left the building.
 		return FALSE
 	shooter.face_atom(target)

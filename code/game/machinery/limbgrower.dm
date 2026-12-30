@@ -107,6 +107,8 @@
 
 	for(var/design_path in available_nodes)
 		var/datum/design/limb_design = SSresearch.techweb_designs[design_path]
+		if(isnull(limb_design))
+			continue
 		for(var/found_category in species_categories)
 			if(found_category in limb_design.category)
 				species_categories[found_category] += limb_design

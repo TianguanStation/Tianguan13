@@ -135,8 +135,7 @@
 	// 「clears its throat.」「twitches its ears!」「flaps its wings ANGRILY!」这批含代词的表情
 	// 整句漏翻、其余表情却正常的原因。命中就用译文（中文无需再做代词替换）；未命中再退回按
 	// 替换后的串查一次，兼容那些译文本身带代词占位的条目。
-	var/localized_msg = lang_reverse_text(pre_pronoun_msg)
-	msg = (localized_msg != pre_pronoun_msg) ? localized_msg : lang_reverse_text(msg)
+	msg = localize_emote_message(user, pre_pronoun_msg, msg, params)
 	// ZH EDIT ADDITION END
 
 	var/tmp_sound = get_sound(user)
@@ -427,6 +426,12 @@
 /datum/emote/proc/select_param(mob/user, params)
 	return replacetext(message_param, "%t", params)
 
+// ZH EDIT ADDITION START - I18N - allow parameterized emotes (e.g. /datum/emote/living/point) to localize cleanly after English logging
+/datum/emote/proc/localize_emote_message(mob/user, pre_pronoun_msg, msg, params)
+	var/localized_msg = lang_reverse_text(pre_pronoun_msg)
+	return (localized_msg != pre_pronoun_msg) ? localized_msg : lang_reverse_text(msg)
+// ZH EDIT ADDITION END
+
 /**
  * Check to see if the user is allowed to run the emote.
  *
@@ -523,7 +528,7 @@
 
 	if (log_emote)
 		log_message(text, LOG_EMOTE)
-	visible_message(text, visible_message_flags = EMOTE_MESSAGE)
+	visible_message(lang_reverse_text(text), visible_message_flags = EMOTE_MESSAGE) // ZH EDIT CHANGE - I18N - localize scripted emotes before visible_message wraps speaker name
 
 	return TRUE
 
@@ -536,11 +541,12 @@
 	if (!.)
 		return FALSE
 
-	relay_visual_emote_to_ai_runechat(src, text)
+	var/display_text = lang_reverse_text(text) // ZH EDIT ADDITION - I18N
+	relay_visual_emote_to_ai_runechat(src, display_text)
 
 	if (!client)
 		return TRUE
-	var/ghost_text = "<b>[src]</b> [text]"
+	var/ghost_text = "<b>[src]</b> [display_text]"
 	var/origin_turf = get_turf(src)
 	for(var/mob/ghost as anything in GLOB.dead_mob_list)
 		if(!ghost.client || isnewplayer(ghost))

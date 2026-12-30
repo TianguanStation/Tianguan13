@@ -6,6 +6,7 @@
 
 import { useAtom } from 'jotai';
 import { Box, Button, Stack, Tabs } from 'tgui-core/components';
+import { usePanelT } from '../i18n'; // ZH EDIT ADDITION - I18N
 import { settingsVisibleAtom } from '../settings/atoms';
 import { useChatPages } from './use-chat-pages';
 
@@ -24,6 +25,7 @@ export function ChatTabs(props) {
     useChatPages();
 
   const [, setSettingsVisible] = useAtom(settingsVisibleAtom);
+  const t = usePanelT(); // ZH EDIT ADDITION - I18N
 
   return (
     <Stack align="center">
@@ -31,13 +33,17 @@ export function ChatTabs(props) {
         <Tabs scrollable textAlign="center">
           {pages.map((page) => {
             const actual = pagesRecord[page];
+            const tabLabel =
+              actual.name === 'Main' || actual.name === 'New Tab'
+                ? t(actual.name)
+                : actual.name;
             return (
               <Tabs.Tab
                 key={page}
                 selected={page === currentPageId}
                 onClick={() => changeChatPage(actual)}
               >
-                {actual.name}
+                {tabLabel}
                 {!actual.hideUnreadCount && actual.unreadCount > 0 && (
                   <UnreadCountWidget value={actual.unreadCount} />
                 )}

@@ -55,29 +55,35 @@ export const NtosRecords = (props) => {
                 )
               }
             >
-              <Box bold>
+              <Box bold mb={1}>
                 <Icon name="user" mr={1} />
-                {record.name}
+                <span>{record.name}</span>
               </Box>
-              <br />
-              Rank: {record.rank}
-              <br />
-              Species: {record.species}
-              <br />
-              Gender: {record.gender}
-              <br />
+              <Box>
+                Rank: <span>{record.rank}</span>
+              </Box>
+              <Box>
+                Species: <span>{record.species}</span>
+              </Box>
+              <Box>
+                Gender: <span>{record.gender}</span>
+              </Box>
               {/* SKYRAT EDIT CHANGE - Chronological age, ORIGINAL: Age: {record.age} */}
-              Physical Age: {record.age}
+              <Box>
+                Physical Age: <span>{record.age}</span>
+              </Box>
               {/* SKYRAT EDIT CHANGE END */}
-              <br />
               {/* SKYRAT EDIT ADDITION BEGIN - Chronological age */}
-              Chronological Age: {record.chrono_age}
-              <br />
+              <Box>
+                Chronological Age: <span>{record.chrono_age}</span>
+              </Box>
               {/* SKYRAT EDIT ADDITION END */}
-              Fingerprint Hash: {record.fingerprint}
-              <br />
-              <br />
-              Criminal Status: {record.wanted || 'DELETED'}
+              <Box mb={1}>
+                Fingerprint Hash: <span>{record.fingerprint}</span>
+              </Box>
+              <Box>
+                Criminal Status: <span>{record.wanted || 'DELETED'}</span>
+              </Box>
             </Section>
           ))}
         {mode === 'medical' &&
@@ -99,29 +105,36 @@ export const NtosRecords = (props) => {
                 )
               }
             >
-              <Box bold>
+              <Box bold mb={1}>
                 <Icon name="user" mr={1} />
-                {record.name}
+                <span>{record.name}</span>
               </Box>
-              <br />
               {/* SKYRAT EDIT ADDITION BEGIN - Chronological age */}
-              Physical Age: {record.age}
-              <br />
-              Chronological Age: {record.chrono_age}
-              <br />
+              <Box>
+                Physical Age: <span>{record.age}</span>
+              </Box>
+              <Box>
+                Chronological Age: <span>{record.chrono_age}</span>
+              </Box>
               {/* SKYRAT EDIT ADDITION END */}
-              Bloodtype: {record.bloodtype}
-              <br />
-              Minor Disabilities:
+              <Box>
+                Bloodtype: <span>{record.bloodtype}</span>
+              </Box>
+              <Box>Minor Disabilities:</Box>
               {record.mi_dis?.split('<br>').map((entry, index) => (
-                <Box key={index}>&#8226; {entry}</Box>
+                <Box key={index}>
+                  &#8226; <span>{entry}</span>
+                </Box>
               ))}
-              Major Disabilities:
+              <Box>Major Disabilities:</Box>
               {record.ma_dis?.split('<br>').map((entry, index) => (
-                <Box key={index}>&#8226; {entry}</Box>
+                <Box key={index}>
+                  &#8226; <span>{entry}</span>
+                </Box>
               ))}
-              <br />
-              Notes: {record.notes}
+              <Box mt={1}>
+                Notes: <span>{record.notes}</span>
+              </Box>
             </Section>
           ))}
       </NtosWindow.Content>

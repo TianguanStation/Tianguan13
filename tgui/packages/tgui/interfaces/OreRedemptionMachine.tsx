@@ -16,6 +16,7 @@ import type { BooleanLike } from 'tgui-core/react';
 import { createSearch, toTitleCase } from 'tgui-core/string';
 
 import { useBackend, useSharedState } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { Window } from '../layouts';
 import { SearchBar } from './common/SearchBar';
 
@@ -102,8 +103,12 @@ function MaterialRow(props: MaterialRowProps) {
       <Table.Cell>{toTitleCase(material.name)}</Table.Cell>
       <Table.Cell collapsing textAlign="left">
         <Box color="label">
-          {formatSiUnit(sheet_amounts, 0)}{' '}
-          {material.amount === 1 ? 'sheet' : 'sheets'}
+          {translateMessageCurrent(
+            material.amount === 1
+              ? defineMessage('ore-redemption.sheet', '{0} sheet')
+              : defineMessage('ore-redemption.sheets', '{0} sheets'),
+            [formatSiUnit(sheet_amounts, 0)],
+          )}
         </Box>
       </Table.Cell>
       <Table.Cell collapsing textAlign="left">

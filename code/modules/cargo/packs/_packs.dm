@@ -62,7 +62,7 @@
 	var/list/data = list()
 	for(var/obj/item/item as anything in contains)
 		var/list/item_data = list(
-			"name" = lang_localize_display_name(item.name), // ZH EDIT - I18N: 货运包名纯显示（act 走 pack.id）。ORIGINAL: "name" = item.name,
+			"name" = lang_type_display_text(item, lang_type_name_keys()) || lang_localize_display_name(item.name), // ZH EDIT - I18N: 货运包名纯显示（act 走 pack.id）。ORIGINAL: "name" = item.name,
 			"icon" = item.greyscale_config ? null : item.icon,
 			"icon_state" = item.greyscale_config ? null : item.icon_state,
 			"amount" = contains[item]

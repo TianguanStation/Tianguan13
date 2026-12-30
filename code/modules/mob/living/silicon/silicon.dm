@@ -165,7 +165,7 @@
 		for(var/alarm_type in alarm_types_show)
 			msg += LANG("mob.fef5e58fee729cf1", list(uppertext(lang_alarm_type(alarm_type)), alarm_types_show[alarm_type])) // ZH EDIT - I18N: 类别名走域内表（ALARM_* 同时是 assoc 键，不能进反查表）
 
-		msg += "<A href=byond://?src=[REF(src)];showalerts=1'>\[Show Alerts\]</a>"
+		msg += "<A href=byond://?src=[REF(src)];showalerts=1'>\[[LANG("manual.w3_chat_silicon_show_alerts", null)]\]</a>" // ZH EDIT CHANGE - I18N
 		to_chat(src, msg)
 
 	if(length(alarms_to_clear) < 3)
@@ -178,7 +178,7 @@
 		for(var/alarm_type in alarm_types_clear)
 			msg += LANG("mob.eb212485af84a065", list(uppertext(lang_alarm_type(alarm_type)), alarm_types_clear[alarm_type])) // ZH EDIT - I18N: 同上
 
-		msg += "<A href=byond://?src=[REF(src)];showalerts=1'>\[Show Alerts\]</a>"
+		msg += "<A href=byond://?src=[REF(src)];showalerts=1'>\[[LANG("manual.w3_chat_silicon_show_alerts", null)]\]</a>" // ZH EDIT CHANGE - I18N
 		to_chat(src, msg)
 
 

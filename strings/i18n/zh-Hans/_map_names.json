@@ -4306,7 +4306,7 @@
   "Testing Range Maintenance Hatch": "测试靶场维护舱口",
   "The Arena": "竞技场",
   "The Bucket": "The Bucket",
-  "The Cantina": "The Cantina",
+  "The Cantina": "小酒馆",
   "The Captain's Lucky Lighter": "舰长的幸运打火机",
   "The Cathulker": "The Cathulker",
   "The Commisioner's Note": "专员的手册",
@@ -4786,7 +4786,7 @@
   "\\improper Space Salt and Vinegar Boritos corn chips": "\\improper 太空盐醋波瑞托玉米片",
   "\\improper Static Filled Tube(TM) Television": "\\improper 布满静电的Tube(TM)电视",
   "\\improper Stolen Armadyne Equipment Vendor": "\\improper 被盗的阿玛戴恩装备售货机",
-  "\\improper SyndiDrug Plus": "\\improper SyndiDrug Plus",
+  "\\improper SyndiDrug Plus": "\\improper 辛迪加药剂加强版",
   "\\improper Syndicate Securitron": "\\improper 辛迪加警卫机器人",
   "\\improper SyndicateDrug Plus": "\\improper 辛迪加药物Plus",
   "\\improper TOTALLY LEGIT PORTAL OF FUN": "\\improper 完全合法的快乐传送门",
@@ -6197,5 +6197,6 @@
   "annoying emergency closet": "烦人的应急储物柜",
   "chewed up Redsuit action figure": "被咬坏的红衣队员人偶",
   "produce freezer": "果蔬冷冻柜",
-  "test subject's closet": "实验对象储物柜"
+  "test subject's closet": "实验对象储物柜",
+  "arrivals": "抵达区"
 }

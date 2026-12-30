@@ -121,6 +121,16 @@
 		all_blood_names |= LOWER_TEXT(blood_type.get_blood_name())
 	return english_list(all_blood_names, nothing_text = "blood")
 
+// ZH EDIT ADDITION START - I18N - localized blood list for trail descriptions (preserves English get_blood_string for decal name matching)
+/obj/effect/decal/cleanable/blood/proc/get_localized_blood_string()
+	var/list/blood_DNA = GET_ATOM_BLOOD_DECALS(src)
+	var/list/all_blood_names = list()
+	for(var/dna_sample in blood_DNA)
+		var/datum/blood_type/blood_type = blood_DNA[dna_sample]
+		all_blood_names |= LOWER_TEXT(blood_type.get_blood_name())
+	return lang_english_list(all_blood_names, nothing_text = "blood")
+// ZH EDIT ADDITION END
+
 /obj/effect/decal/cleanable/blood/update_overlays()
 	. = ..()
 	if(icon_state && emissive_alpha && emissive_alpha < alpha && !dried)
@@ -493,7 +503,7 @@
 
 /obj/effect/decal/cleanable/blood/trail/update_desc(updates)
 	. = ..()
-	desc = LANG("obj.13163becfd5101f1", list(dried ? "dried " : "", get_blood_string()))
+	desc = LANG("obj.13163becfd5101f1", list(dried ? "dried " : "", get_localized_blood_string())) // ZH EDIT CHANGE - I18N
 
 /obj/effect/decal/cleanable/blood/trail/lazy_init_reagents()
 	if(!istype(loc, /obj/effect/decal/cleanable/blood/trail_holder))

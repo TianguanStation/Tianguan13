@@ -50,7 +50,7 @@
 
 
 /datum/job/research_director/get_captaincy_announcement(mob/living/captain)
-	return "Due to staffing shortages, newly promoted Acting Captain [captain.real_name] on deck!"
+	return LANG("manual.acting_captain_on_deck", list(captain.real_name)) // ZH EDIT CHANGE - I18N
 
 
 /datum/outfit/job/rd

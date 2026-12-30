@@ -189,7 +189,9 @@ const BubberChangelogEntry = (props) => {
       <Box>
         <h4>
           <Image verticalAlign="bottom" src={resolveAsset('bubber_16.png')} />{' '}
-          {author} changed:
+          <span>
+            <span>{author}</span> changed:
+          </span>
         </h4>
       </Box>
       <Box ml={3} mt={-0.2}>
@@ -238,7 +240,9 @@ const ChangelogEntry = (props) => {
       <Box>
         <h4>
           <Image verticalAlign="bottom" src={resolveAsset('tg_16.png')} />{' '}
-          {author} changed:
+          <span>
+            <span>{author}</span> changed:
+          </span>
         </h4>
       </Box>
       <Box ml={3} mt={-0.2}>
@@ -288,7 +292,9 @@ const SplurtChangelogEntry = (props) => {
       <Box>
         <h4>
           <Image verticalAlign="bottom" src={resolveAsset('splurt_16.png')} />{' '}
-          {author} changed:
+          <span>
+            <span>{author}</span> changed:
+          </span>
         </h4>
       </Box>
       <Box ml={3} mt={-0.2}>

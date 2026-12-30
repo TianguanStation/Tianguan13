@@ -12,7 +12,71 @@ import {
 import type { BooleanLike } from 'tgui-core/react';
 
 import { useBackend } from '../backend';
+import {
+  defineMessage,
+  translateCurrent,
+  translateMessageCurrent,
+} from '../i18n';
 import { Window } from '../layouts';
+
+const formatAchieveInfo = (info: string | undefined) => {
+  if (!info) {
+    return info;
+  }
+  const match = info.match(/^Unlocked by (\d+) players? so far$/);
+  if (match) {
+    return translateMessageCurrent(
+      defineMessage(
+        'achievements.unlocked-by',
+        'Unlocked by {0} players so far',
+      ),
+      [match[1]],
+    );
+  }
+  return info;
+};
+
+const formatAchieveTooltip = (tooltip: string | undefined) => {
+  if (!tooltip) {
+    return tooltip;
+  }
+  if (tooltip === 'No achievement has been unlocked yet. Be the first today!') {
+    return translateMessageCurrent(
+      defineMessage(
+        'achievements.none-unlocked',
+        'No achievement has been unlocked yet. Be the first today!',
+      ),
+    );
+  }
+  if (tooltip === 'This is the most unlocked achievement') {
+    return translateMessageCurrent(
+      defineMessage(
+        'achievements.most-unlocked',
+        'This is the most unlocked achievement',
+      ),
+    );
+  }
+  const match = tooltip.match(
+    /^(Less than 0\.01|[\d.]+)% compared to the achievement unlocked by the most players: "(.+?)\)?"$/,
+  );
+  if (match) {
+    const [, rawPercent, rawName] = match;
+    const percent =
+      rawPercent === 'Less than 0.01'
+        ? translateMessageCurrent(
+            defineMessage('achievements.less-than-001', 'Less than 0.01'),
+          )
+        : rawPercent;
+    return translateMessageCurrent(
+      defineMessage(
+        'achievements.compared-to-most',
+        '{0}% compared to the achievement unlocked by the most players: "{1}"',
+      ),
+      [percent, translateCurrent(rawName)],
+    );
+  }
+  return tooltip;
+};
 
 type Data = {
   categories: string[];
@@ -131,9 +195,12 @@ const AchievementTable = (props) => {
               </Box>
             )}
             {!!achievement.achieve_info && (
-              <Tooltip position="bottom" content={achievement.achieve_tooltip}>
+              <Tooltip
+                position="bottom"
+                content={formatAchieveTooltip(achievement.achieve_tooltip)}
+              >
                 <Box fontSize={0.9} opacity={0.8}>
-                  {achievement.achieve_info}
+                  {formatAchieveInfo(achievement.achieve_info)}
                 </Box>
               </Tooltip>
             )}

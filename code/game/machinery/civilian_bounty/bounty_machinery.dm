@@ -72,14 +72,13 @@
 	if(sending)
 		return FALSE
 	if(!inserted_scan_id)
-		status_report = "Please insert your ID first."
+		status_report = LANG("manual.w3_chat_bounty_insert_id", null) // ZH EDIT CHANGE - I18N
 		playsound(loc, 'sound/machines/synth/synth_no.ogg', 30 , TRUE)
 		return FALSE
 	if(!inserted_scan_id.registered_account.civilian_bounty)
-		status_report = "Please accept a new civilian bounty first."
+		status_report = LANG("manual.w3_chat_bounty_accept_first", null) // ZH EDIT CHANGE - I18N
 		playsound(loc, 'sound/machines/synth/synth_no.ogg', 30 , TRUE)
 		return FALSE
-	status_report = "Civilian Bounty: "
 	var/obj/machinery/piratepad/civilian/pad = pad_ref?.resolve()
 	for(var/atom/movable/possible_shippable in get_turf(pad))
 		if(possible_shippable == pad)
@@ -91,10 +90,10 @@
 			if(possible_shippable_item.item_flags & ABSTRACT)
 				continue
 		if(inserted_scan_id.registered_account.civilian_bounty.applies_to(possible_shippable))
-			status_report += "Target Applicable."
+			status_report = LANG("manual.w3_chat_bounty_target_applicable", null) // ZH EDIT CHANGE - I18N
 			playsound(loc, 'sound/machines/synth/synth_yes.ogg', 30 , TRUE)
 			return
-	status_report += "Not Applicable."
+	status_report = LANG("manual.w3_chat_bounty_not_applicable", null) // ZH EDIT CHANGE - I18N
 	playsound(loc, 'sound/machines/synth/synth_no.ogg', 30 , TRUE)
 
 
@@ -141,11 +140,11 @@
 				qdel(possible_shippable)
 
 	if(active_count >= 1)
-		status_report += "Bounty Target[active_count > 1 ? "s" : ""] Found x[active_count]. "
+		status_report += LANG(active_count > 1 ? "manual.w3_chat_bounty_targets_found" : "manual.w3_chat_bounty_target_found", list(active_count)) // ZH EDIT CHANGE - I18N
 
 		SStgui.update_uis(src)	//update Ui data to display how much of the bounty remains
 	else
-		status_report = "No applicable target found. Aborting. "
+		status_report = LANG("manual.w3_chat_bounty_no_target", null) // ZH EDIT CHANGE - I18N
 		stop_sending()
 
 	active_count = 0 // We'll just re-use this for the second message setter.
@@ -170,8 +169,7 @@
 			var/obj/item/bounty_cube/reward = new /obj/item/bounty_cube(drop_location())
 			reward.set_up(stack_item, inserted_scan_id)
 	if(active_count >= 1)
-		status_report += "x[active_count] Bount[active_count > 1 ? "ies" : "y"] completed! \
-			Please give your bounty cube[active_count > 1 ? "s" : ""] to cargo for your automated payout shortly. "
+		status_report += LANG(active_count > 1 ? "manual.w3_chat_bounties_completed" : "manual.w3_chat_bounty_completed", list(active_count)) // ZH EDIT CHANGE - I18N
 
 	if(check_global)
 		update_global_bounty_list(round(CIV_BOUNTY_BASELINE + (SSeconomy.civ_bounty_tracker / 3)), FALSE)
@@ -226,7 +224,7 @@
 	data["points"] = points
 	data["pad"] = pad_ref?.resolve() ? TRUE : FALSE
 	data["sending"] = sending
-	data["status_report"] = status_report
+	data["status_report"] = lang_reverse_text(status_report) // ZH EDIT CHANGE - I18N
 	data["id_inserted"] = inserted_scan_id
 	data["claimed_bounties"] = SSeconomy.civ_bounty_tracker
 
@@ -368,8 +366,7 @@
 
 		if(enable_high_priority && prob(HIGH_PRIORITY_BOUNTY_ODDS))
 			new_bounty.high_priority = TRUE
-			new_bounty.description += "</br>\
-				This bounty is marked as <b>high priority</b>, and will reward <b>1.5x</b> the normal payout!"
+			new_bounty.description += LANG("manual.w3_chat_bounty_high_priority_note", null) // ZH EDIT CHANGE - I18N
 	return jobs_picked
 
 /// Performs several global bounty updates in a row on a callback loop, adding one each time.

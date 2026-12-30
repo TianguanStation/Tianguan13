@@ -59,7 +59,7 @@
 /datum/brain_trauma/proc/on_lose(silent)
 	SHOULD_CALL_PARENT(TRUE)
 	if(!silent && lose_text)
-		to_chat(owner, lose_text)
+		to_chat(owner, lang_localize_chat_sentence(lose_text)) // ZH EDIT CHANGE - I18N - match on_gain() so lose_text resolves exact catalog before template matching
 	UnregisterSignal(owner, COMSIG_MOB_SAY)
 	UnregisterSignal(owner, COMSIG_MOVABLE_HEAR)
 

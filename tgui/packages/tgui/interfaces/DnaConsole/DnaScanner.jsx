@@ -8,6 +8,7 @@ import {
 } from 'tgui-core/components';
 
 import { useBackend } from '../../backend';
+import { defineMessage, translateMessageCurrent } from '../../i18n';
 import {
   SUBJECT_CONCIOUS,
   SUBJECT_DEAD,
@@ -50,8 +51,17 @@ const DnaScannerButtons = (props) => {
           disabled={!isScrambleReady || isPulsing}
           onClick={() => act('scramble_dna')}
         >
-          Scramble DNA
-          {!isScrambleReady && ` (${scrambleSeconds}s)`}
+          {isScrambleReady
+            ? translateMessageCurrent(
+                defineMessage('dna-console.scramble-dna', 'Scramble DNA'),
+              )
+            : translateMessageCurrent(
+                defineMessage(
+                  'dna-console.scramble-dna-cooldown',
+                  'Scramble DNA ({0}s)',
+                ),
+                [scrambleSeconds],
+              )}
         </Button>
       )}
       <Box inline mr={1} />
@@ -133,7 +143,7 @@ const DnaScannerContent = (props) => {
   return (
     <LabeledList>
       <LabeledList.Item label="Status">
-        {subjectName}
+        <span>{subjectName}</span>
         <Icon mx={1} color="label" name="long-arrow-alt-right" />
         <SubjectStatus status={subjectStatus} />
       </LabeledList.Item>

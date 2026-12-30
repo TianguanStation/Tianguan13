@@ -17,6 +17,18 @@ import { useBackend } from '../backend';
 import { defineMessage, translateMessageCurrent } from '../i18n';
 import { Window } from '../layouts';
 
+const TREND_MESSAGES = {
+  up: defineMessage('mat-market.trend-up', 'up'),
+  down: defineMessage('mat-market.trend-down', 'down'),
+  steady: defineMessage('mat-market.trend-steady', 'steady'),
+  stable: defineMessage('mat-market.trend-stable', 'stable'),
+};
+
+const formatTrend = (trend: string) => {
+  const message = TREND_MESSAGES[trend];
+  return message ? translateMessageCurrent(message) : trend;
+};
+
 type Material = {
   name: string;
   quantity: number;
@@ -164,7 +176,8 @@ export const MatMarket = (props) => {
                           bold={!!material.requested}
                           textColor={material.requested > 0 ? 'lightblue' : 'white'}
                         >
-                          {material.requested || 'Zero'} sheets ordered.
+                          <span>{material.requested || 'Zero'}</span> sheets
+                          ordered.
                         </Box>
                       </Stack.Item>
                     )}
@@ -180,7 +193,7 @@ export const MatMarket = (props) => {
                       }
                     >
                       <b>{toTitleCase(material.name)}</b> is trending{' '}
-                      <b>{material.trend}</b>.
+                      <b>{formatTrend(material.trend)}</b>.
                     </Stack.Item>
                   </Stack>
                 </Stack.Item>

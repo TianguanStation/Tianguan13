@@ -121,7 +121,7 @@ const CrewTab = (props: { record: MedicalRecord }) => {
       selected={selectedRecord?.crew_ref === crew_ref}
     >
       <Box>
-        <Icon name={trim || 'question'} /> {name}
+        <Icon name={trim || 'question'} /> <span>{name}</span>
       </Box>
     </Tabs.Tab>
   );

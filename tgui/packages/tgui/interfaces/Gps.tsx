@@ -15,6 +15,7 @@ import type { BooleanLike } from 'tgui-core/react';
 import { createSearch } from 'tgui-core/string';
 import { vecLength, vecSubtract } from 'tgui-core/vector';
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { Window } from '../layouts';
 
 type Data = {
@@ -114,7 +115,7 @@ export const Gps = () => {
           <>
             <Section title="Current Location">
               <Box fontSize="18px">
-                {currentArea} ({currentCoords})
+                <span>{currentArea}</span> <span>({currentCoords})</span>
               </Box>
             </Section>
             <Section
@@ -163,7 +164,11 @@ export const Gps = () => {
                             rotation={signal.degrees}
                           />
                         )}
-                        {signal.dist !== undefined && `${signal.dist}m`}
+                        {signal.dist !== undefined &&
+                          translateMessageCurrent(
+                            defineMessage('gps.distance-meters', '{0}m'),
+                            [signal.dist],
+                          )}
                       </Table.Cell>
                       <Table.Cell collapsing>{signal.coords}</Table.Cell>
                     </Table.Row>

@@ -52,6 +52,82 @@
 		viewer_screen.display_to(user, ui.window)
 
 
+/datum/examine_panel/proc/localize_pref_value(value)
+	if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE || !istext(value))
+		return value
+	var/static/list/pref_keys = list(
+		"Unset" = "manual.examine_pref_unset",
+		"Check OOC" = "manual.examine_pref_check_ooc",
+		"Check OOC Notes" = "manual.examine_pref_check_ooc_notes",
+		"No Preference" = "manual.examine_pref_no_preference",
+		"A few sentences" = "manual.examine_pref_few_sentences",
+		"1-2 Paragraphs" = "manual.examine_pref_1_2_paragraphs",
+		"Multi-Paragraph" = "manual.examine_pref_multi_paragraph",
+		"I'll Match You" = "manual.examine_pref_match_you",
+		"Approach IC" = "manual.examine_pref_approach_ic",
+		"Approach OOC" = "manual.examine_pref_approach_ooc",
+		"Any" = "manual.examine_pref_any",
+		"Both" = "manual.examine_pref_both",
+		"See Below" = "manual.examine_pref_see_below",
+		"Yes" = "manual.examine_pref_yes",
+		"No" = "manual.examine_pref_no",
+		"No ERP" = "manual.examine_pref_no_erp",
+		"Maybe" = "manual.examine_pref_maybe",
+		"Ask" = "manual.examine_pref_ask",
+		"Ask (L)OOC" = "manual.examine_pref_ask_looc",
+		"None" = "manual.examine_pref_none",
+		"Male" = "manual.examine_pref_male",
+		"Female" = "manual.examine_pref_female",
+		"Nonbinary" = "manual.examine_pref_nonbinary",
+		"Genderfluid" = "manual.examine_pref_genderfluid",
+		"Trans" = "manual.examine_pref_trans",
+		"Transmasc" = "manual.examine_pref_transmasc",
+		"Transfem" = "manual.examine_pref_transfem",
+		"Andromorph" = "manual.examine_pref_andromorph",
+		"Gynomorph" = "manual.examine_pref_gynomorph",
+		"Agender" = "manual.examine_pref_agender",
+		"Plural" = "manual.examine_pref_plural",
+		"Omnigender" = "manual.examine_pref_omnigender",
+		"Straight" = "manual.examine_pref_straight",
+		"Lesbian" = "manual.examine_pref_lesbian",
+		"Gay" = "manual.examine_pref_gay",
+		"Bisexual" = "manual.examine_pref_bisexual",
+		"Pansexual" = "manual.examine_pref_pansexual",
+		"Polysexual" = "manual.examine_pref_polysexual",
+		"Asexual" = "manual.examine_pref_asexual",
+		"Aromantic" = "manual.examine_pref_aromantic",
+		"Aro/Ace" = "manual.examine_pref_aro_ace",
+		"Skoliosexual" = "manual.examine_pref_skoliosexual",
+		"Omnisexual" = "manual.examine_pref_omnisexual",
+		"Top - Dom" = "manual.examine_pref_top_dom",
+		"Top - Switch" = "manual.examine_pref_top_switch",
+		"Top - Sub" = "manual.examine_pref_top_sub",
+		"Verse-Top - Dom" = "manual.examine_pref_verse_top_dom",
+		"Verse-Top - Switch" = "manual.examine_pref_verse_top_switch",
+		"Verse-Top - Sub" = "manual.examine_pref_verse_top_sub",
+		"Verse - Dom" = "manual.examine_pref_verse_dom",
+		"Verse - Switch" = "manual.examine_pref_verse_switch",
+		"Verse - Sub" = "manual.examine_pref_verse_sub",
+		"Verse-Bottom - Dom" = "manual.examine_pref_verse_bottom_dom",
+		"Verse-Bottom - Switch" = "manual.examine_pref_verse_bottom_switch",
+		"Verse-Bottom - Sub" = "manual.examine_pref_verse_bottom_sub",
+		"Bottom - Dom" = "manual.examine_pref_bottom_dom",
+		"Bottom - Switch" = "manual.examine_pref_bottom_switch",
+		"Bottom - Sub" = "manual.examine_pref_bottom_sub",
+		"Yes - Dom" = "manual.examine_pref_yes_dom",
+		"Yes - Switch" = "manual.examine_pref_yes_switch",
+		"Yes - Sub" = "manual.examine_pref_yes_sub",
+		"Yes - Pred" = "manual.examine_pref_yes_pred",
+		"Yes - Prey" = "manual.examine_pref_yes_prey",
+		"Always/Whenever" = "manual.examine_pref_always_whenever",
+		"Gameplay Only" = "manual.examine_pref_gameplay_only",
+		"Roleplay only" = "manual.examine_pref_roleplay_only",
+		"Mechanical only" = "manual.examine_pref_mechanical_only",
+		"Mechanical and Roleplay" = "manual.examine_pref_mechanical_and_roleplay",
+	)
+	var/key = pref_keys[value]
+	return key ? LANG(key, null) : value
+
 /datum/examine_panel/ui_data(mob/user)
 	. = ..()
 	var/list/data = .
@@ -81,11 +157,11 @@
 	//  Handle OOC notes first
 	if(preferences)
 		if(display_gender != "Unset")
-			character_ad += "Gender: [display_gender]\n"
-		character_ad += "Preferred Emote Length: [emote_length]\n"
-		character_ad += "How to Approach: [approach]\n"
-		character_ad += "Furries: [furries] | Scalies: [scalies] | Other: [others]\n"
-		character_ad += "Demis: [demihumans] | Humans: [humans]\n"
+			character_ad += LANG("manual.examine_ad_gender", list(localize_pref_value(display_gender))) + "\n"
+		character_ad += LANG("manual.examine_ad_emote_length", list(localize_pref_value(emote_length))) + "\n"
+		character_ad += LANG("manual.examine_ad_approach", list(localize_pref_value(approach))) + "\n"
+		character_ad += LANG("manual.examine_ad_furries_row", list(localize_pref_value(furries), localize_pref_value(scalies), localize_pref_value(others))) + "\n"
+		character_ad += LANG("manual.examine_ad_demis_row", list(localize_pref_value(demihumans), localize_pref_value(humans))) + "\n"
 		character_ad += "\n"
 		character_ad += preferences.read_preference(/datum/preference/text/character_ad)
 

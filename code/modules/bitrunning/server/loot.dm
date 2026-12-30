@@ -102,42 +102,43 @@
 
 	var/domain_threats = length(spawned_threat_refs)
 
-	var/completion_time = "### Completion Time: [DisplayTimeText(time_difference)]\n"
+	var/completion_time = "### [LANG("manual.bitrunning_cert_completion_time", list(DisplayTimeText(time_difference)))]\n"
 
-	var/completion_grade = "\n---\n\n# Rating: [grade]"
+	var/completion_grade = "\n---\n\n# [LANG("manual.bitrunning_cert_rating", list(grade))]"
 
-	var/text = "# Certificate of Domain Completion\n\n---\n\n"
+	var/text = "# [LANG("manual.bitrunning_cert_title", null)]\n\n---\n\n"
 
-	text += "### [generated_domain.name][domain_randomized ? " (Randomized)" : ""]\n"
-	text += "- **Difficulty:** [generated_domain.difficulty]\n"
-	text += "- **Threats:** [domain_threats]\n"
-	text += "- **Base Reward:** [base_points][domain_randomized ? " +1" : ""]\n\n"
-	text += "- **Total Bonus:** [bonuses]x\n\n"
+	var/domain_label = GLOB.i18n_server_locale != DEFAULT_UI_LOCALE ? lang_localize_display_name(generated_domain.name) : generated_domain.name
+	text += "### [domain_label][domain_randomized ? LANG("manual.bitrunning_cert_randomized_suffix", null) : ""]\n"
+	text += "- **[LANG("manual.bitrunning_cert_difficulty", null)]** [generated_domain.difficulty]\n"
+	text += "- **[LANG("manual.bitrunning_cert_threats", null)]** [domain_threats]\n"
+	text += "- **[LANG("manual.bitrunning_cert_base_reward", null)]** [base_points][domain_randomized ? " +1" : ""]\n\n"
+	text += "- **[LANG("manual.bitrunning_cert_total_bonus", null)]** [bonuses]x\n\n"
 
 	if(bonuses <= 1)
 		text += completion_time
 		text += completion_grade
 		return text
 
-	text += "### Bonuses\n"
+	text += "### [LANG("manual.bitrunning_cert_bonuses", null)]\n"
 	if(domain_randomized)
-		text += "- **Randomized:** + 0.2\n"
+		text += "- **[LANG("manual.bitrunning_cert_randomized", null)]** + 0.2\n"
 
 	var/mp_bonus = get_multiplayer_bonus()
 	if(mp_bonus)
-		text += "- **Multiplayer:** + [mp_bonus]\n"
+		text += "- **[LANG("manual.bitrunning_cert_multiplayer", null)]** + [mp_bonus]\n"
 
 	var/nohit_bonus = get_nohit_bouns()
 	if(nohit_bonus)
-		text += "- **No hit:** + [nohit_bonus]\n"
+		text += "- **[LANG("manual.bitrunning_cert_no_hit", null)]** + [nohit_bonus]\n"
 
 	if(domain_threats > 0)
-		text += "- **Threats:** + [domain_threats * 2]\n"
+		text += "- **[LANG("manual.bitrunning_cert_threats", null)]** + [domain_threats * 2]\n"
 
 	var/servo_rating = servo_bonus
 
 	if(servo_rating > 0.2)
-		text += "- **Components:** + [servo_rating]\n"
+		text += "- **[LANG("manual.bitrunning_cert_components", null)]** + [servo_rating]\n"
 
 	text += completion_time
 	text += completion_grade

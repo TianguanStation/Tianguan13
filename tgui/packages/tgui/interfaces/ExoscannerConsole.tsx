@@ -111,7 +111,7 @@ const ScanSelectionSection = (props) => {
                     onClick={() => act('start_point_scan')}
                   />
                   <Box inline pl={3}>
-                    Estimated Time: {point_cost}.
+                    Estimated Time: <span>{point_cost}</span>.
                   </Box>
                 </Box>
               </Section>
@@ -129,7 +129,7 @@ const ScanSelectionSection = (props) => {
                     onClick={() => act('start_deep_scan')}
                   />
                   <Box inline pl={3}>
-                    Estimated Time: {deep_cost}.
+                    Estimated Time: <span>{deep_cost}</span>.
                   </Box>
                 </Box>
               </Section>
@@ -260,9 +260,11 @@ export const ExoscannerConsole = (props) => {
                     </Stack.Item>
                     <Stack.Item>
                       Cost estimate:{' '}
-                      {scan_power > 0
-                        ? formatTime(wide_scan_eta, 'short')
-                        : '∞ minutes'}
+                      <span>
+                        {scan_power > 0
+                          ? formatTime(wide_scan_eta, 'short')
+                          : '∞ minutes'}
+                      </span>
                     </Stack.Item>
                   </Stack>
                 </Section>

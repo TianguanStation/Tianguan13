@@ -37,7 +37,7 @@
 			for(var/item in items)
 				if(isnull(item))
 					continue
-				var/label = lang_localize_display_name("[item]")
+				var/label = lang_localize_list_input_label("[item]")
 				if(localized_items[label]) // 两个英文名可能译成同一个中文：后者退回原样，保证不吞选项
 					label = "[item]"
 				localized_items[label] = item
@@ -116,7 +116,7 @@
 		var/string_key = whitelistedWords.Replace("[i]", "")
 		// ZH EDIT ADDITION START - I18N
 		var/original_key = string_key
-		string_key = lang_localize_display_name(string_key) // locale==en 时 no-op
+		string_key = lang_localize_list_input_label(string_key) // locale==en 时 no-op
 		// ZH EDIT ADDITION END
 		//avoids duplicated keys E.g: when areas have the same name
 		string_key = avoid_assoc_duplicate_keys(string_key, repeat_items)

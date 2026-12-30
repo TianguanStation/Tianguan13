@@ -48,6 +48,10 @@ var tab_labels = {};
 function tabLabel(name) {
   return (name && tab_labels[name]) || name;
 }
+var verb_labels = {};
+function verbLabel(name) {
+  return (name && verb_labels[name]) || name;
+}
 // 译名表晚于常驻页签（Status/MC）创建时到达，收到后补刷已有按钮的文字。
 function relabelTabs() {
   for (var i = 0; i < menu.children.length; i++) {
@@ -697,7 +701,7 @@ function draw_verbs(cat) {
       a.onclick = make_verb_onclick(command.replace(/\s/g, '-'));
       a.className = 'grid-item';
       var t = document.createElement('span');
-      t.textContent = command;
+      t.textContent = verbLabel(command); // ZH EDIT CHANGE - i18n - ORIGINAL: t.textContent = command;
       t.className = 'grid-item-text';
       a.appendChild(t);
       (subCat ? additions[subCat] : table).appendChild(a);
@@ -821,10 +825,13 @@ Byond.subscribeTo('remove_verb_list', (v) => {
 Byond.subscribeTo('init_verbs', (payload) => {
   wipe_verbs(); // remove all verb categories so we can replace them
   checkStatusTab(); // remove all status tabs
-  // ZH EDIT ADDITION START - i18n: 先吃下译名表，下面 createStatusTab 才能带译名建按钮
+  // ZH EDIT ADDITION START - i18n: 先吃下译名表，下面 createStatusTab / draw_verbs 才能带译名建按钮
   if (payload.tab_labels) {
     tab_labels = payload.tab_labels;
     relabelTabs(); // 常驻页签（Status/MC/Tickets）可能已先建好，补刷文字
+  }
+  if (payload.verb_labels) {
+    verb_labels = payload.verb_labels;
   }
   // ZH EDIT ADDITION END
   verb_tabs = payload.panel_tabs;

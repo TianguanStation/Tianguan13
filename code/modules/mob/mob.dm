@@ -1240,14 +1240,16 @@ GAME_VERB_NATIVE(/mob, DisDblClick, ".dblclick", null, argu = null as anything, 
 				if(obj.target && obj.target.current && obj.target.current.real_name == name)
 					obj.update_explanation_text()
 	// SKYRAT EDIT BEGIN - Update the mob chat color list, removing the old name
-		if(client)
+		if(oldname != "Unknown" && (client || chat_color))
 			GLOB.chat_colors_by_mob_name -= oldname
-
-	if(client)
-		GLOB.chat_colors_by_mob_name[name] = list(chat_color, chat_color_darkened)
-	// SKYRAT EDIT END
 	else if(log_new_name)
 		log_message("[src] name set to [newname]", LOG_OWNERSHIP)
+
+	var/chat_color_key = real_name || name
+	if(chat_color_key && chat_color_key != "Unknown" && chat_color && chat_color_darkened)
+		GLOB.chat_colors_by_mob_name[chat_color_key] = list(chat_color, chat_color_darkened)
+		chat_color_name = chat_color_key
+	// SKYRAT EDIT END
 
 	log_mob_tag("TAG: [tag] RENAMED: [key_name(src)]")
 	SEND_SIGNAL(src, COMSIG_MOB_FULLY_RENAMED, oldname, newname)

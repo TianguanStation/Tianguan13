@@ -474,6 +474,17 @@
 	if(myseed)
 		name += " ([myseed.plantname])"
 
+// ZH EDIT ADDITION START - I18N - localize dynamic "hydroponics/botanic tray (<plantname>)" display name
+/obj/machinery/hydroponics/lang_localize_name_for_display(display_name)
+	if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE || HAS_TRAIT(src, TRAIT_WAS_RENAMED) || GetComponent(/datum/component/rename) || !myseed || display_name != name)
+		return ..()
+	var/base_name = current_soil ? "botanic tray" : initial(name)
+	var/base_label = lang_reverse_text(base_name)
+	if(base_label == base_name && !current_soil)
+		base_label = lang_type_display_text(src, lang_type_name_keys()) || base_name
+	return LANG("manual.hydroponics_tray_named", list(base_label, myseed.plantname))
+// ZH EDIT ADDITION END
+
 /obj/machinery/hydroponics/update_desc(updates)
 	. = ..()
 	if(GetComponent(/datum/component/rename))

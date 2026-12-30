@@ -998,5 +998,7 @@
 	"client.ffc8f0ffffb0fbe8": "查看所有奖杯。",
 	"client.fff8a34933248978": "风笛开始鸣响。你感到苏格兰自豪感涌上心头。",
 	"client.fff996c7a4625859": "<br><b>当前信息设置：</b>",
-	"client.70229ee1a14e7b32": "物体动作 (OMe)"
+	"client.70229ee1a14e7b32": "物体动作 (OMe)",
+	"client.20e97e9a72b3d15e": "清除投票忽略",
+	"client.2633b373f76e02be": "撤销你做出的所有 \"Never For This Round\" 选择。"
 }

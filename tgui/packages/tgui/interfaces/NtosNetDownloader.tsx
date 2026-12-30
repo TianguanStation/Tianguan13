@@ -18,6 +18,7 @@ import type { BooleanLike } from 'tgui-core/react';
 import { createSearch } from 'tgui-core/string';
 
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { NtosWindow } from '../layouts';
 
 type Data = {
@@ -130,7 +131,13 @@ export const NtosNetDownloader = (props) => {
                 maxValue={disk_size}
               >
                 <Box textAlign="left">
-                  {`${disk_free_space} GQ free of ${disk_size} GQ`}
+                  {translateMessageCurrent(
+                    defineMessage(
+                      'ntos-net-downloader.disk-free',
+                      '{0} GQ free of {1} GQ',
+                    ),
+                    [disk_free_space, disk_size],
+                  )}
                 </Box>
               </ProgressBar>
             </LabeledList.Item>
@@ -188,7 +195,7 @@ const Program = (props) => {
       <Stack align="baseline">
         <Stack.Item grow bold>
           <Icon name={program.icon} mr={1} />
-          {program.filedesc}
+          <span>{program.filedesc}</span>
         </Stack.Item>
         <Stack.Item
           shrink={0}

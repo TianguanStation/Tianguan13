@@ -284,7 +284,7 @@
 	data["points"] = points
 	data["pad"] = pad_ref?.resolve() ? TRUE : FALSE
 	data["sending"] = sending
-	data["status_report"] = status_report
+	data["status_report"] = lang_reverse_text(status_report) // ZH EDIT CHANGE - I18N
 	return data
 
 /obj/machinery/computer/piratepad_control/ui_act(action, list/params, datum/tgui/ui, datum/ui_state/state)
@@ -310,7 +310,7 @@
 	if(sending)
 		return
 
-	status_report = "Predicted value: "
+	status_report = LANG("manual.w3_chat_cargo_predicted_value", null) // ZH EDIT CHANGE - I18N
 	var/value = 0
 
 	var/obj/machinery/piratepad/pad = pad_ref?.resolve()
@@ -334,7 +334,7 @@
 	var/obj/machinery/piratepad/pad = pad_ref?.resolve()
 	var/datum/export_report/report = pirate_export_loop(pad, dry_run = FALSE)
 
-	status_report = "Sold: "
+	status_report = LANG("manual.w3_chat_cargo_sold", null) // ZH EDIT CHANGE - I18N
 	var/value = 0
 	for(var/datum/export/exported_datum in report.total_amount)
 		var/export_text = exported_datum.total_printout(report,notes = FALSE) //Don't want nanotrasen messages, makes no sense here.
@@ -357,7 +357,7 @@
 	points += value
 
 	if(!value)
-		status_report += "Nothing"
+		status_report += LANG("manual.w3_chat_cargo_nothing", null) // ZH EDIT CHANGE - I18N
 
 	pad.visible_message(span_notice(LANG("obj.f40f58585fecd2fe", list(pad))))
 	pad.finish_sending()

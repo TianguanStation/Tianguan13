@@ -105,6 +105,36 @@ export const CivCargoHoldTerminal = (props) => {
   );
 };
 
+const formatBountyStatusReport = (report: string | undefined) => {
+  if (!report) {
+    return report;
+  }
+  const trimmed = report.trim();
+  const bountyMatch = trimmed.match(
+    /^Bounty Targets? Found x(\d+)\.(?:\s+x(\d+) Bount(?:y|ies) completed! Please give your bounty cubes? to cargo for your automated payout shortly\.)?$/,
+  );
+  if (bountyMatch) {
+    const [, found, completed] = bountyMatch;
+    if (completed) {
+      return translateMessageCurrent(
+        defineMessage(
+          'civilian-cargo.bounty-target-completed',
+          'Bounty Target Found x{0}. x{1} Bounty completed! Please give your bounty cube to cargo for your automated payout shortly.',
+        ),
+        [found, completed],
+      );
+    }
+    return translateMessageCurrent(
+      defineMessage(
+        'civilian-cargo.bounty-target-found',
+        'Bounty Target Found x{0}.',
+      ),
+      [found],
+    );
+  }
+  return report;
+};
+
 // Block for the personal bounty information.
 const PersonalBountyBlock = (props) => {
   const { act, data } = useBackend<Data>();
@@ -144,7 +174,7 @@ const PersonalBountyBlock = (props) => {
             {pad ? 'Online' : 'Not Found'}
           </LabeledList.Item>
           <LabeledList.Item label="Cargo Report">
-            {status_report}
+            {formatBountyStatusReport(status_report)}
           </LabeledList.Item>
         </LabeledList>
       </Section>
@@ -301,7 +331,23 @@ const GlobalBountyBlock = (props) => {
               >
               <Tooltip content="The total number of global bounties will go up by 1 for every 3 completed!">
                 <Box className="Marquee">
-                  {data.claimed_bounties} bount{data.claimed_bounties === 1 ? "y" : "ies"} served{data.claimed_bounties > 0 ? "!" : "."}
+                  {translateMessageCurrent(
+                    data.claimed_bounties === 0
+                      ? defineMessage(
+                          'civilian-cargo.bounties-served-none',
+                          '{0} bounties served.',
+                        )
+                      : data.claimed_bounties === 1
+                        ? defineMessage(
+                            'civilian-cargo.bounty-served',
+                            '{0} bounty served!',
+                          )
+                        : defineMessage(
+                            'civilian-cargo.bounties-served',
+                            '{0} bounties served!',
+                          ),
+                    [data.claimed_bounties],
+                  )}
                 </Box>
               </Tooltip>
             </Tabs.Tab>

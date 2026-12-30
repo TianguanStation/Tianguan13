@@ -19,6 +19,7 @@ import {
 } from 'tgui-core/components';
 
 import { useBackend } from '../backend';
+import { translateCurrent } from '../i18n';
 import { NtosWindow } from '../layouts';
 import type { NTOSData } from '../layouts/NtosWindow';
 import { createLogger } from '../logging';
@@ -46,6 +47,10 @@ type PartiallyUnderlinedProps = {
 
 const PartiallyUnderlined = (props: PartiallyUnderlinedProps) => {
   const { str, indexStart } = props;
+  const translated = translateCurrent(str);
+  if (translated !== str) {
+    return <span>{translated}</span>;
+  }
   const start = str.substring(0, indexStart);
   const underlined = str.substring(indexStart, indexStart + 1);
   const end = indexStart < str.length - 1 ? str.substring(indexStart + 1) : '';
@@ -575,7 +580,7 @@ export const NtosNotepad = (props) => {
       {activeDialog === Dialogs.UNSAVED_CHANGES && (
         <Dialog title="Notepad" onClose={handleCloseDialog}>
           <div className="Dialog__body">
-            Do you want to save changes to {documentName}?
+            Do you want to save changes to <span>{documentName}</span>?
           </div>
           <div className="Dialog__footer">
             <Dialog.Button

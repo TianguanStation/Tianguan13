@@ -13,6 +13,11 @@ import {
 import { createSearch } from 'tgui-core/string';
 
 import {
+  defineMessage,
+  translateCurrent,
+  translateMessageCurrent,
+} from '../../../i18n';
+import {
   type PreferencesMenuData,
   type Quirk,
   RandomSetting,
@@ -390,7 +395,13 @@ function QuirkPage() {
           incompatibleQuirk !== quirk.name &&
           selectedQuirkNames.indexOf(incompatibleQuirk) !== -1
         ) {
-          return `This is incompatible with ${incompatibleQuirk}!`;
+          return translateMessageCurrent(
+            defineMessage(
+              'preferences.quirk-incompatible',
+              'This is incompatible with {0}!',
+            ),
+            [translateCurrent(incompatibleQuirk)],
+          );
         }
       }
     }

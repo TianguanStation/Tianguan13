@@ -11,6 +11,7 @@ import { formatSiUnit } from 'tgui-core/format';
 
 import { useBackend } from '../../backend';
 import { useSharedState } from '../../backend';
+import { defineMessage, translateMessageCurrent } from '../../i18n';
 import { Window } from '../../layouts';
 import { logger } from '../../logging';
 import { AccessConfig } from '../common/AccessConfig';
@@ -188,11 +189,10 @@ const PowerBar = (props) => {
           ? 'Power cell missing'
           : power_level === 1e31
             ? 'Infinite'
-            : `${formatSiUnit(power_level, 0, 'J')} of ${formatSiUnit(
-                power_max,
-                0,
-                'J',
-              )}`}
+            : translateMessageCurrent(
+                defineMessage('mecha.progress-of', '{0} of {1}'),
+                [formatSiUnit(power_level, 0, 'J'), formatSiUnit(power_max, 0, 'J')],
+              )}
       </ProgressBar>
     </LabeledList.Item>
   );
@@ -214,7 +214,12 @@ const IntegrityBar = (props) => {
           textShadow: '1px 1px 0 black',
         }}
       >
-        {!scanmod_rating ? 'Unknown' : `${integrity} of ${integrity_max}`}
+        {!scanmod_rating
+          ? 'Unknown'
+          : translateMessageCurrent(
+              defineMessage('mecha.progress-of', '{0} of {1}'),
+              [integrity, integrity_max],
+            )}
       </ProgressBar>
     </LabeledList.Item>
   );

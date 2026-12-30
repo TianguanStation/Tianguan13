@@ -46,6 +46,7 @@
 	"<span class='warning'>These rules are at admin discretion and will be heavily enforced.</span>\n"+\
 	"<span class='warning'><u>If you do not have the regular drone laws, follow your laws to the best of your ability.</u></span>\n"+\
 	"<span class='notice'>Prefix your message with :b to speak in Drone Chat.</span>\n"
+	flavortext_lang_key = "manual.w4_drone_flavortext_skyrat" // ZH EDIT ADDITION - I18N
 
 /mob/living/basic/drone/Initialize(mapload)
 	. = ..()
@@ -87,6 +88,7 @@
 		\n     - Interacting with non-drone players outside BS13, dead or alive.</span>\n\
 		<span class='warning'>These rules are at admin discretion and will be heavily enforced.\n \
 		<u>If you do not have the regular drone laws, follow your laws to the best of your ability.</u></span>"
+	flavortext_lang_key = "manual.w4_drone_flavortext_babylon" // ZH EDIT ADDITION - I18N
 	shy = FALSE
 
 /mob/living/basic/drone/babylon/Initialize(mapload)

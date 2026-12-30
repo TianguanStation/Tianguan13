@@ -53,6 +53,10 @@
     background-color: var(--color-section);
   }
 
+  &[data-label]:before {
+    content: attr(data-label);
+  }
+
   &:after {
     content: '';
     display: block;

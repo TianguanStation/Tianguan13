@@ -112,6 +112,10 @@
 	argument_hash_start_idx = 2
 	///The amount of pixel_z applied to the mob standing on the turf.
 	var/pixel_shift
+	/// Assoc list of vehicles elevated by this elevation_core -> list of living riders keeping them elevated.
+	var/list/elevated_vehicles
+	/// Reverse assoc list of living rider -> vehicle currently kept elevated by this elevation_core.
+	var/list/elevated_rider_vehicles
 
 /datum/element/elevation_core/Attach(datum/target, pixel_shift)
 	. = ..()
@@ -169,8 +173,10 @@
 	// DMRUN HOOK
 	if(dmrun_track_elevated_mob(source, entered, old_loc))
 		return
-#endif
+	if(isnull(old_loc) || !HAS_TRAIT_FROM(old_loc, TRAIT_ELEVATED_TURF, ELEVATION_SOURCE(src)) || !HAS_TRAIT_FROM(entered, TRAIT_MOB_ELEVATED, ELEVATION_SOURCE(src)))
+#else
 	if(isnull(old_loc) || !HAS_TRAIT_FROM(old_loc, TRAIT_ELEVATED_TURF, ELEVATION_SOURCE(src)))
+#endif
 		register_new_mob(entered, elevate_time = isturf(old_loc) && source.Adjacent(old_loc) ? ELEVATE_TIME : 0)
 
 /datum/element/elevation_core/proc/on_initialized_on(turf/source, atom/movable/spawned)
@@ -202,6 +208,64 @@
 	RegisterSignal(new_mob, SIGNAL_ADDTRAIT(TRAIT_IGNORE_ELEVATION), PROC_REF(on_ignore_elevation_add), override = TRUE)
 	RegisterSignal(new_mob, SIGNAL_REMOVETRAIT(TRAIT_IGNORE_ELEVATION), PROC_REF(on_ignore_elevation_remove), override = TRUE)
 
+/// Elevates a vehicle on behalf of a rider, shifting pixel_z once when the first tracked rider elevates it.
+/datum/element/elevation_core/proc/elevate_vehicle(atom/movable/vehicle, mob/living/rider, elevate_time = ELEVATE_TIME)
+	if(!vehicle || QDELETED(vehicle) || !rider || QDELETED(rider))
+		return
+	var/atom/movable/previous_vehicle = LAZYACCESS(elevated_rider_vehicles, rider)
+	if(previous_vehicle == vehicle)
+		return
+	if(previous_vehicle)
+		deelevate_vehicle(previous_vehicle, rider, elevate_time)
+	var/list/riders = LAZYACCESS(elevated_vehicles, vehicle)
+	var/was_elevated = length(riders) > 0
+	if(!riders)
+		riders = list()
+		LAZYSET(elevated_vehicles, vehicle, riders)
+	riders |= rider
+	LAZYSET(elevated_rider_vehicles, rider, vehicle)
+	RegisterSignal(rider, COMSIG_QDELETING, PROC_REF(on_elevated_rider_qdeleting), override = TRUE)
+	if(!was_elevated)
+		RegisterSignal(vehicle, COMSIG_QDELETING, PROC_REF(on_elevated_vehicle_qdeleting), override = TRUE)
+		animate(vehicle, pixel_z = pixel_shift, time = elevate_time, flags = ANIMATION_RELATIVE|ANIMATION_PARALLEL)
+
+/// Removes a rider's elevation claim on a vehicle, lowering pixel_z only when the last tracked rider leaves.
+/datum/element/elevation_core/proc/deelevate_vehicle(atom/movable/vehicle, mob/living/rider, elevate_time = ELEVATE_TIME)
+	if(!rider)
+		return
+	if(!vehicle)
+		vehicle = LAZYACCESS(elevated_rider_vehicles, rider)
+		if(!vehicle)
+			return
+	else if(LAZYACCESS(elevated_rider_vehicles, rider) != vehicle)
+		return
+	LAZYREMOVE(elevated_rider_vehicles, rider)
+	UnregisterSignal(rider, COMSIG_QDELETING)
+	var/list/riders = LAZYACCESS(elevated_vehicles, vehicle)
+	if(!riders)
+		return
+	riders -= rider
+	if(!length(riders))
+		LAZYREMOVE(elevated_vehicles, vehicle)
+		UnregisterSignal(vehicle, COMSIG_QDELETING)
+		if(!QDELETED(vehicle))
+			animate(vehicle, pixel_z = -pixel_shift, time = elevate_time, flags = ANIMATION_RELATIVE|ANIMATION_PARALLEL)
+
+/datum/element/elevation_core/proc/on_elevated_vehicle_qdeleting(atom/movable/source)
+	SIGNAL_HANDLER
+	var/list/riders = LAZYACCESS(elevated_vehicles, source)
+	LAZYREMOVE(elevated_vehicles, source)
+	UnregisterSignal(source, COMSIG_QDELETING)
+	if(riders)
+		for(var/mob/living/rider as anything in riders)
+			if(LAZYACCESS(elevated_rider_vehicles, rider) == source)
+				LAZYREMOVE(elevated_rider_vehicles, rider)
+			UnregisterSignal(rider, COMSIG_QDELETING)
+
+/datum/element/elevation_core/proc/on_elevated_rider_qdeleting(mob/living/source)
+	SIGNAL_HANDLER
+	deelevate_vehicle(null, source, ELEVATE_TIME)
+
 /**
  * Elevates the mob by pixel_shift amount.
  *
@@ -223,7 +287,7 @@
 	if(target.buckled)
 		// We are buckled to a vehicle, so it also must be elevated
 		if(isvehicle(target.buckled))
-			animate(target.buckled, pixel_z = pixel_shift, time = elevate_time, flags = ANIMATION_RELATIVE|ANIMATION_PARALLEL)
+			elevate_vehicle(target.buckled, target, elevate_time)
 		// We are buckled to a mob - they're elevated so we're elevated
 		else if(isliving(target.buckled))
 			pass()
@@ -238,8 +302,7 @@
 /// Reverts elevation of the mob.
 /datum/element/elevation_core/proc/deelevate_mob(mob/living/target, elevate_time = ELEVATE_TIME)
 	target.remove_offsets(ELEVATION_SOURCE(src), animate = elevate_time > 0)
-	if(isvehicle(target.buckled))
-		animate(target.buckled, pixel_z = -pixel_shift, time = elevate_time, flags = ANIMATION_RELATIVE|ANIMATION_PARALLEL)
+	deelevate_vehicle(null, target, elevate_time)
 	REMOVE_TRAIT(target, TRAIT_MOB_ELEVATED, ELEVATION_SOURCE(src))
 
 /**
@@ -253,23 +316,26 @@
 /datum/element/elevation_core/proc/on_set_buckled(mob/living/source, atom/movable/new_buckled)
 	SIGNAL_HANDLER
 	if(HAS_TRAIT(source, TRAIT_IGNORE_ELEVATION))
+		if(source.buckled)
+			deelevate_vehicle(source.buckled, source, ELEVATE_TIME)
 		return
 	// We were buckled to something
 	if(source.buckled)
 		// It was a vehicle, so reset its pixel_z
 		if(isvehicle(source.buckled))
-			animate(source.buckled, pixel_z = -pixel_shift, time = ELEVATE_TIME, flags = ANIMATION_RELATIVE|ANIMATION_PARALLEL)
+			deelevate_vehicle(source.buckled, source, ELEVATE_TIME)
 		// It was a mob, so revert our pixel_z
 		else if(isliving(source.buckled))
 			deelevate_mob(source)
 		// It was some object, maybe the object itself, elevate us
-		else
+		else if(HAS_TRAIT_FROM(source, TRAIT_MOB_ELEVATED, ELEVATION_SOURCE(src)))
 			source.add_offsets(ELEVATION_SOURCE(src), z_add = pixel_shift)
 	// We are now buckled to something
 	if(new_buckled)
 		// It's a vehicle, so elevate it
 		if(isvehicle(new_buckled))
-			animate(new_buckled, pixel_z = pixel_shift, time = ELEVATE_TIME, flags = ANIMATION_RELATIVE|ANIMATION_PARALLEL)
+			if(HAS_TRAIT_FROM(source, TRAIT_MOB_ELEVATED, ELEVATION_SOURCE(src)))
+				elevate_vehicle(new_buckled, source, ELEVATE_TIME)
 		// It's a mob, so elevate us
 		else if(isliving(new_buckled))
 			elevate_mob(source)
@@ -283,6 +349,10 @@
 
 /datum/element/elevation_core/proc/on_ignore_elevation_remove(mob/living/source, trait)
 	SIGNAL_HANDLER
+#ifdef DMRUN
+	if(dmrun_cell_movement_enabled() && !mob_overlaps_elevated(source.loc, source))
+		return
+#endif
 	elevate_mob(source)
 
 /datum/element/elevation_core/proc/on_reset_elevation(turf/source, list/current_values)

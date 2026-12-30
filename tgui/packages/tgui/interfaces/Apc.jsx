@@ -135,7 +135,9 @@ const ApcContent = (props) => {
             [{' '}
             {/* ZH EDIT CHANGE START - I18N - 「Charging: 功率」拼成一整串查不到目录，改写成 children 模板 */}
             {data.chargingStatus === 1 ? (
-              <>Charging: {data.chargingPowerDisplay}</>
+              <>
+                Charging: <span>{data.chargingPowerDisplay}</span>
+              </>
             ) : (
               chargingStatus.chargingText
             )}{' '}

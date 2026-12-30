@@ -1,6 +1,7 @@
 import { chunk } from 'es-toolkit';
 import { createContext, useContext, useState } from 'react';
 import {
+  Box,
   Button,
   Icon,
   Input,
@@ -169,7 +170,15 @@ function EventSection(props) {
     EVENT_PAGE_ITEMS,
   );
 
-  const sectionTitle = searchQuery ? 'Searching...' : `${category.name} Events`;
+  const sectionTitle = searchQuery ? (
+    'Searching...'
+  ) : category?.name ? (
+    <>
+      <span>{category.name}</span> Events
+    </>
+  ) : (
+    'Events'
+  );
 
   return (
     <Section scrollable fill title={sectionTitle} buttons={<PanelOptions />}>
@@ -192,10 +201,14 @@ function EventSection(props) {
                       <Button
                         className="Button__rightIcon"
                         tooltip={
-                          event.description +
-                          (event.has_customization
-                            ? ' Includes admin customization.'
-                            : '')
+                          event.has_customization ? (
+                            <>
+                              <Box>{event.description}</Box>
+                              <Box>Includes admin customization.</Box>
+                            </>
+                          ) : (
+                            event.description
+                          )
                         }
                         fluid
                         icon={event.has_customization ? 'gear' : undefined}
@@ -238,10 +251,10 @@ function EventTabs(props) {
             <Tabs.Tab
               selected={category === cat}
               icon={cat.icon}
-              key={cat.icon}
+              key={cat.name || cat.icon}
               onClick={() => setCategory(cat)}
             >
-              {cat.name}
+              {cat.name || 'Other'}
             </Tabs.Tab>
           ))}
         </Tabs>

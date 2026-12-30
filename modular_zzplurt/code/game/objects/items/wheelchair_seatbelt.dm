@@ -15,7 +15,7 @@
 /obj/vehicle/ridden/wheelchair/examine(mob/user)
 	. = ..()
 	if(has_seatbelt)
-		. += span_notice(examine_more_info)
+		. += span_notice(examine_more_info == initial(examine_more_info) ? LANG("manual.wheelchair_seatbelt_examine", null) : examine_more_info) // ZH EDIT CHANGE - I18N
 
 /obj/vehicle/ridden/wheelchair/attack_hand(mob/living/user,	list/modifiers)
 	if(LAZYACCESS(modifiers, LEFT_CLICK))

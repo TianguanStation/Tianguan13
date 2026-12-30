@@ -70,7 +70,7 @@
 /mob/living/set_buckled(atom/movable/new_buckled)
 	. = ..()
 	if(ismovable(buckled))
-		dmrun_set_cell_step(src, buckled.step_x, buckled.step_y)
+		dmrun_sync_rider_step(src, buckled.step_x, buckled.step_y)
 	else if(!isturf(loc) && (step_x || step_y))
 		dmrun_set_cell_step(src, 0, 0)
 
@@ -101,12 +101,28 @@
 /mob/living/dmrun_can_pixel_move()
 	return ..() && !remote_control && !incorporeal_move && !buckled
 
+/// Updates a rider's sub-tile cell step and emits COMSIG_DMRUN_PIXEL_STEP when the offset actually changes.
+/proc/dmrun_sync_rider_step(atom/movable/rider, target_sx, target_sy)
+	if(QDELETED(rider))
+		return FALSE
+	var/old_sx = rider.step_x
+	var/old_sy = rider.step_y
+	if(!dmrun_set_cell_step(rider, target_sx, target_sy))
+		return FALSE
+	if(!QDELETED(rider) && isturf(rider.loc) && (rider.step_x != old_sx || rider.step_y != old_sy) && LAZYACCESS(rider._listen_lookup, COMSIG_DMRUN_PIXEL_STEP))
+		SEND_SIGNAL(rider, COMSIG_DMRUN_PIXEL_STEP, old_sx, old_sy, rider.step_x, rider.step_y)
+	return TRUE
+
 /// Synchronizes pixel offsets of attached movables (buckled riders, trailers, etc.) sharing this atom's turf.
 /atom/movable/proc/dmrun_sync_attachments()
 	if(length(buckled_mobs))
-		for(var/mob/rider as anything in buckled_mobs)
-			if(rider.loc == loc)
-				dmrun_set_cell_step(rider, step_x, step_y)
+		var/list/riders = length(buckled_mobs) > 1 ? buckled_mobs.Copy() : buckled_mobs
+		for(var/mob/rider as anything in riders)
+			if(QDELETED(rider) || rider.loc != loc)
+				continue
+			dmrun_sync_rider_step(rider, step_x, step_y)
+			if(QDELETED(src))
+				return
 
 /// The riding component copies its offset to the buckled rider. A refused
 /// drive attempt must leave both poses intact. Unbuckling clears this offset.

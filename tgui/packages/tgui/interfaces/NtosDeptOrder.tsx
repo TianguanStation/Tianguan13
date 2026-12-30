@@ -14,6 +14,7 @@ import {
 import type { BooleanLike } from 'tgui-core/react';
 
 import { useBackend } from '../backend';
+import { defineMessage, translateMessageCurrent } from '../i18n';
 import { NtosWindow } from '../layouts';
 
 // 3.5x crate value, 10 minutes
@@ -52,14 +53,23 @@ const CooldownEstimate = (props) => {
     (cost >= COST_LONG_BOUND && 'orange') ||
     (cost >= COST_MODERATE_BOUND && 'yellow') ||
     'green';
-  const cooldownText =
-    (cost >= COST_VERY_LONG_BOUND && 'very long') ||
-    (cost >= COST_LONG_BOUND && 'long') ||
-    (cost >= COST_MODERATE_BOUND && 'moderate') ||
-    'short';
+  const cooldownMessage =
+    (cost >= COST_VERY_LONG_BOUND &&
+      defineMessage(
+        'ntos-dept-order.cooldown-very-long',
+        'very long cooldown.',
+      )) ||
+    (cost >= COST_LONG_BOUND &&
+      defineMessage('ntos-dept-order.cooldown-long', 'long cooldown.')) ||
+    (cost >= COST_MODERATE_BOUND &&
+      defineMessage(
+        'ntos-dept-order.cooldown-moderate',
+        'moderate cooldown.',
+      )) ||
+    defineMessage('ntos-dept-order.cooldown-short', 'short cooldown.');
   return (
     <Box as="span" textColor={cooldownColor}>
-      {cooldownText} cooldown.
+      {translateMessageCurrent(cooldownMessage)}
     </Box>
   );
 };

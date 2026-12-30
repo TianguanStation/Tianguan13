@@ -48,7 +48,6 @@
 	if(setdesc && P.picture_desc)
 		desc = P.picture_desc
 
-
 	if(!P.see_ghosts) ///Dont bother with this last bit if we can't see ghosts
 		return
 	for(var/datum/weakref/seen_ref in P.mobs_seen) //Any ghosts in the pic? its a haunted photo ooooo~
@@ -68,6 +67,20 @@
 	if(I)
 		icon = I
 	return ..()
+
+// ZH EDIT ADDITION START - I18N - localize default "photo - <picture_name>" display names
+/obj/item/photo/lang_localize_name_for_display(display_name)
+	if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE || HAS_TRAIT(src, TRAIT_WAS_RENAMED) || display_name != name)
+		return ..()
+	if(picture?.picture_name && display_name == "photo - [picture.picture_name]")
+		if(picture.picture_name == "picture")
+			return LANG("manual.w3_chat_photo_default_name", null)
+		var/pic_label = lang_reverse_text(picture.picture_name)
+		return LANG("manual.w3_chat_photo_named", list(pic_label))
+	if(display_name == "picture")
+		return LANG("manual.w3_chat_photo_picture", null)
+	return ..()
+// ZH EDIT ADDITION END
 
 /obj/item/photo/suicide_act(mob/living/user)
 	user.visible_message(span_suicide(LANG("obj.e6ae375c631cb691", list(user, src, user.p_theyre()))))//when you wanna look at photo of waifu one last time before you die...
@@ -106,11 +119,15 @@
 		// if we're a tall picture, swap our focus to height to stay in frame
 		width_height = "height"
 	user << browse_rsc(picture.picture_image, "tmp_photo.png")
-	user << browse("<html><head><meta http-equiv='Content-Type' content='text/html; charset=UTF-8'><title>[name]</title></head>" \
+	// ZH EDIT CHANGE START - I18N
+	var/display_title = lang_localize_name_for_display(name)
+	var/back_label = LANG("manual.w3_chat_photo_written_on_back", null)
+	user << browse("<html><head><meta http-equiv='Content-Type' content='text/html; charset=UTF-8'><title>[display_title]</title></head>" \
 		+ "<body style='overflow:hidden;margin:0;text-align:center'>" \
 		+ "<img src='tmp_photo.png' [width_height]='480' style='image-rendering:pixelated' />" \
-		+ "[scribble ? "<br>Written on the back:<br><i>[scribble]</i>" : ""]"\
+		+ "[scribble ? "<br>[back_label]<br><i>[scribble]</i>" : ""]"\
 		+ "</body></html>", "window=photo_showing;size=[scribble ? "480x580" : "480x480"]")
+	// ZH EDIT CHANGE END
 	onclose(user, "[name]")
 
 GAME_VERB_SRC(/obj/item/photo, rename, usr, "重命名照片", null)

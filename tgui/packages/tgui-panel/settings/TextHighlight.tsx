@@ -18,6 +18,7 @@ import { toFixed } from 'tgui-core/math';
 
 import { chatRenderer } from '../chat/renderer';
 import { characterProfilesAtom, currentCharacterAtom } from '../game/atoms';
+import { usePanelT } from '../i18n'; // ZH EDIT ADDITION - I18N
 import { WARN_AFTER_HIGHLIGHT_AMT } from './constants';
 import { useHighlights } from './use-highlights';
 
@@ -26,6 +27,7 @@ export function TextHighlightSettings(props) {
     highlights: { highlightSettings },
     addHighlight,
   } = useHighlights();
+  const t = usePanelT(); // ZH EDIT ADDITION - I18N
 
   return (
     <Section fill scrollable height="250px">
@@ -44,13 +46,14 @@ export function TextHighlightSettings(props) {
               icon="plus"
               onClick={() => addHighlight()}
             >
-              Add Highlight Setting
+              {t('Add Highlight Setting')}
             </Button>
             {highlightSettings.length >= WARN_AFTER_HIGHLIGHT_AMT && (
               <Box inline fontSize="0.9em" ml={1} color="red">
                 <Icon mr={1} name="triangle-exclamation" />
-                Large amounts of highlights can potentially cause performance
-                issues!
+                {t(
+                  'Large amounts of highlights can potentially cause performance issues!',
+                )}
               </Box>
             )}
           </Box>
@@ -59,10 +62,10 @@ export function TextHighlightSettings(props) {
       <Divider />
       <Box>
         <Button icon="check" onClick={() => chatRenderer.rebuildChat()}>
-          Apply now
+          {t('Apply now')}
         </Button>
         <Box inline fontSize="0.9em" ml={1} color="label">
-          Can freeze the chat for a while.
+          {t('Can freeze the chat for a while.')}
         </Box>
       </Box>
     </Section>
@@ -118,6 +121,7 @@ function TextHighlightSetting(props) {
   const characterProfiles = useAtomValue(characterProfilesAtom);
   const jobsPopover = useRef<{ close: () => void }>(null);
   const jobCount = jobFilter.split(',').filter((str) => str.trim()).length;
+  const t = usePanelT(); // ZH EDIT ADDITION - I18N
 
   // Known characters plus any selected names no longer in the save slots,
   // so stale selections stay visible and can be unchecked
@@ -168,13 +172,15 @@ function TextHighlightSetting(props) {
               })
             }
           >
-            Enabled
+            {t('Enabled')}
           </Button.Checkbox>
         </Stack.Item>
         <Stack.Item>
           <Button.Checkbox
             checked={highlightWholeMessage}
-            tooltip="If this option is selected, the entire message will be highlighted in yellow."
+            tooltip={t(
+              'If this option is selected, the entire message will be highlighted in yellow.',
+            )}
             onClick={() =>
               updateHighlight({
                 id,
@@ -182,14 +188,16 @@ function TextHighlightSetting(props) {
               })
             }
           >
-            Whole Message
+            {t('Whole Message')}
           </Button.Checkbox>
         </Stack.Item>
         <Stack.Item>
           <Button.Checkbox
             checked={matchWord}
             tooltipPosition="bottom-start"
-            tooltip="If this option is selected, only exact matches (no extra letters before or after) will trigger. Not compatible with punctuation. Overriden if regex is used."
+            tooltip={t(
+              'If this option is selected, only exact matches (no extra letters before or after) will trigger. Not compatible with punctuation. Overriden if regex is used.',
+            )}
             disabled={!!highlightRegex}
             onClick={() =>
               updateHighlight({
@@ -198,12 +206,14 @@ function TextHighlightSetting(props) {
               })
             }
           >
-            Exact
+            {t('Exact')}
           </Button.Checkbox>
         </Stack.Item>
         <Stack.Item>
           <Button.Checkbox
-            tooltip="If this option is selected, the highlight will be case-sensitive."
+            tooltip={t(
+              'If this option is selected, the highlight will be case-sensitive.',
+            )}
             checked={matchCase}
             onClick={() =>
               updateHighlight({
@@ -212,14 +222,16 @@ function TextHighlightSetting(props) {
               })
             }
           >
-            Case
+            {t('Case')}
           </Button.Checkbox>
         </Stack.Item>
 
         <Stack.Item>
           <Button.Checkbox
             checked={!!playSound}
-            tooltip="If this option is selected, a sound will play when the highlight is triggered."
+            tooltip={t(
+              'If this option is selected, a sound will play when the highlight is triggered.',
+            )}
             onClick={() =>
               updateHighlight({
                 id,
@@ -227,7 +239,7 @@ function TextHighlightSetting(props) {
               })
             }
           >
-            Sound
+            {t('Sound')}
           </Button.Checkbox>
         </Stack.Item>
 
@@ -235,16 +247,21 @@ function TextHighlightSetting(props) {
           <Box>
             <Dropdown
               width="160px"
-              options={HIGHLIGHT_SOUND_OPTIONS.map((option) => option.label)}
+              options={HIGHLIGHT_SOUND_OPTIONS.map((option) => ({
+                value: option.value,
+                displayText: t(option.label),
+              }))}
               selected={
-                HIGHLIGHT_SOUND_OPTIONS.find(
-                  (option) => option.value === soundFile,
-                )?.label ?? 'Beep'
+                t(
+                  HIGHLIGHT_SOUND_OPTIONS.find(
+                    (option) => option.value === soundFile,
+                  )?.label ?? 'Beep',
+                )
               }
               disabled={!playSound}
-              onSelected={(label) => {
+              onSelected={(value) => {
                 const option = HIGHLIGHT_SOUND_OPTIONS.find(
-                  (item) => item.label === label,
+                  (item) => item.value === value || item.label === value,
                 );
                 if (!option) {
                   return;
@@ -317,9 +334,9 @@ function TextHighlightSetting(props) {
                 ))}
                 {selectableCharacters.length === 0 && (
                   <Box p={0.5} fontSize="0.9em" color="label">
-                    No known characters yet.
+                    {t('No known characters yet.')}
                     <br />
-                    Join the game once to fill this list.
+                    {t('Join the game once to fill this list.')}
                   </Box>
                 )}
               </div>
@@ -328,8 +345,8 @@ function TextHighlightSetting(props) {
             <Box inline>
               <Button color="transparent" icon="user">
                 {characterFilter.length
-                  ? `Characters: ${characterFilter.length}`
-                  : 'Characters: all'}
+                  ? t('Characters: {0}', characterFilter.length)
+                  : t('Characters: all')}
               </Button>
             </Box>
           </Floating>
@@ -342,7 +359,7 @@ function TextHighlightSetting(props) {
               <div className="Dropdown__menu">
                 <Input
                   fluid
-                  placeholder="Job titles, e.g. (Captain, Assistant)"
+                  placeholder={t('Job titles, e.g. (Captain, Assistant)')}
                   value={jobFilter}
                   onBlur={(value) =>
                     updateHighlight({
@@ -363,7 +380,7 @@ function TextHighlightSetting(props) {
           >
             <Box inline>
               <Button color="transparent" icon="user-tag">
-                {jobCount ? `Jobs: ${jobCount}` : 'Jobs: all'}
+                {jobCount ? t('Jobs: {0}', jobCount) : t('Jobs: all')}
               </Button>
             </Box>
           </Floating>
@@ -374,7 +391,7 @@ function TextHighlightSetting(props) {
             icon="times"
             onClick={() => removeHighlight(id)}
           >
-            Delete
+            {t('Delete')}
           </Button>
         </Stack.Item>
       </Stack>
@@ -382,7 +399,9 @@ function TextHighlightSetting(props) {
         fluid
         height="3em"
         value={highlightText}
-        placeholder="Put words to highlight here. Separate terms with commas, i.e. (term1, term2, term3)"
+        placeholder={t(
+          'Put words to highlight here. Separate terms with commas, i.e. (term1, term2, term3)',
+        )}
         style={{ border: isRegexValid ? '' : '1px solid red' }}
         onBlur={(value) =>
           updateHighlight({
