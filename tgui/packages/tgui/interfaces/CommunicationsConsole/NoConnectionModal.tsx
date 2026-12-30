@@ -1,6 +1,6 @@
 import { Blink, Dimmer, Flex, Icon } from 'tgui-core/components';
 
-export function NoConnectionModal() {
+export function NoConnectionModal(props: { message?: string | null }) {
   return (
     <Dimmer>
       <Flex direction="column" textAlign="center" width="300px">
@@ -23,7 +23,7 @@ export function NoConnectionModal() {
         </Flex.Item>
 
         <Flex.Item fontSize="16px">
-          A connection to the station cannot be established.
+          {props.message || 'A connection to the station cannot be established.'}
         </Flex.Item>
       </Flex>
     </Dimmer>

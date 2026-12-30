@@ -11467,4 +11467,5 @@
 #include "modular_tianguan\modules\command_announcement\code\command_announcement.dm"
 #include "modular_tianguan\modules\food_health\code\food_health.dm"
 #include "modular_tianguan\modules\ballistics\code\ballistics.dm"
+#include "modular_tianguan\modules\command_platform\code\command_platform.dm"
 // END_INCLUDE

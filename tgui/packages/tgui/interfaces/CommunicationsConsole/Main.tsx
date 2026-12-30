@@ -47,6 +47,7 @@ export function PageMain(props) {
     // SPLURT EDIT - Security cyborg management
     canManageSecurityCyborgs,
     securityCyborgs,
+    isPortable,
     // SPLURT EDIT END
   } = data;
 
@@ -93,8 +94,12 @@ export function PageMain(props) {
             <Button.Confirm
               icon="space-shuttle"
               color="bad"
-              disabled={!canRecallShuttles || !shuttleRecallable}
+              disabled={
+                !canRecallShuttles || !shuttleRecallable || !!isPortable
+              }
               tooltip={
+                (!!isPortable &&
+                  '便携终端无法召回紧急穿梭机，请使用舰桥固定通讯台。') ||
                 (canRecallShuttles &&
                   !shuttleRecallable &&
                   "It's too late for the emergency shuttle to be recalled.") ||
@@ -108,9 +113,11 @@ export function PageMain(props) {
           ) : (
             <Button
               icon="space-shuttle"
-              disabled={shuttleCanEvacOrFailReason !== 1}
+              disabled={shuttleCanEvacOrFailReason !== 1 || !!isPortable}
               tooltip={
-                shuttleCanEvacOrFailReason !== 1
+                !!isPortable
+                  ? '便携终端无法呼叫紧急穿梭机，请使用舰桥固定通讯台。'
+                  : shuttleCanEvacOrFailReason !== 1
                   ? shuttleCanEvacOrFailReason
                   : undefined
               }
@@ -283,17 +290,17 @@ export function PageMain(props) {
           )}
 
           {/* BUBBER EDIT ADDITION BEGIN - Additional Calls */}
-          {!!canMakeAnnouncement && (
+          {!!canMakeAnnouncement && !isPortable && (
             <Button icon="bullhorn" onClick={() => act('callThePolice')}>
               Call Terran Government 911: Marshals Response
             </Button>
           )}
-          {!!canMakeAnnouncement && (
+          {!!canMakeAnnouncement && !isPortable && (
             <Button icon="bullhorn" onClick={() => act('callTheCatmos')}>
               Call Terran Government 811: Atmospherics Response
             </Button>
           )}
-          {!!canMakeAnnouncement && (
+          {!!canMakeAnnouncement && !isPortable && (
             <Button icon="bullhorn" onClick={() => act('callTheParameds')}>
               Call Terran Government 911: Medical Response
             </Button>

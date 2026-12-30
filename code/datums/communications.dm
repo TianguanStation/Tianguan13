@@ -76,6 +76,12 @@ GLOBAL_DATUM_INIT(communications_controller, /datum/communciations_controller, n
 				printed_paper.color = "#deebff"
 				printed_paper.update_appearance()
 
+	// Portable terminals receive only the message list; they do not print paper inside themselves.
+	for(var/obj/item/command_platform/portable_console as anything in GLOB.tianguan_command_platform_consoles)
+		if(QDELETED(portable_console) || !portable_console.can_receive_comm_message())
+			continue
+		portable_console.receive_comm_message(sending, unique)
+
 // Called AFTER everyone is equipped with their job
 /datum/communciations_controller/proc/queue_roundstart_report()
 	addtimer(CALLBACK(src, PROC_REF(send_roundstart_report)), rand(waittime_l, waittime_h))
