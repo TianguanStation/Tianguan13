@@ -3997,6 +3997,9 @@
   "Bloodsucker Clans": [
     "tgui:KindredBook"
   ],
+  "Bloodtype: {0}": [
+    "tgui:NtosRecords"
+  ],
   "Bloody": [
     "dm:labels"
   ],
@@ -6501,6 +6504,9 @@
   "Chronological Age": [
     "tgui:RecordView"
   ],
+  "Chronological Age: {0}": [
+    "tgui:NtosRecords"
+  ],
   "Chronological age represents how long your character has actually existed in the universe since birth. Includes time spent in cryo-sleep and/or in areas of gravity/speed-induced time dilation.": [
     "tgui:chronological_age"
   ],
@@ -8325,6 +8331,9 @@
   "Criminal Status": [
     "tgui:GulagTeleporterConsole"
   ],
+  "Criminal Status: {0}": [
+    "tgui:NtosRecords"
+  ],
   "Criminal Underworlder": [
     "dm:labels"
   ],
@@ -8528,6 +8537,9 @@
   ],
   "Current Damper": [
     "tgui:Controls"
+  ],
+  "Current Deathrattle Group: {0}": [
+    "tgui:ImplantPad"
   ],
   "Current Destination: {0}": [
     "tgui:DestinationTagger"
@@ -10742,7 +10754,7 @@
   "ESTOP": [
     "tgui:TramController"
   ],
-  "ETA: {0}{1}": [
+  "ETA: {0}": [
     "tgui:ExodroneConsole"
   ],
   "EVA Technician": [
@@ -11261,9 +11273,6 @@
   ],
   "Employment Officer": [
     "dm:labels"
-  ],
-  "Empties the container and reclaims {0}% of its rounds' base materials{1}.": [
-    "tgui:AmmoWorkbench"
   ],
   "Empty": [
     "tgui:Beaker",
@@ -12737,6 +12746,9 @@
   "Fingerprint": [
     "tgui:RecordView"
   ],
+  "Fingerprint Hash: {0}": [
+    "tgui:NtosRecords"
+  ],
   "Fingerprints": [
     "tgui:MODsuit"
   ],
@@ -13911,6 +13923,9 @@
   "Gender (Silicon)": [
     "tgui:silicon_gender"
   ],
+  "Gender: {0}": [
+    "tgui:NtosRecords"
+  ],
   "Genderfluid": [
     "dm:labels"
   ],
@@ -14928,15 +14943,15 @@
   "Happy Pills": [
     "dm:labels"
   ],
+  "Hard": [
+    "tgui:QuantumConsole"
+  ],
   "Hard Fault": [
     "tgui:NtosCyborgRemoteMonitor",
     "tgui:NtosRobotact"
   ],
   "Hard drive": [
     "tgui:NtosNetDownloader"
-  ],
-  "Hard {0}": [
-    "tgui:QuantumConsole"
   ],
   "Hardcore Mode": [
     "tgui:resilient_traumas"
@@ -17114,7 +17129,7 @@
   "It is now time to vote, vote the accused innocent or guilty!": [
     "tgui:MafiaPanel"
   ],
-  "It is too early to return to your assignment!{0}Time remaining: {1}{2}{3}Please visit the HoP window or your departmental Command member for an override.": [
+  "It is too early to return to your assignment!": [
     "tgui:NtosSelfServe"
   ],
   "It's too late for the emergency shuttle to be recalled.": [
@@ -19313,6 +19328,9 @@
   "Major Disabilities": [
     "tgui:RecordView"
   ],
+  "Major Disabilities:": [
+    "tgui:NtosRecords"
+  ],
   "Make": [
     "tgui:Limbgrower",
     "tgui:RecipeContent"
@@ -20411,6 +20429,9 @@
   ],
   "Minor Disabilities": [
     "tgui:RecordView"
+  ],
+  "Minor Disabilities:": [
+    "tgui:NtosRecords"
   ],
   "Miqo'te": [
     "dm:labels"
@@ -22157,6 +22178,9 @@
   "No abilities in this category.": [
     "tgui:CellularEmporium"
   ],
+  "No achievement has been unlocked yet. Be the first today!": [
+    "tgui:Achievements"
+  ],
   "No activation cost": [
     "tgui:NifProgram"
   ],
@@ -22239,6 +22263,9 @@
   "No circuit present!": [
     "tgui:Flatpacker"
   ],
+  "No citations found.": [
+    "tgui:CrimeWatcher"
+  ],
   "No citations issued.": [
     "tgui:WarrantConsole"
   ],
@@ -22278,6 +22305,9 @@
   ],
   "No cost": [
     "tgui:OreRedemptionMachine"
+  ],
+  "No crimes found.": [
+    "tgui:CrimeWatcher"
   ],
   "No current vote": [
     "tgui:VotePanel"
@@ -22764,9 +22794,6 @@
   "No yield modifier": [
     "tgui:Tray"
   ],
-  "No {0} found.": [
-    "tgui:CrimeWatcher"
-  ],
   "No, don't delete": [
     "tgui:DeleteCharacterPopup"
   ],
@@ -23075,6 +23102,9 @@
   "Notes": [
     "tgui:NoteKeeper",
     "tgui:PlayerPanel"
+  ],
+  "Notes: {0}": [
+    "tgui:NtosRecords"
   ],
   "Notes{0}": [
     "tgui:MafiaPanel"
@@ -24937,6 +24967,9 @@
   "Physical Age": [
     "tgui:RecordView"
   ],
+  "Physical Age: {0}": [
+    "tgui:NtosRecords"
+  ],
   "Physical Scanner": [
     "dm:labels"
   ],
@@ -25399,6 +25432,9 @@
   ],
   "Please sync this application to a valid techweb to upload progress!": [
     "tgui:NtosScipaper"
+  ],
+  "Please visit the HoP window or your departmental Command member for an override.": [
+    "tgui:NtosSelfServe"
   ],
   "Please wait {0} before sending your book to the newscaster!": [
     "tgui:Upload"
@@ -27106,6 +27142,9 @@
   "Rank:": [
     "tgui:PlayerPanel"
   ],
+  "Rank: {0}": [
+    "tgui:NtosRecords"
+  ],
   "Rankpin (Bar)": [
     "dm:labels"
   ],
@@ -28554,11 +28593,11 @@
   "Restores your ghost character's appearance and username to that in your character preferences.": [
     "tgui:GhostMenu"
   ],
-  "Restrict": [
-    "tgui:OreSilo"
-  ],
   "Restrict Mass PDA": [
     "tgui:NtosNetMonitor"
+  ],
+  "Restrict access": [
+    "tgui:OreSilo"
   ],
   "Restricted": [
     "tgui:CyborgBootDebug"
@@ -29441,7 +29480,7 @@
   "Saved": [
     "tgui:Interview"
   ],
-  "Saved Deathrattle Group: {0}{1}Current Deathrattle Group: {2}": [
+  "Saved Deathrattle Group: {0}": [
     "tgui:ImplantPad"
   ],
   "Saved Forms ({0}/{1})": [
@@ -32330,6 +32369,9 @@
     "tgui:RecordView",
     "tgui:ScannerGate",
     "tgui:ZubbersCharacterDirectory"
+  ],
+  "Species: {0}": [
+    "tgui:NtosRecords"
   ],
   "Specific Heat:": [
     "tgui:AtmosHandbook"
@@ -35921,6 +35963,9 @@
   "Time received: {0}": [
     "tgui:NifSoulPoem"
   ],
+  "Time remaining: {0}": [
+    "tgui:NtosSelfServe"
+  ],
   "Time remaining: {0}s": [
     "tgui:VotePanel"
   ],
@@ -37123,6 +37168,7 @@
     "tgui:SpawnersMenu",
     "tgui:StackingConsole",
     "tgui:Supermatter",
+    "tgui:Vending",
     "tgui:index"
   ],
   "Unknown Player": [
@@ -37211,7 +37257,7 @@
   "Unresponsive": [
     "tgui:NtosRobotact"
   ],
-  "Unrestrict": [
+  "Unrestrict access": [
     "tgui:OreSilo"
   ],
   "Unrestricted Access": [
@@ -38527,6 +38573,9 @@
   ],
   "Weighty Moostoat Plushie": [
     "dm:labels"
+  ],
+  "Welcome": [
+    "tgui:NtosSelfServe"
   ],
   "Welcome aboard.": [
     "tgui:OrionGame"
@@ -40116,6 +40165,21 @@
   "absorbing": [
     "tgui:AntagInfoChangeling"
   ],
+  "achievements.compared-to-most\u0004{0}% compared to the achievement unlocked by the most players: \"{1}\"": [
+    "tgui:interfaces/Achievements"
+  ],
+  "achievements.less-than-001\u0004Less than 0.01": [
+    "tgui:interfaces/Achievements"
+  ],
+  "achievements.most-unlocked\u0004This is the most unlocked achievement": [
+    "tgui:interfaces/Achievements"
+  ],
+  "achievements.none-unlocked\u0004No achievement has been unlocked yet. Be the first today!": [
+    "tgui:interfaces/Achievements"
+  ],
+  "achievements.unlocked-by\u0004Unlocked by {0} players so far": [
+    "tgui:interfaces/Achievements"
+  ],
   "action.": [
     "tgui:AntagInfoGlitch"
   ],
@@ -40169,6 +40233,15 @@
   ],
   "alt": [
     "dm:labels"
+  ],
+  "ammo-workbench.mat-cost-fill\u0004{0} {1} ({2} to fill)": [
+    "tgui:interfaces/AmmoWorkbench"
+  ],
+  "ammo-workbench.recycle-tooltip\u0004Empties the container and reclaims {0}% of its rounds' base materials.": [
+    "tgui:interfaces/AmmoWorkbench"
+  ],
+  "ammo-workbench.recycle-tooltip-preview\u0004Empties the container and reclaims {0}% of its rounds' base materials ({1}).": [
+    "tgui:interfaces/AmmoWorkbench"
   ],
   "amphibian eyes": [
     "dm:labels"
@@ -40379,6 +40452,18 @@
   "chem-dispenser.energy\u0004{0} / {1} units": [
     "tgui:interfaces/ChemDispenser"
   ],
+  "chem-master.container-tooltip\u0004{0} ({1}u)": [
+    "tgui:interfaces/ChemMaster"
+  ],
+  "chem-master.overdose-units\u0004{0} units": [
+    "tgui:interfaces/ChemMaster"
+  ],
+  "chem-master.printing-progress\u0004Printing {0} out of {1}": [
+    "tgui:interfaces/ChemMaster"
+  ],
+  "chem-master.units-each\u0004{0} u. each": [
+    "tgui:interfaces/ChemMaster"
+  ],
   "chem-separator.volume-at-temperature\u0004{0} of {1} units at {2}K": [
     "tgui:interfaces/ChemSeparator"
   ],
@@ -40391,9 +40476,6 @@
   ],
   "circle medal": [
     "dm:labels"
-  ],
-  "citations": [
-    "tgui:CrimeWatcher"
   ],
   "civilian-cargo.bounties-served\u0004{0} bounties served!": [
     "tgui:interfaces/CivCargoHoldTerminal"
@@ -40754,9 +40836,6 @@
   ],
   "credits": [
     "tgui:CargoExpress"
-  ],
-  "crimes": [
-    "tgui:CrimeWatcher"
   ],
   "crown medal": [
     "dm:labels"
@@ -41120,6 +41199,9 @@
   "gothic dress": [
     "dm:labels"
   ],
+  "gps.distance-meters\u0004{0}m": [
+    "tgui:interfaces/Gps"
+  ],
   "grid": [
     "dm:labels"
   ],
@@ -41389,6 +41471,18 @@
   "mat-market.price-range\u0004This material can be bought and sold between {0} - {1} cr.": [
     "tgui:interfaces/MatMarket"
   ],
+  "mat-market.trend-down\u0004down": [
+    "tgui:interfaces/MatMarket"
+  ],
+  "mat-market.trend-stable\u0004stable": [
+    "tgui:interfaces/MatMarket"
+  ],
+  "mat-market.trend-steady\u0004steady": [
+    "tgui:interfaces/MatMarket"
+  ],
+  "mat-market.trend-up\u0004up": [
+    "tgui:interfaces/MatMarket"
+  ],
   "material": [
     "dm:labels"
   ],
@@ -41400,6 +41494,9 @@
   ],
   "meat coffin": [
     "dm:labels"
+  ],
+  "mecha.progress-of\u0004{0} of {1}": [
+    "tgui:interfaces/Mecha/index"
   ],
   "medal of robustness": [
     "dm:labels"
@@ -41526,6 +41623,9 @@
   "ntos-dept-order.cooldown-very-long\u0004very long cooldown.": [
     "tgui:interfaces/NtosDeptOrder"
   ],
+  "ntos-net-downloader.disk-free\u0004{0} GQ free of {1} GQ": [
+    "tgui:interfaces/NtosNetDownloader"
+  ],
   "null": [
     "tgui:constants"
   ],
@@ -41538,6 +41638,12 @@
   ],
   "opium": [
     "dm:labels"
+  ],
+  "ore-redemption.sheet\u0004{0} sheet": [
+    "tgui:interfaces/OreRedemptionMachine"
+  ],
+  "ore-redemption.sheets\u0004{0} sheets": [
+    "tgui:interfaces/OreRedemptionMachine"
   ],
   "owl": [
     "dm:labels"
@@ -41680,6 +41786,12 @@
   "power-monitor.on-manual\u0004On [manual]": [
     "tgui:interfaces/PowerMonitor"
   ],
+  "preferences.personality-incompatible\u0004You cannot select this personality with {0}.": [
+    "tgui:interfaces/PreferencesMenu/CharacterPreferences/PersonalityPage"
+  ],
+  "preferences.quirk-incompatible\u0004This is incompatible with {0}!": [
+    "tgui:interfaces/PreferencesMenu/CharacterPreferences/QuirksPage"
+  ],
   "processing-console.sheet\u0004{0} sheet": [
     "tgui:interfaces/ProcessingConsole"
   ],
@@ -41772,6 +41884,12 @@
   "sacrifices": [
     "tgui:AntagInfoHeretic"
   ],
+  "safe.dial-left\u0004Left {0}": [
+    "tgui:interfaces/Safe"
+  ],
+  "safe.dial-right\u0004Right {0}": [
+    "tgui:interfaces/Safe"
+  ],
   "sand": [
     "dm:labels"
   ],
@@ -41795,12 +41913,6 @@
   ],
   "shadowling tumor": [
     "dm:labels"
-  ],
-  "sheet": [
-    "tgui:OreRedemptionMachine"
-  ],
-  "sheets": [
-    "tgui:OreRedemptionMachine"
   ],
   "shield medal": [
     "dm:labels"
@@ -41925,6 +42037,9 @@
   ],
   "strange": [
     "tgui:AntagInfoHeretic"
+  ],
+  "strip-menu.obscured-slot\u0004obscured {0}": [
+    "tgui:interfaces/StripMenu"
   ],
   "striped": [
     "dm:labels"
@@ -42413,9 +42528,6 @@
   "{0} You can launch a devastating slam attack by right-clicking, capable of smashing bones in one strike. Great for preventing the escape of your victims, as their wounds will slow them.": [
     "tgui:AntagInfoDemon"
   ],
-  "{0} access": [
-    "tgui:OreSilo"
-  ],
   "{0} amount is {1}": [
     "tgui:Photocopier"
   ],
@@ -42433,6 +42545,7 @@
     "tgui:RequestsConsoleHeader"
   ],
   "{0} changed:": [
+    "tgui:BubberChangelog",
     "tgui:Changelog"
   ],
   "{0} cm": [
@@ -42625,9 +42738,6 @@
   "{0} {1} Magnitude:{2}": [
     "tgui:PodStatusPage"
   ],
-  "{0} {1} changed:": [
-    "tgui:BubberChangelog"
-  ],
   "{0} | Published {1}/{2}/{3}": [
     "tgui:NtosNewsArchive",
     "tgui:StoryManager"
@@ -42810,12 +42920,6 @@
   ],
   "{0}{1}NOTE: Custom sounds from outside the base game files will not save! :(": [
     "tgui:PresetsPage"
-  ],
-  "{0}{1}Physical Age: {2}{3}Chronological Age: {4}{5}Bloodtype: {6}{7}Minor Disabilities:{8}Major Disabilities:{9}{10}Notes: {11}": [
-    "tgui:NtosRecords"
-  ],
-  "{0}{1}Rank: {2}{3}Species: {4}{5}Gender: {6}{7}Physical Age: {8}{9}Chronological Age: {10}{11}Fingerprint Hash: {12}{13}{14}Criminal Status: {15}": [
-    "tgui:NtosRecords"
   ],
   "{0}{1}Swipe a Cargo Technician-level ID card to unlock this interface.": [
     "tgui:CargoExpress"

@@ -539,7 +539,8 @@ GLOBAL_LIST_INIT(wire_node_generating_types, typecacheof(list(
 	if(novariants)
 		return
 	. = ..()
-	desc = LANG("obj.a89449cb94b0ff58", list((amount < 3) ? "piece" : "coil"))
+	// ZH EDIT CHANGE - I18N: split singular piece/coil so zh doesn't produce awkward "一卷块/一卷线圈"
+	desc = LANG((amount < 3) ? "manual.w4_cable_desc_piece" : "manual.w4_cable_desc_coil", null)
 
 /obj/item/stack/cable_coil/proc/set_cable_color(new_color)
 	color = GLOB.cable_colors[new_color]

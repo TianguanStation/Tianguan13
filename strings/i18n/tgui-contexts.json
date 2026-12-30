@@ -13,6 +13,41 @@
 			"tgui:interfaces/AbandonedCrate"
 		]
 	},
+	"achievements.compared-to-most\u0004{0}% compared to the achievement unlocked by the most players: \"{1}\"": {
+		"context": "achievements.compared-to-most",
+		"source": "{0}% compared to the achievement unlocked by the most players: \"{1}\"",
+		"scopes": [
+			"tgui:interfaces/Achievements"
+		]
+	},
+	"achievements.less-than-001\u0004Less than 0.01": {
+		"context": "achievements.less-than-001",
+		"source": "Less than 0.01",
+		"scopes": [
+			"tgui:interfaces/Achievements"
+		]
+	},
+	"achievements.most-unlocked\u0004This is the most unlocked achievement": {
+		"context": "achievements.most-unlocked",
+		"source": "This is the most unlocked achievement",
+		"scopes": [
+			"tgui:interfaces/Achievements"
+		]
+	},
+	"achievements.none-unlocked\u0004No achievement has been unlocked yet. Be the first today!": {
+		"context": "achievements.none-unlocked",
+		"source": "No achievement has been unlocked yet. Be the first today!",
+		"scopes": [
+			"tgui:interfaces/Achievements"
+		]
+	},
+	"achievements.unlocked-by\u0004Unlocked by {0} players so far": {
+		"context": "achievements.unlocked-by",
+		"source": "Unlocked by {0} players so far",
+		"scopes": [
+			"tgui:interfaces/Achievements"
+		]
+	},
 	"admin-pda.required-fields\u0004Fill in the following lines: {0}": {
 		"context": "admin-pda.required-fields",
 		"source": "Fill in the following lines: {0}",
@@ -46,6 +81,27 @@
 		"source": "target",
 		"scopes": [
 			"tgui:interfaces/AdminPDA"
+		]
+	},
+	"ammo-workbench.mat-cost-fill\u0004{0} {1} ({2} to fill)": {
+		"context": "ammo-workbench.mat-cost-fill",
+		"source": "{0} {1} ({2} to fill)",
+		"scopes": [
+			"tgui:interfaces/AmmoWorkbench"
+		]
+	},
+	"ammo-workbench.recycle-tooltip-preview\u0004Empties the container and reclaims {0}% of its rounds' base materials ({1}).": {
+		"context": "ammo-workbench.recycle-tooltip-preview",
+		"source": "Empties the container and reclaims {0}% of its rounds' base materials ({1}).",
+		"scopes": [
+			"tgui:interfaces/AmmoWorkbench"
+		]
+	},
+	"ammo-workbench.recycle-tooltip\u0004Empties the container and reclaims {0}% of its rounds' base materials.": {
+		"context": "ammo-workbench.recycle-tooltip",
+		"source": "Empties the container and reclaims {0}% of its rounds' base materials.",
+		"scopes": [
+			"tgui:interfaces/AmmoWorkbench"
 		]
 	},
 	"antag.opfor.candidate_description\u0004You are encouraged to OPFOR to perform an antagonistic action in some form.": {
@@ -137,6 +193,34 @@
 		"source": "{0} / {1} units",
 		"scopes": [
 			"tgui:interfaces/ChemDispenser"
+		]
+	},
+	"chem-master.container-tooltip\u0004{0} ({1}u)": {
+		"context": "chem-master.container-tooltip",
+		"source": "{0} ({1}u)",
+		"scopes": [
+			"tgui:interfaces/ChemMaster"
+		]
+	},
+	"chem-master.overdose-units\u0004{0} units": {
+		"context": "chem-master.overdose-units",
+		"source": "{0} units",
+		"scopes": [
+			"tgui:interfaces/ChemMaster"
+		]
+	},
+	"chem-master.printing-progress\u0004Printing {0} out of {1}": {
+		"context": "chem-master.printing-progress",
+		"source": "Printing {0} out of {1}",
+		"scopes": [
+			"tgui:interfaces/ChemMaster"
+		]
+	},
+	"chem-master.units-each\u0004{0} u. each": {
+		"context": "chem-master.units-each",
+		"source": "{0} u. each",
+		"scopes": [
+			"tgui:interfaces/ChemMaster"
 		]
 	},
 	"chem-separator.volume-at-temperature\u0004{0} of {1} units at {2}K": {
@@ -974,6 +1058,13 @@
 			"tgui:interfaces/FishingRod"
 		]
 	},
+	"gps.distance-meters\u0004{0}m": {
+		"context": "gps.distance-meters",
+		"source": "{0}m",
+		"scopes": [
+			"tgui:interfaces/Gps"
+		]
+	},
 	"holo-pay.balance\u0004{0} cr": {
 		"context": "holo-pay.balance",
 		"source": "{0} cr",
@@ -1021,6 +1112,41 @@
 		"source": "This material can be bought and sold between {0} - {1} cr.",
 		"scopes": [
 			"tgui:interfaces/MatMarket"
+		]
+	},
+	"mat-market.trend-down\u0004down": {
+		"context": "mat-market.trend-down",
+		"source": "down",
+		"scopes": [
+			"tgui:interfaces/MatMarket"
+		]
+	},
+	"mat-market.trend-stable\u0004stable": {
+		"context": "mat-market.trend-stable",
+		"source": "stable",
+		"scopes": [
+			"tgui:interfaces/MatMarket"
+		]
+	},
+	"mat-market.trend-steady\u0004steady": {
+		"context": "mat-market.trend-steady",
+		"source": "steady",
+		"scopes": [
+			"tgui:interfaces/MatMarket"
+		]
+	},
+	"mat-market.trend-up\u0004up": {
+		"context": "mat-market.trend-up",
+		"source": "up",
+		"scopes": [
+			"tgui:interfaces/MatMarket"
+		]
+	},
+	"mecha.progress-of\u0004{0} of {1}": {
+		"context": "mecha.progress-of",
+		"source": "{0} of {1}",
+		"scopes": [
+			"tgui:interfaces/Mecha/index"
 		]
 	},
 	"modsuit.chargebar\u0004{0} of {1} ({2}%)": {
@@ -1093,6 +1219,27 @@
 			"tgui:interfaces/NtosDeptOrder"
 		]
 	},
+	"ntos-net-downloader.disk-free\u0004{0} GQ free of {1} GQ": {
+		"context": "ntos-net-downloader.disk-free",
+		"source": "{0} GQ free of {1} GQ",
+		"scopes": [
+			"tgui:interfaces/NtosNetDownloader"
+		]
+	},
+	"ore-redemption.sheet\u0004{0} sheet": {
+		"context": "ore-redemption.sheet",
+		"source": "{0} sheet",
+		"scopes": [
+			"tgui:interfaces/OreRedemptionMachine"
+		]
+	},
+	"ore-redemption.sheets\u0004{0} sheets": {
+		"context": "ore-redemption.sheets",
+		"source": "{0} sheets",
+		"scopes": [
+			"tgui:interfaces/OreRedemptionMachine"
+		]
+	},
 	"personal-crafting.search-designs\u0004Search in {0} designs...": {
 		"context": "personal-crafting.search-designs",
 		"source": "Search in {0} designs...",
@@ -1156,6 +1303,20 @@
 			"tgui:interfaces/PowerMonitor"
 		]
 	},
+	"preferences.personality-incompatible\u0004You cannot select this personality with {0}.": {
+		"context": "preferences.personality-incompatible",
+		"source": "You cannot select this personality with {0}.",
+		"scopes": [
+			"tgui:interfaces/PreferencesMenu/CharacterPreferences/PersonalityPage"
+		]
+	},
+	"preferences.quirk-incompatible\u0004This is incompatible with {0}!": {
+		"context": "preferences.quirk-incompatible",
+		"source": "This is incompatible with {0}!",
+		"scopes": [
+			"tgui:interfaces/PreferencesMenu/CharacterPreferences/QuirksPage"
+		]
+	},
 	"processing-console.sheet\u0004{0} sheet": {
 		"context": "processing-console.sheet",
 		"source": "{0} sheet",
@@ -1212,6 +1373,20 @@
 			"tgui:interfaces/AntagInfoRevolution"
 		]
 	},
+	"safe.dial-left\u0004Left {0}": {
+		"context": "safe.dial-left",
+		"source": "Left {0}",
+		"scopes": [
+			"tgui:interfaces/Safe"
+		]
+	},
+	"safe.dial-right\u0004Right {0}": {
+		"context": "safe.dial-right",
+		"source": "Right {0}",
+		"scopes": [
+			"tgui:interfaces/Safe"
+		]
+	},
 	"solar-control.generated-power\u0004{0} of {1} ({2}%)": {
 		"context": "solar-control.generated-power",
 		"source": "{0} of {1} ({2}%)",
@@ -1252,6 +1427,13 @@
 		"source": "{0} (Head: {1}, Sec: {2}, Eng: {3}, Med: {4})",
 		"scopes": [
 			"tgui:interfaces/ZubbersStoryteller"
+		]
+	},
+	"strip-menu.obscured-slot\u0004obscured {0}": {
+		"context": "strip-menu.obscured-slot",
+		"source": "obscured {0}",
+		"scopes": [
+			"tgui:interfaces/StripMenu"
 		]
 	},
 	"surgery.operating_computer.all_tools\u0004All tools": {

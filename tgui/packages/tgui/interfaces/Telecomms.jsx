@@ -159,7 +159,8 @@ export const Telecomms = (props) => {
                 {linked.map((entry) => (
                   <Table.Row key={entry.id} className="candystripe">
                     <Table.Cell bold>
-                      {entry.index}. {entry.id} ({entry.name})
+                      {entry.index}. <span>{entry.id}</span> (
+                      <span>{entry.name}</span>)
                     </Table.Cell>
                     {!!multitool && (
                       <Button
@@ -312,7 +313,7 @@ export const Telecomms = (props) => {
               <Section title="Multitool">
                 {!!multibuff && (
                   <Box bold m={1}>
-                    Current Buffer: {multibuff}
+                    Current Buffer: <span>{multibuff}</span>
                   </Box>
                 )}
                 <LabeledControls m={1}>

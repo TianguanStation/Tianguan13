@@ -10,7 +10,11 @@ import {
 } from 'tgui-core/components';
 import { createSearch } from 'tgui-core/string';
 import { configAtom, store } from '../../../events/store';
-import { translateCurrent } from '../../../i18n/catalog';
+import {
+  defineMessage,
+  translateCurrent,
+  translateMessageCurrent,
+} from '../../../i18n';
 import type { Personality, PreferencesMenuData } from '../types';
 import { useServerPrefs } from '../useServerPrefs';
 
@@ -29,7 +33,13 @@ function getButtonColors(
     return {
       backgroundColor: 'rgba(64, 34, 34, 0.5)',
       borderColor: 'darkred',
-      tooltip: `You cannot select this personality with ${invalid}.`,
+      tooltip: translateMessageCurrent(
+        defineMessage(
+          'preferences.personality-incompatible',
+          'You cannot select this personality with {0}.',
+        ),
+        [translateCurrent(String(invalid))],
+      ),
     };
   }
   if (disabled) {

@@ -216,7 +216,7 @@ function AccessView(props) {
               onClick={() => setTab(3)}
               icon="chevron-down"
             >
-              Hard <Icon name="skull" ml={1} />{' '}
+              <span>Hard</span> <Icon name="skull" ml={1} />{' '}
             </Tabs.Tab>
           </Tabs>
           {filtered.map((domain) => (
@@ -304,7 +304,7 @@ function DomainEntry(props: DomainEntryProps) {
       color={getColor(difficulty)}
       title={
         <>
-          {name}
+          <span>{name}</span>
           {!!is_modular && canView && <Icon name="cubes" ml={1} />}
           {!!has_secondary_objectives && canView && <Icon name="gem" ml={1} />}
           {!!announce_ghosts && canView && <Icon name="ghost" ml={1} />}
@@ -314,10 +314,25 @@ function DomainEntry(props: DomainEntryProps) {
     >
       <Stack height={5}>
         <Stack.Item color="label" grow={4}>
-          {desc}
-          {!!is_modular && ' (Modular)'}
-          {!!has_secondary_objectives && ' (Secondary Objective Available)'}
-          {!!announce_ghosts && ' (Ghost Interaction)'}
+          <span>{desc}</span>
+          {!!is_modular && (
+            <>
+              {' '}
+              <span>(Modular)</span>
+            </>
+          )}
+          {!!has_secondary_objectives && (
+            <>
+              {' '}
+              <span>(Secondary Objective Available)</span>
+            </>
+          )}
+          {!!announce_ghosts && (
+            <>
+              {' '}
+              <span>(Ghost Interaction)</span>
+            </>
+          )}
         </Stack.Item>
         <Stack.Divider />
         <Stack.Item grow>
@@ -377,7 +392,7 @@ const AvatarDisplay = (props) => {
         {avatars.map(({ health, name, pilot, brute, burn, tox, oxy }) => (
           <Table.Row key={name}>
             <Table.Cell color="label">
-              {pilot} as{' '}
+              <span>{pilot}</span> as{' '}
               <span style={{ color: 'white' }}>&quot;{name}&quot;</span>
             </Table.Cell>
             <Table.Cell collapsing>

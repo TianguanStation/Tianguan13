@@ -101,6 +101,8 @@
 	"<span class='warning'>These rules are at admin discretion and will be heavily enforced.</span>\n"+\
 	"<span class='warning'><u>If you do not have the regular drone laws, follow your laws to the best of your ability.</u></span>\n"+\
 	"<span class='notice'>Prefix your message with :b to speak in Drone Chat.</span>\n"
+	/// ZH EDIT ADDITION - I18N: manual LANG key for default flavortext (resolved inside get_localized_flavortext(), never in var/)
+	var/flavortext_lang_key = "manual.w4_drone_flavortext_default"
 
 /mob/living/basic/drone/Initialize(mapload)
 	. = ..()
@@ -197,12 +199,19 @@
 		return FALSE
 	check_laws()
 
-	var/flavor = get_policy("[type]") || flavortext
+	var/flavor = get_policy("[type]") || get_localized_flavortext() // ZH EDIT CHANGE - I18N
 	if(flavor)
 		to_chat(src, "[flavor]")
 
 	if(!picked)
 		pickVisualAppearance()
+
+// ZH EDIT ADDITION START - I18N: resolve drone rules flavortext in proc rather than type-level var
+/mob/living/basic/drone/proc/get_localized_flavortext()
+	if(GLOB.i18n_server_locale != DEFAULT_UI_LOCALE && flavortext && flavortext == initial(flavortext) && flavortext_lang_key)
+		return LANG(flavortext_lang_key, null)
+	return flavortext
+// ZH EDIT ADDITION END
 
 /mob/living/basic/drone/auto_deadmin_on_login()
 	if(!client?.holder)

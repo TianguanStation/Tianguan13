@@ -88,13 +88,19 @@ GLOBAL_LIST_EMPTY(exodrone_launchers)
 
 /// Description for drone listing, describes location and current status
 /obj/item/exodrone/proc/ui_description()
+	// ZH EDIT CHANGE START - I18N: localize drone listing status descriptions
 	switch(drone_status)
 		if(EXODRONE_TRAVEL)
-			return travel_target ? "Traveling to [travel_target.display_name()]." : "Traveling back to station."
+			if(travel_target)
+				var/dest_name = (GLOB.i18n_server_locale == DEFAULT_UI_LOCALE) ? travel_target.display_name() : lang_reverse_text(travel_target.display_name())
+				return "[LANG("manual.w4_exodrone_traveling_to_prefix", null)][dest_name][LANG("manual.w4_exodrone_status_period", null)]"
+			return LANG("manual.w4_exodrone_traveling_home", null)
 		if(EXODRONE_EXPLORATION, EXODRONE_ADVENTURE, EXODRONE_BUSY)
-			return "Exploring [location?.display_name() || "ERROR"]." // better safe than sorry.
+			var/loc_name = location ? ((GLOB.i18n_server_locale == DEFAULT_UI_LOCALE) ? location.display_name() : lang_reverse_text(location.display_name())) : "ERROR"
+			return "[LANG("manual.w4_exodrone_exploring_prefix", null)][loc_name][LANG("manual.w4_exodrone_status_period", null)]"
 		if(EXODRONE_IDLE)
-			return "Idle."
+			return LANG("manual.w4_exodrone_idle", null)
+	// ZH EDIT CHANGE END
 
 // Searches for blacklisted items hidden inside containers
 /obj/item/exodrone/proc/check_blacklist()
@@ -171,9 +177,9 @@ GLOBAL_LIST_EMPTY(exodrone_launchers)
 	for(var/tool in tools)
 		. += list(list("type"="tool","name"=tool))
 	for(var/obj/cargo in contents)
-		. += list(list("type"="cargo","name"=cargo.name, "ref"=ref(cargo)))
+		. += list(list("type"="cargo","name"=cargo.lang_localize_name_for_display(cargo.name), "ref"=ref(cargo))) // ZH EDIT CHANGE - I18N: display only (act uses ref)
 	for(var/_ in 1 to space_left())
-		. += list(list("type"="empty","name"="Free space"))
+		. += list(list("type"="empty","name"=LANG("manual.w4_exodrone_free_space", null))) // ZH EDIT CHANGE - I18N
 
 /// Tries to add loot to drone cargo while respecting space left
 /obj/item/exodrone/proc/try_transfer(obj/loot, delete_on_failure=TRUE)
@@ -319,22 +325,24 @@ GLOBAL_LIST_EMPTY(exodrone_launchers)
 /// Returns failure message or FALSE if we're ready to travel
 /obj/item/exodrone/proc/travel_error()
 	/// We're home and on ready pad or exploring and out of any events/adventures
+	// ZH EDIT CHANGE START - I18N: localize drone travel failure reasons
 	switch(drone_status)
 		if(EXODRONE_IDLE)
 			var/obj/machinery/exodrone_launcher/pad = locate() in loc
 			if(!pad)
-				return "No launcher"
+				return LANG("manual.w4_exodrone_err_no_launcher", null)
 			if(!pad.fuel_canister)
-				return "No fuel in launcher"
+				return LANG("manual.w4_exodrone_err_no_fuel", null)
 			if(pad.fuel_canister.uses <= 0)
-				return "Launcher fuel used up"
+				return LANG("manual.w4_exodrone_err_fuel_empty", null)
 			return FALSE
 		if(EXODRONE_EXPLORATION)
 			if(current_event_ui_data)
-				return "Busy"
+				return LANG("manual.w4_exodrone_err_busy", null)
 			return FALSE
 		else
 			return ""
+	// ZH EDIT CHANGE END
 
 /// Deals damage in adventures/events.
 /obj/item/exodrone/proc/damage(amount)

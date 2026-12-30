@@ -633,7 +633,19 @@ GLOBAL_VAR_INIT(cops_arrived, FALSE)
 				data["shuttleLastCalled"] = FALSE
 				data["aprilFools"] = check_holidays(APRIL_FOOLS)
 				data["alertLevel"] = SSsecurity_level.get_current_level_as_text()
-				data["authorizeName"] = authorize_name
+				// ZH EDIT CHANGE START - I18N: localize job title suffix in "<name> - <job>" authorizeName for TGUI display
+				var/display_authorize = authorize_name
+				if(GLOB.i18n_server_locale != DEFAULT_UI_LOCALE && istext(display_authorize))
+					if(display_authorize == "Unknown")
+						display_authorize = lang_reverse_text("Unknown")
+					else
+						var/sep_pos = findlasttext(display_authorize, " - ")
+						if(sep_pos)
+							var/person_part = copytext(display_authorize, 1, sep_pos)
+							var/job_part = copytext(display_authorize, sep_pos + 3)
+							display_authorize = "[person_part] - [lang_localize_job_title(job_part)]"
+				data["authorizeName"] = display_authorize
+				// ZH EDIT CHANGE END
 				data["canLogOut"] = !HAS_SILICON_ACCESS(user)
 				data["shuttleCanEvacOrFailReason"] = SSshuttle.canEvac()
 				if(syndicate)

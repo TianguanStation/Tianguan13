@@ -62,7 +62,7 @@
 	. = ..()
 	if(!.)
 		return
-	to_chat(owner, text_gain_indication)
+	to_chat(owner, lang_localize_chat_sentence(text_gain_indication)) // ZH EDIT CHANGE - I18N
 	var/mob/new_mob
 	if(prob(95))
 		switch(rand(1,3))

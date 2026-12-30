@@ -558,9 +558,10 @@
 
 /obj/machinery/atmospherics/update_name()
 	if(!override_naming && !HAS_TRAIT(src, TRAIT_WAS_RENAMED))
-		// ZH EDIT CHANGE START - I18N - 运行期拼接的名字（[颜色] [基础名]）绕过 /atom/Initialize 反查；按 locale 用译名拼接（颜色名在 _state_words.json，基础名在 obj.json）
+		// ZH EDIT CHANGE START - I18N - 运行期拼接的名字（[颜色] [基础名]）绕过 /atom/Initialize 反查；按 locale 用译名拼接（颜色名在 _state_words.json，基础名优先走 type_vars 表）
 		if(GLOB.i18n_server_locale != DEFAULT_UI_LOCALE)
-			name = "[lang_localize_arg(GLOB.pipe_color_name[pipe_color])][lang_localize_arg(initial(name))]"
+			var/base_label = lang_type_display_text(src, lang_type_name_keys()) || lang_localize_arg(initial(name), "atmosmachinery.update_name", 1)
+			name = "[lang_localize_arg(GLOB.pipe_color_name[pipe_color], "atmosmachinery.update_name", 0)][base_label]"
 		else
 			name = "[GLOB.pipe_color_name[pipe_color]] [initial(name)]"
 		// ZH EDIT CHANGE END - ORIGINAL: name = "[GLOB.pipe_color_name[pipe_color]] [initial(name)]"

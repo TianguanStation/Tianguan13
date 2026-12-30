@@ -187,7 +187,8 @@ FLOOR SAFES
 		var/list/contents_names = list()
 		data["contents"] = contents_names
 		for(var/obj/jewel in contents)
-			contents_names[++contents_names.len] = list("name" = jewel.name, "sprite" = jewel.icon_state)
+			// ZH EDIT CHANGE - I18N: localize safe contents display name (retrieve act uses 1-based index)
+			contents_names[++contents_names.len] = list("name" = jewel.lang_localize_name_for_display(jewel.name), "sprite" = jewel.icon_state)
 			user << browse_rsc(icon(jewel.icon, jewel.icon_state), "[jewel.icon_state].png")
 
 	return data

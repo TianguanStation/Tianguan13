@@ -83,7 +83,9 @@ const CrimeList = (props) => {
       {!toDisplay.length ? (
         <Stack.Item>
           <NoticeBox>
-            No {tab === SECURETAB.Crimes ? 'crimes' : 'citations'} found.
+            {tab === SECURETAB.Crimes
+              ? 'No crimes found.'
+              : 'No citations found.'}
           </NoticeBox>
         </Stack.Item>
       ) : (

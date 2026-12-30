@@ -326,7 +326,7 @@
 		addict_list += list(list("name" = initial(addiction_type.name)))
 
 	if (patient.has_status_effect(/datum/status_effect/hallucination))
-		hallucination_status = "Subject appears to be hallucinating. Suggested treatments: Antipsychotic medication, [/datum/reagent/medicine/haloperidol::name] or [/datum/reagent/medicine/synaptizine::name]."
+		hallucination_status = LANG("obj.ff92ccc832fb0870", list(/datum/reagent/medicine/haloperidol::name, /datum/reagent/medicine/synaptizine::name)) // ZH EDIT CHANGE - I18N
 
 	if(IS_DEAD_OR_FAKING(patient))  //Patient status checks.
 		patient_status = "Dead."

@@ -137,5 +137,16 @@
   "lizard left arm": "蜥蜴左臂",
   "lizard right arm": "蜥蜴右臂",
   "lizard left leg": "蜥蜴左腿",
-  "lizard right leg": "蜥蜴右腿"
+  "lizard right leg": "蜥蜴右腿",
+  "DO NOT INTERFERE WITH THE ROUND AS A DRONE OR YOU WILL BE DRONE BANNED": "切勿以无人机身份干涉本回合进程，否则将被封禁无人机权限",
+  "Detailed findings:": "详细发现：",
+  "Interacting with non-living beings (dragging bodies, looting bodies, etc.)": "与非活体对象互动（拖拽尸体、搜刮尸体等）",
+  "Interacting with round critical objects (IDs, weapons, contraband, powersinks, bombs, etc.)": "与回合关键物品互动（ID 卡、武器、违禁品、吸能装置、炸弹等）",
+  "Our long term prediction systems indicate a 99% chance of system-wide cataclysm in the near future. We need you to construct a DNA Vault aboard your station.": "我们的长期预测系统显示，在不久的将来有 99% 的概率发生全系统范围的灾难。我们需要你在空间站上建造一座 DNA 保险库。",
+  "Significantly interacting with living beings (attacking, healing, intentionally opening doors for them, etc.)": "与活体生物进行实质性互动（攻击、治疗、刻意为其开门等）",
+  "Supply antipsychotic medication, such as Haloperidol or Synaptizine.": "请给予抗精神病药物，例如氟哌啶醇或突触嗪。",
+  "This poster depicts a sleek lizard basking under heat lamps.": "这张海报描绘了一只正在加热灯下晒太阳的光滑蜥蜴。",
+  "You establish a Mansus Link, allowing you to link minds to communicate telepathically.": "你建立了漫宿联结，使相连的心智能够以心灵感应进行交流。",
+  "flushing internal capacitor...": "正在清空内部电容器……",
+  "internal capacitor reset": "内部电容器已重置"
 }

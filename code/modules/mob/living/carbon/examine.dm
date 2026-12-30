@@ -69,11 +69,22 @@
 			if(embedded.get_embed().stealthy_embed)
 				continue
 			var/harmless = embedded.get_embed().is_harmless()
-			var/stuck_wordage = harmless ? "stuck to" : "embedded in"
-			var/embed_line = "\a [embedded]"
-			if (treatment_distance)
-				embed_line = "<a href='byond://?src=[REF(src)];embedded_object=[REF(embedded)];embedded_limb=[REF(body_part)]'>\a [embedded]</a>"
-			var/embed_text = "[t_He] [t_has] [icon2html(embedded, user)] [embed_line] [stuck_wordage] [t_his] [body_part.plaintext_zone]!"
+			// ZH EDIT CHANGE START - I18N: localize embedded/stuck-to examine lines with localized item name & body zone without feeding HTML tags into lang_localize_arg
+			var/embed_text
+			if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE)
+				var/stuck_wordage = harmless ? "stuck to" : "embedded in"
+				var/embed_line = "\a [embedded]"
+				if (treatment_distance)
+					embed_line = "<a href='byond://?src=[REF(src)];embedded_object=[REF(embedded)];embedded_limb=[REF(body_part)]'>\a [embedded]</a>"
+				embed_text = "[t_He] [t_has] [icon2html(embedded, user)] [embed_line] [stuck_wordage] [t_his] [body_part.plaintext_zone]!"
+			else
+				var/embed_label = embedded.lang_localize_name_for_display(embedded.name)
+				var/embed_line = embed_label
+				if (treatment_distance)
+					embed_line = "<a href='byond://?src=[REF(src)];embedded_object=[REF(embedded)];embedded_limb=[REF(body_part)]'>[embed_label]</a>"
+				var/embed_prefix = LANG(harmless ? "manual.w4_examine_stuck_prefix" : "manual.w4_examine_embedded_prefix", list(t_He, lang_zone(body_part.plaintext_zone)))
+				embed_text = "[embed_prefix][icon2html(embedded, user)] [embed_line][LANG("manual.w4_examine_excl", null)]"
+			// ZH EDIT CHANGE END
 			if (harmless)
 				. += span_italics(span_notice(embed_text))
 			else
@@ -81,10 +92,23 @@
 
 		var/obj/item/tourniquet/current_tourniquet = LAZYACCESS(body_part.applied_items, LIMB_ITEM_TOURNIQUET)
 		if(current_tourniquet)
-			var/tourniquet_href = "\a [current_tourniquet]"
-			if(treatment_distance)
-				tourniquet_href = "<a href='byond://?src=[REF(src)];remove_tourniquet=[REF(body_part)]'>[tourniquet_href]</a>"
-			var/tourniquet_msg = "[t_He] [t_has] [icon2html(current_tourniquet, user)] [tourniquet_href] tightly secured around [t_his] [body_part.body_zone == BODY_ZONE_HEAD ? "neck" : body_part.plaintext_zone]."
+			// ZH EDIT CHANGE START - I18N: localize tourniquet examine line with localized item & zone
+			var/tourniquet_msg
+			if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE)
+				var/tourniquet_href = "\a [current_tourniquet]"
+				if(treatment_distance)
+					tourniquet_href = "<a href='byond://?src=[REF(src)];remove_tourniquet=[REF(body_part)]'>[tourniquet_href]</a>"
+				tourniquet_msg = "[t_He] [t_has] [icon2html(current_tourniquet, user)] [tourniquet_href] tightly secured around [t_his] [body_part.body_zone == BODY_ZONE_HEAD ? "neck" : body_part.plaintext_zone]."
+			else
+				var/tq_label = current_tourniquet.lang_localize_name_for_display(current_tourniquet.name)
+				var/tourniquet_href = tq_label
+				if(treatment_distance)
+					tourniquet_href = "<a href='byond://?src=[REF(src)];remove_tourniquet=[REF(body_part)]'>[tq_label]</a>"
+				var/tq_prefix = (body_part.body_zone == BODY_ZONE_HEAD) \
+					? LANG("manual.w4_examine_tourniquet_neck_prefix", list(t_He)) \
+					: LANG("manual.w4_examine_tourniquet_prefix", list(t_He, lang_zone(body_part.plaintext_zone)))
+				tourniquet_msg = "[tq_prefix][icon2html(current_tourniquet, user)] [tourniquet_href][LANG("manual.w4_scan_period", null)]"
+			// ZH EDIT CHANGE END
 			if(body_part.body_zone == BODY_ZONE_HEAD)
 				. += span_boldwarning(tourniquet_msg)
 			else
@@ -191,40 +215,31 @@
 			. += span_deadsay(LANG("mob.0c558c7b45274080", list(t_He, p_s())))
 
 	if(is_bleeding())
-		var/list/obj/item/bodypart/bleeding_limbs = list()
-		var/list/obj/item/bodypart/grasped_limbs = list()
+		var/list/bleeding_limbs = list()
+		var/list/grasped_limbs = list()
 
 		for(var/obj/item/bodypart/body_part as anything in get_bodyparts())
 			if(body_part.cached_bleed_rate)
-				bleeding_limbs += body_part.plaintext_zone
+				bleeding_limbs += lang_zone(body_part.plaintext_zone) // ZH EDIT CHANGE - I18N: localize bleeding limb names
 			if(body_part.grasped_by)
-				grasped_limbs += body_part.plaintext_zone
+				grasped_limbs += lang_zone(body_part.plaintext_zone) // ZH EDIT CHANGE - I18N: localize grasped limb names
 
 		if(LAZYLEN(bleeding_limbs))
-			var/bleed_text = "<b>"
+			// ZH EDIT CHANGE START - I18N: natural whole-sentence bleeding examine with localized limb list instead of broken "她 正是从她流血 right leg!"
+			var/limbs_text = lang_english_list(bleeding_limbs, and_text = " and ")
+			var/bleed_line
 			if(appears_dead)
-				bleed_text += "<span class='deadsay'>"
-				bleed_text += LANG("mob.665d1eb2ca6d850f", list(t_his))
+				bleed_line = (GLOB.i18n_server_locale == DEFAULT_UI_LOCALE) \
+					? "[LANG("mob.665d1eb2ca6d850f", list(t_his))][limbs_text][LANG("mob.f14c43efc66a83e4", null)]" \
+					: LANG("manual.w4_examine_bleeding_dead", list(t_He, limbs_text))
+				. += "<b><span class='deadsay'>[bleed_line]</span></b>"
 			else
-				bleed_text += "<span class='warning'>"
-				bleed_text += LANG("mob.84cca7d2c28c0043", list(t_He, t_is, t_his))
-
-			bleed_text += english_list(bleeding_limbs, and_text = " and ")
-
-			if(appears_dead)
-				bleed_text += LANG("mob.f14c43efc66a83e4", null)
-			else
-				if(HAS_TRAIT(src, TRAIT_BLOOD_FOUNTAIN))
-					bleed_text += LANG("mob.79bd4a649f7e7ddf", null)
-				bleed_text += "!"
-
-			if(appears_dead)
-				bleed_text += "<span class='deadsay'>"
-			else
-				bleed_text += "<span class='warning'>"
-			bleed_text += "</b>"
-
-			. += bleed_text
+				if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE)
+					bleed_line = "[LANG("mob.84cca7d2c28c0043", list(t_He, t_is, t_his))][limbs_text][HAS_TRAIT(src, TRAIT_BLOOD_FOUNTAIN) ? LANG("mob.79bd4a649f7e7ddf", null) : ""]!"
+				else
+					bleed_line = LANG(HAS_TRAIT(src, TRAIT_BLOOD_FOUNTAIN) ? "manual.w4_examine_bleeding_fountain" : "manual.w4_examine_bleeding", list(t_He, limbs_text))
+				. += "<b><span class='warning'>[bleed_line]</span></b>"
+			// ZH EDIT CHANGE END
 			if(LAZYLEN(grasped_limbs))
 				for(var/grasped_part in grasped_limbs)
 					. += LANG("mob.f89190fe599b8c75", list(t_He, t_is, t_his, grasped_part))

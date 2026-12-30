@@ -94,7 +94,9 @@
 	var/list/readout = list()
 
 	if(caliber && max_ammo) // Text references a 'magazine' as only magazines generally have the caliber variable initialized
-		readout += LANG(casing_phrasing == "shell" ? "manual.magazine_capacity_shells" : "manual.magazine_capacity_rounds", list(span_warning(LANG("manual.magazine_capacity_caliber", list(max_ammo, caliber)))))
+		// ZH EDIT CHANGE - I18N: avoid nested LANG inside span_warning (which caused double arg lookups on "9mm 12", "foam force 20", etc.)
+		var/caliber_label = (GLOB.i18n_server_locale == DEFAULT_UI_LOCALE) ? caliber : (lang_state_words()[caliber] || caliber)
+		readout += LANG(casing_phrasing == "shell" ? "manual.w4_magazine_capacity_shells" : "manual.w4_magazine_capacity_rounds", list(max_ammo, caliber_label))
 
 	var/obj/item/ammo_casing/mag_ammo = get_and_shuffle_round()
 

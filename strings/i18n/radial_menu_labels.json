@@ -165,6 +165,17 @@
 		"Cigarettes": "香烟",
 		"Deconstruct": "拆解",
 		"Silo Link": "连接储料仓",
-		"Scrubpuppy": "清洁犬"
+		"Scrubpuppy": "清洁犬",
+		"Custom Range": "自定义范围",
+		"Understood": "可理解",
+		"Understood and Spoken": "可理解并可说",
+		"cargo": "货运",
+		"charge": "充电",
+		"clawprint": "爪痕",
+		"footprint": "脚印",
+		"pink": "粉色",
+		"radiation": "辐射",
+		"spin": "旋转",
+		"tails": "尾巴"
 	}
 }

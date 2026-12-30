@@ -25,6 +25,7 @@
 	can_unhack = FALSE
 	shy = FALSE
 	flavortext = null
+	flavortext_lang_key = null // ZH EDIT ADDITION - I18N
 
 	/// The number of telecrystals to put in the drone's uplink
 	var/telecrystal_count = 10
@@ -87,6 +88,7 @@
 	default_headwear = null
 	picked = TRUE
 	flavortext = null
+	flavortext_lang_key = null // ZH EDIT ADDITION - I18N
 
 /mob/living/basic/drone/polymorphed/Initialize(mapload)
 	. = ..()
@@ -128,6 +130,7 @@
 	"<span class='notice'>     - Interacting with non-drone players outside KS13, dead or alive.</span>\n"+\
 	"<span class='warning'>These rules are at admin discretion and will be heavily enforced.</span>\n"+\
 	span_warning("<u>If you do not have the regular drone laws, follow your laws to the best of your ability.</u>")
+	flavortext_lang_key = "manual.w4_drone_flavortext_derelict" // ZH EDIT ADDITION - I18N
 
 /mob/living/basic/drone/derelict/Initialize(mapload)
 	. = ..()

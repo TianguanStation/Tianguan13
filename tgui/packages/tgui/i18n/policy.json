@@ -22,7 +22,10 @@
 		"songs",
 		"track_selected",
 		"first_item_icon",
-		"first_item_icon_state"
+		"first_item_icon_state",
+		"icon_class",
+		"class_name",
+		"stamp_class"
 	],
 	"_payload_skip_interfaces": "整面板跳过 P1 负载遍历的纯管理/原始日志界面，避免原始日志内容进入反向查表并产生大量 miss 噪音。",
 	"payload_skip_interfaces": [

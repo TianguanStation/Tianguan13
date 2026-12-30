@@ -1,4 +1,4 @@
-import { Button, NoticeBox, Section, Stack } from 'tgui-core/components';
+import { Box, Button, NoticeBox, Section, Stack } from 'tgui-core/components';
 import { capitalizeFirst } from 'tgui-core/string';
 
 import { useBackend } from '../backend';
@@ -50,19 +50,31 @@ const SelfServePage = (props) => {
 
   return (
     <Section title="Enterprise Resource Planning">
-      <Section title={`Welcome ${authIDName}`}>
+      <Section
+        title={
+          authIDName ? (
+            <>
+              Welcome <span>{authIDName}</span>
+            </>
+          ) : (
+            'Welcome'
+          )
+        }
+      >
         <Stack wrap="wrap">
           <Stack.Item width="100%" mt={1} ml={0}>
-            Current Assignment: {trimAssignment || '-----'}
+            Current Assignment: <span>{trimAssignment || '-----'}</span>
           </Stack.Item>
           <Stack.Item align="center" mt={1} ml={0}>
-            Job Title: {authIDRank || '-----'}
+            Job Title: <span>{authIDRank || '-----'}</span>
           </Stack.Item>
           <Stack.Item width="100%" mt={1} ml={0}>
-            Current Status: {trimClockedOut ? 'Off-Duty' : 'Active Duty'}
+            Current Status:{' '}
+            <span>{trimClockedOut ? 'Off-Duty' : 'Active Duty'}</span>
           </Stack.Item>
           <Stack.Item width="100%" mt={1} ml={0}>
-            Station Alert Level: {capitalizeFirst(stationAlertLevel) || '-----'}
+            Station Alert Level:{' '}
+            <span>{capitalizeFirst(stationAlertLevel) || '-----'}</span>
           </Stack.Item>
         </Stack>
       </Section>
@@ -127,13 +139,14 @@ const SelfServePage = (props) => {
           ) : authCardTimeLocked ? (
             <Stack.Item width="100%" mt={0} ml={0}>
               <NoticeBox>
-                It is too early to return to your assignment!
-                <br />
-                Time remaining: {authCardTimeRemaining}
-                <br />
-                <br />
-                Please visit the HoP window or your departmental Command member
-                for an override.
+                <Box>It is too early to return to your assignment!</Box>
+                <Box mb={1}>
+                  Time remaining: <span>{authCardTimeRemaining}</span>
+                </Box>
+                <Box>
+                  Please visit the HoP window or your departmental Command
+                  member for an override.
+                </Box>
               </NoticeBox>
             </Stack.Item>
           ) : (

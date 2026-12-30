@@ -62,8 +62,8 @@
 /obj/item/mod/core/proc/get_chargebar_string()
 	var/charge_amount = charge_amount()
 	var/max_charge_amount = max_charge_amount()
-	return "[display_energy(charge_amount)] of [display_energy(max_charge_amount())] \
-		([round((100 * charge_amount) / max_charge_amount, 1)]%)"
+	// ZH EDIT CHANGE - I18N: localize MODsuit chargebar readout cleanly
+	return LANG("manual.w4_mod_chargebar", list(display_energy(charge_amount), display_energy(max_charge_amount), round((100 * charge_amount) / max_charge_amount, 1)))
 
 /obj/item/mod/core/infinite
 	name = "\improper MOD infinite core"
@@ -96,7 +96,7 @@
 	return "teal"
 
 /obj/item/mod/core/infinite/get_chargebar_string()
-	return "Infinite"
+	return LANG("manual.w4_mod_chargebar_infinite", null) // ZH EDIT CHANGE - I18N
 
 /obj/item/mod/core/standard
 	name = "\improper MOD standard core"
@@ -198,7 +198,7 @@
 
 /obj/item/mod/core/standard/get_chargebar_string()
 	if(isnull(charge_source()))
-		return "Power Cell Missing"
+		return LANG("manual.w4_mod_chargebar_no_cell", null) // ZH EDIT CHANGE - I18N
 	return ..()
 
 /obj/item/mod/core/standard/proc/install_cell(new_cell)
@@ -353,7 +353,7 @@
 /obj/item/mod/core/ethereal/get_chargebar_string()
 	var/obj/item/organ/stomach/ethereal/charge_source = charge_source()
 	if(isnull(charge_source()) || isnull(charge_source.cell))
-		return "Biological Battery Missing"
+		return LANG("manual.w4_mod_chargebar_no_bio_battery", null) // ZH EDIT CHANGE - I18N
 	return ..()
 
 #define PLASMA_CORE_ORE_CHARGE (1.5 * STANDARD_CELL_CHARGE)
@@ -586,7 +586,7 @@
 /obj/item/mod/core/soul/get_chargebar_string()
 	var/mob/living/wearer = mod.wearer
 	if(!wearer || HAS_TRAIT(wearer, TRAIT_NO_SOUL))
-		return "No power source detected."
+		return LANG("manual.w4_mod_chargebar_no_power_source", null) // ZH EDIT CHANGE - I18N
 	return "[round(charge_amount() / max_charge_amount() * 100, 0.1)]%"
 
 /obj/item/mod/core/soul/get_chargebar_color()

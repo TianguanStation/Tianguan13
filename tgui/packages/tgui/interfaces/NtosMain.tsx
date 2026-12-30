@@ -142,19 +142,35 @@ export const NtosMain = (props) => {
           <Table>
             <Table.Row>
               ID Name:{' '}
-              {show_imprint
-                ? login.IDName +
-                  ' ' +
-                  (proposed_login.IDName ? `(${proposed_login.IDName})` : '')
-                : (proposed_login.IDName ?? '')}
+              {show_imprint ? (
+                <span>
+                  <span>{login.IDName}</span>
+                  {!!proposed_login.IDName && (
+                    <>
+                      {' '}
+                      (<span>{proposed_login.IDName}</span>)
+                    </>
+                  )}
+                </span>
+              ) : (
+                <span>{proposed_login.IDName ?? ''}</span>
+              )}
             </Table.Row>
             <Table.Row>
               Assignment:{' '}
-              {show_imprint
-                ? login.IDJob +
-                  ' ' +
-                  (proposed_login.IDJob ? `(${proposed_login.IDJob})` : '')
-                : (proposed_login.IDJob ?? '')}
+              {show_imprint ? (
+                <span>
+                  <span>{login.IDJob}</span>
+                  {!!proposed_login.IDJob && (
+                    <>
+                      {' '}
+                      (<span>{proposed_login.IDJob}</span>)
+                    </>
+                  )}
+                </span>
+              ) : (
+                <span>{proposed_login.IDJob ?? ''}</span>
+              )}
             </Table.Row>
           </Table>
         </Section>

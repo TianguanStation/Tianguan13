@@ -290,7 +290,11 @@ GLOBAL_LIST_EMPTY(i18n_reverse_norm_supplements)
 			var/existing = target[key]
 			if(!isnull(existing))
 				if(existing != value)
+#ifdef UNIT_TESTS
 					CRASH("i18n: conflicting key '[key]' in runtime domain '[domain]' while loading [locale]/[file_name]")
+#else
+					stack_trace("i18n: conflicting key '[key]' in runtime domain '[domain]' while loading [locale]/[file_name] (keeping existing)")
+#endif
 				continue
 			target[key] = value
 	forward_by_locale[locale] = forward
@@ -305,7 +309,11 @@ GLOBAL_LIST_EMPTY(i18n_reverse_norm_supplements)
 /proc/lang_add_domain_value(list/seen, list/origins, list/output, source, translated, domain, origin, include_templates = TRUE)
 	if(!isnull(seen[source]))
 		if(seen[source] != translated)
+#ifdef UNIT_TESTS
 			CRASH("i18n: conflicting translations for '[source]' inside runtime domain '[domain]': catalog key '[origins[source]]' vs '[origin]'")
+#else
+			stack_trace("i18n: conflicting translations for '[source]' inside runtime domain '[domain]': catalog key '[origins[source]]' vs '[origin]' (keeping existing)")
+#endif
 		return
 	seen[source] = translated
 	origins[source] = origin
@@ -809,6 +817,14 @@ GLOBAL_LIST_EMPTY(i18n_arg_cache)
 	translated = lang_reverse_composed_name(stripped || lookup_arg, GLOB.i18n_server_locale)
 	if(translated)
 		return translated
+	// 多词职位实参（如赏金标签 `Commanding Officer`）：仅查多词且未在 identifier_reverse_exclusions 豁免的职位，
+	// 单词职位（Cook/Cargo/AI）与豁免项（Security Medic）保持原样，避免标识符/人名误翻。
+	if(findtext(arg, " ") && !GLOB.i18n_identity_names?[arg])
+		var/list/arg_exclusions = lang_scoped_table("identifier_reverse_exclusions.json")
+		if(!arg_exclusions?[arg])
+			translated = lang_localize_job_title(arg, GLOB.i18n_server_locale, allow_reverse_fallback = FALSE)
+			if(translated != arg)
+				return translated
 	// 小写形实参（"The [special_role_text] has failed!" 的 LOWER_TEXT 角色名等）：目录按原始
 	// 大写形收录（"Traitor"）→ 首字母大写后再试一次。
 	if(origin == "obj.13163becfd5101f1")
@@ -2444,9 +2460,64 @@ GLOBAL_LIST_INIT(i18n_payload_skip_interfaces, build_i18n_policy_set("payload_sk
 			result[value] = TRUE
 	return result
 
+/// TGUI 负载中始终跳过翻译的 CSS 图标类名键（Achievements `icon_class`、PillPress `class_name`、印章 `stamp_class`）。
+/proc/lang_payload_is_css_key(key)
+	return key == "icon_class" || key == "class_name" || key == "stamp_class"
+
+/// 识别精灵图 CSS 类名串（如 `achievements76x76 achievement-town`、`design40x32 rapidsyringe`），
+/// 避免它们被送入反查或刷进漏翻日志。
+/proc/lang_payload_is_css_spritesheet_class(text)
+	var/static/regex/css_spritesheet_re = regex(@"^[a-z]{3,}[0-9]{2,3}x[0-9]{2,3} [a-z0-9][a-z0-9_-]*$")
+	return istext(text) && css_spritesheet_re.Find(text)
+
+/// 多行/HTML `<br>` 拼接的 overlay 字段（如 `NtosRecords` 的 `mi_dis` / `ma_dis`）：
+/// 前端按 `<br>` 或 `\n` 拆开逐行渲染，因此除整串外还把译出的每一段也登记进 overlay。
+/proc/lang_payload_register_line_segments(text, localized, list/overlay)
+	if(!findtext(text, "<br") && !findtext(text, "</br>") && !findtext(text, "\n"))
+		return
+	var/static/list/separators = list("<br>", "<br/>", "</br>", "\n")
+	for(var/sep in separators)
+		if(!findtext(text, sep))
+			continue
+		var/list/src_parts = splittext(text, sep)
+		var/list/loc_parts = splittext(localized, sep)
+		if(length(src_parts) < 2 || length(src_parts) != length(loc_parts))
+			continue
+		for(var/i in 1 to length(src_parts))
+			var/src_seg = src_parts[i]
+			var/loc_seg = loc_parts[i]
+			if(!length(src_seg) || loc_seg == src_seg)
+				continue
+			overlay[src_seg] = loc_seg
+			var/trimmed_src = trim(src_seg)
+			if(length(trimmed_src) && trimmed_src != src_seg)
+				overlay[trimmed_src] = trim(loc_seg)
+		return
+
+/// TGUI 负载中直接放入的 `/atom` 引用（如 `DestructiveAnalyzer` 的 `loaded_item`、`NtosRoboControl` 的 `locat`、
+/// `CargoExpress` 的 `beaconzone`）：`json_encode` 会把 atom 序列化为去掉文法宏的 `atom.name`（不加冠词），
+/// 这里不改动原引用，仅将其显示译名写入 overlay。
+/proc/lang_payload_localize_atom(atom/target, list/overlay)
+	if(!istext(target.name) || !length(target.name))
+		return
+	var/raw_label = format_text(target.name)
+	if(findtext(raw_label, "\improper") || findtext(raw_label, "\proper"))
+		raw_label = lang_strip_grammar_macros(raw_label)
+	if(!length(raw_label) || !isnull(overlay[raw_label]))
+		return
+	if(GLOB.i18n_identity_names?[raw_label])
+		overlay[raw_label] = raw_label
+		return
+	var/localized = target.lang_localize_name_for_display(target.name)
+	if(istext(localized) && localized != raw_label)
+		overlay[raw_label] = localized
+
 /// 把一个负载字符串的译文「落地」：散文键（或无 overlay 的旧调用）就地改写；其余只登记进 overlay。
 /// `index` 对关联项是键、对 flat 元素是下标 —— 两者都能直接给 `data[index] = …` 用。
 /proc/lang_payload_localize(list/data, index, text, list/overlay, in_place, list/translation_cache, miss_origin, miss_field)
+	// 精灵图 CSS 类名串绝非玩家可见文案，跳过翻译与漏翻采集。
+	if(lang_payload_is_css_spritesheet_class(text))
+		return
 	// 玩家角色名不翻（见 identity_names.dm）。overlay 里登记成原样：前端 overlay 先于静态目录查表，
 	// 这样静态目录里的同形词条也翻不动它。
 	// `?[]`：早期 load_strings_file 走到这里时这张 GLOB 表可能还没建。
@@ -2459,8 +2530,8 @@ GLOBAL_LIST_INIT(i18n_payload_skip_interfaces, build_i18n_policy_set("payload_sk
 		localized = lang_reverse_phrase_tgui(text)
 		translation_cache?[text] = localized
 	if(localized == text)
-		// 负载字段知道界面位置，短语缓存只负责翻译，不负责归因。
-		if(GLOB.i18n_log_misses && GLOB.i18n_server_locale != DEFAULT_UI_LOCALE)
+		// 仅真实 TGUI 负载（传入 overlay）记录 tgui 漏翻；load_strings_file 加载的口音/词池 JSON 不入 tgui 日志。
+		if(!isnull(overlay) && GLOB.i18n_log_misses && GLOB.i18n_server_locale != DEFAULT_UI_LOCALE)
 			if(findtext(text, " "))
 				lang_log_miss_scan(text, "tgui", text, miss_origin, miss_field)
 			else if(in_place)
@@ -2469,9 +2540,33 @@ GLOBAL_LIST_INIT(i18n_payload_skip_interfaces, build_i18n_policy_set("payload_sk
 	if(in_place || isnull(overlay))
 		data[index] = localized
 		return
+	var/is_new_overlay = isnull(overlay[text])
 	overlay[text] = localized
+	if(is_new_overlay)
+		lang_payload_register_line_segments(text, localized, overlay)
 
-/// 递归把一个 list（含嵌套 list / 关联 list）里的字符串「值」按多词门槛反查为全服 locale 译文。
+/// `"items"` 键在 `payload_skip_keys` 里（防止 `ListInputWindow`/`CheckboxInput` 的扁平字符串选项被改写），
+/// 但 `StripMenu` / `noticeboard` / `market_uplink` / `crayons` 等界面在 `"items"` 下放的是**嵌套记录表**。
+/// overlay 模式下仅递归其子列表且强制 `force_overlay = TRUE`（绝不就地改写），扁平串元素仍完整跳过。
+/proc/lang_reverse_items_tree(list/items_list, list/visited, list/overlay, list/translation_cache, miss_origin, miss_field)
+	if(!islist(items_list) || visited[items_list])
+		return
+	visited[items_list] = TRUE
+	if(istype(items_list, /alist))
+		for(var/item_key in items_list)
+			var/item_val = items_list[item_key]
+			if(islist(item_val))
+				lang_reverse_tree(item_val, visited, overlay, translation_cache, miss_origin, miss_field, force_overlay = TRUE)
+		return
+	for(var/i in 1 to length(items_list))
+		var/item_key = items_list[i]
+		var/item_val = (istext(item_key) || ispath(item_key)) ? items_list[item_key] : null
+		if(islist(item_val))
+			lang_reverse_tree(item_val, visited, overlay, translation_cache, miss_origin, miss_field, force_overlay = TRUE)
+		else if(isnull(item_val) && islist(item_key))
+			lang_reverse_tree(item_key, visited, overlay, translation_cache, miss_origin, miss_field, force_overlay = TRUE)
+
+/// 递归把一个 list（含嵌套 list / 关联 list / alist）里的字符串「值」按多词门槛反查为全服 locale 译文。
 /// 用于 TGUI 的 ui_data/ui_static_data 负载：把非 atom datum 的 name/desc/说明等动态内容本地化。
 /// key 不动（程序用的标识）。幂等（已译的中文不会再匹配英文 key）。
 ///
@@ -2496,7 +2591,7 @@ GLOBAL_LIST_INIT(i18n_payload_skip_interfaces, build_i18n_policy_set("payload_sk
 /// 注意：本 proc 只是**不再自己崩**；环仍留在 data 里，后续 json_encode 依旧会碰到（tgui 管线对环
 /// 不安全，故 tgstation 送 tgui 前会 deep_copy_without_cycles 剥环）。根治须打断产生环的源头。
 /// translation_cache memoizes hits and misses across the data and static data of one payload.
-/proc/lang_reverse_tree(list/data, list/visited, list/overlay, list/translation_cache, miss_origin, miss_field)
+/proc/lang_reverse_tree(list/data, list/visited, list/overlay, list/translation_cache, miss_origin, miss_field, force_overlay = FALSE)
 	if(!islist(data))
 		return data
 	if(isnull(visited))
@@ -2504,6 +2599,27 @@ GLOBAL_LIST_INIT(i18n_payload_skip_interfaces, build_i18n_policy_set("payload_sk
 	else if(visited[data]) // 已访问过这个 list（成环/DAG 复用）——跳过，避免无限递归撑爆 native 栈。
 		return data
 	visited[data] = TRUE
+	// `/alist` 不支持数字下标 `data[i]`（数字下标按数字键查表恒为 null）；必须按 `for(var/key in data)` 迭代，
+	// 否则 `OreSilo` 的 `user_data`（`ID_DATA()` 返回 `/alist`）等载荷会被整棵静默跳过。
+	if(istype(data, /alist))
+		for(var/key in data)
+			var/value = data[key]
+			var/field = miss_field
+			if(miss_origin && (miss_field == "data" || miss_field == "static_data"))
+				field = lang_miss_payload_field(miss_field, isnull(value) ? null : key)
+			if(isnull(value))
+				continue
+			if(istext(key) && ((islist(GLOB.i18n_payload_skip_keys) && GLOB.i18n_payload_skip_keys[key]) || lang_payload_is_css_key(key)))
+				if(!isnull(overlay) && key == "items" && islist(value))
+					lang_reverse_items_tree(value, visited, overlay, translation_cache, miss_origin, field)
+				continue
+			if(islist(value))
+				lang_reverse_tree(value, visited, overlay, translation_cache, miss_origin, field, force_overlay)
+			else if(istext(value))
+				lang_payload_localize(data, key, value, overlay, !force_overlay && istext(key) && GLOB.i18n_payload_prose_keys?[key], translation_cache, miss_origin, field)
+			else if(!isnull(overlay) && isatom(value))
+				lang_payload_localize_atom(value, overlay)
+		return data
 	for(var/i in 1 to length(data))
 		var/key = data[i]
 		var/value = (istext(key) || ispath(key)) ? data[key] : null
@@ -2514,20 +2630,26 @@ GLOBAL_LIST_INIT(i18n_payload_skip_interfaces, build_i18n_policy_set("payload_sk
 		if(!isnull(value))
 			// 标识符字段/子树与 act 回传列表（id/ref/icon/buttons/items/…）保持原值，并跳过无效遍历。
 			// islist 守卫：早期 load_strings_file→lang_reverse_tree 调用时该 GLOBAL_LIST_INIT 可能未就绪。
-			if(istext(key) && islist(GLOB.i18n_payload_skip_keys) && GLOB.i18n_payload_skip_keys[key])
+			if(istext(key) && ((islist(GLOB.i18n_payload_skip_keys) && GLOB.i18n_payload_skip_keys[key]) || lang_payload_is_css_key(key)))
+				if(!isnull(overlay) && key == "items" && islist(value))
+					lang_reverse_items_tree(value, visited, overlay, translation_cache, miss_origin, field)
 				continue
 			// 关联项：key -> value，只本地化 value
 			if(islist(value))
-				lang_reverse_tree(value, visited, overlay, translation_cache, miss_origin, field)
+				lang_reverse_tree(value, visited, overlay, translation_cache, miss_origin, field, force_overlay)
 			else if(istext(value))
-				lang_payload_localize(data, key, value, overlay, istext(key) && GLOB.i18n_payload_prose_keys?[key], translation_cache, miss_origin, field)
+				lang_payload_localize(data, key, value, overlay, !force_overlay && istext(key) && GLOB.i18n_payload_prose_keys?[key], translation_cache, miss_origin, field)
+			else if(!isnull(overlay) && isatom(value))
+				lang_payload_localize_atom(value, overlay)
 		else
 			// flat 元素（无关联值）
 			if(islist(key))
-				lang_reverse_tree(key, visited, overlay, translation_cache, miss_origin, field)
+				lang_reverse_tree(key, visited, overlay, translation_cache, miss_origin, field, force_overlay)
 			else if(istext(key))
 				// flat 元素没有键语境 → 一律按「可能是标识符」处理（大气警报的区域名列表即此）。
 				lang_payload_localize(data, i, key, overlay, FALSE, translation_cache, miss_origin, field)
+			else if(!isnull(overlay) && isatom(key))
+				lang_payload_localize_atom(key, overlay)
 	return data
 
 #undef I18N_TGUI_PHRASE_CACHE_GEN_MAX

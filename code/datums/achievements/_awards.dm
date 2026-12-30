@@ -121,15 +121,19 @@
 
 /datum/award/achievement/get_ui_data(list/award_data, datum/achievement_data/holder)
 	. = ..()
-	.["achieve_info"] = "Unlocked by [times_achieved] players so far"
+	// ZH EDIT CHANGE START - I18N: localize achievement unlock counts and comparison tooltips (leave icon_class CSS untouched)
+	.["achieve_info"] = LANG("manual.w4_achievement_unlocked_by", list(times_achieved))
 	if(!SSachievements.most_unlocked_achievement)
-		.["achieve_tooltip"] = "No achievement has been unlocked yet. Be the first today!"
+		.["achieve_tooltip"] = LANG("manual.w4_achievement_none_unlocked", null)
 		return
 	if(SSachievements.most_unlocked_achievement == src)
-		.["achieve_tooltip"] = "This is the most unlocked achievement"
+		.["achieve_tooltip"] = LANG("manual.w4_achievement_most_unlocked", null)
 		return
 	var/percent = FLOOR(times_achieved / SSachievements.most_unlocked_achievement.times_achieved * 100, 0.01)
-	.["achieve_tooltip"] = "[(times_achieved && !percent) ? "Less than 0.01" : percent]% compared to the achievement unlocked by the most players: \"[SSachievements.most_unlocked_achievement.name])\""
+	var/most_name = (GLOB.i18n_server_locale == DEFAULT_UI_LOCALE) ? SSachievements.most_unlocked_achievement.name : lang_reverse_text(SSachievements.most_unlocked_achievement.name)
+	var/prefix = (times_achieved && !percent) ? LANG("manual.w4_achievement_compare_lt_prefix", null) : LANG("manual.w4_achievement_compare_pct_prefix", list(percent))
+	.["achieve_tooltip"] = "[prefix][most_name][LANG("manual.w4_achievement_compare_suffix", null)]"
+	// ZH EDIT CHANGE END
 
 /datum/award/achievement/parse_value(raw_value)
 	return raw_value > 0

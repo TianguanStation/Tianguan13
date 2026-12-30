@@ -60,7 +60,8 @@
 	if(scanpower <= SCANPOWER_BASIC)
 		return
 	render_list += "<span class='info ml-1'>"
-	render_list += conditional_tooltip("Subject is hallucinating.", "Supply antipsychotic medication, such as [/datum/reagent/medicine/haloperidol::name] or [/datum/reagent/medicine/synaptizine::name].", tochat)
+	// ZH EDIT CHANGE - I18N: wire both hallucination scan label and tooltip to LANG
+	render_list += conditional_tooltip(LANG("manual.w4_scan_hallucinating", null), LANG("manual.w4_scan_hallucinating_tip", list(/datum/reagent/medicine/haloperidol::name, /datum/reagent/medicine/synaptizine::name)), tochat)
 	render_list += "</span><br>"
 
 /// Signal proc for [COMSIG_CARBON_CHECKING_BODYPART],

@@ -101,13 +101,18 @@
 		// grab the damage multiplier.
 		proj_damage_mult = our_gun.projectile_damage_multiplier
 	var/list/readout = list()
+	// ZH EDIT CHANGE START - I18N: keep <span> inside templates and localize caliber cleanly without double units or span-wrapped arg misses
+	var/caliber_label = (GLOB.i18n_server_locale == DEFAULT_UI_LOCALE) ? caliber : (lang_state_words()[caliber] || caliber)
 	if(proj_damage_mult <= 0 || (initial_damage <= 0 && initial_stamina <= 0))
-		return "Our legal team has determined the offensive nature of these [span_warning(caliber)] rounds to be esoteric."
+		return LANG("manual.w4_ammo_esoteric_rounds", list(caliber_label))
 	// No dividing by 0
 	if(initial_damage)
-		readout += LANG("obj.2f3bec6ed96defc6", list(span_warning(caliber), span_warning("[HITS_TO_CRIT((initial(exam_proj.damage) * proj_damage_mult) * pellets)] shot\s"), span_warning("[pellets] shot\s")))
+		var/hits_to_crit = HITS_TO_CRIT((initial(exam_proj.damage) * proj_damage_mult) * pellets)
+		readout += LANG("manual.w4_ammo_notes_damage", list(caliber_label, hits_to_crit, pellets))
 	if(initial_stamina)
-		readout += LANG("obj.67914d2b0bd980ce", list(!readout.len ? "Most monkeys" : "More fortunate monkeys", span_warning("[HITS_TO_CRIT((initial(exam_proj.stamina) * proj_damage_mult) * pellets)] impact\s"), span_warning("[caliber]")))
+		var/stam_hits = HITS_TO_CRIT((initial(exam_proj.stamina) * proj_damage_mult) * pellets)
+		readout += LANG(!readout.len ? "manual.w4_ammo_notes_stamina_most" : "manual.w4_ammo_notes_stamina_more", list(stam_hits, caliber_label))
+	// ZH EDIT CHANGE END
 	return readout.Join("\n") // Sending over a single string, rather than the whole list
 
 /obj/item/ammo_casing/update_icon_state()

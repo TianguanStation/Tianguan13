@@ -182,8 +182,11 @@
 	for(var/datum/material/our_material as anything in raw_casing_mats)
 		var/per_round = round(raw_casing_mats[our_material] * creation_efficiency / SHEET_MATERIAL_AMOUNT, 0.01)
 		var/to_fill = round(per_round * rounds_to_fill, 0.01)
-		parts += "[per_round] [our_material.name] ([to_fill] to fill)"
-	return jointext(parts, ", ")
+		// ZH EDIT CHANGE START - I18N: localize material name and "to fill" cost label
+		var/mat_label = (GLOB.i18n_server_locale == DEFAULT_UI_LOCALE) ? our_material.name : lang_material(our_material.name)
+		parts += LANG("manual.w4_ammo_cost_to_fill", list(per_round, mat_label, to_fill))
+		// ZH EDIT CHANGE END
+	return jointext(parts, (GLOB.i18n_server_locale == DEFAULT_UI_LOCALE) ? ", " : "，")
 
 /obj/machinery/ammo_workbench/ui_data(mob/user)
 	// i kinda hate how all of this is done on every tgui process tick
@@ -231,7 +234,7 @@
 		data["error_type"] = error_type
 
 	data["mag_loaded"] = loaded_magazine ? TRUE : FALSE
-	data["mag_name"] = loaded_magazine ? loaded_magazine.name : null
+	data["mag_name"] = loaded_magazine ? loaded_magazine.lang_localize_name_for_display(loaded_magazine.name) : null // ZH EDIT CHANGE - I18N: display only
 	data["current_rounds"] = loaded_magazine ? length(loaded_magazine.stored_ammo) : 0
 	data["max_rounds"] = loaded_magazine ? loaded_magazine.max_ammo : 0
 
@@ -239,8 +242,9 @@
 	if(loaded_magazine)
 		for(var/casings_to_relay = 1 to length(valid_casings))
 			var/typepath = valid_casings[casings_to_relay]
+			var/round_name = (GLOB.i18n_server_locale == DEFAULT_UI_LOCALE) ? valid_casings[typepath] : (lang_type_display_text(typepath, lang_type_name_keys()) || lang_reverse_text(valid_casings[typepath])) // ZH EDIT CHANGE - I18N: display only (act uses typepath)
 			data["available_rounds"] += list(list(
-				"name" = valid_casings[typepath],
+				"name" = round_name,
 				"typepath" = typepath,
 				"mats_list" = get_cost_string(typepath),
 				"tip_color" = casing_tip_colors[casings_to_relay]
@@ -372,8 +376,10 @@
 	for(var/datum/material/mat as anything in reclaimed)
 		var/sheets = round(reclaimed[mat] / SHEET_MATERIAL_AMOUNT, 0.01)
 		if(sheets > 0)
-			parts += "[sheets] [mat.name]"
-	return length(parts) ? jointext(parts, ", ") : null
+			// ZH EDIT CHANGE - I18N: localize material names in recycle preview
+			var/mat_label = (GLOB.i18n_server_locale == DEFAULT_UI_LOCALE) ? mat.name : lang_material(mat.name)
+			parts += "[sheets] [mat_label]"
+	return length(parts) ? jointext(parts, (GLOB.i18n_server_locale == DEFAULT_UI_LOCALE) ? ", " : "，") : null
 
 /obj/machinery/ammo_workbench/proc/recycle_magazine(mob/living/user)
 	if(machine_stat & (NOPOWER|BROKEN))

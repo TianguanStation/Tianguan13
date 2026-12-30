@@ -130,7 +130,7 @@
 			return FALSE
 	if(!COOLDOWN_FINISHED(src, cooldown_check))
 		if(wait_desc && !harmbatonning)
-			balloon_alert(user, wait_desc)
+			balloon_alert(user, lang_reverse_text(wait_desc)) // ZH EDIT CHANGE - I18N: localize cooldown balloon alert ("still charging!")
 		return FALSE
 	if(HAS_TRAIT_FROM(target, TRAIT_IWASBATONED, REF(user)) ) //no doublebaton abuse anon!
 		if(!harmbatonning)

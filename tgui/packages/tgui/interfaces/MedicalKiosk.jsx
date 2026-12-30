@@ -119,7 +119,7 @@ const MedicalKioskInstructions = (props) => {
         <Box inline color="label" mr={1}>
           Patient:
         </Box>
-        {patient_name}
+        <span>{patient_name}</span>
       </Box>
       <Button
         mt={1}
@@ -259,7 +259,7 @@ const MedicalKioskScanResults4 = (props) => {
           )}
           {chemical_list.map((chem) => (
             <Box key={chem.id} color="good">
-              {chem.volume} units of {chem.name}
+              {chem.volume} units of <span>{chem.name}</span>
             </Box>
           ))}
         </LabeledList.Item>
@@ -268,7 +268,9 @@ const MedicalKioskScanResults4 = (props) => {
             <Box color="good">Patient is not overdosing.</Box>
           )}
           {overdose_list.map((chem) => (
-            <Box key={chem.id}>Overdosing on {chem.name}</Box>
+            <Box key={chem.id}>
+              Overdosing on <span>{chem.name}</span>
+            </Box>
           ))}
         </LabeledList.Item>
         <LabeledList.Item label="Addiction Status" color="bad">
@@ -276,7 +278,9 @@ const MedicalKioskScanResults4 = (props) => {
             <Box color="good">Patient has no addictions.</Box>
           )}
           {addict_list.map((chem) => (
-            <Box key={chem.id}>Addicted to {chem.name}</Box>
+            <Box key={chem.id}>
+              Addicted to <span>{chem.name}</span>
+            </Box>
           ))}
         </LabeledList.Item>
         <LabeledList.Item label="Psychoactive Status">

@@ -107,9 +107,11 @@ export const AlertPane = (props) => {
                           : 'check'
                       }
                     />
-                    {internal_damage & internal_damage_keys[t]
-                      ? InternalDamageToDamagedDesc[t]
-                      : InternalDamageToNormalDesc[t]}
+                    <span>
+                      {internal_damage & internal_damage_keys[t]
+                        ? InternalDamageToDamagedDesc[t]
+                        : InternalDamageToNormalDesc[t]}
+                    </span>
                   </Box>
                 </Stack.Item>
                 {!!(internal_damage & internal_damage_keys[t]) && (
