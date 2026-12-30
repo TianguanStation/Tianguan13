@@ -24,6 +24,8 @@
 
 	processed += src
 	for(var/atom/atom_orbiter as anything in orbiters?.orbiter_list)
+		if(QDELETED(atom_orbiter))
+			continue
 		output += atom_orbiter.get_all_orbiters(processed, source = FALSE)
 	return output
 
