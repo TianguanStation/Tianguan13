@@ -65,10 +65,9 @@ export function CommunicationsConsole(props) {
         {!hasConnection && <NoConnectionModal message={portableNotice} />}
 
         {!!isPortable && (
-          <Section title="Portable Terminal">
+          <Section title="便携终端">
             <Box>
-              Battery:{' '}
-              {batteryInstalled ? `${batteryPercent ?? 0}%` : 'no battery installed'}
+              电池：{batteryInstalled ? `${batteryPercent ?? 0}%` : '未安装电池'}
             </Box>
             {!!portableNotice && <Box color="average">{portableNotice}</Box>}
           </Section>

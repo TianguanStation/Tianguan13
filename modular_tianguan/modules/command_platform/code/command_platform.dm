@@ -8,15 +8,14 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 #define TIANGUAN_CP_STATE_CHANGING_STATUS "changing_status"
 
 #define TIANGUAN_CP_STANDBY_DRAIN (STANDARD_CELL_CHARGE * 0.002)
-#define TIANGUAN_CP_ANNOUNCEMENT_COST 0.15
-#define TIANGUAN_CP_SECURITY_LEVEL_COST 0.15
-#define TIANGUAN_CP_EMERGENCY_ACCESS_COST 0.15
-#define TIANGUAN_CP_ENG_OVERRIDE_COST 0.15
-#define TIANGUAN_CP_ASSOCIATE_MESSAGE_COST 0.20
-#define TIANGUAN_CP_SHUTTLE_COST 0.30
+#define TIANGUAN_CP_ANNOUNCEMENT_COST (STANDARD_CELL_CHARGE * 0.15)
+#define TIANGUAN_CP_SECURITY_LEVEL_COST (STANDARD_CELL_CHARGE * 0.15)
+#define TIANGUAN_CP_EMERGENCY_ACCESS_COST (STANDARD_CELL_CHARGE * 0.15)
+#define TIANGUAN_CP_ENG_OVERRIDE_COST (STANDARD_CELL_CHARGE * 0.15)
+#define TIANGUAN_CP_ASSOCIATE_MESSAGE_COST (STANDARD_CELL_CHARGE * 0.20)
 #define TIANGUAN_CP_RESTRICTED_DELAY (4 SECONDS)
-#define TIANGUAN_CP_SHUTTLE_DELAY (5 SECONDS)
 #define TIANGUAN_CP_IMPORTANT_ACTION_COOLDOWN (60 SECONDS)
+#define TIANGUAN_CP_WARNING_COOLDOWN (10 SECONDS)
 #define TIANGUAN_CP_EMP_LIGHT_LOCKOUT (30 SECONDS)
 #define TIANGUAN_CP_EMP_HEAVY_LOCKOUT (90 SECONDS)
 #define TIANGUAN_CP_EMAG_LOCKOUT (60 SECONDS)
@@ -27,11 +26,13 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 	icon = 'modular_tianguan/modules/command_platform/icons/cotablet.dmi'
 	icon_state = "Cotablet"
 	inhand_icon_state = "electronic"
+	worn_icon_state = "tablet"
 	lefthand_file = 'icons/mob/inhands/items/devices_lefthand.dmi'
 	righthand_file = 'icons/mob/inhands/items/devices_righthand.dmi'
 	w_class = WEIGHT_CLASS_NORMAL
 	slot_flags = ITEM_SLOT_BELT
 	max_integrity = 90
+	obj_flags = CAN_BE_HIT
 
 	/// Login state for the current, single viewing session. Cleared on close, logout, drop, transfer, EMP or EMAG.
 	var/authenticated = FALSE
@@ -48,6 +49,10 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 	var/ui_open = FALSE
 	var/screen_drain_timer
 	var/mob/living/current_user
+	/// Set while a restricted action is charging so repeated clicks cannot stack alerts or progress bars.
+	var/restricted_action_in_progress = FALSE
+	/// World time until restricted-action warnings may be shown again.
+	var/next_restricted_alert_at = 0
 	/// World time until EMP/EMAG interference ends.
 	var/disabled_until = 0
 #ifdef UNIT_TESTS
@@ -63,8 +68,18 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 /obj/item/command_platform/Destroy()
 	stop_screen_drain()
 	GLOB.tianguan_command_platform_consoles -= src
-	QDEL_NULL(power_cell)
+	end_session(FALSE)
+	if(!QDELETED(power_cell))
+		QDEL_NULL(power_cell)
+	power_cell = null
 	return ..()
+
+/obj/item/command_platform/Exited(atom/movable/gone, direction)
+	. = ..()
+	if(gone == power_cell)
+		power_cell = null
+		if(!QDELETED(src))
+			end_session(TRUE)
 
 /obj/item/command_platform/Moved(atom/old_loc, movement_dir, forced, list/old_locs, momentum_change = TRUE)
 	. = ..()
@@ -75,7 +90,8 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 
 /obj/item/command_platform/examine(mob/user)
 	. = ..()
-	if(isnull(power_cell))
+	var/obj/item/stock_parts/power_store/cell/installed = get_cell()
+	if(isnull(installed))
 		. += span_warning("电池仓是空的。")
 	else
 		. += span_notice("电池电量：[get_battery_percent()]%。")
@@ -98,10 +114,13 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 	return GLOB.hands_state
 
 /obj/item/command_platform/ui_interact(mob/user, datum/tgui/ui)
-	if(!user?.client || !user.is_holding(src))
+	if(!user?.client)
+		ui?.close()
 		return
 	ui = SStgui.try_update_ui(user, src, ui)
 	if(isnull(ui))
+		if(!user.is_holding(src))
+			return
 		ui = new /datum/tgui(user, src, "CommunicationsConsole")
 		if(!ui.open())
 			return
@@ -111,6 +130,11 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 
 /obj/item/command_platform/ui_close(mob/user)
 	end_session(FALSE)
+
+/obj/item/command_platform/ui_user_transferred(mob/old_mob, mob/new_mob, datum/tgui/ui)
+	end_session(FALSE)
+	ui?.close()
+	return TRUE
 
 /obj/item/command_platform/ui_static_data(mob/user)
 	return list(
@@ -140,7 +164,7 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 		"canManageSecurityCyborgs" = FALSE,
 		"isPortable" = TRUE,
 		"batteryPercent" = get_battery_percent(),
-		"batteryInstalled" = !isnull(power_cell),
+		"batteryInstalled" = !isnull(get_cell()),
 		"portableNotice" = !has_power ? get_power_failure_reason() : uplink_reason,
 	)
 
@@ -154,10 +178,10 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 	data["canBuyShuttles"] = FALSE
 	data["canMakeAnnouncement"] = has_captain_clearance
 	data["canMessageAssociates"] = has_captain_clearance
-	data["canRecallShuttles"] = TRUE
+	data["canRecallShuttles"] = FALSE
 	data["canRequestNuke"] = FALSE
 	data["canSendToSectors"] = FALSE
-	data["canSetAlertLevel"] = has_captain_clearance ? "SWIPE_NEEDED" : FALSE
+	data["canSetAlertLevel"] = has_captain_clearance ? "NO_SWIPE_NEEDED" : FALSE
 	data["canToggleEmergencyAccess"] = has_captain_clearance
 	data["canToggleEngineeringOverride"] = has_captain_clearance
 	data["emergencyAccess"] = GLOB.emergency_access
@@ -168,13 +192,13 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 	data["shuttleLastCalled"] = FALSE
 	data["aprilFools"] = check_holidays(APRIL_FOOLS)
 	data["alertLevel"] = SSsecurity_level.get_current_level_as_text()
-	data["shuttleCanEvacOrFailReason"] = SSshuttle.canEvac()
+	data["shuttleCanEvacOrFailReason"] = "便携终端无法呼叫或召回紧急穿梭机，请使用舰桥固定通讯台。"
 	if(has_captain_clearance)
 		data["associateDestinations"] = tianguan_get_associate_buttons()
 
 	if(SSshuttle.emergency.mode != SHUTTLE_IDLE && SSshuttle.emergency.mode != SHUTTLE_RECALL)
 		data["shuttleCalled"] = TRUE
-		data["shuttleRecallable"] = SSshuttle.can_recall(user)
+		data["shuttleRecallable"] = FALSE
 
 	if(SSshuttle.emergencyCallAmount)
 		data["shuttleCalledPreviously"] = TRUE
@@ -210,7 +234,7 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 	if(action == "toggleAuthentication")
 		return toggle_portable_authentication(user)
 
-	if(action in list("purchaseShuttle", "requestNukeCodes", "requestSafeCodes", "sendToOtherSector", "restoreBackupRoutingData", "stationVoices", "callThePolice", "callTheCatmos", "callTheParameds", "callThePizza"))
+	if(action in list("purchaseShuttle", "requestNukeCodes", "requestSafeCodes", "sendToOtherSector", "restoreBackupRoutingData", "stationVoices", "callThePolice", "callTheCatmos", "callTheParameds", "callThePizza", "callShuttle", "recallShuttle"))
 		to_chat(user, span_warning("该功能仅在固定通讯台上可用。"))
 		playsound(src, 'sound/machines/terminal/terminal_prompt_deny.ogg', 50, FALSE)
 		return TRUE
@@ -251,12 +275,6 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 		if("toggleEngOverride")
 			toggle_portable_eng_override(user)
 			return TRUE
-		if("callShuttle")
-			call_portable_shuttle(user, params)
-			return TRUE
-		if("recallShuttle")
-			recall_portable_shuttle(user)
-			return TRUE
 	return FALSE
 
 /* ───────────────────────── Session and power helpers ───────────────────────── */
@@ -292,11 +310,24 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 	if(QDELETED(src) || !ui_open)
 		stop_screen_drain()
 		return
-	if(isnull(power_cell) || power_cell.charge <= 0)
+	var/obj/item/stock_parts/power_store/cell/installed = get_cell()
+	if(isnull(installed) || (!isinf(installed.charge) && installed.charge <= 0))
 		shutdown_for_power_loss()
 		return
-	power_cell.use(min(power_cell.charge, TIANGUAN_CP_STANDBY_DRAIN), force = TRUE)
-	if(power_cell.charge <= 0)
+	if(!cell_is_infinite(installed))
+		installed.use(min(installed.charge, TIANGUAN_CP_STANDBY_DRAIN), force = TRUE)
+	if(QDELETED(src))
+		return
+	// A rigged/corrupted cell can delete itself while supplying the screen. Exited()
+	// clears the slot and ends the session for us in that case.
+	if(QDELETED(installed) || isnull(get_cell()))
+		if(ui_open)
+			end_session(TRUE)
+		else
+			stop_screen_drain()
+		return
+	installed = get_cell()
+	if(!cell_is_infinite(installed) && installed.charge <= 0)
 		shutdown_for_power_loss()
 		return
 	SStgui.update_uis(src)
@@ -309,27 +340,65 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 		playsound(src, 'sound/machines/terminal/terminal_off.ogg', 50, FALSE)
 
 /obj/item/command_platform/proc/has_usable_power()
-	return !QDELETED(power_cell) && power_cell.charge > 0
+	var/obj/item/stock_parts/power_store/cell/installed = get_cell()
+	return !isnull(installed) && (cell_is_infinite(installed) || installed.charge > 0)
 
 /obj/item/command_platform/proc/get_battery_percent()
-	if(QDELETED(power_cell) || power_cell.maxcharge <= 0)
+	var/obj/item/stock_parts/power_store/cell/installed = get_cell()
+	if(isnull(installed) || installed.maxcharge <= 0)
 		return 0
-	return clamp(round(100 * power_cell.charge / power_cell.maxcharge), 0, 100)
+	if(cell_is_infinite(installed))
+		return 100
+	return clamp(round(100 * installed.charge / installed.maxcharge), 0, 100)
 
 /obj/item/command_platform/proc/get_power_failure_reason()
-	if(isnull(power_cell))
-		return "No battery installed."
-	if(power_cell.charge <= 0)
-		return "Battery depleted."
+	var/obj/item/stock_parts/power_store/cell/installed = get_cell()
+	if(isnull(installed))
+		return "未安装电池。"
+	if(!cell_is_infinite(installed) && installed.charge <= 0)
+		return "电池电量耗尽。"
 	return null
 
-/obj/item/command_platform/proc/can_afford_energy_fraction(fraction)
-	return !QDELETED(power_cell) && power_cell.charge >= power_cell.maxcharge * fraction
+/obj/item/command_platform/get_cell()
+	if(isnull(power_cell))
+		return null
+	if(QDELETED(power_cell))
+		power_cell = null
+		return null
+	return power_cell
 
-/obj/item/command_platform/proc/spend_energy_fraction(fraction)
-	if(!can_afford_energy_fraction(fraction))
+/// Covers both native infinity and the codebase's large-number INFINITY sentinel (1e31).
+/obj/item/command_platform/proc/cell_is_infinite(obj/item/stock_parts/power_store/cell/installed)
+	if(isnull(installed))
 		return FALSE
-	power_cell.use(power_cell.maxcharge * fraction)
+	return isinf(installed.charge) || installed.charge >= INFINITY || isinf(installed.maxcharge) || installed.maxcharge >= INFINITY
+
+/obj/item/command_platform/proc/can_afford_energy(amount)
+	if(!isnum(amount) || amount <= 0)
+		return FALSE
+	var/obj/item/stock_parts/power_store/cell/installed = get_cell()
+	if(isnull(installed))
+		return FALSE
+	if(cell_is_infinite(installed))
+		return TRUE
+	return installed.charge >= amount
+
+/obj/item/command_platform/proc/spend_energy(amount)
+	if(!can_afford_energy(amount))
+		return FALSE
+	var/obj/item/stock_parts/power_store/cell/installed = get_cell()
+	if(isnull(installed))
+		return FALSE
+	var/used = installed.use(amount, force = TRUE)
+	if(QDELETED(installed) || QDELETED(power_cell))
+		// The cell self-destructed during use(); make sure the dead reference cannot
+		// block the battery compartment or leave the session alive.
+		power_cell = null
+		if(!QDELETED(src))
+			end_session(TRUE)
+		return FALSE
+	if(used < amount)
+		return FALSE
 	SStgui.update_uis(src)
 	return TRUE
 
@@ -338,8 +407,26 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 /obj/item/command_platform/proc/get_carried_id(mob/living/user, required_access)
 	if(!istype(user))
 		return null
-	for(var/obj/item/card/id/id_card as anything in user.get_all_contents_type(/obj/item/card/id))
-		if(required_access in id_card.GetAccess())
+	// Only IDs that are actually worn, held, or stored in a belt/pocket device
+	// (for example a wallet or modular computer) count. Never scan a backpack,
+	// a stomach, or other nested inventory for a swallowed card.
+	var/list/obj/item/carried_items = list()
+	var/obj/item/id_slot = user.get_item_by_slot(ITEM_SLOT_ID)
+	if(!isnull(id_slot))
+		carried_items += id_slot
+	var/obj/item/active_held = user.get_active_held_item()
+	if(!isnull(active_held))
+		carried_items += active_held
+	var/obj/item/inactive_held = user.get_inactive_held_item()
+	if(!isnull(inactive_held))
+		carried_items += inactive_held
+	for(var/slot in list(ITEM_SLOT_BELT, ITEM_SLOT_LPOCKET, ITEM_SLOT_RPOCKET))
+		var/obj/item/worn_item = user.get_item_by_slot(slot)
+		if(!isnull(worn_item))
+			carried_items += worn_item
+	for(var/obj/item/carried_item as anything in carried_items)
+		var/obj/item/card/id/id_card = carried_item.GetID()
+		if(istype(id_card) && (required_access in id_card.GetAccess()))
 			return id_card
 	return null
 
@@ -370,14 +457,14 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 
 /obj/item/command_platform/proc/get_uplink_failure_reason()
 	if(disabled_until > world.time)
-		return "Terminal interference: rebooting."
+		return "终端受到干扰，正在重启。"
 #ifdef UNIT_TESTS
 	if(tianguan_unit_test_uplink_override)
 		return null
 #endif
 	var/turf/current_turf = get_turf(src)
 	if(isnull(current_turf) || !is_station_level(current_turf.z))
-		return "Uplink unavailable outside station z-levels."
+		return "当前不在空间站层，无法建立指挥链路。"
 	var/ntnet_online = FALSE
 	for(var/obj/machinery/ntnet_relay/relay as anything in SSmachines.get_machines_by_type(/obj/machinery/ntnet_relay))
 		var/turf/relay_turf = get_turf(relay)
@@ -385,7 +472,7 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 			ntnet_online = TRUE
 			break
 	if(!ntnet_online)
-		return "NTNet relay offline."
+		return "NTNet 中继离线。"
 	var/telecom_online = FALSE
 	for(var/obj/machinery/telecomms/telecomms as anything in GLOB.telecomm_machines)
 		var/turf/telecom_turf = get_turf(telecomms)
@@ -393,30 +480,25 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 			telecom_online = TRUE
 			break
 	if(!telecom_online)
-		return "Telecommunications network offline."
+		return "电信网络离线。"
 	for(var/obj/machinery/computer/communications/base_console as anything in GLOB.shuttle_caller_list)
 		if(!istype(base_console))
 			continue
 		var/turf/base_turf = get_turf(base_console)
 		if(!(base_console.machine_stat & (BROKEN|NOPOWER|MAINT)) && base_console.is_operational && !isnull(base_turf) && is_station_level(base_turf.z))
 			return null
-	return "No powered fixed communications console base station online."
+	return "没有在线的固定通讯台基站。"
 
 /obj/item/command_platform/proc/has_station_uplink()
 	return isnull(get_uplink_failure_reason())
 
 /// Used by the communications controller for incoming messages without touching nullspace turfs.
 /obj/item/command_platform/proc/can_receive_comm_message()
-	if(QDELETED(src) || !has_usable_power())
+	if(QDELETED(src) || !has_usable_power() || isnull(get_turf(src)))
 		return FALSE
-	var/turf/current_turf = get_turf(src)
-	if(isnull(current_turf))
-		return FALSE
-#ifdef UNIT_TESTS
-	if(tianguan_unit_test_uplink_override)
-		return TRUE
-#endif
-	return is_station_level(current_turf.z) || is_centcom_level(current_turf.z)
+	// Match the station uplink rules: station z-level only, and no EMP/EMAG lockout,
+	// offline NTNet/telecom, or missing fixed-console base station.
+	return has_station_uplink()
 
 /obj/item/command_platform/proc/receive_comm_message(datum/comm_message/sending, unique = FALSE)
 	if(unique)
@@ -437,16 +519,20 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 	if(!isnum(answer_index) || !isnum(message_index))
 		message_admins("[ADMIN_LOOKUPFLW(user)] provided an invalid index type when replying to a message on [src] [ADMIN_JMP(src)]. This should not happen.")
 		return
-	if(answer_index < 1 || message_index < 1 || message_index > length(messages))
+	if(answer_index < 1 || message_index < 1 || !islist(messages) || message_index > length(messages))
 		return
 	var/datum/comm_message/message = messages[message_index]
 	if(!istype(message) || message.answered)
 		return
+	if(answer_index > length(message.possible_answers))
+		return
 	message.answered = answer_index
-	message.answer_callback.InvokeAsync()
+	message.answer_callback?.InvokeAsync()
 
 /obj/item/command_platform/proc/delete_portable_message(list/params)
 	if(!authenticated)
+		return
+	if(!islist(messages))
 		return
 	var/message_index = text2num(params["message"])
 	if(!message_index || message_index < 1 || message_index > length(messages))
@@ -495,7 +581,7 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 		to_chat(user, span_warning("需要随身携带有效的舰长 ID 卡才能发布优先公告。"))
 		playsound(src, 'sound/machines/terminal/terminal_prompt_deny.ogg', 50, FALSE)
 		return
-	if(!can_afford_energy_fraction(TIANGUAN_CP_ANNOUNCEMENT_COST))
+	if(!can_afford_energy(TIANGUAN_CP_ANNOUNCEMENT_COST))
 		report_low_battery(user)
 		return
 	if(!GLOB.communications_controller.can_announce(user, FALSE))
@@ -504,7 +590,7 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 	var/input = tgui_input_text(user, "请输入全站优先公告内容。", "优先公告", max_length = MAX_MESSAGE_LEN)
 	if(!input || !user.can_perform_action(src, ALLOW_SILICON_REACH))
 		return
-	if(!authenticated || !user.is_holding(src) || !has_station_uplink() || !has_captain_id(user) || !can_afford_energy_fraction(TIANGUAN_CP_ANNOUNCEMENT_COST))
+	if(!authenticated || !user.is_holding(src) || !has_station_uplink() || !has_captain_id(user) || !can_afford_energy(TIANGUAN_CP_ANNOUNCEMENT_COST))
 		return
 	if(!(GLOB.communications_controller.can_announce(user, FALSE)))
 		return
@@ -513,7 +599,9 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 	else
 		input = "..."
 		user.visible_message(span_notice("[user]无法发出声音，[src]代替发出了公告。"), span_notice("你无法发出声音，[src]代你发出了公告。"))
-	spend_energy_fraction(TIANGUAN_CP_ANNOUNCEMENT_COST)
+	if(!spend_energy(TIANGUAN_CP_ANNOUNCEMENT_COST))
+		report_low_battery(user)
+		return
 	var/turf/user_turf = get_turf(user)
 	var/announcement_style_title = (!isnull(user_turf) && is_centcom_level(user_turf.z)) ? "中央指挥部" : "指挥部"
 	playsound(src, 'sound/machines/terminal/terminal_prompt_confirm.ogg', 50, FALSE)
@@ -541,7 +629,7 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 	if(!isnull(destination) && !recipient)
 		return
 	playsound(src, 'sound/machines/terminal/terminal_prompt_confirm.ogg', 50, FALSE)
-	var/associates = recipient || "CentCom"
+	var/associates = recipient || "中央指挥部"
 	if(recipient)
 		tianguan_send_associate_message(message, user, recipient)
 	else
@@ -557,6 +645,8 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 		playsound(src, 'sound/machines/terminal/terminal_prompt_deny.ogg', 50, FALSE)
 		return
 	var/new_sec_level = SSsecurity_level.text_level_to_number(params["newSecurityLevel"])
+	if(!isnum(new_sec_level))
+		return
 	if(new_sec_level < SEC_LEVEL_GREEN || new_sec_level > SEC_LEVEL_AMBER)
 		return
 	if(SSsecurity_level.get_current_level_as_number() >= SEC_LEVEL_DELTA)
@@ -611,40 +701,19 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 		user.log_message("enabled airlock engineering override.", LOG_GAME)
 		deadchat_broadcast(" enabled airlock engineering override at [span_name("[get_area_name(user, TRUE)]")].", span_name("[user.real_name]"), user, message_type = DEADCHAT_ANNOUNCEMENT)
 
-/obj/item/command_platform/proc/call_portable_shuttle(mob/living/user, list/params)
-	var/reason = trim(params["reason"] || "", MAX_MESSAGE_LEN)
-	if(length(reason) < CALL_SHUTTLE_REASON_LENGTH)
-		return
-	var/can_evac = SSshuttle.canEvac()
-	if(can_evac != TRUE)
-		if(istext(can_evac))
-			to_chat(user, span_warning("[can_evac]"))
-		return
-	if(!begin_restricted_action(user, TIANGUAN_CP_SHUTTLE_COST, TIANGUAN_CP_SHUTTLE_DELAY, "呼叫紧急穿梭机", FALSE))
-		return
-	SSshuttle.requestEvac(user, reason)
-	post_portable_status("shuttle", null, null, user)
-
-/obj/item/command_platform/proc/recall_portable_shuttle(mob/living/user)
-	if(!SSshuttle.can_recall(user))
-		return
-	if(!begin_restricted_action(user, TIANGUAN_CP_SHUTTLE_COST, TIANGUAN_CP_SHUTTLE_DELAY, "召回紧急穿梭机", FALSE))
-		return
-	SSshuttle.cancel_evac(user)
-
 /* ───────────────────────── Restricted action timing and warnings ───────────────────────── */
 
-/obj/item/command_platform/proc/portable_action_still_valid(mob/living/user, cost_fraction, needs_captain = TRUE)
+/obj/item/command_platform/proc/portable_action_still_valid(mob/living/user, cost_joules, needs_captain = TRUE)
 	if(QDELETED(src) || QDELETED(user) || !istype(user) || !user.is_holding(src))
 		return FALSE
 	if(!authenticated || disabled_until > world.time || !has_usable_power() || !has_station_uplink())
 		return FALSE
 	if(needs_captain && !has_captain_id(user))
 		return FALSE
-	return can_afford_energy_fraction(cost_fraction)
+	return can_afford_energy(cost_joules)
 
-/obj/item/command_platform/proc/begin_restricted_action(mob/living/user, cost_fraction, delay, action_label, needs_captain = TRUE)
-	if(!authenticated || !user.is_holding(src))
+/obj/item/command_platform/proc/begin_restricted_action(mob/living/user, cost_joules, delay, action_label, needs_captain = TRUE)
+	if(!authenticated || !user.is_holding(src) || restricted_action_in_progress)
 		return FALSE
 	if(needs_captain && !has_captain_id(user))
 		to_chat(user, span_warning("需要随身携带有效的舰长 ID 卡才能执行该指令。"))
@@ -655,44 +724,55 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 		to_chat(user, span_warning("指挥链路不可用：[uplink_reason]"))
 		playsound(src, 'sound/machines/terminal/terminal_prompt_deny.ogg', 50, FALSE)
 		return FALSE
-	if(!can_afford_energy_fraction(cost_fraction))
-		report_low_battery(user, cost_fraction)
+	if(!can_afford_energy(cost_joules))
+		report_low_battery(user, cost_joules)
 		return FALSE
-	user.visible_message(
-		span_warning("[user]手中的[src]亮起警示灯并发出警报声，正在请求执行[action_label]。"),
-		span_warning("你手中的[src]亮起警示灯并发出警报声，正在执行[action_label]。"),
-	)
-	playsound(src, 'sound/machines/terminal/terminal_alert.ogg', 60, FALSE)
-	var/datum/callback/check = CALLBACK(src, PROC_REF(portable_action_still_valid), user, cost_fraction, needs_captain)
-	if(!do_after(user, delay, src, extra_checks = check))
-		to_chat(user, span_warning("操作中断。"))
+	restricted_action_in_progress = TRUE
+	// Warn once per cooldown so spamming the button cannot flood nearby players
+	// with alarm sounds and visible messages while the progress bar runs.
+	if(world.time >= next_restricted_alert_at)
+		next_restricted_alert_at = world.time + TIANGUAN_CP_WARNING_COOLDOWN
+		user.visible_message(
+			span_warning("[user]手中的[src]亮起警示灯并发出警报声，正在请求执行[action_label]。"),
+			span_warning("你手中的[src]亮起警示灯并发出警报声，正在执行[action_label]。"),
+		)
+		playsound(src, 'sound/machines/terminal/terminal_alert.ogg', 60, FALSE)
+	var/datum/callback/check = CALLBACK(src, PROC_REF(portable_action_still_valid), user, cost_joules, needs_captain)
+	var/completed = do_after(user, delay, src, extra_checks = check)
+	restricted_action_in_progress = FALSE
+	if(!completed)
+		if(!QDELETED(user))
+			to_chat(user, span_warning("操作中断。"))
 		return FALSE
-	if(!portable_action_still_valid(user, cost_fraction, needs_captain))
+	if(!portable_action_still_valid(user, cost_joules, needs_captain))
 		return FALSE
-	if(!spend_energy_fraction(cost_fraction))
-		report_low_battery(user, cost_fraction)
+	if(!spend_energy(cost_joules))
+		if(!QDELETED(user))
+			report_low_battery(user, cost_joules)
 		return FALSE
 	return TRUE
 
-/obj/item/command_platform/proc/report_low_battery(mob/living/user, cost_fraction)
+/obj/item/command_platform/proc/report_low_battery(mob/living/user, cost_joules)
 	to_chat(user, span_warning("[src]电量不足，无法执行该指令。"))
 	playsound(src, 'sound/machines/terminal/terminal_prompt_deny.ogg', 50, FALSE)
-	if(cost_fraction && !QDELETED(power_cell))
-		var/required = round(power_cell.maxcharge * cost_fraction)
-		var/remaining = round(power_cell.charge)
-		to_chat(user, span_notice("该指令需要约 [required] J，当前电量为 [remaining] J。"))
+	if(cost_joules)
+		var/obj/item/stock_parts/power_store/cell/installed = get_cell()
+		if(!isnull(installed) && !cell_is_infinite(installed))
+			var/required = round(cost_joules)
+			var/remaining = round(installed.charge)
+			to_chat(user, span_notice("该指令需要约 [required] J，当前电量为 [remaining] J。"))
 
 /* ───────────────────────── Durability, battery replacement, EMP and EMAG ───────────────────────── */
 
 /obj/item/command_platform/screwdriver_act(mob/living/user, obj/item/tool)
-	if(isnull(power_cell))
+	var/obj/item/stock_parts/power_store/cell/installed = get_cell()
+	if(isnull(installed))
 		to_chat(user, span_warning("[src]的电池仓已经是空的。"))
 		return ITEM_INTERACT_BLOCKING
 	end_session(TRUE)
-	var/obj/item/stock_parts/power_store/cell/ejected = power_cell
 	power_cell = null
-	if(!user.put_in_hands(ejected))
-		ejected.forceMove(drop_location())
+	if(!user.put_in_hands(installed))
+		installed.forceMove(drop_location())
 	tool.play_tool_sound(src, 50)
 	to_chat(user, span_notice("你取出并更换了[src]的电池。"))
 	return ITEM_INTERACT_SUCCESS
@@ -700,7 +780,7 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 /obj/item/command_platform/item_interaction(mob/living/user, obj/item/tool, list/modifiers)
 	if(!istype(tool, /obj/item/stock_parts/power_store/cell))
 		return NONE
-	if(!isnull(power_cell))
+	if(!isnull(get_cell()))
 		to_chat(user, span_warning("[src]的电池仓里已经有一块电池。"))
 		return ITEM_INTERACT_BLOCKING
 	var/obj/item/stock_parts/power_store/cell/new_cell = tool
@@ -714,7 +794,9 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 	if(atom_integrity >= max_integrity)
 		to_chat(user, span_notice("[src]的外壳没有损坏。"))
 		return ITEM_INTERACT_BLOCKING
-	if(!tool.use_tool(src, user, 3 SECONDS, volume = 50))
+	if(!tool.tool_start_check(user, amount = 1))
+		return ITEM_INTERACT_BLOCKING
+	if(!tool.use_tool(src, user, 3 SECONDS, volume = 50, amount = 1))
 		return ITEM_INTERACT_BLOCKING
 	repair_damage(20)
 	to_chat(user, span_notice("你修复了[src]的一部分外壳损伤。"))
@@ -727,8 +809,9 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 	end_session(TRUE)
 	var/heavy = severity != EMP_LIGHT
 	disabled_until = max(disabled_until, world.time + (heavy ? TIANGUAN_CP_EMP_HEAVY_LOCKOUT : TIANGUAN_CP_EMP_LIGHT_LOCKOUT))
-	if(!QDELETED(power_cell))
-		power_cell.use(power_cell.maxcharge * (heavy ? 1 : 0.25), force = TRUE)
+	var/obj/item/stock_parts/power_store/cell/installed = get_cell()
+	if(!isnull(installed))
+		installed.use(installed.maxcharge * (heavy ? 1 : 0.25), force = TRUE)
 	if(ismob(loc))
 		var/mob/holder = loc
 		to_chat(holder, span_warning("[src]屏幕闪烁并发出刺耳噪声，登录已失效。"))
@@ -741,8 +824,9 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 		return FALSE
 	end_session(TRUE)
 	disabled_until = world.time + TIANGUAN_CP_EMAG_LOCKOUT
-	if(!QDELETED(power_cell))
-		power_cell.use(power_cell.maxcharge * 0.25, force = TRUE)
+	var/obj/item/stock_parts/power_store/cell/installed = get_cell()
+	if(!isnull(installed))
+		installed.use(installed.maxcharge * 0.25, force = TRUE)
 	playsound(src, 'sound/machines/terminal/terminal_alert.ogg', 60, FALSE)
 	user?.log_message("used an electromagnetic card on [src] at [AREACOORD(user)]; the portable command platform locked out instead of granting access.", LOG_GAME)
 	message_admins("[ADMIN_LOOKUPFLW(user)] EMAGed [src] at [AREACOORD(user)]. The portable platform denies extra access and broadcasts a tamper alert.")
@@ -760,10 +844,9 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 #undef TIANGUAN_CP_EMERGENCY_ACCESS_COST
 #undef TIANGUAN_CP_ENG_OVERRIDE_COST
 #undef TIANGUAN_CP_ASSOCIATE_MESSAGE_COST
-#undef TIANGUAN_CP_SHUTTLE_COST
 #undef TIANGUAN_CP_RESTRICTED_DELAY
-#undef TIANGUAN_CP_SHUTTLE_DELAY
 #undef TIANGUAN_CP_IMPORTANT_ACTION_COOLDOWN
+#undef TIANGUAN_CP_WARNING_COOLDOWN
 #undef TIANGUAN_CP_EMP_LIGHT_LOCKOUT
 #undef TIANGUAN_CP_EMP_HEAVY_LOCKOUT
 #undef TIANGUAN_CP_EMAG_LOCKOUT

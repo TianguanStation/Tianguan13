@@ -1,5 +1,0 @@
-author: "lanhongqiu"
-date: 2026-12-28
-delete-after: False
-changes:
-  - rscadd: "新增“指挥平台电脑”：可以随身携带的小型指挥通讯终端。支持消息、全站公告和状态屏，高危指令需要读条与耗电，并由站内固定通讯台、NTNet 与电信链路提供受限的连接；默认放在舰长柜子中。"
