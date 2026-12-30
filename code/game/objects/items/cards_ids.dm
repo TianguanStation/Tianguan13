@@ -193,16 +193,10 @@
 		//putting it in your pocket doesn't let you use it as access.
 		UnregisterSignal(user, COMSIG_MOB_RETRIEVE_ACCESS)
 
-/obj/item/card/id/dropped(mob/user)
+/obj/item/card/id/dropped(mob/user, silent = FALSE)
 	UnregisterSignal(user, list(COMSIG_MOVABLE_POINTED, COMSIG_MOB_RETRIEVE_ACCESS))
 	if(isitem(loc))
 		equip_to_item_loc(loc) // "dropped" into an item, like a worn wallet
-	if(ishuman(user))
-		var/mob/living/carbon/human/as_human = user
-		as_human.update_visible_name()
-	return ..()
-
-/obj/item/card/id/dropped(mob/user, silent = FALSE)
 	. = ..()
 	if(ishuman(user))
 		var/mob/living/carbon/human/as_human = user

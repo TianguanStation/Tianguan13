@@ -796,6 +796,8 @@
 	)
 
 /obj/item/circuitboard/machine/chem_dispenser/mutagensaltpeter
+	name = "Botanical Chem Dispenser"
+	greyscale_colors = CIRCUIT_COLOR_SERVICE
 	build_path = /obj/machinery/chem_dispenser/mutagensaltpeter
 	specific_parts = TRUE
 	req_components = list(

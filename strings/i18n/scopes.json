@@ -69675,6 +69675,7 @@
   "obj.47a019ced26b2668": ["/obj/structure/statue/sandstone/assistant#name"],
   "obj.47a1dba9d362dd08": ["/obj/machinery/suit_storage_unit/vitezstvi#desc"],
   "obj.47a37fab5cd9083a": ["/obj/item/book/manual/nuclear#name","/obj/item/book/manual/nuclear#starting_title"],
+  "obj.47a41ae869b6b53c": ["/obj/item/circuitboard/machine/chem_dispenser/mutagensaltpeter#name"],
   "obj.47a4493bcca43e16": ["/obj/item/circuit_component/mod_program/radar#populate_ports()"],
   "obj.47a6be893ab97a8a": ["/obj/item/kitchen/fork#suicide_act()"],
   "obj.47a6dea942137137": ["/obj/item/organ/tongue/ethereal#attack_verb_continuous","/obj/item/toy/plush/ethereal#attack_verb_continuous"],

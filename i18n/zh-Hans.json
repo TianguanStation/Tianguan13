@@ -7558,7 +7558,7 @@
 		"/obj/item/circuitboard/machine/chem_dispenser/drinks/beer/fullupgrade": "酒精饮料分配器",
 		"/obj/item/circuitboard/machine/chem_dispenser/drinks/fullupgrade": "汽水机",
 		"/obj/item/circuitboard/machine/chem_dispenser/fullupgrade": "化学药剂分配器",
-		"/obj/item/circuitboard/machine/chem_dispenser/mutagensaltpeter": "化学药剂分配器",
+		"/obj/item/circuitboard/machine/chem_dispenser/mutagensaltpeter": "植物化学分配器",
 		"/obj/item/circuitboard/machine/chem_heater": "化学加热器",
 		"/obj/item/circuitboard/machine/chem_mass_spec": "高效液相色谱仪",
 		"/obj/item/circuitboard/machine/chem_master": "化学大师3000",

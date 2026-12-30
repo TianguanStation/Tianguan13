@@ -212,6 +212,8 @@
 	character.dna.mutant_bodyparts.Cut()
 
 	. = ..()
-	GLOB.chat_colors_by_mob_name[character.name] = list(character.chat_color, character.chat_color_darkened) // by now the mob has had its prefs applied to it
+	var/chat_color_key = character.real_name || character.name
+	if(chat_color_key && chat_color_key != "Unknown" && character.chat_color && character.chat_color_darkened)
+		GLOB.chat_colors_by_mob_name[chat_color_key] = list(character.chat_color, character.chat_color_darkened) // by now the mob has had its prefs applied to it
 
 #undef MAX_MUTANT_ROWS

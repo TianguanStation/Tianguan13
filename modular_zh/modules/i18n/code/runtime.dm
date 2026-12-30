@@ -2000,6 +2000,12 @@ GLOBAL_VAR_INIT(i18n_type_var_tables_loaded, FALSE)
 	if(findtext(tail, " - Purchased by ") == 1)
 		return null
 	var/localized_base = lang_type_display_text(src, lang_type_name_keys()) || lang_localize_display_name(base, "[type]")
+	var/locale = GLOB.i18n_server_locale || DEFAULT_UI_LOCALE
+	if(locale != DEFAULT_UI_LOCALE)
+		var/list/global_reverse = GLOB.i18n_catalogs[I18N_CATALOG_PAIRED_BUCKET]?[locale]?[I18N_DOMAIN_GLOBAL_REVERSE]
+		var/affix_template = global_reverse?["{0}[tail]"]
+		if(istext(affix_template) && findtext(affix_template, "{0}"))
+			return replacetext(affix_template, "{0}", localized_base)
 	return "[localized_base][tail]"
 
 /// 运行期把**材料名**拼在类型名**前面**的那批（`/obj/item/coin/gold` 的 `"gold coin"`、
@@ -2138,6 +2144,8 @@ GLOBAL_VAR_INIT(i18n_area_index_dirty, TRUE)
 		var/typed_desc = lang_type_display_text(src, lang_type_desc_keys())
 		if(typed_desc)
 			return typed_desc
+	if(HAS_TRAIT(src, TRAIT_WAS_RENAMED))
+		return display_desc
 	. = lang_reverse_suffixed(display_desc)
 	if(. == display_desc)
 		. = lang_localize_chain(display_desc, GLOB.i18n_server_locale || DEFAULT_UI_LOCALE, allow_template = TRUE, exact_already_checked = TRUE)

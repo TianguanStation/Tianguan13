@@ -184,6 +184,10 @@
 		return
 
 	inited.item_flags |= IN_STORAGE
+	inited.pixel_x = inited.base_pixel_x
+	inited.pixel_y = inited.base_pixel_y
+	inited.pixel_w = inited.base_pixel_w
+	inited.pixel_z = inited.base_pixel_z
 	RegisterSignal(inited, COMSIG_MOUSEDROPPED_ONTO, PROC_REF(mousedrop_receive))
 
 /// Automatically ran on all object insertions: flag marking and view refreshing.
@@ -194,6 +198,10 @@
 		return
 
 	arrived.item_flags |= IN_STORAGE
+	arrived.pixel_x = arrived.base_pixel_x
+	arrived.pixel_y = arrived.base_pixel_y
+	arrived.pixel_w = arrived.base_pixel_w
+	arrived.pixel_z = arrived.base_pixel_z
 	arrived.on_enter_storage(src)
 	RegisterSignal(arrived, COMSIG_MOUSEDROPPED_ONTO, PROC_REF(mousedrop_receive))
 	SEND_SIGNAL(arrived, COMSIG_ITEM_STORED, src)
