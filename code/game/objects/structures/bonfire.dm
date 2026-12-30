@@ -81,8 +81,9 @@
 		if(!LAZYACCESS(modifiers, ICON_X) || !LAZYACCESS(modifiers, ICON_Y))
 			return ITEM_INTERACT_SUCCESS
 		//Clamp it so that the icon never moves more than 16 pixels in either direction (thus leaving the table turf)
-		tool.pixel_x = tool.base_pixel_x + clamp(text2num(LAZYACCESS(modifiers, ICON_X)) - 16, -(ICON_SIZE_X/2), ICON_SIZE_X/2)
-		tool.pixel_y = tool.base_pixel_y + clamp(text2num(LAZYACCESS(modifiers, ICON_Y)) - 16, -(ICON_SIZE_Y/2), ICON_SIZE_Y/2)
+		var/x_offset = clamp(text2num(LAZYACCESS(modifiers, ICON_X)) - 16, -(ICON_SIZE_X/2), ICON_SIZE_X/2)
+		var/y_offset = clamp(text2num(LAZYACCESS(modifiers, ICON_Y)) - 16, -(ICON_SIZE_Y/2), ICON_SIZE_Y/2)
+		tool.set_turf_pixel_offset(x_offset, y_offset)
 		return ITEM_INTERACT_SUCCESS
 
 	return NONE
@@ -99,8 +100,7 @@
 			return
 		for(var/obj/item/grown/log/bonfire_log in contents)
 			bonfire_log.forceMove(drop_location())
-			bonfire_log.pixel_x += rand(1,4)
-			bonfire_log.pixel_y += rand(1,4)
+			bonfire_log.set_turf_pixel_offset(rand(1, 4), rand(1, 4))
 		if(can_buckle || grill)
 			new /obj/item/stack/rods(loc)
 		qdel(src)

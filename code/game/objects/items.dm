@@ -258,6 +258,9 @@
 
 	. = ..()
 
+	if(mapload)
+		normalize_mapload_pixel_offset()
+
 	// Handle adding item associated actions
 	for(var/path in actions_types)
 		INVOKE_ASYNC(src, PROC_REF(add_item_action), path)
@@ -930,13 +933,40 @@ GAME_VERB_SRC(/obj/item, verb_pickup, oview(1), "拾取", null)
 	callback = CALLBACK(src, PROC_REF(after_throw), callback) //replace their callback with our own
 	. = ..(target, range, speed, thrower, spin, diagonals_first, callback, force, gentle, quickstart = quickstart)
 
+/// Applies a turf placement pixel offset while routing positive Y offsets through visual-only `pixel_z`
+/// so items resting on the upper half of a table/tile do not physically overlap higher-layer atoms
+/// (windows, airlocks, mobs) on the tile to the north under BYOND SIDE_MAP sorting, while negative Y
+/// offsets remain on `pixel_y` so southern table-seam overhangs continue to sort above lower tables.
+/obj/item/proc/set_turf_pixel_offset(x_offset = 0, y_offset = 0)
+	pixel_x = base_pixel_x + x_offset
+	pixel_w = base_pixel_w
+	if(y_offset > 0)
+		pixel_y = base_pixel_y
+		pixel_z = base_pixel_z + y_offset
+	else
+		pixel_y = base_pixel_y + y_offset
+		pixel_z = base_pixel_z
+
+/// Normalizes small positive map-placed `pixel_y` offsets (<= half a tile) onto visual-only `pixel_z`
+/// while leaving wall-mounted directional offsets (> half a tile) untouched.
+/obj/item/proc/normalize_mapload_pixel_offset()
+	if(isturf(loc) && pixel_y > base_pixel_y && pixel_y <= base_pixel_y + (ICON_SIZE_Y * 0.5))
+		pixel_z += pixel_y - base_pixel_y
+		pixel_y = base_pixel_y
+
+/// Resets all pixel offsets (physical and visual) back to the item's base offsets.
+/obj/item/proc/reset_pixel_offsets()
+	pixel_x = base_pixel_x
+	pixel_y = base_pixel_y
+	pixel_w = base_pixel_w
+	pixel_z = base_pixel_z
+
 /obj/item/proc/after_throw(datum/callback/callback)
 	if (callback) //call the original callback
 		. = callback.Invoke()
 	item_flags &= ~IN_INVENTORY
-	if(!pixel_y && !pixel_x && !(item_flags & NO_PIXEL_RANDOM_DROP))
-		pixel_x = rand(-8,8)
-		pixel_y = rand(-8,8)
+	if(!pixel_y && !pixel_x && !pixel_z && !(item_flags & NO_PIXEL_RANDOM_DROP))
+		set_turf_pixel_offset(rand(-8, 8), rand(-8, 8))
 
 /// Takes the location to move the item to, and optionally the mob doing the removing
 /// If no mob is provided, we'll pass in the location, assuming it is a mob
@@ -1604,7 +1634,7 @@ GAME_VERB_SRC(/obj/item, verb_pickup, oview(1), "拾取", null)
 	animation_matrix.Turn(pick(-30, 30))
 	animation_matrix.Scale(0.65)
 
-	animate(pickup, alpha = 175, pixel_x = to_x, pixel_y = to_y, time = 0.3 SECONDS, transform = animation_matrix, easing = CUBIC_EASING)
+	animate(pickup, alpha = 175, pixel_x = to_x, pixel_y = to_y, pixel_w = 0, pixel_z = 0, time = 0.3 SECONDS, transform = animation_matrix, easing = CUBIC_EASING)
 	animate(alpha = 0, transform = matrix().Scale(0.7), time = 0.1 SECONDS)
 
 /obj/item/proc/do_drop_animation(atom/moving_from)
@@ -1641,6 +1671,7 @@ GAME_VERB_SRC(/obj/item, verb_pickup, oview(1), "拾取", null)
 	//We're moving from these chords to our current ones
 	var/old_x = pixel_x
 	var/old_y = pixel_y
+	var/old_z = pixel_z
 	var/old_alpha = alpha
 	var/matrix/old_transform = transform
 	var/matrix/animation_matrix = new(old_transform)
@@ -1649,12 +1680,13 @@ GAME_VERB_SRC(/obj/item, verb_pickup, oview(1), "拾取", null)
 
 	pixel_x = from_x
 	pixel_y = from_y
+	pixel_z = base_pixel_z
 	alpha = 0
 	transform = animation_matrix
 
 	SEND_SIGNAL(src, COMSIG_ATOM_TEMPORARY_ANIMATION_START, 3)
 	// This is instant on byond's end, but to our clients this looks like a quick drop
-	animate(src, alpha = old_alpha, pixel_x = old_x, pixel_y = old_y, transform = old_transform, time = 3, easing = CUBIC_EASING)
+	animate(src, alpha = old_alpha, pixel_x = old_x, pixel_y = old_y, pixel_z = old_z, transform = old_transform, time = 3, easing = CUBIC_EASING)
 
 /// Returns list(ox, oy) visual offset from a thin directional border atom's tile center onto its border pane.
 /proc/border_attack_visual_offset(atom/attacked_atom)

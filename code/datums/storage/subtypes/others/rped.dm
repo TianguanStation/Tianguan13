@@ -110,8 +110,7 @@
 			break
 		if(!attempt_remove(part, dump_loc, silent = TRUE))
 			continue
-		part.pixel_x = part.base_pixel_x + rand(-8, 8)
-		part.pixel_y = part.base_pixel_y + rand(-8, 8)
+		part.set_turf_pixel_offset(rand(-8, 8), rand(-8, 8))
 
 ///bluespace variant
 /datum/storage/rped/bluespace
