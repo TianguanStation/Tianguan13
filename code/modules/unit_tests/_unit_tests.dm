@@ -455,6 +455,7 @@
 #include "~tianguan\uar_marine_footsteps.dm"
 #include "~tianguan\round_logs_archive.dm"
 #include "~tianguan\stun_staff.dm"
+#include "~tianguan\ballistics.dm"
 #include "~tianguan\command_platform.dm"
 // TIANGUAN EDIT END
 // END_INCLUDE

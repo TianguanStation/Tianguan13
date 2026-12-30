@@ -594,9 +594,7 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 		return
 	if(!(GLOB.communications_controller.can_announce(user, FALSE)))
 		return
-	if(user.try_speak(input))
-		input = user.treat_message(input)["message"]
-	else
+	if(!user.try_speak(input))
 		input = "..."
 		user.visible_message(span_notice("[user]无法发出声音，[src]代替发出了公告。"), span_notice("你无法发出声音，[src]代你发出了公告。"))
 	if(!spend_energy(TIANGUAN_CP_ANNOUNCEMENT_COST))
@@ -657,6 +655,9 @@ GLOBAL_LIST_EMPTY(tianguan_command_platform_consoles)
 	if(!begin_restricted_action(user, TIANGUAN_CP_SECURITY_LEVEL_COST, TIANGUAN_CP_RESTRICTED_DELAY, "更改警戒级别", TRUE))
 		return
 	if(!authenticated || !has_captain_id(user))
+		return
+	if(SSsecurity_level.get_current_level_as_number() >= SEC_LEVEL_DELTA)
+		to_chat(user, span_warning("当前警戒级别受到限制，无法更改。"))
 		return
 	if(SSsecurity_level.get_current_level_as_number() != new_sec_level)
 		SSsecurity_level.set_level(new_sec_level)

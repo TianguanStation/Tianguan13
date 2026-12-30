@@ -752,6 +752,8 @@
 			pixel_y = tick_start_wy - final_turf_wy
 
 			var/has_started_chain = FALSE
+			var/path_wx = tick_start_wx
+			var/path_wy = tick_start_wy
 			if (LAZYLEN(visual_waypoints))
 				for (var/list/wp as anything in visual_waypoints)
 					var/wp_px = wp[1] - final_turf_wx
@@ -766,6 +768,10 @@
 							pixel_y = wp_py
 					else
 						animate(pixel_x = wp_px, pixel_y = wp_py, time = wp_time)
+					if (path_wx != wp[1] || path_wy != wp[2])
+						on_projectile_path_segment(path_wx, path_wy, wp[1], wp[2], final_turf.z)
+					path_wx = wp[1]
+					path_wy = wp[2]
 
 			var/final_time = seg_accum_dist * time_scale
 			var/need_final_segment = !has_started_chain || seg_accum_dist > 0 || pixel_x != final_px || pixel_y != final_py
@@ -788,6 +794,11 @@
 			if (pixel_x != final_px || pixel_y != final_py)
 				pixel_x = final_px
 				pixel_y = final_py
+
+			var/final_world_x = final_turf_wx + final_px
+			var/final_world_y = final_turf_wy + final_py
+			if (path_wx != final_world_x || path_wy != final_world_y)
+				on_projectile_path_segment(path_wx, path_wy, final_world_x, final_world_y, final_turf.z)
 
 	return movements_done
 

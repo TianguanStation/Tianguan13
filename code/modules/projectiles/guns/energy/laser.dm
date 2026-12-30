@@ -150,6 +150,11 @@
 	ammo_x_offset = 1
 	light_color = COLOR_AMMO_HELLFIRE
 
+// TianGuan: the Type 4 hellfire gun uses its dedicated report, while other hellfire-ammo guns keep their own firing sounds.
+/obj/item/gun/energy/laser/hellgun/update_ammo_types()
+	. = ..()
+	fire_sound = 'sound/items/weapons/leviathan_fire.mp3'
+
 /obj/item/gun/energy/laser/captain
 	name = "antique laser gun"
 	desc = "This is an antique laser gun. All craftsmanship is of the highest quality. It is decorated with assistant leather and chrome. \

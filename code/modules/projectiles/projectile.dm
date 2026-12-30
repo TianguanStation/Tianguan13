@@ -352,6 +352,23 @@
 	SEND_SIGNAL(src, COMSIG_PROJECTILE_RANGE_OUT)
 	qdel(src)
 
+/// Whether to skip this projectile's default impact sounds for the target because a replacement cue is played.
+/// Ballistic bullets override this for hard walls and metal mechs that use the armor ricochet cue.
+/obj/projectile/proc/should_suppress_default_impact_sounds(atom/target)
+	return FALSE
+
+/// Sound used for an impact when the projectile has no explicit hitsound. Defaults to the target's impact_sound.
+/obj/projectile/proc/get_impact_sound(atom/target)
+	return target.impact_sound
+
+/// Volume used for the default impact sound. Defaults to the damage-based impact volume.
+/obj/projectile/proc/get_impact_sound_volume(atom/target)
+	return vol_by_damage()
+
+/// Whether to skip the extra generic wall hit sound because the target's replacement impact cue already plays.
+/obj/projectile/proc/should_suppress_default_wall_hitsound(atom/target)
+	return FALSE
+
 /**
  * Called when the projectile hits something
  *
@@ -403,12 +420,14 @@
 	if(hitsound)
 		impact_sound = hitsound
 	else
-		impact_sound = target.impact_sound
+		impact_sound = get_impact_sound(target)
 		get_sfx()
-	playsound(src, get_sfx_skyrat(impact_sound), vol_by_damage(), TRUE, -1)
+	var/suppress_default_impact_sounds = should_suppress_default_impact_sounds(target)
+	if(!suppress_default_impact_sounds)
+		playsound(src, get_sfx_skyrat(impact_sound), get_impact_sound_volume(target), TRUE, -1)
 	// SKYRAT EDIT ADDITION END
 
-	if(isturf(target) && hitsound_wall)
+	if(isturf(target) && hitsound_wall && !suppress_default_impact_sounds && !should_suppress_default_wall_hitsound(target))
 		playsound(src, hitsound_wall, clamp(vol_by_damage() + (suppressed ? 0 : 20), 0, 100), TRUE, -1)
 
 	if(damage > 0 && (damage_type == BRUTE || damage_type == BURN) && iswallturf(target_turf) && prob(75))
@@ -419,7 +438,7 @@
 		target_wall.add_dent(WALL_DENT_SHOT, impact_x, impact_y)
 		return BULLET_ACT_HIT
 
-	if (hitsound)
+	if (hitsound && !suppress_default_impact_sounds)
 		playsound(src, hitsound, vol_by_damage(), TRUE, -1)
 
 	if (!isliving(target))
@@ -620,6 +639,11 @@
 
 		// Targets should handle their impact logic on our own and if they decide that we hit them, they call our on_hit
 		var/result = target.projectile_hit(src, def_zone, mode == PROJECTILE_PIERCE_HIT)
+		if(result == BULLET_ACT_BLOCK)
+			// A successful block, shield or other negated hit stops the projectile even when it rolled a pierce.
+			return PROJECTILE_IMPACT_SUCCESSFUL
+		if(result != BULLET_ACT_FORCE_PIERCE && mode == PROJECTILE_PIERCE_HIT)
+			on_projectile_pierce(target)
 		if (result != BULLET_ACT_FORCE_PIERCE && max_pierces && pierces >= max_pierces)
 			return PROJECTILE_IMPACT_SUCCESSFUL
 
@@ -1190,6 +1214,14 @@
 			return movements_done
 
 	return movements_done
+
+/// Called for each straight world-pixel segment the projectile actually traversed during a DMRUN tick.
+/obj/projectile/proc/on_projectile_path_segment(start_wx, start_wy, end_wx, end_wy, segment_z)
+	return
+
+/// Called after the projectile actually passes through a target (not blocked, reflected or cancelled).
+/obj/projectile/proc/on_projectile_pierce(atom/target)
+	return
 
 /// Called every time projectile animates its movement, in case child wants to have custom animations.
 /// Returning TRUE cancels normal animation

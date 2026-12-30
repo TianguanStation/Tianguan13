@@ -2,7 +2,7 @@
 #define MAX_ADMINBANS_PER_ADMIN 1
 #define MAX_ADMINBANS_PER_HEADMIN 3
 
-#define MAX_REASON_LENGTH 600
+#define MAX_REASON_LENGTH 2000
 
 // ZH EDIT ADDITION START - I18N - Keep localized labels separate from canonical role-ban identifiers.
 #define ROLEBAN_FIELD_PREFIX "ban_role_"
@@ -599,7 +599,7 @@ GLOBAL_LIST_INIT(roleban_long_job_lists, list(
 	reason = href_list["reason"]
 	if(!reason)
 		error_state += "No reason was provided."
-	if(length(reason) > MAX_REASON_LENGTH)
+	if(length_char(reason) > MAX_REASON_LENGTH)
 		error_state += "Reason cannot be more than [MAX_REASON_LENGTH] characters."
 	if(href_list["editid"])
 		edit_id = href_list["editid"]
@@ -774,6 +774,8 @@ GLOBAL_LIST_INIT(roleban_long_job_lists, list(
 	if(applies_to_admins)
 		send2adminchat("BAN ALERT","[kn] [msg]")
 	if(player_ckey)
+		if(length_char(note_reason) > 2040)
+			note_reason = "[copytext_char(note_reason, 1, 2038)]..."
 		create_message("note", player_ckey, admin_ckey, note_reason, null, null, 0, 0, null, 0, severity)
 
 	var/player_ban_notification = span_boldannounce("You have been [applies_to_admins ? "admin " : ""]banned by [usr.client.key] from [is_server_ban ? "the server" : " Roles: [roles_to_ban.Join(", ")]"].\nReason: [reason]</span><br>[span_danger("This ban is [isnull(duration) ? "permanent." : "temporary, it will be removed in [time_message]."] The round ID is [GLOB.round_id].")]")

@@ -4,3 +4,17 @@
 }
 
 gun_mode_switch1.ogg made by grungussuss, license: CC-BY-SA
+
+bullet_miss1.mp3, bullet_miss2.mp3, bullet_miss3.mp3, bullet_miss4.mp3, energy_miss1.mp3: taken from CM-SS13, license: CC-BY-SA-3.0.
+Source: https://github.com/cmss13-devs/cmss13/tree/0535055a7abcd3016123f2be2cd3db428c122dac/sound/bullets
+MP3 versions re-encoded from the original OGG files in the Starlight weapon audio pack.
+
+ricochet1_1.mp3, ricochet2_2.mp3, ricochet3_3.mp3, ricochet4_4.mp3: made by JustAdler for Starlight, license: CC-BY-3.0.
+Source: https://github.com/ss14Starlight/space-station-14
+MP3 versions re-encoded from the original OGG files in the Starlight weapon audio pack.
+
+gun/smg/c-20r.mp3: from "c-20r.ogg", taken from CM-SS13, license: CC-BY-SA-3.0; MP3 re-encoded from the Starlight weapon audio pack.
+Source: https://gitlab.com/cmdevs/colonial-warfare/-/tree/32cb5892413243cc74bb2d11df8e3085f8ef1164/sound/weapons
+
+leviathan_fire.mp3: from "leviathan_fire.ogg", taken from Aurora.3, license: CC-BY-SA-3.0; MP3 re-encoded from the Starlight weapon audio pack.
+Source: https://github.com/Aurorastation/Aurora.3/blob/master/sound/weapons/gunshot/ship_weapons/leviathan_fire.ogg

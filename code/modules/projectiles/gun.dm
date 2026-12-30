@@ -83,6 +83,10 @@
 	/// Lower values are worse, higher values are better.
 	var/projectile_speed_multiplier = 1
 
+	/// Extra speed multiplier applied only to ordinary ballistic bullet projectiles fired from this gun.
+	/// Defaults to 1 so non-ballistic guns, beams, spells and boss projectiles keep their normal velocity.
+	var/bullet_speed_multiplier = 1
+
 	var/spread = 0 //Spread induced by the gun itself.
 	var/randomspread = 1 //Set to 0 for shotguns. This is used for weapons that don't fire all their bullets at once.
 	var/dual_wield_spread = 24 //additional spread when dual wielding
