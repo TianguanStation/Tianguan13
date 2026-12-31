@@ -404,7 +404,8 @@
 	if(istype(source, /datum/move_loop/move))
 		var/datum/move_loop/move/move_source = source
 		move_source.direction = move_dir
-	var/step_dt = max(world.tick_lag * 2, min(belt_delay, 0.15 SECONDS))
+	var/min_step_dt = isliving(moving_parent) ? 0.15 SECONDS : 0.25 SECONDS
+	var/step_dt = max(world.tick_lag * 2, min(belt_delay, min_step_dt))
 	var/exact_stride = ICON_SIZE_ALL * step_dt / max(belt_delay, 0.2)
 	var/stride
 	if(exact_stride >= 2)

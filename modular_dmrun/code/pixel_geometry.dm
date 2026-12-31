@@ -1183,7 +1183,7 @@ var/global/list/dmrun_dynamic_canpass_tc
 		if(!islist(listeners))
 			if(istype(listeners, /datum/component))
 				var/datum/component/C = listeners
-				if(dmrun_is_generic_trigger_component(C, AM))
+				if(C.parent == AM && dmrun_is_generic_trigger_component(C, AM))
 					var/list/c_sigs = LAZYACCESS(C._signal_procs, T)
 					if(c_sigs && c_sigs[COMSIG_ATOM_ENTERED] && !c_sigs[COMSIG_ATOM_EXITED])
 						return TRUE
@@ -1192,7 +1192,7 @@ var/global/list/dmrun_dynamic_canpass_tc
 				if(!istype(L, /datum/component))
 					continue
 				var/datum/component/C = L
-				if(!dmrun_is_generic_trigger_component(C, AM))
+				if(C.parent != AM || !dmrun_is_generic_trigger_component(C, AM))
 					continue
 				var/list/c_sigs = LAZYACCESS(C._signal_procs, T)
 				if(c_sigs && c_sigs[COMSIG_ATOM_ENTERED] && !c_sigs[COMSIG_ATOM_EXITED])

@@ -460,8 +460,8 @@
 
 	// 1. Same-turf intra-tile probe (skip on turf crossing since Move() already fired COMSIG_ATOM_ENTERED on T).
 	// Read-only pre-scan avoids T.contents.Copy() and box allocations when no living mob, portal, or hazard is on T.
+	var/list/ignore_tc = null
 	if(!crossed_turf && length(T.contents) > 1)
-		var/t_has_enter = !!LAZYACCESS(T._listen_lookup, COMSIG_ATOM_ENTERED)
 		var/list/same_candidates
 		for(var/atom/movable/cand as anything in T.contents)
 			if(cand == src)
@@ -470,9 +470,66 @@
 				LAZYADD(same_candidates, cand)
 				continue
 			var/list/cdc = cand._datum_components
-			if(!radius_tc[cand.type] && !(cdc && (cdc[/datum/component/caltrop] || cdc[/datum/component/slippery])) && (!t_has_enter || cand.density || (!cand._signal_procs && !length(cdc))))
+			if(!radius_tc[cand.type] && !(cdc && (cdc[/datum/component/caltrop] || cdc[/datum/component/slippery])))
 				continue
 			LAZYADD(same_candidates, cand)
+		// Discover generic floor triggers directly from T._listen_lookup[COMSIG_ATOM_ENTERED]
+		// in O(|listeners|) instead of scanning every benign item in T.contents.
+		var/t_listeners = LAZYACCESS(T._listen_lookup, COMSIG_ATOM_ENTERED)
+		if(t_listeners)
+			ignore_tc = dmrun_icon_cache?["__dmrun_hazard_ignore_tc"]
+			if(!islist(ignore_tc) || dmrun_icon_cache["__dmrun_collider_ver"] != DMRUN_COLLIDER_CACHE_VER)
+				ignore_tc = dmrun_get_hazard_ignore_typecache()
+			if(!islist(t_listeners))
+				var/datum/L_one = t_listeners
+				var/atom/movable/g_cand = null
+				if(istype(L_one, /datum/component))
+					var/datum/component/C_one = L_one
+					if(ismovable(C_one.parent))
+						var/atom/movable/cp = C_one.parent
+						if(cp != src && !QDELETED(cp) && cp.loc == T && !cp.density && !isliving(cp) && !radius_tc[cp.type] && !ignore_tc[cp.type] && !(cp.flags_1 & ON_BORDER_1) && cp.invisibility <= SEE_INVISIBLE_LIVING && dmrun_is_generic_trigger_component(C_one, cp))
+							var/list/cs = LAZYACCESS(C_one._signal_procs, T)
+							if(cs && cs[COMSIG_ATOM_ENTERED] && !cs[COMSIG_ATOM_EXITED])
+								g_cand = cp
+				else if(ismovable(L_one))
+					var/atom/movable/am_one = L_one
+					if(am_one != src && !QDELETED(am_one) && am_one.loc == T && !am_one.density && !isliving(am_one) && !radius_tc[am_one.type] && !ignore_tc[am_one.type] && !(am_one.flags_1 & ON_BORDER_1) && am_one.invisibility <= SEE_INVISIBLE_LIVING)
+						var/list/asigs = LAZYACCESS(am_one._signal_procs, T)
+						if(asigs && asigs[COMSIG_ATOM_ENTERED] && !asigs[COMSIG_ATOM_EXITED])
+							g_cand = am_one
+				if(g_cand)
+					var/is_abs = FALSE
+					if(isitem(g_cand))
+						var/obj/item/I_chk = g_cand
+						is_abs = !!(I_chk.item_flags & ABSTRACT)
+					var/list/gdc = g_cand._datum_components
+					if(!is_abs && !(gdc && (gdc[/datum/component/caltrop] || gdc[/datum/component/slippery])))
+						LAZYOR(same_candidates, g_cand)
+			else
+				for(var/datum/L_cur as anything in t_listeners)
+					var/atom/movable/g_cand = null
+					if(istype(L_cur, /datum/component))
+						var/datum/component/C_cur = L_cur
+						if(ismovable(C_cur.parent))
+							var/atom/movable/cp = C_cur.parent
+							if(cp != src && !QDELETED(cp) && cp.loc == T && !cp.density && !isliving(cp) && !radius_tc[cp.type] && !ignore_tc[cp.type] && !(cp.flags_1 & ON_BORDER_1) && cp.invisibility <= SEE_INVISIBLE_LIVING && dmrun_is_generic_trigger_component(C_cur, cp))
+								var/list/cs = LAZYACCESS(C_cur._signal_procs, T)
+								if(cs && cs[COMSIG_ATOM_ENTERED] && !cs[COMSIG_ATOM_EXITED])
+									g_cand = cp
+					else if(ismovable(L_cur))
+						var/atom/movable/am_cur = L_cur
+						if(am_cur != src && !QDELETED(am_cur) && am_cur.loc == T && !am_cur.density && !isliving(am_cur) && !radius_tc[am_cur.type] && !ignore_tc[am_cur.type] && !(am_cur.flags_1 & ON_BORDER_1) && am_cur.invisibility <= SEE_INVISIBLE_LIVING)
+							var/list/asigs = LAZYACCESS(am_cur._signal_procs, T)
+							if(asigs && asigs[COMSIG_ATOM_ENTERED] && !asigs[COMSIG_ATOM_EXITED])
+								g_cand = am_cur
+					if(g_cand)
+						var/is_abs = FALSE
+						if(isitem(g_cand))
+							var/obj/item/I_chk = g_cand
+							is_abs = !!(I_chk.item_flags & ABSTRACT)
+						var/list/gdc = g_cand._datum_components
+						if(!is_abs && !(gdc && (gdc[/datum/component/caltrop] || gdc[/datum/component/slippery])))
+							LAZYOR(same_candidates, g_cand)
 		if(length(same_candidates))
 			var/list/prev_box = null
 			var/list/cur_box = null
@@ -553,13 +610,75 @@
 	for(var/turf/AT as anything in adj_turfs)
 		if(AT == T || !length(AT.contents))
 			continue
-		var/at_has_enter = !!LAZYACCESS(AT._listen_lookup, COMSIG_ATOM_ENTERED)
-		for(var/atom/movable/hazard as anything in AT.contents)
-			if(hazard == src)
+		var/list/at_candidates = null
+		for(var/atom/movable/cand as anything in AT.contents)
+			if(cand == src)
 				continue
-			// Inline union of all 3 dmrun_hazard_radius() branches before reading hazard.transform (which allocates an identity /matrix).
-			var/list/hdc = hazard._datum_components
-			if(!radius_tc[hazard.type] && !(hdc && (hdc[/datum/component/caltrop] || hdc[/datum/component/slippery])) && (!at_has_enter || hazard.density || (!hazard._signal_procs && !length(hdc))))
+			// Fast-path hazards only (O(1) typecache + component keys); generic triggers are discovered below via AT._listen_lookup.
+			var/list/hdc = cand._datum_components
+			if(!radius_tc[cand.type] && !(hdc && (hdc[/datum/component/caltrop] || hdc[/datum/component/slippery])))
+				continue
+			LAZYADD(at_candidates, cand)
+		var/at_listeners = LAZYACCESS(AT._listen_lookup, COMSIG_ATOM_ENTERED)
+		if(at_listeners)
+			if(!ignore_tc)
+				ignore_tc = dmrun_icon_cache?["__dmrun_hazard_ignore_tc"]
+				if(!islist(ignore_tc) || dmrun_icon_cache["__dmrun_collider_ver"] != DMRUN_COLLIDER_CACHE_VER)
+					ignore_tc = dmrun_get_hazard_ignore_typecache()
+			if(!islist(at_listeners))
+				var/datum/AL_one = at_listeners
+				var/atom/movable/ag_cand = null
+				if(istype(AL_one, /datum/component))
+					var/datum/component/AC_one = AL_one
+					if(ismovable(AC_one.parent))
+						var/atom/movable/acp = AC_one.parent
+						if(acp != src && !QDELETED(acp) && acp.loc == AT && !acp.density && !isliving(acp) && !radius_tc[acp.type] && !ignore_tc[acp.type] && !(acp.flags_1 & ON_BORDER_1) && acp.invisibility <= SEE_INVISIBLE_LIVING && dmrun_is_generic_trigger_component(AC_one, acp))
+							var/list/acs = LAZYACCESS(AC_one._signal_procs, AT)
+							if(acs && acs[COMSIG_ATOM_ENTERED] && !acs[COMSIG_ATOM_EXITED])
+								ag_cand = acp
+				else if(ismovable(AL_one))
+					var/atom/movable/aam_one = AL_one
+					if(aam_one != src && !QDELETED(aam_one) && aam_one.loc == AT && !aam_one.density && !isliving(aam_one) && !radius_tc[aam_one.type] && !ignore_tc[aam_one.type] && !(aam_one.flags_1 & ON_BORDER_1) && aam_one.invisibility <= SEE_INVISIBLE_LIVING)
+						var/list/aasigs = LAZYACCESS(aam_one._signal_procs, AT)
+						if(aasigs && aasigs[COMSIG_ATOM_ENTERED] && !aasigs[COMSIG_ATOM_EXITED])
+							ag_cand = aam_one
+				if(ag_cand)
+					var/ais_abs = FALSE
+					if(isitem(ag_cand))
+						var/obj/item/AI_chk = ag_cand
+						ais_abs = !!(AI_chk.item_flags & ABSTRACT)
+					var/list/agdc = ag_cand._datum_components
+					if(!ais_abs && !(agdc && (agdc[/datum/component/caltrop] || agdc[/datum/component/slippery])))
+						LAZYOR(at_candidates, ag_cand)
+			else
+				for(var/datum/AL_cur as anything in at_listeners)
+					var/atom/movable/ag_cand = null
+					if(istype(AL_cur, /datum/component))
+						var/datum/component/AC_cur = AL_cur
+						if(ismovable(AC_cur.parent))
+							var/atom/movable/acp = AC_cur.parent
+							if(acp != src && !QDELETED(acp) && acp.loc == AT && !acp.density && !isliving(acp) && !radius_tc[acp.type] && !ignore_tc[acp.type] && !(acp.flags_1 & ON_BORDER_1) && acp.invisibility <= SEE_INVISIBLE_LIVING && dmrun_is_generic_trigger_component(AC_cur, acp))
+								var/list/acs = LAZYACCESS(AC_cur._signal_procs, AT)
+								if(acs && acs[COMSIG_ATOM_ENTERED] && !acs[COMSIG_ATOM_EXITED])
+									ag_cand = acp
+					else if(ismovable(AL_cur))
+						var/atom/movable/aam_cur = AL_cur
+						if(aam_cur != src && !QDELETED(aam_cur) && aam_cur.loc == AT && !aam_cur.density && !isliving(aam_cur) && !radius_tc[aam_cur.type] && !ignore_tc[aam_cur.type] && !(aam_cur.flags_1 & ON_BORDER_1) && aam_cur.invisibility <= SEE_INVISIBLE_LIVING)
+							var/list/aasigs = LAZYACCESS(aam_cur._signal_procs, AT)
+							if(aasigs && aasigs[COMSIG_ATOM_ENTERED] && !aasigs[COMSIG_ATOM_EXITED])
+								ag_cand = aam_cur
+					if(ag_cand)
+						var/ais_abs = FALSE
+						if(isitem(ag_cand))
+							var/obj/item/AI_chk = ag_cand
+							ais_abs = !!(AI_chk.item_flags & ABSTRACT)
+						var/list/agdc = ag_cand._datum_components
+						if(!ais_abs && !(agdc && (agdc[/datum/component/caltrop] || agdc[/datum/component/slippery])))
+							LAZYOR(at_candidates, ag_cand)
+		if(!length(at_candidates))
+			continue
+		for(var/atom/movable/hazard as anything in at_candidates)
+			if(QDELETED(hazard) || hazard.loc != AT)
 				continue
 			var/hazard_radius = dmrun_hazard_radius(hazard)
 			if(hazard_radius <= 0)
@@ -1011,7 +1130,17 @@
 		var/max_ty = clamp(max(origin.y + 1, floor((scan_y2 + ICON_SIZE_Y + 16) / ICON_SIZE_Y) + 1), max(1, origin.y - 10), min(world.maxy, origin.y + 10))
 		var/list/nearby_turfs = block(min_tx, min_ty, origin.z, max_tx, max_ty, origin.z)
 		var/list/nondense_tc = dmrun_nondense_blocker_typecache || dmrun_get_nondense_blocker_typecache()
-		var/list/bridge_cache = list()
+		var/list/bridge_cache
+		if(dmrun_icon_cache && dmrun_icon_cache["__dmrun_bridge_tick"] == world.time && islist(dmrun_icon_cache["__dmrun_bridge_cache"]))
+			bridge_cache = dmrun_icon_cache["__dmrun_bridge_cache"]
+			if(length(bridge_cache) >= 512)
+				bridge_cache.Cut()
+		else
+			if(!dmrun_icon_cache)
+				dmrun_icon_cache = list()
+			bridge_cache = list()
+			dmrun_icon_cache["__dmrun_bridge_tick"] = world.time
+			dmrun_icon_cache["__dmrun_bridge_cache"] = bridge_cache
 		var/eps_axis = horizontal ? (positive ? min(1, axis_dx) : max(-1, axis_dx)) : (positive ? min(1, axis_dy) : max(-1, axis_dy))
 		var/bcx = (cur_box[1] + cur_box[3]) * 0.5
 		var/bcy = (cur_box[2] + cur_box[4]) * 0.5
@@ -1965,7 +2094,17 @@
 	var/max_ty = clamp(max(origin.y + 1, floor((scan_y2 + 16) / ICON_SIZE_Y) + 1), max(1, origin.y - 10), min(world.maxy, origin.y + 10))
 	var/list/nearby_turfs = block(min_tx, min_ty, origin.z, max_tx, max_ty, origin.z)
 	var/list/pass_cache = list()
-	var/list/bridge_cache = list()
+	var/list/bridge_cache
+	if(dmrun_icon_cache && dmrun_icon_cache["__dmrun_bridge_tick"] == world.time && islist(dmrun_icon_cache["__dmrun_bridge_cache"]))
+		bridge_cache = dmrun_icon_cache["__dmrun_bridge_cache"]
+		if(length(bridge_cache) >= 512)
+			bridge_cache.Cut()
+	else
+		if(!dmrun_icon_cache)
+			dmrun_icon_cache = list()
+		bridge_cache = list()
+		dmrun_icon_cache["__dmrun_bridge_tick"] = world.time
+		dmrun_icon_cache["__dmrun_bridge_cache"] = bridge_cache
 	var/list/obs_list = list()
 	var/init_ccx = cur_ix + ox
 	var/init_ccy = cur_iy + oy
