@@ -43036,6 +43036,9 @@
   "当前：null（可填 数字 / TRUE / /类型路径 / 文本）": [
     "tgui:TianGuanVVEditor"
   ],
+  "当前：随机轮换（回合结束时从 config/reboot_themes/ 随机挑一首）": [
+    "tgui:TianGuanRoundEndSound"
+  ],
   "恢复 ERT 默认": [
     "tgui:TianGuanIdCardEditor"
   ],
@@ -43071,5 +43074,11 @@
   ],
   "📊 No data available": [
     "tgui:AdminTicketStats"
+  ],
+  "（config/reboot_themes/ 里没有可用的音效文件）": [
+    "tgui:TianGuanRoundEndSound"
+  ],
+  "（config/title_music/sounds/ 里没有可用的音乐文件）": [
+    "tgui:TianGuanRoundEndSound"
   ]
 }

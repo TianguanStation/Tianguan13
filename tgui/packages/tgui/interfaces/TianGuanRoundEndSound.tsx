@@ -1,0 +1,130 @@
+// THIS IS A TIANGUAN UI FILE
+// 模块：round_end_sound —— 管理员「回合结束音效 / 音乐」设置面板
+
+import { useBackend } from '../backend';
+import { Box, Button, Section, Stack } from 'tgui-core/components';
+import { Window } from '../layouts';
+
+type Track = {
+  key: string;
+  name: string;
+};
+
+type Data = {
+  themes: Track[];
+  music_tracks: Track[];
+  using_random: boolean;
+  using_default_music: boolean;
+};
+
+export const TianGuanRoundEndSound = () => {
+  const { act, data } = useBackend<Data>();
+  const { themes, music_tracks, using_random, using_default_music } = data;
+  return (
+    <Window title="回合结束音效与音乐" width={560} height={760}>
+      <Window.Content scrollable>
+        <Section
+          title="回合结束音效（世界重启时播放）"
+          buttons={
+            <Button
+              icon="undo"
+              color="bad"
+              disabled={using_random}
+              onClick={() => act('reset')}
+            >
+              重置为随机
+            </Button>
+          }
+        >
+          <Box color={using_random ? 'label' : 'good'} mb={0.5}>
+            {using_random
+              ? '当前：随机轮换（回合结束时从 config/reboot_themes/ 随机挑一首）'
+              : '当前：已自定义设置'}
+          </Box>
+          {themes.length === 0 ? (
+            <Box color="label">（config/reboot_themes/ 里没有可用的音效文件）</Box>
+          ) : (
+            themes.map((theme) => (
+              <Stack key={theme.key} align="center" mt={0.5}>
+                <Stack.Item grow>
+                  <Box>{theme.name}</Box>
+                </Stack.Item>
+                <Stack.Item>
+                  <Button
+                    icon="volume-up"
+                    onClick={() => act('preview', { key: theme.key })}
+                  >
+                    试听
+                  </Button>
+                </Stack.Item>
+                <Stack.Item>
+                  <Button
+                    icon="check"
+                    color="good"
+                    onClick={() => act('set', { key: theme.key })}
+                  >
+                    设为音效
+                  </Button>
+                </Stack.Item>
+              </Stack>
+            ))
+          )}
+          <Button icon="upload" mt={0.5} onClick={() => act('pick_file')}>
+            选择任意声音文件
+          </Button>
+        </Section>
+
+        <Section
+          title="回合结束音乐（穿梭机抵达后播放）"
+          buttons={
+            <Button
+              icon="undo"
+              color="bad"
+              disabled={using_default_music}
+              onClick={() => act('reset_music')}
+            >
+              恢复默认（大厅音乐）
+            </Button>
+          }
+        >
+          <Box color={using_default_music ? 'label' : 'good'} mb={0.5}>
+            {using_default_music
+              ? '当前：默认（穿梭机抵达后播放大厅音乐）'
+              : '当前：已自定义结束音乐'}
+          </Box>
+          {music_tracks.length === 0 ? (
+            <Box color="label">（config/title_music/sounds/ 里没有可用的音乐文件）</Box>
+          ) : (
+            music_tracks.map((track) => (
+              <Stack key={track.key} align="center" mt={0.5}>
+                <Stack.Item grow>
+                  <Box>{track.name}</Box>
+                </Stack.Item>
+                <Stack.Item>
+                  <Button
+                    icon="volume-up"
+                    onClick={() => act('preview_music', { key: track.key })}
+                  >
+                    试听
+                  </Button>
+                </Stack.Item>
+                <Stack.Item>
+                  <Button
+                    icon="check"
+                    color="good"
+                    onClick={() => act('set_music', { key: track.key })}
+                  >
+                    设为结束音乐
+                  </Button>
+                </Stack.Item>
+              </Stack>
+            ))
+          )}
+          <Button icon="upload" mt={0.5} onClick={() => act('pick_music_file')}>
+            选择任意音乐文件
+          </Button>
+        </Section>
+      </Window.Content>
+    </Window>
+  );
+};

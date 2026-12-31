@@ -215,6 +215,13 @@
 		// TIANGUAN EDIT ADDITION END
 		SEND_SOUND(src, sound(SSticker.login_music, repeat = 0, wait = 0, volume = music_volume, channel = CHANNEL_LOBBYMUSIC)) // MAD JAMS
 
+/// Plays the admin-configured round end music (when the shuttle arrives) on the music channel.
+/client/proc/playroundendmusic(volume_multiplier = 1)
+	set waitfor = FALSE
+	var/music_volume = prefs.read_preference(/datum/preference/numeric/volume/sound_lobby_volume) * volume_multiplier
+	if((prefs && music_volume) && SSticker.round_end_music)
+		SEND_SOUND(src, sound(SSticker.round_end_music, repeat = 0, wait = 0, volume = music_volume, channel = CHANNEL_LOBBYMUSIC))
+
 ///get a random frequency.
 /proc/get_rand_frequency()
 	return rand(32000, 55000)
