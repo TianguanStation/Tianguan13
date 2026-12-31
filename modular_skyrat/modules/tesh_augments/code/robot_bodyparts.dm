@@ -100,7 +100,7 @@
 	brute_modifier = 1
 	burn_modifier = 0.9
 
-	head_flags = HEAD_EYESPRITES
+	head_flags = HEAD_EYESPRITES | HEAD_EYECOLOR
 
 
 
@@ -195,7 +195,7 @@
 	brute_modifier = 1
 	burn_modifier = 0.9
 
-	head_flags = HEAD_EYESPRITES
+	head_flags = HEAD_EYESPRITES | HEAD_EYECOLOR
 
 
 // teshari_ surplus

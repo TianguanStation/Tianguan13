@@ -15,7 +15,7 @@
 	armor_type = /datum/armor/transport_module
 	max_integrity = 50
 	layer = TRAM_FLOOR_LAYER
-	plane = GAME_PLANE
+	plane = FLOOR_PLANE
 	smoothing_flags = SMOOTH_BITMASK
 	smoothing_groups = SMOOTH_GROUP_INDUSTRIAL_LIFT
 	canSmoothWith = SMOOTH_GROUP_INDUSTRIAL_LIFT

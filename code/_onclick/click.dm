@@ -192,11 +192,26 @@
 	var/turf/click_loc = get_turf_pixel(src)
 	if(isnull(click_loc))
 		return FALSE
+	// Utility pipes/ducts/meters routed underneath windows remain accessible via Alt-Click / LootPanel
+	// (matching RPD's make_pipe_whitelist for /obj/structure/window), while grilles, power cables,
+	// generic items, and closed doors/blastdoors/shutters stay obscured.
+	var/static/list/window_passable_pipes = typecacheof(list(
+		/obj/machinery/atmospherics/pipe,
+		/obj/item/pipe,
+		/obj/machinery/meter,
+		/obj/item/pipe_meter,
+		/obj/structure/disposalpipe,
+		/obj/structure/disposalconstruct,
+		/obj/machinery/duct,
+	))
+	var/pass_under_window = is_type_in_typecache(src, window_passable_pipes)
 #ifdef DMRUN
 	var/list/my_box = dmrun_cell_movement_enabled() ? dmrun_visual_box(src) : null
 #endif
 	for(var/atom/movable/blocker as anything in click_loc)
 		if(!blocker.density || !(blocker.flags_1 & PREVENT_CLICK_UNDER_1))
+			continue
+		if(pass_under_window && istype(blocker, /obj/structure/window))
 			continue
 #ifdef DMRUN
 		if(my_box && !dmrun_boxes_overlap(my_box, dmrun_visual_box(blocker)))

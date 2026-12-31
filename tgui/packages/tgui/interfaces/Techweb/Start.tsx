@@ -3,6 +3,7 @@ import { Button, Modal } from 'tgui-core/components';
 
 import { useBackend } from '../../backend';
 import { TechwebContent } from './Content';
+import { hasTechwebStaticData } from './helpers';
 import { TechWebRoute } from './hooks';
 import type { TechWebData } from './types';
 
@@ -31,6 +32,16 @@ export function TechwebStart(props) {
       <Modal width="25em" align="center" className="Techweb__LockedModal">
         <div>
           <b>No research techweb found, please synchronize the console.</b>
+        </div>
+      </Modal>
+    );
+  }
+
+  if (!hasTechwebStaticData(data)) {
+    return (
+      <Modal width="20em" align="center" className="Techweb__LockedModal">
+        <div>
+          <b>Loading research techweb...</b>
         </div>
       </Modal>
     );

@@ -83,13 +83,17 @@ function selectRemappedStaticData(data: TechWebData) {
   };
 }
 
-let remappedStaticData: ReturnType<typeof selectRemappedStaticData>;
+let remappedStaticData: ReturnType<typeof selectRemappedStaticData> | undefined;
+
+export function hasTechwebStaticData(data: TechWebData): boolean {
+  return Boolean(remappedStaticData || data.static_data?.id_cache);
+}
 
 export function useRemappedBackend() {
   const { data, ...rest } = useBackend<TechWebData>();
 
   // Only remap the static data once, cache for future use
-  if (!remappedStaticData) {
+  if (!remappedStaticData && data.static_data?.id_cache) {
     const id_cache = data.static_data.id_cache;
     for (let i = 0; i < id_cache.length; i++) {
       remappingIdCache[i + 1] = id_cache[i];
@@ -101,7 +105,13 @@ export function useRemappedBackend() {
     data: {
       ...data,
       static_data: undefined,
-      ...remappedStaticData,
+      ...(remappedStaticData ?? {
+        node_cache: {} as RemappedNode,
+        design_cache: {} as RemappedDesignCache,
+        build_types: {} as TechWebData['static_data']['build_types'],
+        department_flags: {} as TechWebData['static_data']['department_flags'],
+        SHEET_MATERIAL_AMOUNT: 0,
+      }),
     },
     ...rest,
   };

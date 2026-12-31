@@ -171,7 +171,7 @@
 #define TOPDOWN_TO_EMISSIVE_LAYER(layer) LERP(FLOOR_EMISSIVE_START_LAYER, FLOOR_EMISSIVE_END_LAYER, (layer - (TOPDOWN_LAYER + 1)) / TOPDOWN_LAYER_COUNT)
 
 // Must be equal to the offset of the highest topdown layer
-#define TOPDOWN_LAYER_COUNT 18
+#define TOPDOWN_LAYER_COUNT 20
 
 //lower than LOW_FLOOR_LAYER, for turfs with stuff on the edge that should be covered by other turfs
 #define LOWER_FLOOR_LAYER (1 + TOPDOWN_LAYER)
@@ -193,6 +193,8 @@
 #define LOWER_RUNE_LAYER (16 + TOPDOWN_LAYER)
 #define RUNE_LAYER (17 + TOPDOWN_LAYER)
 #define CLEANABLE_FLOOR_OBJECT_LAYER (18 + TOPDOWN_LAYER)
+#define TRAM_STRUCTURE_LAYER (19 + TOPDOWN_LAYER)
+#define TRAM_FLOOR_LAYER (20 + TOPDOWN_LAYER)
 
 //Placeholders in case the game plane and possibly other things between it and the floor plane are ever made into topdown planes
 
@@ -224,8 +226,6 @@
 #define SIGIL_LAYER 2.53 // BUBBER EDIT ADDITION
 #define HIGH_PIPE_LAYER 2.54
 #define CLEANABLE_OBJECT_LAYER 2.55
-#define TRAM_STRUCTURE_LAYER 2.57
-#define TRAM_FLOOR_LAYER 2.58
 #define TRAM_WALL_LAYER 2.59
 
 #define BELOW_OPEN_DOOR_LAYER 2.6

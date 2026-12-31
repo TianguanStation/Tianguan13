@@ -462,6 +462,7 @@
 #include "~tianguan\ballistics.dm"
 #include "~tianguan\command_platform.dm"
 #include "~tianguan\feedback_358_359_fixes.dm"
+#include "~tianguan\feedback_366_370_371_fixes.dm"
 // TIANGUAN EDIT END
 // END_INCLUDE
 #ifdef REFERENCE_TRACKING_DEBUG //Don't try and parse this file if ref tracking isn't turned on. IE: don't parse ref tracking please mr linter

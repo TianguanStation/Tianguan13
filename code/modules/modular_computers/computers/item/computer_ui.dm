@@ -22,15 +22,29 @@
 				active_ui = new(user, src, "NtosMain")
 			return active_ui.open()
 
-	for (var/datum/tgui/window as anything in open_uis)
+	var/datum/computer_file/program/target_program = active_program
+	for (var/datum/tgui/window as anything in open_uis.Copy())
+		if(QDELETED(src) || active_program != target_program)
+			break
+		if(QDELETED(window) || window.closing)
+			continue
+		window.send_assets()
+		if(QDELETED(src) || active_program != target_program)
+			break
+		if(QDELETED(window) || window.closing)
+			continue
 		if(active_program)
+			active_program.ui_interact(window.user, window)
+			if(QDELETED(src) || active_program != target_program)
+				break
+			if(QDELETED(window) || window.closing)
+				continue
 			window.interface = active_program.tgui_id
 			window.title = active_program.filedesc
-			active_program.ui_interact(window.user, window)
 		else
 			window.interface = "NtosMain"
-		window.send_assets()
-	update_static_data_for_all_viewers()
+			window.title = name
+		window.send_full_update(always_instant = TRUE)
 
 
 /obj/item/modular_computer/ui_state(mob/user)
