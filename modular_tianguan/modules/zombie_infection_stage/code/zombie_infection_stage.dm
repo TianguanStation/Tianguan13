@@ -14,7 +14,7 @@
 
 /// Returns TRUE if the target still has an active Romero or HNZ1 infection.
 /proc/zombie_infection_is_active(mob/living/target)
-	if(!iscarbon(target))
+	if(!zombie_can_be_infected(target))
 		return FALSE
 	var/mob/living/carbon/carbon_target = target
 	if(carbon_target.get_organ_slot(ORGAN_SLOT_ZOMBIE))

@@ -124,7 +124,7 @@
 	return ..(bleed_flag)
 
 /datum/status_effect/zombie/on_apply()
-	if(!ishuman(owner) || HAS_TRAIT(owner, TRAIT_UNHUSKABLE))
+	if(!ishuman(owner) || !(owner.mob_biotypes & MOB_ORGANIC) || HAS_TRAIT(owner, TRAIT_UNHUSKABLE))
 		return FALSE
 
 	var/mob/living/carbon/human/new_zombie = owner

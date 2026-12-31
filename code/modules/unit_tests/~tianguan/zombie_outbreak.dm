@@ -14,6 +14,7 @@
 	test_zombie_ai_retaliation_escort_and_skills()
 	test_zombie_tile_crowding_limits()
 	test_zombie_fire_standing_and_route_breaking()
+	test_inorganic_species_zombie_immunity()
 
 /datum/unit_test/tianguan_zombie_outbreak/proc/test_blocker_and_stage_progression()
 	// 1. 合成公式：3u 阿托品 + 2u 水杨酸 + 5u 太空西林 -> 1u 阻滞剂
@@ -336,3 +337,89 @@
 	qdel(obstacle)
 	qdel(prey)
 	qdel(zombie)
+
+/datum/unit_test/tianguan_zombie_outbreak/proc/test_inorganic_species_zombie_immunity()
+	var/datum/reagent/romerol/romerol = new()
+	var/datum/surgery_operation/limb/bionecrosis/bionecrosis = new()
+	var/mob/living/carbon/human/consistent/attacker = allocate(/mob/living/carbon/human/consistent)
+
+	// 1. 合成人 / 仿生人 / 魔像 / 变形体均不得被罗梅罗试剂、僵尸利爪、坏死手术感染，也不得推进阶段或在死亡时尸变。
+	var/list/inorganic_species = list(
+		/datum/species/synthetic,
+		/datum/species/android,
+		/datum/species/golem,
+		/datum/species/protean,
+	)
+	for(var/species_type in inorganic_species)
+		var/mob/living/carbon/human/consistent/subject = allocate(/mob/living/carbon/human/consistent)
+		subject.set_species(species_type)
+		TEST_ASSERT(!zombie_can_be_infected(subject), "[species_type] 不应通过 zombie_can_be_infected 检查 (fb-355)")
+		TEST_ASSERT(!romerol.can_infect(subject, 5, INGEST), "[species_type] 不应允许罗梅罗试剂感染 (fb-355)")
+
+		romerol.expose_mob(subject, INGEST, 5)
+		TEST_ASSERT_NULL(subject.get_organ_slot(ORGAN_SLOT_ZOMBIE), "[species_type] 接触罗梅罗试剂后不应植入僵尸感染器官 (fb-355)")
+		TEST_ASSERT_NULL(subject.has_status_effect(/datum/status_effect/zombie_infection_stage), "[species_type] 接触罗梅罗试剂后不应挂载感染阶段 (fb-355)")
+
+		try_to_zombie_infect(subject, attacker, BODY_ZONE_CHEST, 100)
+		TEST_ASSERT_NULL(subject.get_organ_slot(ORGAN_SLOT_ZOMBIE), "[species_type] 被僵尸抓伤后不应植入僵尸感染器官 (fb-355)")
+
+		var/obj/item/bodypart/head = subject.get_bodypart(BODY_ZONE_HEAD)
+		if(head)
+			TEST_ASSERT(!bionecrosis.state_check(head), "[species_type] 不应允许施行生物坏死手术 (fb-355)")
+
+		TEST_ASSERT_NULL(subject.apply_status_effect(/datum/status_effect/zombie), "[species_type] 不应被直接施加僵尸状态效果 (fb-355)")
+
+		// 即使以非常规手段强行插入僵尸感染器官，也不应推进阶段、排期转化或在死亡/zombify 时尸变或复活。
+		var/obj/item/organ/zombie_infection/forced_tumor = allocate(/obj/item/organ/zombie_infection)
+		forced_tumor.Insert(subject)
+		TEST_ASSERT(!zombie_infection_is_active(subject), "[species_type] 强行插入感染器官后 zombie_infection_is_active 仍应为 FALSE (fb-355)")
+		TEST_ASSERT_NULL(subject.has_status_effect(/datum/status_effect/zombie_infection_stage), "[species_type] 强行插入感染器官后不应获得感染阶段状态 (fb-355)")
+
+		if(species_type == /datum/species/protean)
+			forced_tumor.converts_living = TRUE
+			TEST_ASSERT(!forced_tumor.try_schedule_zombification(), "[species_type] 即使 converts_living = TRUE 也不应排期尸变 (fb-355)")
+			forced_tumor.zombify(subject)
+		else
+			subject.death()
+			TEST_ASSERT_EQUAL(subject.stat, DEAD, "[species_type] 测试死亡后应处于 DEAD 状态 (fb-355)")
+			TEST_ASSERT_NULL(forced_tumor.timer_id, "[species_type] 死亡后不应排期尸变计时器 (fb-355)")
+			forced_tumor.zombify(subject)
+			TEST_ASSERT_EQUAL(subject.stat, DEAD, "[species_type] 调用 zombify 后不应被复活 (fb-355)")
+
+		TEST_ASSERT(!zombie_is_mob(subject), "[species_type] 调用 zombify 后不应成为僵尸 (fb-355)")
+		TEST_ASSERT_NULL(subject.has_status_effect(/datum/status_effect/zombie), "[species_type] 调用 zombify 后不应持有僵尸状态效果 (fb-355)")
+		qdel(subject)
+
+	// 2. 高功能僵尸物种（/datum/species/zombie）仍可正常获得 /datum/status_effect/zombie/uninfected。
+	var/mob/living/carbon/human/consistent/hfz = allocate(/mob/living/carbon/human/consistent)
+	hfz.set_species(/datum/species/zombie)
+	TEST_ASSERT_NOTNULL(hfz.has_status_effect(/datum/status_effect/zombie/uninfected), "高功能僵尸物种仍应正常挂载 zombie/uninfected 状态效果 (fb-355)")
+	TEST_ASSERT(zombie_is_mob(hfz), "高功能僵尸物种仍应被识别为僵尸 (fb-355)")
+	qdel(hfz)
+
+	// 3. 常规有机人类仍可经罗梅罗试剂或僵尸抓伤正常感染、推进阶段并在死亡后尸变复活。
+	var/mob/living/carbon/human/consistent/organic_romerol = allocate(/mob/living/carbon/human/consistent)
+	TEST_ASSERT(zombie_can_be_infected(organic_romerol), "常规有机人类应通过 zombie_can_be_infected 检查 (fb-355)")
+	romerol.expose_mob(organic_romerol, INGEST, 5)
+	var/obj/item/organ/zombie_infection/organic_tumor = organic_romerol.get_organ_slot(ORGAN_SLOT_ZOMBIE)
+	TEST_ASSERT_NOTNULL(organic_tumor, "常规有机人类接触罗梅罗试剂后应植入僵尸感染器官 (fb-355)")
+	TEST_ASSERT(zombie_infection_is_active(organic_romerol), "常规有机人类植入感染器官后应判定为活跃感染 (fb-355)")
+	TEST_ASSERT_NOTNULL(organic_romerol.has_status_effect(/datum/status_effect/zombie_infection_stage), "常规有机人类感染后应挂载感染阶段状态 (fb-355)")
+	organic_romerol.death()
+	TEST_ASSERT_NOTNULL(organic_tumor.timer_id, "常规有机人类感染后死亡应排期尸变 (fb-355)")
+	if(organic_tumor.timer_id)
+		deltimer(organic_tumor.timer_id)
+	organic_tumor.zombify(organic_romerol)
+	TEST_ASSERT(zombie_is_mob(organic_romerol), "常规有机人类死亡后 zombify 应成功转化为僵尸 (fb-355)")
+	TEST_ASSERT_NOTEQUAL(organic_romerol.stat, DEAD, "常规有机人类死亡后 zombify 应成功复活 (fb-355)")
+	qdel(organic_romerol)
+
+	var/mob/living/carbon/human/consistent/organic_claw = allocate(/mob/living/carbon/human/consistent)
+	try_to_zombie_infect(organic_claw, attacker, BODY_ZONE_CHEST, 100)
+	TEST_ASSERT_NOTNULL(organic_claw.get_organ_slot(ORGAN_SLOT_ZOMBIE), "常规有机人类被僵尸抓伤后应正常感染 (fb-355)")
+	TEST_ASSERT_NOTNULL(organic_claw.has_status_effect(/datum/status_effect/zombie_infection_stage), "常规有机人类被僵尸抓伤后应进入感染阶段 (fb-355)")
+	qdel(organic_claw)
+
+	qdel(attacker)
+	qdel(bionecrosis)
+	qdel(romerol)

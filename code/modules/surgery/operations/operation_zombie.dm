@@ -34,6 +34,8 @@
 	. += LANG("datum.e2a6f344e7c16779", null)
 
 /datum/surgery_operation/limb/bionecrosis/state_check(obj/item/bodypart/limb)
+	if(!zombie_can_be_infected(limb.owner))
+		return FALSE
 	if(locate(/obj/item/organ/zombie_infection) in limb)
 		return FALSE
 	if(!(locate(/obj/item/organ/brain) in limb))

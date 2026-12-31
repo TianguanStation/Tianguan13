@@ -31,6 +31,9 @@
 /proc/try_to_zombie_infect(mob/living/carbon/human/target, mob/living/user, def_zone = BODY_ZONE_CHEST, base_chance = 100)
 	CHECK_DNA_AND_SPECIES(target)
 
+	if(!zombie_can_be_infected(target))
+		return
+
 	// Can't zombify with no head
 	if(!target.get_bodypart(BODY_ZONE_HEAD))
 		return

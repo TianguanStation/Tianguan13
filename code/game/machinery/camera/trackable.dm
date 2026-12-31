@@ -184,25 +184,50 @@
 		if(istype(resolved) && resolved.name == tracked_mob_name && resolved.can_track(usr))
 			target_mob = resolved
 
-	if(isnull(target_mob))
+	var/mob/living/carbon/human/face_match
+	var/mob/living/carbon/human/alias_match
+	if(isnull(target_mob) && tracked_mob_name)
 		var/mob/living/other_match
+		var/face_prefix = "[tracked_mob_name] (as "
+		var/face_prefix_len = length_char(face_prefix)
+		var/alias_suffix = " (as [tracked_mob_name])"
+		var/alias_suffix_len = length_char(alias_suffix)
 		for(var/mob/living/living_mob as anything in GLOB.mob_living_list)
-			if(living_mob.name != tracked_mob_name)
+			var/mob_name = living_mob.name
+			var/match_kind = 0
+			if(mob_name == tracked_mob_name)
+				match_kind = 1
+			else if(ishuman(living_mob))
+				var/mob_name_len = length_char(mob_name)
+				if(isnull(face_match) && mob_name_len > face_prefix_len && copytext_char(mob_name, 1, face_prefix_len + 1) == face_prefix)
+					match_kind = 2
+				else if(isnull(face_match) && isnull(alias_match) && mob_name_len > alias_suffix_len && copytext_char(mob_name, mob_name_len - alias_suffix_len + 1) == alias_suffix)
+					match_kind = 3
+			if(!match_kind)
 				continue
 			if(!living_mob.can_track(usr))
 				continue
-			if(ishuman(living_mob))
-				target_mob = living_mob
-				break
-			if(isnull(other_match))
-				other_match = living_mob
+			switch(match_kind)
+				if(1)
+					if(ishuman(living_mob))
+						target_mob = living_mob
+						break
+					if(isnull(other_match))
+						other_match = living_mob
+				if(2)
+					face_match = living_mob
+				if(3)
+					alias_match = living_mob
 		if(isnull(target_mob))
 			target_mob = other_match
 
-	if(isnull(target_mob) && copytext(tracked_mob_name, -1) == ")")
+	if(isnull(target_mob) && tracked_mob_name && copytext(tracked_mob_name, -1) == ")")
 		find_trackable_mobs() // Fallback for disambiguated duplicate names like "Name (2)".
 		var/datum/weakref/mob_ref = isnull(humans[tracked_mob_name]) ? others[tracked_mob_name] : humans[tracked_mob_name]
 		target_mob = mob_ref?.resolve()
+
+	if(isnull(target_mob))
+		target_mob = face_match || alias_match
 
 	if(isnull(target_mob))
 		to_chat(tracker, span_notice(LANG("datum.cf66c0460910afcc", null)))

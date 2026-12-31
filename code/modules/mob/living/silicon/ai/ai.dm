@@ -843,7 +843,8 @@ GAME_VERB_PROC_DESC(/mob/living/silicon/ai, set_automatic_say_channel, "设置�
 
 	var/start = "Relayed Speech: "
 	var/namepart = speaker.get_message_voice()
-	var/hrefpart = "<a href='byond://?src=[REF(src)];track=[html_encode(namepart)]'>"
+	var/track_namepart = speaker.get_message_voice(localize = FALSE)
+	var/hrefpart = "<a href='byond://?src=[REF(src)];track=[html_encode(track_namepart)]'>"
 	var/jobpart = "Unknown"
 
 	// if voice is concealed, job is concealed

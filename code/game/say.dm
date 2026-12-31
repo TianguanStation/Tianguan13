@@ -183,6 +183,8 @@ GLOBAL_LIST_INIT(freqtospan, list(
 	var/freqpart = radio_freq ? "\[[get_radio_name(radio_freq, radio_freq_name)]\] " : ""
 	//Speaker name
 	var/namepart = message_mods[MODE_SPEAKER_NAME_OVERRIDE] || speaker.get_message_voice(visible_name)
+	// Preserve unlocalized canonical name for AI track= href links before display localization.
+	var/track_namepart = message_mods[MODE_SPEAKER_NAME_OVERRIDE] || speaker.get_message_voice(visible_name, localize = FALSE)
 	// ZH EDIT ADDITION START - I18N - 说话者名字走显示边界。它被包在 `<span class='name'>` 里、
 	// 是**独立的一块**经过聊天落地层（切块器按标签切，名字自成一块），所以整句反查、模板引擎都够不着它，
 	// 只剩字面 AC —— 而 AC 有多词门槛，`wolf`/`mi-go` 这种单词名永远捞不着，玩家看到「The wolf 说，「……」」。
@@ -248,7 +250,7 @@ GLOBAL_LIST_INIT(freqtospan, list(
 
 	var/speaker_voice_description = message_mods[MODE_SPEAKER_GENDER_OVERRIDE] || speaker.get_voice_description()
 
-	return "[spanpart1][spanpart2][freqpart][radio_job_hud][languageicon][compose_track_href(speaker, namepart)][span_tooltip_subtle(speaker_voice_description, namepart)][compose_job(speaker, message_language, raw_message, radio_freq)][endspanpart][messagepart]"
+	return "[spanpart1][spanpart2][freqpart][radio_job_hud][languageicon][compose_track_href(speaker, track_namepart)][span_tooltip_subtle(speaker_voice_description, namepart)][compose_job(speaker, message_language, raw_message, radio_freq)][endspanpart][messagepart]"
 
 /atom/movable/proc/compose_track_href(atom/movable/speaker, message_langs, raw_message, radio_freq)
 	return ""
@@ -434,8 +436,9 @@ GLOBAL_LIST_INIT(freqtospan, list(
  * Get what this atom appears like in chat when speaking
  *
  * * visible_name - If TRUE, returns the visible name rather than the voice
+ * * localize - If TRUE, localizes identity suffixes for chat display; if FALSE, returns canonical unlocalized text for track links
  */
-/atom/proc/get_message_voice(visible_name)
+/atom/proc/get_message_voice(visible_name, localize = TRUE)
 	return visible_name ? get_visible_name(add_id_name = TRUE) : get_voice(add_id_name = TRUE)
 
 //HACKY VIRTUALSPEAKER STUFF BEYOND THIS POINT

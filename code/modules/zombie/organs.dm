@@ -1,4 +1,8 @@
 // ZH EDIT - I18N CODEMOD - 玩家可见字符串已改写为 LANG()；请勿手改 key，见 modular_zh/modules/i18n/readme.md
+/// Returns TRUE if the target is an organic carbon eligible to carry and progress a Romero zombie infection.
+/proc/zombie_can_be_infected(mob/living/target)
+	return iscarbon(target) && (target.mob_biotypes & MOB_ORGANIC) && !HAS_TRAIT(target, TRAIT_UNHUSKABLE)
+
 /obj/item/organ/zombie_infection
 	name = "festering ooze"
 	desc = "A black web of pus and viscera."
@@ -57,7 +61,7 @@
 		return
 	if(!(src in owner.organs))
 		Remove(owner)
-	if(!(owner.mob_biotypes & MOB_ORGANIC) || HAS_TRAIT(owner, TRAIT_UNHUSKABLE)) // does not process in inorganic things
+	if(!zombie_can_be_infected(owner)) // does not process in inorganic things
 		return
 	if(timer_id || HAS_TRAIT(owner, TRAIT_SUICIDED) || !owner.get_organ_by_type(/obj/item/organ/brain))
 		return
@@ -71,6 +75,8 @@
 
 /obj/item/organ/zombie_infection/proc/try_schedule_zombification()
 	if(!owner || timer_id || (owner.stat != DEAD && !converts_living))
+		return FALSE
+	if(!zombie_can_be_infected(owner))
 		return FALSE
 	if(HAS_TRAIT(owner, TRAIT_SUICIDED) || !owner.get_organ_by_type(/obj/item/organ/brain))
 		return FALSE
@@ -93,6 +99,8 @@
 
 	if(QDELETED(src) || QDELETED(target) || owner != target)
 		return
+	if(!zombie_can_be_infected(target))
+		return
 	if(!converts_living && target.stat != DEAD)
 		return
 
@@ -101,7 +109,8 @@
 	// Clear them before applying the zombie status, which may husk the body.
 	target.fully_heal(HEAL_WOUNDS)
 	// mindless zombies are nerfed a bit to encourage infecting real players instead of random morgue bodies
-	target.apply_status_effect(isnull(target.mind) ? /datum/status_effect/zombie/mindless : /datum/status_effect/zombie)
+	if(!target.apply_status_effect(isnull(target.mind) ? /datum/status_effect/zombie/mindless : /datum/status_effect/zombie))
+		return
 
 	var/stand_up = IS_UNCONSCIOUS(target)
 

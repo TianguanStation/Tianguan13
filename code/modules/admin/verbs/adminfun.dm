@@ -126,6 +126,8 @@ ADMIN_VERB(mass_zombie_infection, R_ADMIN, "大规模僵尸感染", "Infects all
 
 	for(var/i in GLOB.human_list)
 		var/mob/living/carbon/human/H = i
+		if(!zombie_can_be_infected(H))
+			continue
 		new /obj/item/organ/zombie_infection/nodamage(H)
 
 	message_admins("[key_name_admin(user)] added a latent zombie infection to all humans.")

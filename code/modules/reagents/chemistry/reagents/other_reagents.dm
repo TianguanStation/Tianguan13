@@ -2715,6 +2715,8 @@
 		zombie_infection.Insert(exposed_mob)
 
 /datum/reagent/romerol/proc/can_infect(mob/living/carbon/human/exposed_mob, reac_volume = 5, methods = INGEST)
+	if(!zombie_can_be_infected(exposed_mob))
+		return FALSE
 	if(exposed_mob.get_organ_slot(ORGAN_SLOT_ZOMBIE))
 		return FALSE
 	if(methods & (PATCH|INGEST|INJECT|INHALE))

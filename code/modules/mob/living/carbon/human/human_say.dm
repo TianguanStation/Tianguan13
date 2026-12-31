@@ -42,10 +42,11 @@
 		return get_id_name("", honorifics = TRUE)
 	return real_name
 
-/mob/living/carbon/human/get_message_voice(visible_name)
+/mob/living/carbon/human/get_message_voice(visible_name, localize = TRUE)
 	. = ..()
 	if(. != name)
-		. += LANG("mob.d2009ec03106173c", list(get_id_name("Unknown", honorifics = TRUE)))
+		var/id_name = get_id_name("Unknown", honorifics = TRUE)
+		. += localize ? LANG("mob.d2009ec03106173c", list(id_name)) : " (as [id_name])"
 
 /mob/living/carbon/human/binarycheck()
 	if(IS_UNCONSCIOUS_OR_CRIT(src))
