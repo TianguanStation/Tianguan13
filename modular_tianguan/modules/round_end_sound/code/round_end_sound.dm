@@ -8,9 +8,6 @@
 GLOBAL_LIST_INIT(tianguan_round_end_display_names, list(
 	"title2.ogg" = "标题曲目 2",
 	"clown.ogg" = "小丑进行曲",
-	"ultimate_moment.mp3" = "究极时刻",
-	"judgment_moment.mp3" = "审判时刻",
-	"little_birds_dream.mp3" = "小鸟的梦",
 ))
 
 /// 返回 track_file 的面板显示名：优先查映射表，否则回退为去扩展名后的文件名。
