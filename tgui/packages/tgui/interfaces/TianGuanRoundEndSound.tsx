@@ -26,14 +26,23 @@ export const TianGuanRoundEndSound = () => {
         <Section
           title="回合结束音效（世界重启时播放）"
           buttons={
-            <Button
-              icon="undo"
-              color="bad"
-              disabled={using_random}
-              onClick={() => act('reset')}
-            >
-              重置为随机
-            </Button>
+            <Stack>
+              <Stack.Item>
+                <Button icon="stop" onClick={() => act('stop_preview')}>
+                  停止试听
+                </Button>
+              </Stack.Item>
+              <Stack.Item>
+                <Button
+                  icon="undo"
+                  color="bad"
+                  disabled={using_random}
+                  onClick={() => act('reset')}
+                >
+                  重置为随机
+                </Button>
+              </Stack.Item>
+            </Stack>
           }
         >
           <Box color={using_random ? 'label' : 'good'} mb={0.5}>
@@ -69,22 +78,28 @@ export const TianGuanRoundEndSound = () => {
               </Stack>
             ))
           )}
-          <Button icon="upload" mt={0.5} onClick={() => act('pick_file')}>
-            选择任意声音文件
-          </Button>
         </Section>
 
         <Section
           title="回合结束音乐（穿梭机抵达后播放）"
           buttons={
-            <Button
-              icon="undo"
-              color="bad"
-              disabled={using_default_music}
-              onClick={() => act('reset_music')}
-            >
-              恢复默认（大厅音乐）
-            </Button>
+            <Stack>
+              <Stack.Item>
+                <Button icon="stop" onClick={() => act('stop_preview')}>
+                  停止试听
+                </Button>
+              </Stack.Item>
+              <Stack.Item>
+                <Button
+                  icon="undo"
+                  color="bad"
+                  disabled={using_default_music}
+                  onClick={() => act('reset_music')}
+                >
+                  恢复默认（大厅音乐）
+                </Button>
+              </Stack.Item>
+            </Stack>
           }
         >
           <Box color={using_default_music ? 'label' : 'good'} mb={0.5}>
@@ -120,9 +135,6 @@ export const TianGuanRoundEndSound = () => {
               </Stack>
             ))
           )}
-          <Button icon="upload" mt={0.5} onClick={() => act('pick_music_file')}>
-            选择任意音乐文件
-          </Button>
         </Section>
       </Window.Content>
     </Window>

@@ -1,6 +1,25 @@
 // THIS IS A TIANGUAN MODULE FILE
 // 模块：round_end_sound —— 管理员「回合结束音效」设置面板
 
+/// 显示名映射表：track_file（含扩展名）→ 面板里显示的名字。
+/// 文件名保持 ASCII（稳定 / 合规），这里只负责「显示名」本地化。
+/// 未在此列出的文件，显示名回退为去扩展名后的文件名。
+/// 用法：在下方按 `"文件名.ogg" = "显示名"` 添加条目即可。
+GLOBAL_LIST_INIT(tianguan_round_end_display_names, list(
+	"title2.ogg" = "标题曲目 2",
+	"clown.ogg" = "小丑进行曲",
+	"ultimate_moment.mp3" = "究极时刻",
+	"judgment_moment.mp3" = "审判时刻",
+	"little_birds_dream.mp3" = "小鸟的梦",
+))
+
+/// 返回 track_file 的面板显示名：优先查映射表，否则回退为去扩展名后的文件名。
+/proc/tianguan_round_end_display_name(track_file)
+	var/mapped = GLOB.tianguan_round_end_display_names[track_file]
+	if(mapped)
+		return mapped
+	return strip_filepath_extension(track_file, SSsounds.safe_formats)
+
 /// 返回 config/reboot_themes/ 的缓存目录：track_file -> list("name", "path")
 /proc/tianguan_round_end_catalog()
 	var/static/list/catalog
@@ -15,7 +34,7 @@
 		if(!IS_SOUND_FILE(path))
 			continue
 		catalog[track_file] = list(
-			"name" = strip_filepath_extension(track_file, SSsounds.safe_formats),
+			"name" = tianguan_round_end_display_name(track_file),
 			"path" = path,
 		)
 	return catalog
@@ -34,7 +53,7 @@
 		if(!IS_SOUND_FILE(path))
 			continue
 		catalog[track_file] = list(
-			"name" = strip_filepath_extension(track_file, SSsounds.safe_formats),
+			"name" = tianguan_round_end_display_name(track_file),
 			"path" = path,
 		)
 	return catalog
@@ -102,7 +121,7 @@
 			var/list/track = tianguan_round_end_catalog()[track_file]
 			if(!track)
 				return TRUE
-			SEND_SOUND(holder, sound(track["path"]))
+			SEND_SOUND(holder, sound(track["path"], channel = CHANNEL_ADMIN))
 			return TRUE
 		if("set")
 			var/track_file = params["key"]
@@ -122,15 +141,12 @@
 			BLACKBOX_LOG_ADMIN_VERB("Reset Round End Sound")
 			SStgui.update_uis(src)
 			return TRUE
-		if("pick_file")
-			INVOKE_ASYNC(src, PROC_REF(pick_file_async), holder)
-			return TRUE
 		if("preview_music")
 			var/track_file = params["key"]
 			var/list/track = tianguan_round_end_music_catalog()[track_file]
 			if(!track)
 				return TRUE
-			SEND_SOUND(holder, sound(track["path"]))
+			SEND_SOUND(holder, sound(track["path"], channel = CHANNEL_ADMIN))
 			return TRUE
 		if("set_music")
 			var/track_file = params["key"]
@@ -150,32 +166,7 @@
 			BLACKBOX_LOG_ADMIN_VERB("Reset Round End Music")
 			SStgui.update_uis(src)
 			return TRUE
-		if("pick_music_file")
-			INVOKE_ASYNC(src, PROC_REF(pick_music_file_async), holder)
+		if("stop_preview")
+			SEND_SOUND(holder, sound(null, channel = CHANNEL_ADMIN))
 			return TRUE
 
-/datum/tianguan_round_end_sound_ui/proc/pick_file_async(client/user)
-	var/sound_file = input(user, "选择一个声音文件", "设置回合结束音效") as null|sound
-	if(!sound_file)
-		return
-	if(!IS_SOUND_FILE(sound_file))
-		tgui_alert(user, "无效的音效文件。", "设置回合结束音效", list("确定"))
-		return
-	SSticker.SetRoundEndSound(sound_file)
-	log_admin("[key_name(user)] set the round end sound to [sound_file]")
-	message_admins("[key_name_admin(user)] set the round end sound to [sound_file]")
-	BLACKBOX_LOG_ADMIN_VERB("Set Round End Sound")
-	SStgui.update_uis(src)
-
-/datum/tianguan_round_end_sound_ui/proc/pick_music_file_async(client/user)
-	var/music_file = input(user, "选择一个音乐文件", "设置回合结束音乐") as null|sound
-	if(!music_file)
-		return
-	if(!IS_SOUND_FILE(music_file))
-		tgui_alert(user, "无效的音效文件。", "设置回合结束音乐", list("确定"))
-		return
-	SSticker.SetRoundEndMusic(music_file)
-	log_admin("[key_name(user)] set the round end music to [music_file]")
-	message_admins("[key_name_admin(user)] set the round end music to [music_file]")
-	BLACKBOX_LOG_ADMIN_VERB("Set Round End Music")
-	SStgui.update_uis(src)
