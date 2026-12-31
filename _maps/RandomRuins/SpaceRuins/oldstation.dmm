@@ -8441,14 +8441,6 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/general,
 /turf/open/floor/iron,
 /area/ruin/space/ancientstation/charlie/hall)
-"Ya" = (
-/obj/effect/decal/cleanable/dirt,
-/obj/structure/table,
-/obj/machinery/processor{
-	pixel_y = 8
-	},
-/turf/open/floor/iron/cafeteria,
-/area/ruin/space/ancientstation/charlie/kitchen)
 "Yf" = (
 /obj/structure/chair{
 	dir = 1
@@ -8773,6 +8765,13 @@
 /obj/structure/lattice,
 /turf/template_noop,
 /area/space/nearstation)
+
+"ja" = (
+/obj/effect/decal/cleanable/dirt,
+/obj/structure/table,
+/obj/machinery/processor,
+/turf/open/floor/iron/cafeteria,
+/area/ruin/space/ancientstation/charlie/kitchen)
 
 (1,1,1) = {"
 aa
@@ -12570,7 +12569,7 @@ eR
 dR
 Sr
 Ss
-Ya
+ja
 ht
 Vp
 ht

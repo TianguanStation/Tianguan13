@@ -132,10 +132,13 @@ GLOBAL_LIST_EMPTY(gateway_destinations)
 /obj/effect/gateway_portal_bumper
 	var/obj/machinery/gateway/gateway
 	density = TRUE
+	layer = ABOVE_OBJ_LAYER
 	invisibility = INVISIBILITY_ABSTRACT
 
 /obj/effect/gateway_portal_bumper/Bumped(atom/movable/AM)
-	if(get_dir(src,AM) == gateway?.dir)
+	if(QDELETED(AM) || !gateway)
+		return
+	if(get_dir(src, AM) == gateway.dir)
 		playsound(src, 'sound/machines/gateway/gateway_travel.ogg', 70, TRUE, SHORT_RANGE_SOUND_EXTRARANGE)
 		gateway.Transfer(AM)
 
@@ -199,10 +202,17 @@ GLOBAL_LIST_EMPTY(gateway_destinations)
 	return ..()
 
 /obj/machinery/gateway/Destroy()
+	QDEL_NULL(portal)
 	QDEL_NULL(portal_visuals)
 	destination.target_gateway = null
 	GLOB.gateway_destinations -= destination
 	destination = null
+	return ..()
+
+/obj/machinery/gateway/Bumped(atom/movable/AM)
+	if(transport_active && portal && !QDELETED(AM) && get_dir(portal, AM) == dir)
+		portal.Bumped(AM)
+		return
 	return ..()
 
 /obj/machinery/gateway/proc/generate_destination()

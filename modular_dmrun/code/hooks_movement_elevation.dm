@@ -307,8 +307,11 @@
 	var/moved_x = 0
 	var/moved_y = 0
 	if(!QDELETED(AM) && isturf(AM.loc) && AM.z == old_z && !isnull(old_px) && !isnull(old_py))
-		moved_x = dmrun_pixel_x(AM) - old_px
-		moved_y = dmrun_pixel_y(AM) - old_py
+		var/dx_after = dmrun_pixel_x(AM) - old_px
+		var/dy_after = dmrun_pixel_y(AM) - old_py
+		if(abs(dx_after) <= max(abs(push_dx), ICON_SIZE_X) && abs(dy_after) <= max(abs(push_dy), ICON_SIZE_Y))
+			moved_x = dx_after
+			moved_y = dy_after
 	if(moved_x || moved_y)
 		AM.add_fingerprint(src)
 		if(!QDELETED(src) && dmrun_can_pixel_move())
