@@ -2,3 +2,5 @@
   sernseek:
   - spellcheck: 补译天关专属的 3 份静日联盟国内务部（hc_document）长篇文件、1 份地图纸张以及太阳联邦机甲装备/技能词条（燃烧迫击炮弹、液压撞角等），并同步刷新 DMRun
       原生中文词表（i18n/zh-Hans.json）。
+  - spellcheck: 补全天关专属静日联盟国督察队（`faction_heliostatic`）全部 10 处巡检/安全调研/危险品收缴/对接目标的中文翻译（新增 6 条 `manual.tg_hc_*`
+      模板并补全 8 条 `datum.json` 空译文）。

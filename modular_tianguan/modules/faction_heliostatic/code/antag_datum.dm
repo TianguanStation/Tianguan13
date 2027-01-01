@@ -94,9 +94,9 @@
 /datum/objective/heliostatic_inspect_area/update_explanation_text()
 	..()
 	if(inspection_area)
-		explanation_text = "Inspect [inspection_area] department for safety compliance. Provide constructive feedback and recommendations for improvement."
+		explanation_text = LANG("manual.tg_hc_inspect_dept", list(lang_reverse_text("[inspection_area] department")))
 	else
-		explanation_text = "Perform a general station safety inspection and provide recommendations for improvement."
+		explanation_text = LANG("manual.tg_hc_inspect_general", null)
 
 /datum/objective/heliostatic_survey
 	name = "safety survey"
@@ -112,9 +112,9 @@
 /datum/objective/heliostatic_survey/update_explanation_text()
 	..()
 	if(survey_area)
-		explanation_text = "Conduct a safety survey over [survey_area] department. Gather feedback from staff and identify potential safety concerns."
+		explanation_text = LANG("manual.tg_hc_survey_dept", list(lang_reverse_text("[survey_area] department")))
 	else
-		explanation_text = "Conduct a general station safety survey. Gather feedback from staff and identify potential safety concerns."
+		explanation_text = LANG("manual.tg_hc_survey_general", null)
 
 /datum/objective/steal_n_of_type/heliostatic_contraband
 	name = "secure hazardous materials"
@@ -123,7 +123,7 @@
 /datum/objective/steal_n_of_type/heliostatic_contraband/New()
 	. = ..()
 	amount = rand(10, 25)
-	explanation_text = "Secure at least [amount] potentially hazardous items for safekeeping or disposal."
+	explanation_text = LANG("manual.tg_hc_contraband", list(amount))
 	update_explanation_text()
 	return
 
@@ -137,6 +137,6 @@
 
 /datum/objective/heliostatic_dock/New()
 	. = ..()
-	explanation_text = "Dock to the [station_name()] to conduct the voluntary safety inspection. Remain in the sector until the inspection is complete."
+	explanation_text = LANG("manual.tg_hc_dock", list(station_name()))
 	update_explanation_text()
 	return
