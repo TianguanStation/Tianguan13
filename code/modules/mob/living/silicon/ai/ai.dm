@@ -678,7 +678,7 @@ GAME_VERB_PROC_DESC(/mob/living/silicon/ai, ai_hologram_change, "更换全息图
 				)
 				if(confirmation == "Yes")
 					var/mob/living/carbon/human/dummy/ai_dummy = new()
-					var/mutable_appearance/dummy_appearance = usr.client.prefs.render_new_preview_appearance(ai_dummy)
+					var/mutable_appearance/dummy_appearance = usr.client.prefs.render_new_preview_appearance(ai_dummy, allow_silicon_preview = FALSE)
 					qdel(ai_dummy)
 					if(dummy_appearance)
 						hologram_appearance = dummy_appearance

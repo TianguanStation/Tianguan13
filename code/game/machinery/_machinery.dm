@@ -226,6 +226,8 @@
 /obj/machinery/Destroy(force)
 	SSmachines.unregister_machine(src)
 	end_processing()
+	if(atmos_processing)
+		SSair.stop_processing_machine(src)
 
 	clear_components()
 	unset_static_power()

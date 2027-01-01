@@ -92,6 +92,7 @@
 		return
 
 	if(!isliving(target)) //No shooting an innocent you weren't aiming at to get around this. Aim true or go home, honor-dork
+		honorbound.balloon_alert(honorbound, "荣誉准则：必须直接瞄准生物目标")
 		return COMPONENT_CANCEL_GUN_FIRE
 
 	var/mob/living/shot_mob = target
@@ -181,7 +182,7 @@
 			return FALSE
 	//THE INNOCENT (human and borg exclusive)
 	if(!is_guilty && (is_human || issilicon(target_creature)))
-		to_chat(target_creature, span_warning(LANG("datum.02383e4ae96afe82", null)))
+		to_chat(honorbound_human, span_warning(LANG("datum.02383e4ae96afe82", null)))
 		return FALSE
 	return TRUE
 

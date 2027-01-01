@@ -75,7 +75,7 @@
 	RegisterSignal(parent, COMSIG_ATOM_PROCESSED, PROC_REF(on_processed))
 	RegisterSignal(parent, COMSIG_PIZZA_SLICE_TAKEN, PROC_REF(on_slice_taken))
 	RegisterSignal(parent, COMSIG_ATOM_REQUESTING_CONTEXT_FROM_ITEM, PROC_REF(on_requesting_context_from_item))
-	ADD_TRAIT(parent, TRAIT_INGREDIENTS_HOLDER, INNATE_TRAIT)
+	ADD_TRAIT(parent, TRAIT_INGREDIENTS_HOLDER, REF(src))
 
 /datum/component/ingredients_holder/UnregisterFromParent()
 	UnregisterSignal(parent, list(
@@ -86,7 +86,7 @@
 		COMSIG_PIZZA_SLICE_TAKEN,
 		COMSIG_ATOM_REQUESTING_CONTEXT_FROM_ITEM,
 	))
-	REMOVE_TRAIT(parent, TRAIT_INGREDIENTS_HOLDER, INNATE_TRAIT)
+	REMOVE_TRAIT(parent, TRAIT_INGREDIENTS_HOLDER, REF(src))
 
 /datum/component/ingredients_holder/PostTransfer(datum/new_parent)
 	if(!isatom(new_parent))
@@ -297,6 +297,8 @@
 ///Copies over the parent's fillings and name of ingredients to the processing results (such as slices when the parent is cut).
 /datum/component/ingredients_holder/proc/on_processed(datum/source, mob/living/user, obj/item/ingredient, list/atom/results)
 	SIGNAL_HANDLER
+	if(!LAZYLEN(ingredient_names))
+		return
 
 	// Reagents are not transferred since that should be handled elsewhere
 	// while custom materials are already transferred evenly between results by atom/proc/StartProcessingAtom()
@@ -306,6 +308,8 @@
 /// Pizzas have unique slicing interaction so we need to do this
 /datum/component/ingredients_holder/proc/on_slice_taken(datum/source, mob/living/user, obj/item/slice)
 	SIGNAL_HANDLER
+	if(!LAZYLEN(ingredient_names))
+		return
 	slice.AddComponent(/datum/component/ingredients_holder, null, fill_type, ingredient_type = ingredient_type, max_ingredients = max_ingredients, processed_holder = src)
 
 /**

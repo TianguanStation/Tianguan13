@@ -324,7 +324,8 @@ SUBSYSTEM_DEF(air)
 		var/atom/talk_to = currentrun[currentrun.len]
 		currentrun.len--
 		if(!talk_to)
-			return
+			atom_process -= talk_to
+			continue
 		talk_to.process_exposure()
 		if(MC_TICK_CHECK)
 			return
@@ -339,6 +340,7 @@ SUBSYSTEM_DEF(air)
 		currentrun.len--
 		if(!M)
 			atmos_machinery -= M
+			continue
 		if(M.process_atmos(wait * 0.1) == PROCESS_KILL)
 			stop_processing_machine(M)
 		if(MC_TICK_CHECK)
@@ -353,6 +355,9 @@ SUBSYSTEM_DEF(air)
 	while(currentrun.len)
 		var/turf/T = currentrun[currentrun.len]
 		currentrun.len--
+		if(!T)
+			active_super_conductivity -= T
+			continue
 		T.super_conduct()
 		if(MC_TICK_CHECK)
 			return
@@ -851,7 +856,7 @@ GLOBAL_LIST_EMPTY(colored_images)
  * * machine - The machine to stop processing.
  */
 /datum/controller/subsystem/air/proc/stop_processing_machine(obj/machinery/machine)
-	if(!machine.atmos_processing)
+	if(!machine)
 		return
 	machine.atmos_processing = FALSE
 	atmos_machinery -= machine

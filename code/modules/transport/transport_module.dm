@@ -474,8 +474,23 @@
 					register_collision(points = 1)
 
 	unset_movement_registrations(exited_locs)
-	group_move(things_to_move, travel_direction)
+	var/moved = group_move(things_to_move, travel_direction)
 	set_movement_registrations(entering_locs)
+	if(!moved)
+		return
+	for(var/turf/exited_turf as anything in exited_locs)
+		if(!isopenspaceturf(exited_turf) || !exited_turf.zPassOut(DOWN))
+			continue
+		for(var/atom/movable/leftover as anything in exited_turf.contents.Copy())
+			if(QDELETED(leftover) || leftover.loc != exited_turf || leftover.invisibility == INVISIBILITY_ABSTRACT)
+				continue
+			if(istype(leftover, /obj/effect/decal/cleanable))
+				var/fall_steps = 0
+				while(!QDELETED(leftover) && isopenspaceturf(leftover.loc) && leftover.can_z_move(DOWN, z_move_flags = ZMOVE_ALLOW_ANCHORED) && ++fall_steps <= 16)
+					if(!leftover.zMove(DOWN, z_move_flags = ZMOVE_ALLOW_ANCHORED))
+						break
+				continue
+			exited_turf.zFall(leftover)
 
 /obj/structure/transport/linear/proc/register_collision(points = 1)
 	SSpersistence.tram_hits_this_round += points

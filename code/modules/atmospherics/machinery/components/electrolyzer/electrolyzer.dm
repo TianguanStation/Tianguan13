@@ -54,6 +54,7 @@
 	return CONTEXTUAL_SCREENTIP_SET
 
 /obj/machinery/electrolyzer/Destroy()
+	SSair.stop_processing_machine(src)
 	if(cell)
 		QDEL_NULL(cell)
 	return ..()

@@ -136,7 +136,14 @@ GLOBAL_LIST_INIT(oilfry_blacklisted_items, typecacheof(list(
 	if(deepfry_blacklisted || is_storage || illegal_item)
 		return NONE
 
-	if(!frying && user.transferItemToLoc(tool, src))
+	if(frying)
+		return NONE
+
+	if(HAS_TRAIT(tool, TRAIT_FOOD_FRIED))
+		balloon_alert(user, "已经炸过了！")
+		return ITEM_INTERACT_BLOCKING
+
+	if(user.transferItemToLoc(tool, src))
 		start_fry(tool, user)
 		return ITEM_INTERACT_SUCCESS
 

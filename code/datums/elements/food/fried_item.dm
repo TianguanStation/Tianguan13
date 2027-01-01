@@ -18,22 +18,33 @@
 		)
 
 	var/atom/this_food = target
+	var/already_fried = HAS_TRAIT(this_food, TRAIT_FOOD_FRIED)
+
+	var/base_name = this_food.name
+	var/static/list/fried_prefixes = list("lightly-fried ", "deep-fried ", "fried ")
+	for(var/prefix in fried_prefixes)
+		if(length(base_name) > length(prefix) && findtext(base_name, prefix, 1, length(prefix) + 1))
+			base_name = copytext(base_name, length(prefix) + 1)
+			break
 
 	switch(fry_time)
 		if(0 to FRYING_TIME_FRIED)
-			this_food.add_atom_colour(fried_colors[1], FIXED_COLOUR_PRIORITY)
-			this_food.name = "lightly-fried [this_food.name]"
-			this_food.desc += " It's been lightly fried in a deep fryer."
+			if(!already_fried)
+				this_food.add_atom_colour(fried_colors[1], FIXED_COLOUR_PRIORITY)
+				this_food.name = "lightly-fried [base_name]"
+				this_food.desc += " It's been lightly fried in a deep fryer."
 
 		if(FRYING_TIME_FRIED to FRYING_TIME_PERFECT)
-			this_food.add_atom_colour(fried_colors[2], FIXED_COLOUR_PRIORITY)
-			this_food.name = "fried [this_food.name]"
-			this_food.desc += " It's been fried, increasing its tastiness value by [rand(1, 75)]%."
+			if(!already_fried)
+				this_food.add_atom_colour(fried_colors[2], FIXED_COLOUR_PRIORITY)
+				this_food.name = "fried [base_name]"
+				this_food.desc += " It's been fried, increasing its tastiness value by [rand(1, 75)]%."
 
 		if(FRYING_TIME_PERFECT to FRYING_TIME_BURNT)
-			this_food.add_atom_colour(fried_colors[3], FIXED_COLOUR_PRIORITY)
-			this_food.name = "deep-fried [this_food.name]"
-			this_food.desc += " Deep-fried to perfection."
+			if(!already_fried)
+				this_food.add_atom_colour(fried_colors[3], FIXED_COLOUR_PRIORITY)
+				this_food.name = "deep-fried [base_name]"
+				this_food.desc += " Deep-fried to perfection."
 
 		if(FRYING_TIME_BURNT to INFINITY)
 			this_food.add_atom_colour(fried_colors[4], FIXED_COLOUR_PRIORITY)

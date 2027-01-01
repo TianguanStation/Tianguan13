@@ -95,15 +95,17 @@
 /datum/gas_machine_connector/proc/destroy_connected_machine()
 	SIGNAL_HANDLER
 
-	disconnect_connector()
 	SSair.stop_processing_machine(connected_machine)
 	unregister_from_machine()
+	disconnect_connector()
 	qdel(src)
 
 /**
  * Handles the disconnection from the pipe network
  */
 /datum/gas_machine_connector/proc/disconnect_connector()
+	if(isnull(gas_connector))
+		return
 	var/obj/machinery/atmospherics/node = gas_connector.nodes[1]
 	if(node)
 		if(gas_connector in node.nodes) //Only if it's actually connected. On-pipe version would is one-sided.
@@ -131,6 +133,8 @@
  * Handles air relocation to the pipe network/environment
  */
 /datum/gas_machine_connector/proc/relocate_airs(mob/user)
+	if(isnull(gas_connector))
+		return
 	var/turf/local_turf = get_turf(connected_machine)
 	var/datum/gas_mixture/inside_air = gas_connector.airs[1]
 	if(inside_air.total_moles() > 0)

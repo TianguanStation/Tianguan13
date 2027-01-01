@@ -1,4 +1,4 @@
-/datum/preferences/proc/render_new_preview_appearance(mob/living/carbon/human/dummy/mannequin)
+/datum/preferences/proc/render_new_preview_appearance(mob/living/carbon/human/dummy/mannequin, show_job_clothes = TRUE, allow_silicon_preview = TRUE)
 	var/datum/job/preview_job = get_highest_priority_job()
 	mannequin.dna.mutant_bodyparts = list()
 
@@ -10,14 +10,17 @@
 	switch(preview_pref)
 		if(PREVIEW_PREF_JOB)
 			mannequin.underwear_visibility = NONE
-			if(preview_job) // SKYRAT EDIT CHANGE
+			if(allow_silicon_preview && istype(preview_job, /datum/job/ai))
 				// Silicons only need a very basic preview since there is no customization for them.
-				if (istype(preview_job, /datum/job/ai))
-					return image('icons/mob/silicon/ai.dmi', icon_state = resolve_ai_icon(read_preference(/datum/preference/choiced/ai_core_display)), dir = SOUTH)
-				if (istype(preview_job, /datum/job/cyborg))
-					return image('icons/mob/silicon/robots.dmi', icon_state = "robot", dir = SOUTH)
+				return image('icons/mob/silicon/ai.dmi', icon_state = resolve_ai_icon(read_preference(/datum/preference/choiced/ai_core_display)), dir = SOUTH)
+			if(allow_silicon_preview && istype(preview_job, /datum/job/cyborg))
+				return image('icons/mob/silicon/robots.dmi', icon_state = "robot", dir = SOUTH)
+			if(show_job_clothes && preview_job?.outfit)
 				mannequin.job = preview_job.title
 				mannequin.equip_outfit_and_loadout(preview_job.outfit, src, TRUE)
+			else
+				var/default_outfit = new /datum/outfit()
+				mannequin.equip_outfit_and_loadout(default_outfit, src, TRUE)
 		if(PREVIEW_PREF_LOADOUT)
 			mannequin.underwear_visibility = NONE
 			var/default_outfit = new /datum/outfit()

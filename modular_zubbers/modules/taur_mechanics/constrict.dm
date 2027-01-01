@@ -193,7 +193,6 @@
 
 	tail_overlay = mutable_appearance('modular_zubbers/icons/mob/taur/tail.dmi', "naga_top", ABOVE_MOB_LAYER + 0.01, src)
 	tail_overlay.appearance_flags = TILE_BOUND|PIXEL_SCALE|KEEP_TOGETHER
-	tail_overlay.setDir(owner.dir)
 	add_overlay(tail_overlay)
 
 	return tail_overlay
@@ -244,9 +243,47 @@
 	transform = transform.Translate(0, translate) // re-align ourselves
 	appearance_flags = PIXEL_SCALE
 
+	sync_owner_offsets()
 	sync_direction()
 
 #undef SERPENTINE_TAIL_SLIME_ALPHA
+
+/// Syncs our pixel offsets (and any constricted mob's offsets) with our owner.
+/obj/structure/serpentine_tail/proc/sync_owner_offsets(datum/source, new_x, new_y, new_w, new_z, do_animate = FALSE)
+	SIGNAL_HANDLER
+
+	if (!owner)
+		return
+
+	if (isnull(new_x))
+		new_x = owner.pixel_x
+	if (isnull(new_y))
+		new_y = owner.pixel_y
+	if (isnull(new_w))
+		new_w = owner.pixel_w
+	if (isnull(new_z))
+		new_z = owner.pixel_z
+
+	var/target_x = initial(pixel_x) + new_x
+	var/target_y = initial(pixel_y) + new_y
+
+	if (do_animate)
+		animate(src,
+			pixel_x = target_x,
+			pixel_y = target_y,
+			pixel_w = new_w,
+			pixel_z = new_z,
+			flags = ANIMATION_PARALLEL,
+			time = UPDATE_TRANSFORM_ANIMATION_TIME,
+		)
+	else
+		pixel_x = target_x
+		pixel_y = target_y
+		pixel_w = new_w
+		pixel_z = new_z
+
+	if (constricted && !isnull(applied_x_shift))
+		constricted.add_offsets(type, x_add = applied_x_shift + new_x, y_add = new_y, w_add = new_w, z_add = new_z, animate = do_animate)
 
 /// Syncs our dir with our owner. Fails to sync if we have a constricted mob and we move in a way that would spin them around.
 /obj/structure/serpentine_tail/proc/sync_direction()
@@ -269,7 +306,6 @@
 			return
 
 	dir = owner.dir
-	tail_overlay.setDir(owner.dir)
 
 /// Returns the scale, compared to default, our owner has.
 /obj/structure/serpentine_tail/proc/get_scale_change_mult()
@@ -399,7 +435,7 @@
 
 /// Applies our pixel shift to our constricted. Do not call if we have already applied our pixel shift.
 /obj/structure/serpentine_tail/proc/apply_pixel_shift()
-	if (!constricted)
+	if (!constricted || !owner)
 		return FALSE
 
 	if (!isnull(applied_x_shift)) // this isnt a proc to call willy nilly so this is fine
@@ -410,8 +446,8 @@
 	var/scale_change_mult = get_scale_change_mult()
 	var/final_shift = (pixel_shift * scale_change_mult)
 
-	constricted.pixel_x += final_shift
 	applied_x_shift = final_shift
+	constricted.add_offsets(type, x_add = final_shift + owner.pixel_x, y_add = owner.pixel_y, w_add = owner.pixel_w, z_add = owner.pixel_z, animate = FALSE)
 
 	return TRUE
 
@@ -424,7 +460,7 @@
 		stack_trace("unapply_pixel_shift called with a null applied_x_shift!")
 		return FALSE
 
-	constricted.pixel_x -= applied_x_shift
+	constricted.remove_offsets(type, animate = FALSE)
 	applied_x_shift = null
 
 	return TRUE
@@ -505,24 +541,32 @@
 /// Setter proc for owner that handles signals, bodyparts, etc.
 /obj/structure/serpentine_tail/proc/set_owner(mob/living/carbon/human/new_owner)
 	if (owner)
-		UnregisterSignal(owner, list(COMSIG_MOVABLE_MOVED, COMSIG_LIVING_GRAB, COMSIG_LIVING_TRY_PULL, COMSIG_LIVING_SET_BODY_POSITION, COMSIG_ATOM_POST_DIR_CHANGE))
-
-	if (owner)
+		UnregisterSignal(owner, list(
+			COMSIG_MOVABLE_MOVED,
+			COMSIG_LIVING_GRAB,
+			COMSIG_LIVING_TRY_PULL,
+			COMSIG_LIVING_SET_BODY_POSITION,
+			COMSIG_ATOM_POST_DIR_CHANGE,
+			COMSIG_LIVING_UPDATE_OFFSETS,
+		))
 		var/obj/item/organ/taur_body/taur_body = owner.get_organ_slot(ORGAN_SLOT_EXTERNAL_TAUR)
 		taur_body?.hide_self = FALSE
 
 	owner = new_owner
 
-	if (owner)
-		var/obj/item/organ/taur_body/taur_body = owner.get_organ_slot(ORGAN_SLOT_EXTERNAL_TAUR)
-		taur_body?.hide_self = TRUE
+	if (!owner)
+		return
+
+	var/obj/item/organ/taur_body/taur_body = owner.get_organ_slot(ORGAN_SLOT_EXTERNAL_TAUR)
+	taur_body?.hide_self = TRUE
 
 	RegisterSignal(owner, COMSIG_MOVABLE_MOVED, PROC_REF(owner_moved))
 	RegisterSignal(owner, COMSIG_LIVING_GRAB, PROC_REF(owner_tried_grab))
 	RegisterSignal(owner, COMSIG_LIVING_TRY_PULL, PROC_REF(owner_tried_pull))
 	RegisterSignal(owner, COMSIG_LIVING_SET_BODY_POSITION, PROC_REF(owner_body_position_changed))
 	RegisterSignal(owner, COMSIG_ATOM_POST_DIR_CHANGE, PROC_REF(sync_direction))
-	owner?.update_body_parts()
+	RegisterSignal(owner, COMSIG_LIVING_UPDATE_OFFSETS, PROC_REF(sync_owner_offsets))
+	owner.update_body_parts()
 
 /// The time it takes for a constricted thing to do a break-out attempt.
 #define SERPENTINE_TAIL_UNBUCKLE_TIME 0.5 SECONDS // arbitrary
