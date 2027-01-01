@@ -5,3 +5,4 @@
   - spellcheck: 补全天关专属静日联盟国督察队（`faction_heliostatic`）全部 10 处巡检/安全调研/危险品收缴/对接目标的中文翻译（新增 6 条 `manual.tg_hc_*`
       模板并补全 8 条 `datum.json` 空译文）。
   - spellcheck: 补全天关专属静日联盟国远征巡逻队幽灵角色刷新点（`faction_heliostatic/code/ghost_spawner.dm`）的来源、指令与注意事项中文译文。
+  - spellcheck: 补全天关专属太阳联邦 ERT（官员、太空陆战队员、创伤小组、步枪手、大型应急陆战队员）的幽灵招募投票中文描述。
