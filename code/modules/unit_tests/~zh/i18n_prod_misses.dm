@@ -777,3 +777,24 @@
 
 	TEST_ASSERT(lang_contains_cjk(lang_reverse_text("You are a syndicate science technician, employed in a top secret research facility developing biological weapons.")), "Lavaland syndicate ghost spawner you_are_text must localize via _ui_misc")
 	TEST_ASSERT(lang_contains_cjk(lang_reverse_text("Light - Your body emits a glowing light")), "Spacevine venus_flavor_text must localize via _ui_misc")
+
+	// 11. ERT polldesc & ghost poll prompts.
+	var/datum/ert/red/ert_red = new
+	var/ert_red_zh = ert_red.get_localized_polldesc()
+	TEST_ASSERT(lang_contains_cjk(ert_red_zh) && findtext(ert_red_zh, "红色警戒") && !findtext(ert_red_zh, "Code Red"), "Code Red ERT polldesc must localize cleanly: [ert_red_zh]")
+	var/datum/ert/blue/ert_blue = new
+	TEST_ASSERT(lang_contains_cjk(ert_blue.get_localized_polldesc()) && !findtext(ert_blue.get_localized_polldesc(), "Code Blue"), "Code Blue ERT polldesc must localize cleanly")
+	var/datum/ert/deathsquad/ert_ds = new
+	TEST_ASSERT(lang_contains_cjk(ert_ds.get_localized_polldesc()) && !findtext(ert_ds.get_localized_polldesc(), "Strike Team"), "Static ERT polldesc must localize via _poll.json: [ert_ds.get_localized_polldesc()]")
+	var/ert_poll_q = LANG("manual.poll_ert_question", list(span_notice(ert_red_zh)))
+	TEST_ASSERT(lang_contains_cjk(ert_poll_q) && findtext(ert_poll_q, "红色警戒") && !findtext(ert_poll_q, "Code Red") && !findtext(ert_poll_q, "{"), "ERT ghost poll question must render cleanly: [ert_poll_q]")
+	for(var/poll_rendered in list(
+		LANG("manual.poll_ert_drone", null),
+		LANG("manual.poll_heretic_eldritch_monster", null),
+		LANG("manual.poll_santa", null),
+		LANG("manual.poll_imposter_wizard", null),
+		LANG("manual.poll_battlecruiser_crew", null),
+		LANG("manual.poll_no_return_warning", null),
+		LANG("manual.poll_imaginary_friend", list(span_notice("Test Crew"))),
+	))
+		TEST_ASSERT(lang_contains_cjk(poll_rendered) && !findtext(poll_rendered, "{") && !findtext(poll_rendered, "\\"), "manual.poll_* template must render cleanly: [poll_rendered]")
