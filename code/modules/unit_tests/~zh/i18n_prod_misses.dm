@@ -764,3 +764,16 @@
 	)
 	for(var/rendered_obj in obj_template_checks)
 		TEST_ASSERT(lang_contains_cjk(rendered_obj) && !findtext(rendered_obj, "{") && !findtext(rendered_obj, "\\"), "manual.obj_* template must render cleanly in zh-Hans: [rendered_obj]")
+
+	// 10. Ghost spawners: dynamic Initialize() flavour_text (hermit, prisoner_transport) & static spawner texts.
+	var/obj/effect/mob_spawn/ghost_role/human/hermit/test_hermit = allocate(/obj/effect/mob_spawn/ghost_role/human/hermit)
+	TEST_ASSERT(lang_contains_cjk(test_hermit.flavour_text) && !findtext(test_hermit.flavour_text, "Each day you barely scrape by") && !findtext(test_hermit.flavour_text, "you're an exile") && !findtext(test_hermit.flavour_text, "you were"), "Hermit ghost spawner flavour_text must localize both prefix and random backstory: [test_hermit.flavour_text]")
+
+	var/obj/effect/mob_spawn/ghost_role/human/hermit/icemoon/test_icemoon_hermit = allocate(/obj/effect/mob_spawn/ghost_role/human/hermit/icemoon)
+	TEST_ASSERT(lang_contains_cjk(test_icemoon_hermit.flavour_text) && !findtext(test_icemoon_hermit.flavour_text, "hunting polar bears") && !findtext(test_icemoon_hermit.flavour_text, "you were"), "Icemoon hermit ghost spawner flavour_text must localize both prefix and random backstory: [test_icemoon_hermit.flavour_text]")
+
+	var/obj/effect/mob_spawn/ghost_role/human/prisoner_transport/test_prisoner = allocate(/obj/effect/mob_spawn/ghost_role/human/prisoner_transport)
+	TEST_ASSERT(lang_contains_cjk(test_prisoner.flavour_text) && !findtext(test_prisoner.flavour_text, "your ship crashed") && !findtext(test_prisoner.flavour_text, "regardless of that"), "Prisoner transport spawner flavour_text must localize cleanly: [test_prisoner.flavour_text]")
+
+	TEST_ASSERT(lang_contains_cjk(lang_reverse_text("You are a syndicate science technician, employed in a top secret research facility developing biological weapons.")), "Lavaland syndicate ghost spawner you_are_text must localize via _ui_misc")
+	TEST_ASSERT(lang_contains_cjk(lang_reverse_text("Light - Your body emits a glowing light")), "Spacevine venus_flavor_text must localize via _ui_misc")

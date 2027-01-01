@@ -35,10 +35,10 @@
 /obj/effect/mob_spawn/ghost_role/venus_human_trap/special(mob/living/spawned_mob, mob/mob_possessor, apply_prefs)
 	if(flower_bud && length(flower_bud.mutations))
 		var/list/flavour_mutation_list = list()
-		flavour_mutation_list += " You have the following vine mutations:"
+		flavour_mutation_list += LANG("manual.spawner_venus_mutations_header", null)
 		for(var/datum/spacevine_mutation/mutation in flower_bud.mutations)
-			flavour_mutation_list += span_notice(mutation.venus_flavor_text)
-		flavour_text += flavour_mutation_list.Join("\n")
+			flavour_mutation_list += span_notice(lang_reverse_text(mutation.venus_flavor_text))
+		flavour_text = "[lang_reverse_text(flavour_text)][flavour_mutation_list.Join("\n")]"
 	. = ..()
 	spawned_mob.mind.add_antag_datum(/datum/antagonist/venus_human_trap)
 

@@ -12,3 +12,5 @@
   - bugfix: 修复 `Objectives.tsx`、`AntagInfoBloodsucker.tsx`、`AntagInfoClock.tsx`、`AntagInfoHeretic.tsx`、`AntagInfoRevolution.tsx`、`AntagInfoTraitor.tsx`
       等 10 个反派信息 TGUI 面板中的 JSX 拼接与双冒号问题，补齐 `AntagInfoHeretic` / `AntagInfoHereticV2` 改写目标按钮抽取与 48 处面板译文（修正“能力/法器/团块巨兽”等误译），并修复
       `strings.json` 中 2 处会导致间谍目标生成报错的 `@pick(affected_location)` 损坏标签及 14 处 `datum.json` 生硬目标译文。
+  - spellcheck: 修复「失灵的低温休眠舱」（熔岩/冰月隐士）等幽灵角色刷新点在 `Initialize()` 中动态拼接随机背景故事导致指令说明未翻译的问题，同步补全囚犯运输舱、食人花藤蔓突变说明（含
+      11 条突变词条）、冰月原始猫娘政策链接以及 5 条缺失静态幽灵角色刷新点说明的中文翻译。

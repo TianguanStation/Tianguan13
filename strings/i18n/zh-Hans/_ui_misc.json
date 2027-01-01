@@ -1725,5 +1725,21 @@
 	"\"The Law\"": "“法律”",
 	"the Smart Pistol": "智能手枪",
 	"the X-01 MultiPhase Energy Gun": "X-01多相能量枪",
-	"the compact shotgun": "紧凑型霰弹枪"
+	"the compact shotgun": "紧凑型霰弹枪",
+	"Resume your assigned duty. If you choose to \"Do Not Resuscitate\" upon death, another ghost will be allowed to take over the body. You still roll for midround antagonists.": "继续履行你的指派职责。如果你在死亡后选择“拒绝复苏”，其他幽灵将被允许接管这具身体。你仍会参与中局反派的随机抽取。",
+	"We were mid-flight when our cargo was beamed off our ship! Must be on station somewhere? We must \"legally\" reaquire it by any means necessary - is our property, after all!": "我们飞到一半时货物被从船上传送走了！肯定就在空间站的某个地方吧？我们必须不择手段地“合法”收回它——毕竟那是我们的财产！",
+	"In his infinite and divine wisdom, he set your clan free to travel the stars with a single declaration: \"Yeah go do whatever.\"": "凭着他无穷而神圣的智慧，他仅用一句昭示便赐予你们一族遨游星海的自由：“行吧，爱干嘛干嘛去。”",
+	"You are a syndicate science technician, employed in a top secret research facility developing biological weapons.": "你是一名辛迪加科研技术员，受雇于一座研发毁灭性生化武器的绝密研究设施。",
+	"You and your comrades have been running guns in this sector for years right under GalFed's nose. A friend of yours in the station's Cargo Department called in a favor, said favor was simple; \"GET US THE FUCK OUT OF HERE.\" The VARS-7 'Provodnik' has answered. You and the rest of its contractors are here to secure the vessel, collect every surviving crew member you can reach, and leave before whatever is happening to the station gets you too. The landing will be rough on account of the fact that your blood contains enough vodka to kill a Terran.": "你和战友们多年来一直在银河联邦眼皮底下在这个星区走私军火。你在空间站货运部的一位朋友向你求援，要求很简单：“赶紧他妈的带我们离开这里。”VARS-7“向导号”回应了呼救。你和其余雇佣兵前来守住飞船、尽可能接应每一位幸存船员，并在空间站上的未知灾祸吞噬你们之前撤离。鉴于你血液里的伏特加浓度足以毒死一名地球人，这趟降落恐怕会相当颠簸。",
+	"Light - Your body emits a glowing light": "发光——你的身体会散发出明亮光芒",
+	"Toxin Resistance - Immune to chemical weedkillers and toxins": "抗毒——免疫化学除草剂与毒素",
+	"Explosive - You will violently explode upon death": "自爆——死亡时会剧烈爆炸",
+	"Heat Resistance - Immune to extreme heat and fire": "耐热——免疫极端高温与火焰",
+	"Cold Resistance - Immune to freezing temperatures": "耐寒——免疫极寒低温",
+	"Vine Eating - Increased regeneration while on vines": "噬藤——停留在藤蔓上时恢复速度提高",
+	"Aggressive Spreading - Can travel farther away from vines before taking damage": "侵袭蔓延——远离藤蔓更远距离后才会受到伤害",
+	"Transparency - Your body is transparent": "透明——你的身体呈透明状态",
+	"Thorny - Your physical attacks deal reduced damage but cause wounds": "荆棘——你的物理攻击伤害降低，但会造成创伤",
+	"Hardened - Increased health": "硬化——生命值上限提升",
+	"Timid - You no longer have the ability to shoot tangling vines at targets": "胆怯——你不再能够向目标发射缠绕藤蔓"
 }
