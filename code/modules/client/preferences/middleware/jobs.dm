@@ -163,10 +163,17 @@
 			continue
 		var/required_playtime_remaining = job.required_playtime_remaining(user.client)
 		if (required_playtime_remaining)
-			job_required_experience[job.title] = list(
+			var/list/job_experience = list(
 				"experience_type" = job.get_exp_req_type(),
 				"required_playtime" = required_playtime_remaining,
 			)
+			if(length(job.playtime_requirements))
+				var/list/missing_requirements = job.get_missing_playtime_requirements(user.client)
+				if(length(missing_requirements))
+					job_experience["requirements"] = missing_requirements
+					job_experience["experience_type"] = missing_requirements[1]["experience_type"]
+					job_experience["required_playtime"] = missing_requirements[1]["required_playtime"]
+			job_required_experience[job.title] = job_experience
 
 			continue
 

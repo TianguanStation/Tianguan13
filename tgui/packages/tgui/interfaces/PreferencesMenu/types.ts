@@ -245,6 +245,11 @@ export type PreferencesMenuData = {
     {
       experience_type: string;
       required_playtime: number;
+      requirements?: {
+        experience_type: string;
+        required_playtime: number;
+        requirement_text?: string;
+      }[];
     }
   >;
   job_preferences: JobPreference[];

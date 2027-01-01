@@ -1,7 +1,18 @@
 GLOBAL_LIST_EMPTY(exp_to_update)
 GLOBAL_PROTECT(exp_to_update)
 
-#define IS_XP_LOCKED(job) (exp_requirements && ((exp_required_type_department && CONFIG_GET(flag/use_exp_restrictions_heads)) || (exp_required_type && CONFIG_GET(flag/use_exp_restrictions_other))))
+/// Whether this job's configured playtime requirement(s) are currently enforced.
+/datum/job/proc/is_xp_locked()
+	if(length(playtime_requirements))
+		return CONFIG_GET(flag/use_exp_restrictions_heads) || CONFIG_GET(flag/use_exp_restrictions_other)
+	if(!exp_requirements)
+		return FALSE
+	if(exp_required_type_department && CONFIG_GET(flag/use_exp_restrictions_heads))
+		return TRUE
+	if(exp_required_type && CONFIG_GET(flag/use_exp_restrictions_other))
+		return TRUE
+	return FALSE
+
 // Procs
 /datum/job/proc/required_playtime_remaining(client/C)
 	if(!C)
@@ -10,7 +21,7 @@ GLOBAL_PROTECT(exp_to_update)
 		return 0
 	if(!SSdbcore.Connect())
 		return 0
-	if(!IS_XP_LOCKED(src))
+	if(!is_xp_locked())
 		return 0
 	if(CONFIG_GET(flag/use_exp_restrictions_admin_bypass) && check_rights_for(C,R_ADMIN))
 		return 0
@@ -21,14 +32,65 @@ GLOBAL_PROTECT(exp_to_update)
 	if(is_job_exempt_from(C.ckey, title))
 		return 0
 	// BUBBER EDIT END
-	var/experience_type = get_exp_req_type()
-	var/my_exp = C.calc_exp_type(experience_type, get_exp_excluded_job(experience_type))
-	var/job_requirement = get_exp_req_amount()
-	if(my_exp >= job_requirement)
+	var/remaining = 0
+	for(var/list/requirement as anything in get_playtime_requirements())
+		remaining += get_playtime_requirement_remaining(C, requirement)
+	return remaining
+
+/// Returns the full list of playtime requirements for this job as list(experience_type, minutes).
+/// A job with playtime_requirements set uses those instead of the legacy single requirement.
+/datum/job/proc/get_playtime_requirements()
+	if(length(playtime_requirements))
+		return playtime_requirements
+	var/required_type = get_exp_req_type()
+	var/required_amount = get_exp_req_amount()
+	if(!required_type || required_amount <= 0)
+		return list()
+	return list(list(required_type, required_amount))
+
+/datum/job/proc/get_playtime_requirement_remaining(client/C, list/requirement)
+	if(!C || !C.prefs)
 		return 0
-	else
-		return (job_requirement - my_exp)
-#undef IS_XP_LOCKED
+	return get_playtime_requirement_remaining_from_exp(C.prefs.exp, requirement)
+
+/datum/job/proc/get_playtime_requirement_remaining_from_exp(list/exp_map, list/requirement)
+	if(!islist(requirement) || length(requirement) < 2)
+		return 0
+	var/required = requirement[2]
+	if(!isnum(required))
+		return 0
+	var/have = get_playtime_minutes_from_exp(exp_map, requirement[1], get_exp_excluded_job(requirement[1]))
+	return max(0, required - have)
+
+/datum/job/proc/get_missing_playtime_requirements(client/C)
+	if(!C || !C.prefs)
+		return list()
+	return get_missing_playtime_requirements_from_exp(C.prefs.exp)
+
+/datum/job/proc/get_missing_playtime_requirements_from_exp(list/exp_map)
+	var/list/missing = list()
+	for(var/list/requirement as anything in get_playtime_requirements())
+		var/remaining = get_playtime_requirement_remaining_from_exp(exp_map, requirement)
+		if(remaining <= 0)
+			continue
+		missing += list(list(
+			"experience_type" = requirement[1],
+			"required_playtime" = remaining,
+			"requirement_text" = get_playtime_requirement_text(requirement[1], remaining),
+		))
+	return missing
+
+/// Localized display label for an experience type or job title used by a playtime requirement.
+/datum/job/proc/get_playtime_requirement_type_label(experience_type)
+	if(experience_type == EXP_TYPE_CREW)
+		return LANG("manual.job_playtime_type_crew", null)
+	if(experience_type == EXP_TYPE_LIVING)
+		return LANG("manual.job_playtime_type_living", null)
+	return lang_localize_job_title(experience_type)
+
+/datum/job/proc/get_playtime_requirement_text(experience_type, remaining)
+	var/required_hours = ceil(remaining / 60)
+	return LANG("manual.job_playtime_requirement_line", list(required_hours, get_playtime_requirement_type_label(experience_type)))
 
 
 /datum/job/proc/get_exp_req_amount()
@@ -49,16 +111,39 @@ GLOBAL_PROTECT(exp_to_update)
 /datum/job/proc/get_exp_excluded_job(experience_type)
 	return null
 
-/client/proc/calc_exp_type(exptype, exclude_job_type)
+/// Sums a role-time map over an experience category (Crew, a department, etc.).
+/proc/calc_exp_type_from_exp(list/exp_map, exptype, exclude_job_type)
+	if(!islist(exp_map))
+		return -1
 	var/list/job_list = SSjob.experience_jobs_map[exptype]
 	if(!job_list)
 		return -1
-	var/list/exp_map = prefs.exp.Copy()
 	. = 0
 	for(var/datum/job/job as anything in job_list)
 		if(exclude_job_type && istype(job, exclude_job_type))
 			continue
-		. += exp_map[job.title]
+		. += exp_map_value_to_minutes(exp_map[job.title])
+
+/proc/exp_map_value_to_minutes(value)
+	if(isnum(value))
+		return max(0, value)
+	if(istext(value))
+		return max(0, text2num(value) || 0)
+	return 0
+
+/client/proc/calc_exp_type(exptype, exclude_job_type)
+	return calc_exp_type_from_exp(prefs?.exp, exptype, exclude_job_type)
+
+/// Returns tracked minutes for a playtime requirement: a job title, an experience category,
+/// or total Living playtime.
+/proc/get_playtime_minutes_from_exp(list/exp_map, experience_type, exclude_job_type)
+	if(!islist(exp_map))
+		return 0
+	if(experience_type == EXP_TYPE_LIVING)
+		return exp_map_value_to_minutes(exp_map[EXP_TYPE_LIVING])
+	if(SSjob.experience_jobs_map[experience_type])
+		return max(0, calc_exp_type_from_exp(exp_map, experience_type, exclude_job_type))
+	return exp_map_value_to_minutes(exp_map[experience_type])
 
 
 /client/proc/get_exp_living(pure_numeric = FALSE)
