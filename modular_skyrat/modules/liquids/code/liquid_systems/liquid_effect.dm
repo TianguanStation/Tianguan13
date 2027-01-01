@@ -245,7 +245,11 @@
 		if(LIQUID_STATE_FULLTILE)
 			. += make_state_layer(4, has_top = FALSE)
 
-	var/mutable_appearance/shine = mutable_appearance(icon, "shine", offset_spokesman = src, alpha = 32, appearance_flags = RESET_COLOR|RESET_ALPHA)
+	// Place the additive shine overlay on its own sub-layer just above the base liquid layer
+	// (e.g. ABOVE_OPEN_TURF_LAYER + 0.5, strictly below LOWER_RUNE_LAYER) so large pools batch
+	// all base tiles and all additive shine tiles instead of switching blend mode per tile.
+	var/shine_layer = layer >= TOPDOWN_LAYER ? (layer + 0.5) : (layer + 0.005)
+	var/mutable_appearance/shine = mutable_appearance(icon, "shine", layer = shine_layer, offset_spokesman = src, alpha = 32, appearance_flags = RESET_COLOR|RESET_ALPHA)
 	shine.blend_mode = BLEND_ADD
 	. += shine
 
