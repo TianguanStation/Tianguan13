@@ -287,6 +287,8 @@ SUBSYSTEM_DEF(gamemode)
 				continue
 			if(candidate.client.get_days_to_play_antag(special_role_flag) > 0)
 				continue
+			if(candidate.client.is_antag_playtime_locked(special_role_flag))
+				continue
 			if(is_banned_from(candidate.ckey, list(special_role_flag, ROLE_SYNDICATE)))
 				continue
 

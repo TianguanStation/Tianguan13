@@ -38,6 +38,7 @@ SUBSYSTEM_DEF(polling)
  * * announce_chosen: Whether we should announce the chosen candidates in chat. This is ignored unless amount_to_pick is greater than 0.
  * * show_candidate_amount: BUBBER EDIT - Whether the alert shows a running count of how many people signed up.
  * * ghost_role_poll: BUBBER EDIT - Whether this poll offers a ghost role.
+ * * antag_playtime_role: Optional antagonist preference flag whose playtime requirements must be met.
  *
  * Returns a list of all mobs who signed up for the poll, OR, in the case that amount_to_pick is equal to 1 the singular mob/null if no available candidates.
  */
@@ -59,6 +60,7 @@ SUBSYSTEM_DEF(polling)
 	announce_chosen = TRUE,
 	show_candidate_amount = TRUE, //BUBBER EDIT ADDITION - ANTAG PROMPT
 	ghost_role_poll = TRUE, //BUBBER EDIT ADDITION - ANTAG PROMPT
+	antag_playtime_role = null,
 )
 	if(group.len == 0)
 		return
@@ -98,7 +100,7 @@ SUBSYSTEM_DEF(polling)
 		// Opt-out for admins whom are currently adminned.
 		if((!candidate_mob.client.prefs.read_preference(/datum/preference/toggle/ghost_roles_as_admin)) && candidate_mob.client.holder)
 			continue
-		if(!is_eligible(candidate_mob, role, check_jobban, ignore_category, ghost_role_poll)) //BUBBER EDIT CHANGE - ANTAG PROMPT - added ghost_role_poll
+		if(!is_eligible(candidate_mob, role, check_jobban, ignore_category, ghost_role_poll, antag_playtime_role)) //BUBBER EDIT CHANGE - ANTAG PROMPT - added ghost_role_poll
 			continue
 
 		if(start_signed_up)
@@ -233,6 +235,7 @@ SUBSYSTEM_DEF(polling)
 	amount_to_pick = 0,
 	chat_text_border_icon,
 	announce_chosen = TRUE,
+	antag_playtime_role = null,
 )
 	var/list/candidates = list()
 	if(!(GLOB.ghost_role_flags & GHOSTROLE_STATION_SENTIENCE))
@@ -245,7 +248,7 @@ SUBSYSTEM_DEF(polling)
 		candidates |= dude
 #endif
 
-	return poll_candidates(question, role, check_jobban, poll_time, ignore_category, flashwindow, candidates, alert_pic, jump_target, role_name_text, custom_response_messages, start_signed_up, amount_to_pick, chat_text_border_icon, announce_chosen)
+	return poll_candidates(question, role, check_jobban, poll_time, ignore_category, flashwindow, candidates, alert_pic, jump_target, role_name_text, custom_response_messages, start_signed_up, amount_to_pick, chat_text_border_icon, announce_chosen, antag_playtime_role = antag_playtime_role)
 
 /datum/controller/subsystem/polling/proc/poll_ghosts_for_target(
 	question,
@@ -262,12 +265,13 @@ SUBSYSTEM_DEF(polling)
 	start_signed_up = FALSE,
 	chat_text_border_icon,
 	announce_chosen = TRUE,
+	antag_playtime_role = null,
 )
 	var/static/list/atom/movable/currently_polling_targets = list()
 	if(currently_polling_targets.Find(checked_target))
 		return
 	currently_polling_targets += checked_target
-	var/mob/chosen_one = poll_ghost_candidates(question, role, check_jobban, poll_time, ignore_category, flashwindow, alert_pic, jump_target, role_name_text, custom_response_messages, start_signed_up, amount_to_pick = 1, chat_text_border_icon = chat_text_border_icon, announce_chosen = announce_chosen)
+	var/mob/chosen_one = poll_ghost_candidates(question, role, check_jobban, poll_time, ignore_category, flashwindow, alert_pic, jump_target, role_name_text, custom_response_messages, start_signed_up, amount_to_pick = 1, chat_text_border_icon = chat_text_border_icon, announce_chosen = announce_chosen, antag_playtime_role = antag_playtime_role)
 	currently_polling_targets -= checked_target
 	if(!checked_target || QDELETED(checked_target) || !checked_target.loc)
 		return null
@@ -287,8 +291,9 @@ SUBSYSTEM_DEF(polling)
 	list/custom_response_messages,
 	start_signed_up = FALSE,
 	chat_text_border_icon,
+	antag_playtime_role = null,
 )
-	var/list/candidate_list = poll_ghost_candidates(question, role, check_jobban, poll_time, ignore_category, flashwindow, alert_pic, jump_target, role_name_text, custom_response_messages, start_signed_up, chat_text_border_icon = chat_text_border_icon)
+	var/list/candidate_list = poll_ghost_candidates(question, role, check_jobban, poll_time, ignore_category, flashwindow, alert_pic, jump_target, role_name_text, custom_response_messages, start_signed_up, chat_text_border_icon = chat_text_border_icon, antag_playtime_role = antag_playtime_role)
 	for(var/atom/movable/potential_target as anything in checked_targets)
 		if(QDELETED(potential_target) || !potential_target.loc)
 			checked_targets -= potential_target
@@ -296,7 +301,7 @@ SUBSYSTEM_DEF(polling)
 		return list()
 	return candidate_list
 
-/datum/controller/subsystem/polling/proc/is_eligible(mob/potential_candidate, role, check_jobban, the_ignore_category, ghost_role_poll = TRUE) //BUBBER EDIT - ANTAG PROMPT - added ghost_role_poll
+/datum/controller/subsystem/polling/proc/is_eligible(mob/potential_candidate, role, check_jobban, the_ignore_category, ghost_role_poll = TRUE, antag_playtime_role = null) //BUBBER EDIT - ANTAG PROMPT - added ghost_role_poll
 	if(isnull(potential_candidate.key) || isnull(potential_candidate.client))
 		return FALSE
 	if(the_ignore_category)
@@ -307,6 +312,8 @@ SUBSYSTEM_DEF(polling)
 			return FALSE
 		if(potential_candidate.client.get_days_to_play_antag(role) > 0)
 			return FALSE
+	if(antag_playtime_role && potential_candidate.client.is_antag_playtime_locked(antag_playtime_role))
+		return FALSE
 
 	if(check_jobban)
 		if(is_banned_from(potential_candidate.ckey, list(ROLE_SYNDICATE) + check_jobban))

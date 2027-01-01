@@ -101,6 +101,7 @@
 		alert_pic = owner,
 		role_name_text = "alien larva",
 		chat_text_border_icon = /mob/living/carbon/alien/larva,
+		antag_playtime_role = ROLE_ALIEN,
 	)
 	on_poll_concluded(gib_on_success, chosen_one)
 

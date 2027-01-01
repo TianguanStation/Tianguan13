@@ -78,6 +78,30 @@
           }
         }
 
+        &--playtime-locked {
+          .antagonist-icon-parent {
+            border-color: var(--color-yellow);
+
+            .antagonist-icon {
+              opacity: 0.5;
+            }
+          }
+        }
+
+        .antagonist-playtime-locked {
+          text-align: center;
+          text-shadow: 1px 1px 1px hsl(0, 0%, 13.3%);
+          width: 100%;
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          transform: translateY(-50%) translateX(-50%);
+          padding: 0 4px;
+          font-size: 0.75em;
+          line-height: 1.15;
+          word-break: break-word;
+        }
+
         .antagonist-banned-slash {
           background: var(--color-grey);
 

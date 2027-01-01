@@ -51,6 +51,12 @@ type AntagSelectionProps = {
   name: string;
 };
 
+type AntagPlaytimeRequirement = {
+  experience_type: string;
+  required_playtime: number;
+  requirement_text?: string;
+};
+
 function AntagSelection(props: AntagSelectionProps) {
   const { act, data } = useBackend<PreferencesMenuData>();
   const className = 'PreferencesMenu__Antags__antagSelection';
@@ -89,18 +95,29 @@ function AntagSelection(props: AntagSelectionProps) {
     });
   }
 
-  const antagonistKeys = props.antagonists.map((antagonist) => antagonist.key);
+  const allAntagonistKeys = props.antagonists.map(
+    (antagonist) => antagonist.key,
+  );
+  const enableableAntagonistKeys = props.antagonists
+    .filter(
+      (antagonist) =>
+        !(data.antag_playtime_requirements?.[antagonist.key]?.length ?? 0),
+    )
+    .map((antagonist) => antagonist.key);
 
   return (
     <Section
       title={props.name}
       buttons={
         <>
-          <Button color="good" onClick={() => enableAntags(antagonistKeys)}>
+          <Button
+            color="good"
+            onClick={() => enableAntags(enableableAntagonistKeys)}
+          >
             Enable All
           </Button>
 
-          <Button color="bad" onClick={() => disableAntags(antagonistKeys)}>
+          <Button color="bad" onClick={() => disableAntags(allAntagonistKeys)}>
             Disable All
           </Button>
         </>
@@ -113,6 +130,12 @@ function AntagSelection(props: AntagSelectionProps) {
 
           const daysLeft = data.antag_days_left?.[antagonist.key] || 0;
 
+          const requirements: AntagPlaytimeRequirement[] =
+            data.antag_playtime_requirements?.[antagonist.key] || [];
+          const isPlaytimeLocked = requirements.length > 0;
+          const isSelected = predictedState.has(antagonist.key);
+          const firstRequirement = requirements[0];
+
           return (
             <Flex.Item
               className={classes([
@@ -120,9 +143,11 @@ function AntagSelection(props: AntagSelectionProps) {
                 `${className}__antagonist--${
                   isBanned || daysLeft > 0
                     ? 'banned'
-                    : predictedState.has(antagonist.key)
-                      ? 'on'
-                      : 'off'
+                    : isPlaytimeLocked
+                      ? 'playtime-locked'
+                      : isSelected
+                        ? 'on'
+                        : 'off'
                 }`,
               ])}
               key={antagonist.key}
@@ -144,17 +169,32 @@ function AntagSelection(props: AntagSelectionProps) {
                     content={
                       isBanned
                         ? `You are banned from ${antagonist.name}.`
-                        : antagonist.description.map((text, index) => {
-                            return (
-                              <div key={antagonist.key + index}>
-                                {text}
-                                {index !==
-                                  antagonist.description.length - 1 && (
-                                  <Divider />
-                                )}
+                        : (
+                          <>
+                            {requirements.map((requirement, index) => (
+                              <div
+                                key={`${antagonist.key}-requirement-${index}`}
+                              >
+                                {requirement.requirement_text ||
+                                  `${Math.ceil(
+                                    requirement.required_playtime / 60,
+                                  )}h as ${requirement.experience_type}`}
                               </div>
-                            );
-                          })
+                            ))}
+                            {requirements.length > 0 && <Divider />}
+                            {antagonist.description.map((text, index) => {
+                              return (
+                                <div key={antagonist.key + index}>
+                                  {text}
+                                  {index !==
+                                    antagonist.description.length - 1 && (
+                                    <Divider />
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </>
+                        )
                     }
                     position="bottom"
                   >
@@ -165,7 +205,11 @@ function AntagSelection(props: AntagSelectionProps) {
                           return;
                         }
 
-                        if (predictedState.has(antagonist.key)) {
+                        if (isPlaytimeLocked && !isSelected) {
+                          return;
+                        }
+
+                        if (isSelected) {
                           disableAntags([antagonist.key]);
                         } else {
                           enableAntags([antagonist.key]);
@@ -181,6 +225,22 @@ function AntagSelection(props: AntagSelectionProps) {
                       />
 
                       {isBanned && <Box className="antagonist-banned-slash" />}
+
+                      {isPlaytimeLocked && !isBanned && daysLeft <= 0 && (
+                        <Box className="antagonist-playtime-locked">
+                          <Box>
+                            {firstRequirement?.requirement_text ||
+                              (firstRequirement
+                                ? `${Math.ceil(
+                                    firstRequirement.required_playtime / 60,
+                                  )}h`
+                                : '')}
+                          </Box>
+                          {requirements.length > 1 && (
+                            <Box>+{requirements.length - 1}</Box>
+                          )}
+                        </Box>
+                      )}
 
                       {daysLeft > 0 && (
                         <Box className="antagonist-days-left">

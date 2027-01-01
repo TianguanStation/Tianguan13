@@ -163,6 +163,11 @@ GLOBAL_DATUM(revolution_handler, /datum/revolution_handler)
 	var/client/candidate_client = GET_CLIENT(candidate.current)
 	if(!(ROLE_REV_HEAD in candidate_client.prefs.be_special) && (roundstart || !(ROLE_PROVOCATEUR in candidate_client.prefs.be_special)))
 		return FALSE
+	if(ROLE_REV_HEAD in candidate_client.prefs.be_special)
+		if(candidate_client.is_antag_playtime_locked(ROLE_REV_HEAD))
+			return FALSE
+	else if(candidate_client.is_antag_playtime_locked(ROLE_PROVOCATEUR))
+		return FALSE
 	if(candidate.assigned_role.job_flags & JOB_HEAD_OF_STAFF)
 		return FALSE
 	if(HAS_MIND_TRAIT(candidate.current, TRAIT_UNCONVERTABLE))

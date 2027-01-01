@@ -53,14 +53,21 @@ GLOBAL_PROTECT(exp_to_update)
 		return 0
 	return get_playtime_requirement_remaining_from_exp(C.prefs.exp, requirement)
 
-/datum/job/proc/get_playtime_requirement_remaining_from_exp(list/exp_map, list/requirement)
+/// Returns how many minutes remain for a single playtime requirement.
+/// Requirement entries are list(experience_type, required_minutes).
+/proc/calc_playtime_requirement_remaining_from_exp(list/exp_map, list/requirement, exclude_job_type)
 	if(!islist(requirement) || length(requirement) < 2)
 		return 0
 	var/required = requirement[2]
 	if(!isnum(required))
 		return 0
-	var/have = get_playtime_minutes_from_exp(exp_map, requirement[1], get_exp_excluded_job(requirement[1]))
+	var/have = get_playtime_minutes_from_exp(exp_map, requirement[1], exclude_job_type)
 	return max(0, required - have)
+
+/datum/job/proc/get_playtime_requirement_remaining_from_exp(list/exp_map, list/requirement)
+	if(!islist(requirement) || length(requirement) < 2)
+		return 0
+	return calc_playtime_requirement_remaining_from_exp(exp_map, requirement, get_exp_excluded_job(requirement[1]))
 
 /datum/job/proc/get_missing_playtime_requirements(client/C)
 	if(!C || !C.prefs)
@@ -81,14 +88,14 @@ GLOBAL_PROTECT(exp_to_update)
 	return missing
 
 /// Localized display label for an experience type or job title used by a playtime requirement.
-/datum/job/proc/get_playtime_requirement_type_label(experience_type)
+/proc/get_playtime_requirement_type_label(experience_type)
 	if(experience_type == EXP_TYPE_CREW)
 		return LANG("manual.job_playtime_type_crew", null)
 	if(experience_type == EXP_TYPE_LIVING)
 		return LANG("manual.job_playtime_type_living", null)
 	return lang_localize_job_title(experience_type)
 
-/datum/job/proc/get_playtime_requirement_text(experience_type, remaining)
+/proc/get_playtime_requirement_text(experience_type, remaining)
 	var/required_hours = ceil(remaining / 60)
 	return LANG("manual.job_playtime_requirement_line", list(required_hours, get_playtime_requirement_type_label(experience_type)))
 

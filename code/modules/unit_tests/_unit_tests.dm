@@ -450,6 +450,7 @@
 #include "~tianguan\admin_vv_editor.dm"
 #include "~tianguan\star_jobs.dm"
 #include "~tianguan\job_playtime_requirements.dm"
+#include "~tianguan\antag_playtime_requirements.dm"
 #include "~tianguan\radio_job_hud.dm"
 #include "~tianguan\ai_tracking_acting_captain.dm"
 #include "~tianguan\zombie_outbreak.dm"

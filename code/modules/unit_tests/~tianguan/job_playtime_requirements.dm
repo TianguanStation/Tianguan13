@@ -1,4 +1,4 @@
-﻿/// 验证多前置游玩时长限制：
+/// 验证多前置游玩时长限制：
 /// 1) 12 个岗位的多条件配置与需求一致，且每个条件都能解析到岗位、部门或 Living 总时长；
 /// 2) 多条件岗位完全使用 playtime_requirements，旧的单一 exp_requirements 仍按原规则生效；
 /// 3) 岗位时长、部门汇总时长、Living 总时长与安保医疗兵排除规则的纯计算正确；
@@ -133,8 +133,8 @@
 	TEST_ASSERT_EQUAL(ai_missing[1]["required_playtime"], 1, "AI 的赛博时长应还差 1 分钟")
 	var/ai_requirement_text = ai_missing[1]["requirement_text"]
 	TEST_ASSERT(findtext(ai_requirement_text, lang_localize_job_title(JOB_CYBORG)), "AI 缺失条件文本应包含本地化赛博岗位名：[ai_requirement_text]")
-	TEST_ASSERT_EQUAL(ai_requirement_text, LANG("manual.job_playtime_requirement_line", list(1, ai.get_playtime_requirement_type_label(JOB_CYBORG))), "剩余 1 分钟应按向上取整显示为 1 小时")
-	TEST_ASSERT_EQUAL(ai.get_playtime_requirement_text(JOB_CYBORG, 61), LANG("manual.job_playtime_requirement_line", list(2, ai.get_playtime_requirement_type_label(JOB_CYBORG))), "剩余 61 分钟应向上取整显示为 2 小时")
+	TEST_ASSERT_EQUAL(ai_requirement_text, LANG("manual.job_playtime_requirement_line", list(1, get_playtime_requirement_type_label(JOB_CYBORG))), "剩余 1 分钟应按向上取整显示为 1 小时")
+	TEST_ASSERT_EQUAL(get_playtime_requirement_text(JOB_CYBORG, 61), LANG("manual.job_playtime_requirement_line", list(2, get_playtime_requirement_type_label(JOB_CYBORG))), "剩余 61 分钟应向上取整显示为 2 小时")
 
 	var/list/security_exp = list(
 		JOB_SECURITY_OFFICER = 600,
@@ -175,7 +175,7 @@
 	var/officer_requirement_text = officer_missing[1]["requirement_text"]
 	TEST_ASSERT(findtext(officer_requirement_text, LANG("manual.job_playtime_type_living", null)), "安保官缺失条件文本应包含游戏时长标签：[officer_requirement_text]")
 	TEST_ASSERT(findtext(officer_requirement_text, "10"), "安保官剩余 600 分钟应向上取整显示为 10 小时：[officer_requirement_text]")
-	TEST_ASSERT_EQUAL(security_officer.get_playtime_requirement_type_label(EXP_TYPE_CREW), LANG("manual.job_playtime_type_crew", null), "Crew 类型标签应使用独立的船员文案")
+	TEST_ASSERT_EQUAL(get_playtime_requirement_type_label(EXP_TYPE_CREW), LANG("manual.job_playtime_type_crew", null), "Crew 类型标签应使用独立的船员文案")
 	living_exp[EXP_TYPE_LIVING] = "1800"
 	TEST_ASSERT_EQUAL(length(security_officer.get_missing_playtime_requirements_from_exp(living_exp)), 0, "安保官游戏时长达到 30 小时后不应再有缺失条件")
 
