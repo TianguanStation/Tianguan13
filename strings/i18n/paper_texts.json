@@ -194,6 +194,7 @@
 		"<B>ATTENTION!</B><BR><BR>Hey there! I hope you two can read english when you crawl out of your ice beds. Your ship is kind of buried nose-deep in an asteroid tumbling through wild space right now, but DO NOT worry! I'll be back with rescue soon enough!<BR><BR>-Signed, A Concerned Space Farer, 2553": "<B>注意！</B><BR><BR>嗨！希望你们俩从冰床里爬出来时还能看得懂字。你们的船这会儿正一头扎进一颗在荒野深空里翻滚的小行星里，不过千万别慌！我很快就会带救援回来的！<BR><BR>——一位热心的太空旅人，2553年",
 		"We know you're here.": "我们知道你在这里。",
 		"How do mirage work: TL;DR projects a number of turfs in front of the target turf (according to direction and offset) based on range.": "海市蜃楼的工作原理：简而言之，根据朝向与偏移量，按射程在目标地块前方投射若干地块。",
-		"for your own sake, do not enter": "为了你自己的安全，切勿进入"
+		"for your own sake, do not enter": "为了你自己的安全，切勿进入",
+		"Please note that the Gag Room contains no oxygen. Please wear internals before entering. Thank you.": "请注意，堵嘴室内不含氧气。进入前请佩戴内置供氧设备。谢谢。"
 	}
 }
