@@ -10,7 +10,7 @@
 /datum/antagonist/traitor/contractor_support/forge_traitor_objectives()
 	var/datum/objective/generic_objective = new
 	generic_objective.name = "Follow Contractor's Orders"
-	generic_objective.explanation_text = "Follow your orders. Assist agents in this mission area."
+	generic_objective.explanation_text = LANG("manual.obj2_contractor_support", null)
 	generic_objective.completed = TRUE
 	objectives += generic_objective
 

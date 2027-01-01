@@ -82,7 +82,7 @@ const Overview = (props) => {
         >
           {name}
         </span>{' '}
-        reagent {description}
+        reagent <span>{description}</span>
       </Stack.Item>
       {effects && (
         <Stack.Item>
@@ -94,7 +94,7 @@ const Overview = (props) => {
           >
             {name}
           </span>{' '}
-          reagent {effects}
+          reagent <span>{effects}</span>
         </Stack.Item>
       )}
     </Stack>

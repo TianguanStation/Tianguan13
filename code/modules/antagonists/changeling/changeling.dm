@@ -1133,9 +1133,9 @@
 			/*
 			if(!objective.check_completion())
 				changeling_win = FALSE
-			parts += "<b>[lang_reverse_text("Objective")] #[count]</b>: [lang_reverse_text(objective.explanation_text)] [objective.get_roundend_success_suffix()]" // ZH EDIT - I18N - reverse non-interpolated full-sentence objectives (interpolated ones miss and still hit the to_chat boundary engine)
+			parts += "<b>[lang_reverse_text("Objective")] #[count]</b>: [objective.get_localized_explanation_text()] [objective.get_roundend_success_suffix()]" // ZH EDIT - I18N
 			*/
-			parts += "<b>[lang_reverse_text("Objective")] #[count]</b>: [lang_reverse_text(objective.explanation_text)]" // ZH EDIT - I18N - reverse non-interpolated full-sentence objectives (interpolated ones miss and still hit the to_chat boundary engine)
+			parts += "<b>[lang_reverse_text("Objective")] #[count]</b>: [objective.get_localized_explanation_text()]" // ZH EDIT - I18N
 			// SKYRAT EDIT END - No greentext
 			count++
 

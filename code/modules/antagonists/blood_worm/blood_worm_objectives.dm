@@ -33,7 +33,7 @@
 	update_explanation_text()
 
 /datum/objective/blood_worm/consume/update_explanation_text()
-	explanation_text = "We must consume a total of at least [blood_required] units of real blood to sate our appetite."
+	explanation_text = LANG("manual.obj2_blood_worm_consume", list(blood_required))
 
 /datum/objective/blood_worm/consume/check_completion()
 	return get_blood_worm_team().blood_consumed_total >= blood_required
@@ -48,7 +48,7 @@
 	update_explanation_text()
 
 /datum/objective/blood_worm/multiply/update_explanation_text()
-	explanation_text = "At least [times_required] of us must reproduce to pave the way for our overwhelming numbers."
+	explanation_text = LANG("manual.obj2_blood_worm_multiply", list(times_required))
 
 /datum/objective/blood_worm/multiply/check_completion()
 	return get_blood_worm_team().times_reproduced_total >= times_required
@@ -63,7 +63,7 @@
 	update_explanation_text()
 
 /datum/objective/blood_worm/conquer/update_explanation_text()
-	explanation_text = "At least [worms_required] of us must escape alive on the emergency shuttle to conquer what is on the other side."
+	explanation_text = LANG("manual.obj2_blood_worm_conquer", list(worms_required))
 
 /datum/objective/blood_worm/conquer/check_completion()
 	var/conquerors = 0

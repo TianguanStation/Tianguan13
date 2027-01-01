@@ -86,4 +86,4 @@
 	human_check = FALSE
 
 /datum/objective/protect/valentine/update_explanation_text()
-	explanation_text = "Protect [target.name], your date."
+	explanation_text = LANG("manual.obj2_valentine_protect", list(target.name))

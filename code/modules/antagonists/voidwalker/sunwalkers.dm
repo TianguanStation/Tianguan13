@@ -29,12 +29,12 @@
 
 /datum/objective/sunwalker/New()
 	var/list/explanation_texts = list(
-		"Teach them to fear the void. Overhwelm them with your brilliance, then impart the truth of immolation. Seek to destroy, not enlighten.",
+		LANG("manual.obj2_sunwalker_1", null),
 	)
 	explanation_text = pick(explanation_texts)
 
 	if(prob(5))
-		explanation_text = "Man I fucking love glass."
+		explanation_text = LANG("manual.obj2_voidwalker_glass", null)
 	..()
 
 /datum/objective/sunwalker/check_completion()

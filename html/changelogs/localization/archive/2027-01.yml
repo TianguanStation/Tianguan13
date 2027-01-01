@@ -6,3 +6,9 @@
       上报（不触碰玩家手写内容），将超过 240 字节的回退/界面长句改为按词截断记录而非静默丢弃，并过滤超物质/超环面/空气警报/电力监控的跳动 SI 数值单位与调试面板（`TianGuanVVEditor`
       等 `payload_skip_interfaces`）噪音。
   - spellcheck: 根据最新生产服日志，修复 19 个 TGUI 面板（超环面反应堆、蓝图、支付终端、机甲模块、核弹倒计时、AI 气闸、合成人监控、配方库、权限列表、无线电/电信、穿梭机操控等）的元素拼接漏翻，并补齐凝视者特效、部门预算、监控摄像头区域标签等词条译文。
+  - spellcheck: 全面本地化各类反派目标文案（新增 160 条 `manual.obj*` 模板与 16 条目标名称/部门/安全主管武器词条），覆盖核心目标（暗杀、偷窃、放逐、取脑、保护、劫船、吸收等）、原版反派（偏执狂、外星绑架受害者、血虫、血教、巫师、异端、忍者、分离主义者、死灵、悖论克隆体等）与模块化反派（吸血鬼、NRI
+      突袭者、越狱、感染合成人、变身僵尸等），并统一由 `/datum/objective/proc/get_localized_explanation_text()` 向玩家开局面板、上行链路主目标、查看目标提示、ERT
+      任务说明及回合结算输出译文。
+  - bugfix: 修复 `Objectives.tsx`、`AntagInfoBloodsucker.tsx`、`AntagInfoClock.tsx`、`AntagInfoHeretic.tsx`、`AntagInfoRevolution.tsx`、`AntagInfoTraitor.tsx`
+      等 10 个反派信息 TGUI 面板中的 JSX 拼接与双冒号问题，补齐 `AntagInfoHeretic` / `AntagInfoHereticV2` 改写目标按钮抽取与 48 处面板译文（修正“能力/法器/团块巨兽”等误译），并修复
+      `strings.json` 中 2 处会导致间谍目标生成报错的 `@pick(affected_location)` 损坏标签及 14 处 `datum.json` 生硬目标译文。

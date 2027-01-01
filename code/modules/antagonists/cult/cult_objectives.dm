@@ -86,9 +86,9 @@
 
 /datum/objective/sacrifice/update_explanation_text()
 	if(target)
-		explanation_text = "Sacrifice [target], the [target.assigned_role.title] via invoking an Offer rune with [target.p_them()] on it and three acolytes around it."
+		explanation_text = LANG("manual.obj2_cult_sacrifice", list(target, lang_localize_job_title(target.assigned_role.title), target.p_them()))
 	else
-		explanation_text = "The veil has already been weakened here, proceed to the final objective."
+		explanation_text = LANG("manual.obj2_cult_veil_weakened", null)
 
 /datum/objective/eldergod
 	var/summoned = FALSE
@@ -106,7 +106,7 @@
 	update_explanation_text()
 
 /datum/objective/eldergod/update_explanation_text()
-	explanation_text = "Summon Nar'Sie by invoking the rune 'Summon Nar'Sie'. The summoning can only be accomplished in [english_list(summon_spots)] - where the veil is weak enough for the ritual to begin."
+	explanation_text = LANG("manual.obj2_cult_summon_narsie", list(lang_english_list(summon_spots)))
 
 /datum/objective/eldergod/check_completion()
 	if(killed)

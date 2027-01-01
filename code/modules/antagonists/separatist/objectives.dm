@@ -17,9 +17,9 @@
 /datum/objective/destroy_nation/update_explanation_text()
 	. = ..()
 	if(target_team)
-		explanation_text = "Make sure no member of [target_team] ([target_team.department.department_name]) nation escapes alive!"
+		explanation_text = LANG("manual.obj2_separatist_destroy_nation", list(target_team, target_team.department.department_name))
 	else
-		explanation_text = "Free Objective"
+		explanation_text = LANG("manual.obj2_free_objective", null)
 
 /datum/objective/destroy_nation/check_completion()
 	if(!target_team)
@@ -37,15 +37,15 @@
 
 /datum/objective/separatist_fluff/New(text, nation_name)
 	explanation_text = pick(list(
-		"The rest of the station must be taxed for their use of [nation_name]'s services.",
-		"Make statues everywhere of your glorious leader of [nation_name]. If you have nobody, crown one amongst yourselves!",
-		"[nation_name] must be absolutely blinged out.",
-		"Damage as much of the station as you can, keep it in disrepair. [nation_name] must be the untouched paragon!",
-		"Heavily reinforce [nation_name] against the dangers of the outside world.",
-		"Make sure [nation_name] is fully off the grid, not requiring power or any other services from other departments!",
-		"Use a misaligned teleporter to make you and your fellow citizens of [nation_name] flypeople. Bring toxin medication!",
-		"Save the station when it needs you most. [nation_name] will be remembered as the protectors.",
-		"Arm up. The citizens of [nation_name] have a right to bear arms.",
+		LANG("manual.obj2_separatist_fluff_tax", list(nation_name)),
+		LANG("manual.obj2_separatist_fluff_statues", list(nation_name)),
+		LANG("manual.obj2_separatist_fluff_bling", list(nation_name)),
+		LANG("manual.obj2_separatist_fluff_paragon", list(nation_name)),
+		LANG("manual.obj2_separatist_fluff_reinforce", list(nation_name)),
+		LANG("manual.obj2_separatist_fluff_offgrid", list(nation_name)),
+		LANG("manual.obj2_separatist_fluff_flypeople", list(nation_name)),
+		LANG("manual.obj2_separatist_fluff_protectors", list(nation_name)),
+		LANG("manual.obj2_separatist_fluff_arms", list(nation_name)),
 	))
 	..()
 

@@ -210,7 +210,7 @@
 		for(var/datum/objective/objective in objectives)
 			if(!objective.check_completion())
 				malf_ai_won = FALSE
-			objectives_text += "<br><B>[lang_reverse_text("Objective")] #[count]</B>: [lang_reverse_text(objective.explanation_text)] [objective.get_roundend_success_suffix()]" // ZH EDIT CHANGE - I18N - reverse non-interpolated full-sentence objectives
+			objectives_text += "<br><B>[lang_reverse_text("Objective")] #[count]</B>: [objective.get_localized_explanation_text()] [objective.get_roundend_success_suffix()]" // ZH EDIT CHANGE - I18N
 			count++
 
 	result += objectives_text

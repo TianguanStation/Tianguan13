@@ -623,9 +623,9 @@ GLOBAL_VAR(first_officer)
 /datum/objective/inspect_area/update_explanation_text()
 	..()
 	if(inspection_area)
-		explanation_text = "Inspect [inspection_area] department and make sure it's up to our specifications. Special scrutiny and pickyness is advised."
+		explanation_text = LANG("manual.obj3_nri_inspect_dept", list(lang_reverse_text("[inspection_area] department")))
 	else
-		explanation_text = "Perform a general station inspection and make sure it's up to any loose specifications you can think of."
+		explanation_text = LANG("manual.obj3_nri_inspect_station", null)
 
 /datum/objective/survey
 	name = "survey"
@@ -641,9 +641,9 @@ GLOBAL_VAR(first_officer)
 /datum/objective/survey/update_explanation_text()
 	..()
 	if(survey_area)
-		explanation_text = "Execute continuous crime prevention and citizen surveying procedures over [survey_area] department. Prevent crime in a given department and perform a public survey to collect people's opinions on various matters."
+		explanation_text = LANG("manual.obj3_nri_survey_dept", list(lang_reverse_text("[survey_area] department")))
 	else
-		explanation_text = "Execute continuous crime prevention and citizen surveying procedures around the station. Prevent crime around the area and perform a public survey to collect people's opinions on various matters."
+		explanation_text = LANG("manual.obj3_nri_survey_station", null)
 
 /datum/objective/steal_n_of_type/contraband
 	name = "confiscate contraband"
@@ -652,7 +652,7 @@ GLOBAL_VAR(first_officer)
 /datum/objective/steal_n_of_type/contraband/New()
 	. = ..()
 	amount = rand(CONFISCATE_LOWER, CONFISCATE_HIGHER)
-	explanation_text = "Confiscate at least [amount] pieces of contraband. Drugs, illicit weaponry, armor or equipment of any sort."
+	explanation_text = LANG("manual.obj3_nri_confiscate_contraband", list(amount))
 	update_explanation_text()
 	return
 
@@ -666,7 +666,7 @@ GLOBAL_VAR(first_officer)
 
 /datum/objective/dock/New()
 	. = ..()
-	explanation_text = "Dock to, or generally attempt to stay in the same sector the [station_name()] is; to extend your on-site presence."
+	explanation_text = LANG("manual.obj3_nri_dock_station", list(station_name()))
 	update_explanation_text()
 	return
 

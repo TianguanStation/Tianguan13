@@ -83,7 +83,7 @@
 /datum/objective/escape_captivity
 
 /datum/objective/escape_captivity/New()
-	explanation_text = "Escape from captivity."
+	explanation_text = LANG("manual.obj2_xeno_escape_captivity", null)
 
 /datum/objective/escape_captivity/check_completion()
 	if(!istype(get_area(owner), GLOB.communications_controller.captivity_area))
@@ -92,7 +92,7 @@
 /datum/objective/advance_hive
 
 /datum/objective/advance_hive/New()
-	explanation_text = "Survive and advance the Hive."
+	explanation_text = LANG("manual.obj2_xeno_advance_hive", null)
 
 /datum/objective/advance_hive/check_completion()
 	return owner.current && owner.current.stat != DEAD

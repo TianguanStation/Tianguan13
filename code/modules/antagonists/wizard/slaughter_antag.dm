@@ -24,16 +24,23 @@
 	to_chat(owner, span_warning(LANG("datum.b5df330df9eee2a5", null)))
 
 /datum/antagonist/slaughter/forge_objectives()
+	var/localized_verb = objective_verb
+	if(localized_verb == "Kill")
+		localized_verb = LANG("manual.obj2_slaughter_verb_kill", null)
+	else if(localized_verb == "Hug and tickle")
+		localized_verb = LANG("manual.obj2_slaughter_verb_laughter", null)
 	if(summoner)
 		var/datum/objective/assassinate/new_objective = new /datum/objective/assassinate
 		new_objective.owner = owner
 		new_objective.target = summoner
-		new_objective.explanation_text = "[objective_verb] [summoner.name], the one who summoned you."
+		new_objective.explanation_text = LANG("manual.obj2_slaughter_summoner", list(localized_verb, summoner.name))
 		objectives += new_objective
 	var/datum/objective/new_objective2 = new /datum/objective
 	new_objective2.owner = owner
 	new_objective2.no_failure = TRUE
-	new_objective2.explanation_text = "[objective_verb] everyone[summoner ? " else while you're at it":""]."
+	new_objective2.explanation_text = summoner \
+		? LANG("manual.obj2_slaughter_everyone_else", list(localized_verb)) \
+		: LANG("manual.obj2_slaughter_everyone", list(localized_verb))
 	objectives += new_objective2
 
 /datum/antagonist/slaughter/ui_static_data(mob/user)

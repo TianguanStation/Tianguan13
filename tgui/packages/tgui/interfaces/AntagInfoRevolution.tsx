@@ -164,7 +164,7 @@ export const AntagInfoRevolution = () => {
                     </Stack.Item>
                     {heads.map((head, i) => (
                       <Stack.Item key={`head-${i}`}>
-                        - {head.name}, the {head.role}
+                        - <span>{head.name}</span>, the <span>{head.role}</span>
                       </Stack.Item>
                     ))}
                   </Stack>
@@ -183,10 +183,10 @@ export const AntagInfoRevolution = () => {
                           code:
                         </Stack.Item>
                         <Stack.Item textColor="blue">
-                          Phrases: {formatCodes(code_phrases)}
+                          Phrases: <span>{formatCodes(code_phrases)}</span>
                         </Stack.Item>
                         <Stack.Item textColor="red">
-                          Responses: {formatCodes(code_responses)}
+                          Responses: <span>{formatCodes(code_responses)}</span>
                         </Stack.Item>
                       </Stack>
                     </Stack.Item>

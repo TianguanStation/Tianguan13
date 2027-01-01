@@ -37,7 +37,7 @@
 
 	var/datum/objective/paradox_clone_replace/replace = new()
 	replace.owner = owner
-	replace.name_and_job = "[original_mind.name], the [original_mind.assigned_role.title]"
+	replace.name_and_job = LANG("manual.obj2_paradox_name_and_job", list(original_mind.name, lang_localize_job_title(original_mind.assigned_role?.title)))
 	replace.update_explanation_text()
 	objectives += replace
 
@@ -67,7 +67,10 @@
 	var/name_and_job
 
 /datum/objective/paradox_clone_replace/update_explanation_text()
-	explanation_text = "Take [name_and_job || "someone's"]'s place. Avoid collateral damage - remember, your mission is to blend in!"
+	if(name_and_job)
+		explanation_text = LANG("manual.obj2_paradox_replace", list(name_and_job))
+	else
+		explanation_text = LANG("manual.obj2_paradox_replace_fallback", null)
 
 /datum/objective/paradox_clone_replace/check_completion()
 	return completed || considered_alive(owner)

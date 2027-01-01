@@ -184,10 +184,10 @@
 
 /datum/objective/assassinate/obsessed/update_explanation_text()
 	if(target?.current)
-		explanation_text = "Murder [target.name], the [target_role_type ? english_list(target.get_special_roles()) : target.assigned_role.title]."
+		explanation_text = LANG("manual.obj2_obsessed_murder", list(target.name, target_role_type ? lang_english_list(target.get_special_roles()) : lang_localize_job_title(target.assigned_role.title)))
 	else
 		message_admins("WARNING! [ADMIN_LOOKUPFLW(owner)] obsessed objectives forged without an obsession!")
-		explanation_text = "Free Objective"
+		explanation_text = LANG("manual.obj2_free_objective", null)
 		completed = TRUE
 
 /datum/objective/assassinate/jealous //assassinate, but it changes the target to someone else in the previous target's department. cool, right?
@@ -195,9 +195,9 @@
 
 /datum/objective/assassinate/jealous/update_explanation_text()
 	if(target?.current && obsessed_target)
-		explanation_text = "Assassinate [target.name], [obsessed_target]'s coworker, ONCE." // BUBBER EDIT CHANGE - ORIGINAL: "Murder [target.name], [obsessed_target]'s coworker."
+		explanation_text = LANG("manual.obj2_obsessed_jealous", list(target.name, obsessed_target)) // BUBBER EDIT CHANGE - ORIGINAL: "Murder [target.name], [obsessed_target]'s coworker."
 	else
-		explanation_text = "Free Objective"
+		explanation_text = LANG("manual.obj2_free_objective", null)
 		completed = TRUE
 
 /datum/objective/assassinate/jealous/find_target(dupe_search_range, list/blacklist)
@@ -231,9 +231,9 @@
 		timer = 5 MINUTES + pick(-60 SECONDS, 0)
 
 	if(target?.current)
-		explanation_text = "Spend [DisplayTimeText(timer)] around [target.name] while they're alive."
+		explanation_text = LANG("manual.obj2_obsessed_spendtime", list(DisplayTimeText(timer), target.name))
 	else
-		explanation_text = "Free Objective"
+		explanation_text = LANG("manual.obj2_free_objective", null)
 		completed = TRUE
 
 /datum/objective/spendtime/check_completion()
@@ -248,10 +248,10 @@
 		hugs_needed = rand(4,6)
 
 	if(target?.current)
-		explanation_text = "Hug [target.name] [hugs_needed] times while they're alive."
+		explanation_text = LANG("manual.obj2_obsessed_hug", list(target.name, hugs_needed))
 
 	else
-		explanation_text = "Free Objective"
+		explanation_text = LANG("manual.obj2_free_objective", null)
 		completed = TRUE
 
 /datum/objective/hug/check_completion()
@@ -264,9 +264,9 @@
 
 /datum/objective/polaroid/update_explanation_text()
 	if(target?.current)
-		explanation_text = "Take a photo of [target.name] while they're alive, and keep it in your bag."
+		explanation_text = LANG("manual.obj2_obsessed_polaroid", list(target.name))
 	else
-		explanation_text = "Free Objective"
+		explanation_text = LANG("manual.obj2_free_objective", null)
 		completed = TRUE
 
 /datum/objective/polaroid/check_completion()
@@ -281,9 +281,9 @@
 
 /datum/objective/steal/heirloom_thief/update_explanation_text()
 	if(steal_target)
-		explanation_text = "Steal [target]'s family heirloom, [steal_target] they cherish."
+		explanation_text = LANG("manual.obj2_obsessed_heirloom", list(target, steal_target))
 	else
-		explanation_text = "Free Objective"
+		explanation_text = LANG("manual.obj2_free_objective", null)
 		completed = TRUE
 
 /datum/objective/steal/heirloom_thief/find_target(dupe_search_range, list/blacklist)

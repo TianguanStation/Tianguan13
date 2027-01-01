@@ -706,3 +706,61 @@
 		TEST_ASSERT(!lang_miss_value_candidate(noise_readout), "SI/game readout or keypad mask must be rejected by miss filter: [noise_readout]")
 	TEST_ASSERT(lang_miss_value_candidate("20 melee hits"), "Counted gameplay UI phrase must still pass miss filter")
 	TEST_ASSERT(lang_miss_value_candidate("1.7 shots"), "Counted shot phrase must still pass miss filter")
+
+	// 9. Antagonist objectives: static get_localized_explanation_text(), dynamic LANG() objectives, and manual.obj_* templates.
+	var/datum/objective/hijack/obj_hijack = allocate(/datum/objective/hijack)
+	var/hijack_zh = obj_hijack.get_localized_explanation_text()
+	TEST_ASSERT(lang_contains_cjk(hijack_zh) && !findtext(hijack_zh, "Hijack the emergency shuttle"), "Static hijack objective must localize via get_localized_explanation_text(): [hijack_zh]")
+
+	var/datum/objective/survive/obj_survive = allocate(/datum/objective/survive)
+	var/survive_zh = obj_survive.get_localized_explanation_text()
+	TEST_ASSERT(lang_contains_cjk(survive_zh) && !findtext(survive_zh, "Stay alive"), "Static survive objective must localize via get_localized_explanation_text(): [survive_zh]")
+
+	var/datum/objective/escape/obj_escape = allocate(/datum/objective/escape)
+	var/escape_zh = obj_escape.get_localized_explanation_text()
+	TEST_ASSERT(lang_contains_cjk(escape_zh) && !findtext(escape_zh, "Escape on the shuttle"), "Static escape objective must localize via get_localized_explanation_text(): [escape_zh]")
+
+	var/mob/living/carbon/human/obj_target_mob = allocate(/mob/living/carbon/human/consistent)
+	obj_target_mob.fully_replace_character_name(null, "Zxqv Qwrp")
+	obj_target_mob.mind_initialize()
+	obj_target_mob.mind.name = "Zxqv Qwrp"
+	obj_target_mob.mind.set_assigned_role(SSjob.get_job_type(/datum/job/chief_engineer))
+
+	var/datum/objective/assassinate/obj_assassinate = allocate(/datum/objective/assassinate)
+	obj_assassinate.target = obj_target_mob.mind
+	obj_assassinate.update_explanation_text()
+	var/assassinate_zh = obj_assassinate.get_localized_explanation_text()
+	TEST_ASSERT(lang_contains_cjk(assassinate_zh) && findtext(assassinate_zh, "总工程师") && findtext(assassinate_zh, "Zxqv Qwrp") && !findtext(assassinate_zh, "{") && !findtext(assassinate_zh, "\\") && !findtext(assassinate_zh, "Assassinate"), "Dynamic assassinate objective must localize job title and phrasing cleanly: [assassinate_zh]")
+
+	var/datum/objective/protect/obj_protect = allocate(/datum/objective/protect)
+	obj_protect.target = obj_target_mob.mind
+	obj_protect.update_explanation_text()
+	var/protect_zh = obj_protect.get_localized_explanation_text()
+	TEST_ASSERT(lang_contains_cjk(protect_zh) && findtext(protect_zh, "总工程师") && findtext(protect_zh, "Zxqv Qwrp") && !findtext(protect_zh, "{") && !findtext(protect_zh, "\\") && !findtext(protect_zh, "Protect"), "Dynamic protect objective must localize cleanly: [protect_zh]")
+
+	var/datum/objective/maroon/obj_maroon = allocate(/datum/objective/maroon)
+	obj_maroon.target = obj_target_mob.mind
+	obj_maroon.update_explanation_text()
+	var/maroon_zh = obj_maroon.get_localized_explanation_text()
+	TEST_ASSERT(lang_contains_cjk(maroon_zh) && findtext(maroon_zh, "总工程师") && findtext(maroon_zh, "Zxqv Qwrp") && !findtext(maroon_zh, "{") && !findtext(maroon_zh, "\\") && !findtext(maroon_zh, "Prevent"), "Dynamic maroon objective must localize cleanly: [maroon_zh]")
+
+	var/datum/objective_item/test_steal_item = allocate(/datum/objective_item)
+	test_steal_item.name = "the chief engineer's belt"
+	var/datum/objective/steal/obj_steal = allocate(/datum/objective/steal)
+	obj_steal.owner = obj_target_mob.mind
+	obj_steal.set_target(test_steal_item)
+	var/steal_zh = obj_steal.get_localized_explanation_text()
+	TEST_ASSERT(lang_contains_cjk(steal_zh) && findtext(steal_zh, "总工程师的工具腰带") && !findtext(steal_zh, "{") && !findtext(steal_zh, "\\") && !findtext(steal_zh, "Steal"), "Dynamic steal objective must localize steal item name cleanly: [steal_zh]")
+
+	// Verify manual.obj_* templates render cleanly with zero placeholder or escape leaks.
+	var/list/obj_template_checks = list(
+		LANG("manual.obj_free", null),
+		LANG("manual.obj_uplink_directive", list("ALPHA")),
+		LANG("manual.obj_ert_your_mission", list("协助空间站。")),
+		LANG("manual.obj_ert_official_review", list("NSV Test")),
+		LANG("manual.obj_capture", list(5)),
+		LANG("manual.obj_absorb", list(4)),
+		LANG("manual.obj_destroy_ai", list("HAL-9000")),
+	)
+	for(var/rendered_obj in obj_template_checks)
+		TEST_ASSERT(lang_contains_cjk(rendered_obj) && !findtext(rendered_obj, "{") && !findtext(rendered_obj, "\\"), "manual.obj_* template must render cleanly in zh-Hans: [rendered_obj]")

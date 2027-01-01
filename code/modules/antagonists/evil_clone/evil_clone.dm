@@ -44,7 +44,7 @@
 /// Set the name to check for
 /datum/objective/accept_no_substitutes/proc/set_target_name(new_name)
 	target_name = new_name
-	explanation_text = "Ensure that nobody with the name [target_name] remains alive."
+	explanation_text = LANG("manual.obj2_evil_clone_kill", list(target_name))
 
 /datum/objective/accept_no_substitutes/check_completion()
 	if (!target_name)

@@ -66,7 +66,7 @@
 
 // EXPLANATION
 /datum/objective/bloodsucker/haven/update_explanation_text()
-	explanation_text = "Create a haven by claiming a coffin, and protect it until the end of the shift."//  Make sure to keep it safe!"
+	explanation_text = LANG("manual.obj3_bloodsucker_haven", null)
 
 // WIN CONDITIONS?
 /datum/objective/bloodsucker/haven/check_completion()
@@ -109,7 +109,7 @@
 
 // EXPLANATION
 /datum/objective/bloodsucker/conversion/command/update_explanation_text()
-	explanation_text = "Guarantee a Ghoul ends up as a Department Head or in a Leadership role."
+	explanation_text = LANG("manual.obj3_bloodsucker_ghoul_command", null)
 
 // WIN CONDITIONS?
 /datum/objective/bloodsucker/conversion/command/check_completion()
@@ -146,7 +146,11 @@
 
 // EXPLANATION
 /datum/objective/bloodsucker/conversion/department/update_explanation_text()
-	explanation_text = "Have [target_amount] Ghoul[target_amount == 1 ? "" : "s"] in the [target_department.department_name] department."
+	var/localized_dept = lang_reverse_text("[target_department.department_name] department")
+	if(target_amount == 1)
+		explanation_text = LANG("manual.obj3_bloodsucker_ghoul_dept_single", list(target_amount, localized_dept))
+	else
+		explanation_text = LANG("manual.obj3_bloodsucker_ghoul_dept", list(target_amount, localized_dept))
 	return ..()
 
 // WIN CONDITIONS?
@@ -180,7 +184,7 @@
 // GENERATE!
 /datum/objective/steal_n_of_type/hearts/New()
 	amount = rand(2, 3)
-	explanation_text = "Steal and keep [amount] organic hearts. Must be obtained from non-monkeys. Examine hearts thoroughly to see if they are valid."
+	explanation_text = LANG("manual.obj3_bloodsucker_hearts", list(amount))
 	update_explanation_text()
 	..()
 
@@ -203,7 +207,7 @@
 // EXPLANATION
 /datum/objective/bloodsucker/gourmand/update_explanation_text()
 	. = ..()
-	explanation_text = "Using your Feed ability, drink [target_amount] units of Blood."
+	explanation_text = LANG("manual.obj3_bloodsucker_gourmand", list(target_amount))
 
 // WIN CONDITIONS?
 /datum/objective/bloodsucker/gourmand/check_completion()
@@ -230,7 +234,7 @@
 // EXPLANATION
 /datum/objective/bloodsucker/kindred/update_explanation_text()
 	. = ..()
-	explanation_text = "A Noddist Scholar has posted a bounty on SchreckNet for a scrap of the Book of Nod located in your sector. Their advise? Read a book."
+	explanation_text = LANG("manual.obj3_bloodsucker_book_of_nod", null)
 
 // WIN CONDITIONS?
 /datum/objective/bloodsucker/kindred/check_completion()
@@ -255,7 +259,7 @@
 
 // EXPLANATION
 /datum/objective/bloodsucker/tremere_power/update_explanation_text()
-	explanation_text = "Your Regent is doubting your abilities, level some Blood Magic to [power_level] to prove them wrong! Remember that Ghoulifying gives more Ranks!"
+	explanation_text = LANG("manual.obj3_bloodsucker_tremere_power", list(power_level))
 
 // WIN CONDITIONS?
 /datum/objective/bloodsucker/tremere_power/check_completion()
@@ -276,7 +280,7 @@
 // EXPLANATION
 /datum/objective/bloodsucker/embrace/update_explanation_text()
 	. = ..()
-	explanation_text = "Your Strategoi has granted you permission to embrace your favourite ghoul , use the Rack to 'level' them up."
+	explanation_text = LANG("manual.obj3_bloodsucker_embrace", null)
 
 // WIN CONDITIONS?
 /datum/objective/bloodsucker/embrace/check_completion()
@@ -300,7 +304,7 @@
 // EXPLANATION
 /datum/objective/bloodsucker/monsterhunter/update_explanation_text()
 	. = ..()
-	explanation_text = "Destroy all monsters on [station_name()]."
+	explanation_text = LANG("manual.obj3_bloodsucker_monsterhunter", list(station_name()))
 
 // WIN CONDITIONS?
 /datum/objective/bloodsucker/monsterhunter/check_completion()
@@ -329,7 +333,7 @@
 // EXPLANATION
 /datum/objective/bloodsucker/ghoul/update_explanation_text()
 	. = ..()
-	explanation_text = "Guarantee the success of your Master's mission!"
+	explanation_text = LANG("manual.obj3_bloodsucker_ghoul_mission", null)
 
 // WIN CONDITIONS?
 /datum/objective/bloodsucker/ghoul/check_completion()
@@ -358,9 +362,10 @@
 /datum/objective/bloodsucker/ghoulhim/update_explanation_text()
 	. = ..()
 	if(target?.current)
-		explanation_text = "Ensure [target.name], the [!target_department_type ? target.assigned_role.title : english_list(target.get_special_roles())], is Ghoulifyd via the Persuasion Rack."
+		var/role_label = !target_department_type ? lang_localize_job_title(target.assigned_role.title) : english_list(target.get_special_roles())
+		explanation_text = LANG("manual.obj3_bloodsucker_ghoulhim", list(target.name, role_label))
 	else
-		explanation_text = "Free Objective"
+		explanation_text = LANG("manual.obj3_free_objective_cap", null)
 
 /datum/objective/bloodsucker/ghoulhim/admin_edit(mob/admin)
 	admin_simple_target_pick(admin)

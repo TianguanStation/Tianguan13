@@ -18,8 +18,8 @@ export const AntagInfoClock = (props) => {
         <Section scrollable fill>
           <Stack vertical>
             <Stack.Item fontSize="20px" color={'good'}>
-              <Icon name={'cog'} rotation={0} spin />
-              {` You are the ${antag_name}! `}
+              <Icon name={'cog'} rotation={0} spin />{' '}
+              <span>You are the {antag_name}!</span>{' '}
               <Icon name={'cog'} rotation={35} spin />
             </Stack.Item>
             <Stack.Item>

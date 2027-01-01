@@ -601,8 +601,8 @@ GLOBAL_LIST_EMPTY(antagonists)
 	for(var/datum/objective/objective in objectives)
 		objective_data += list(list(
 			"count" = objective_count,
-			"name" = objective.objective_name,
-			"explanation" = objective.explanation_text,
+			"name" = lang_reverse_text(objective.objective_name),
+			"explanation" = objective.get_localized_explanation_text(),
 			"complete" = objective.completed,
 		))
 		objective_count++

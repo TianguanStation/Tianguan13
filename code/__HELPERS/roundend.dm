@@ -764,7 +764,7 @@ GLOBAL_LIST_INIT(achievements_unlocked, list())
 	var/list/objective_parts = list()
 	var/count = 1
 	for(var/datum/objective/objective in objectives)
-		objective_parts += "<b>[lang_reverse_text(objective.objective_name)] #[count]</b>: [lang_reverse_text(objective.explanation_text)] [objective.get_roundend_success_suffix()]" // ZH EDIT - I18N - reverse non-interpolated full-sentence objectives (interpolated ones hit the to_chat boundary engine); objective_name 同样反查（"Objective"→目标）
+		objective_parts += "<b>[lang_reverse_text(objective.objective_name)] #[count]</b>: [objective.get_localized_explanation_text()] [objective.get_roundend_success_suffix()]" // ZH EDIT - I18N
 		count++
 	return objective_parts.Join("<br>")
 

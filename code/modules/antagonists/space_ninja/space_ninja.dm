@@ -74,7 +74,7 @@
 	//Door jacks, flag will be set to complete on when the last door is hijacked
 	var/datum/objective/door_jack/doorobjective = new /datum/objective/door_jack()
 	doorobjective.doors_required = rand(15,40)
-	doorobjective.explanation_text = "Use your gloves to doorjack [doorobjective.doors_required] airlocks on the station."
+	doorobjective.explanation_text = LANG("manual.obj2_ninja_doorjack", list(doorobjective.doors_required))
 	objectives += doorobjective
 
 	//SKYRAT EDIT START
@@ -88,7 +88,7 @@
 			bombobjective.detonation_location = selected_area
 			break
 		if(bombobjective.detonation_location)
-			bombobjective.explanation_text = "Detonate your starter bomb in [bombobjective.detonation_location].  Note that the bomb will not work anywhere else!"
+			bombobjective.explanation_text = LANG("manual.obj2_ninja_bomb", list(bombobjective.detonation_location))
 			objectives += bombobjective
 	//SKYRAT EDIT END
 

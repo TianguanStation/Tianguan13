@@ -7,9 +7,9 @@
 /datum/objective/prison_breakout/update_explanation_text()
 	. = ..()
 	if(target?.current)
-		explanation_text = "Break [target.name] out of prison and ensure they escape the station alive and out of custody."
+		explanation_text = LANG("manual.obj3_prison_breakout", list(target.name))
 	else
-		explanation_text = "Free objective"
+		explanation_text = LANG("manual.obj3_free_objective", null)
 
 /datum/objective/prison_breakout/is_valid_target(datum/mind/possible_target)
 	. = ..()

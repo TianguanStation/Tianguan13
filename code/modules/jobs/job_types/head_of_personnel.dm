@@ -67,7 +67,7 @@
 
 /datum/objective/assassinate/captain_replacement/update_explanation_text()
 	. = ..()
-	explanation_text = "Assassinate [target.name], the Captain, and steal [target.p_their()] ID card."
+	explanation_text = LANG("manual.obj2_hop_replace_captain", list(target.name, target.p_their()))
 
 /datum/objective/assassinate/captain_replacement/check_completion()
 	if(completed)

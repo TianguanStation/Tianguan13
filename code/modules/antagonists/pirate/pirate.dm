@@ -81,7 +81,7 @@
 /datum/objective/loot/update_explanation_text()
 	if(cargo_hold)
 		var/area/storage_area = get_area(cargo_hold)
-		explanation_text = "Acquire loot and store [target_value] of [MONEY_NAME] worth in [storage_area.name] cargo hold."
+		explanation_text = LANG("manual.obj2_pirate_loot", list(target_value, MONEY_NAME, storage_area.name))
 
 /datum/objective/loot/proc/loot_listing()
 	//Lists notable loot.

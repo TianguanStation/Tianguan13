@@ -588,7 +588,7 @@ const PathProCons = ({
       <Stack.Item>
         {proconlist.map((item, index) => (
           <Stack.Item key={index} textAlign="left" mb={1}>
-            &bull; {item}
+            &bull; <span>{item}</span>
           </Stack.Item>
         ))}
       </Stack.Item>
@@ -625,7 +625,9 @@ const PathContentUnselected = ({ path }: { path: HereticPath }) => {
         <Stack>
           <Stack.Item style={{ justifyItems: 'center' }} width="50%">
             <Stack vertical>
-              <Stack.Item bold>Passive: {path.passive.name}</Stack.Item>
+              <Stack.Item bold>
+                Passive: <span>{path.passive.name}</span>
+              </Stack.Item>
               <Stack.Item italic>{path.passive.recharge}</Stack.Item>
               <Stack.Item className="Passive" width="100%">
                 {path.passive.description[0]}
@@ -680,7 +682,7 @@ const PathContentSelected = ({
       <Stack.Item>
         <Stack vertical>
           <Stack.Item bold>
-            Passive: {path.passive.name}, level: {passive_level}
+            Passive: <span>{path.passive.name}</span>, level: {passive_level}
           </Stack.Item>
           <Stack.Item italic>{path.passive.recharge}</Stack.Item>
           {path.passive.description.map((line, index) => (
@@ -691,7 +693,7 @@ const PathContentSelected = ({
             >
               Level {index + 1}
               <br />
-              {line}
+              <span>{line}</span>
             </Stack.Item>
           ))}
         </Stack>
@@ -704,7 +706,7 @@ const PathContentSelected = ({
           <Stack vertical>
             {path.tips.map((tip, index) => (
               <Stack.Item key={index} textAlign="left">
-                &bull; {tip}
+                &bull; <span>{tip}</span>
               </Stack.Item>
             ))}
           </Stack>

@@ -42,7 +42,7 @@ export const AntagInfoGlitch = (props) => {
             <Stack.Divider />
             <Stack.Item>
               <span style={{ opacity: 0.6 }}>
-                &#47;&#47; {objectives[0]?.explanation}
+                &#47;&#47; <span>{objectives[0]?.explanation}</span>
               </span>
             </Stack.Item>
             <Stack.Item>

@@ -103,6 +103,6 @@
 	var/datum/objective/assassinate/masquerade_objective = new()
 	masquerade_objective.target = masquerade_breaker.owner.current
 	masquerade_objective.objective_name = "Clan Objective"
-	masquerade_objective.explanation_text = "Ensure [masquerade_breaker.owner.current], who has broken the Masquerade, succumbs to Final Death."
+	masquerade_objective.explanation_text = LANG("manual.obj3_malkavian_masquerade", list(masquerade_breaker.owner.current))
 	bloodsuckerdatum.objectives += masquerade_objective
 	bloodsuckerdatum.owner.announce_objectives()

@@ -172,10 +172,10 @@
 		for(var/datum/objective/task as anything in uplink_handler.primary_objectives)
 			var/list/task_data = list()
 			if(length(primary_objectives) > length(GLOB.phonetic_alphabet))
-				task_data["task_name"] = "DIRECTIVE [length(primary_objectives) + 1]" //The english alphabet is WEAK
+				task_data["task_name"] = LANG("manual.obj_uplink_directive", list(length(primary_objectives) + 1)) //The english alphabet is WEAK
 			else
-				task_data["task_name"] = "DIRECTIVE [uppertext(GLOB.phonetic_alphabet[length(primary_objectives) + 1])]"
-			task_data["task_text"] = task.explanation_text
+				task_data["task_name"] = LANG("manual.obj_uplink_directive", list(uppertext(GLOB.phonetic_alphabet[length(primary_objectives) + 1])))
+			task_data["task_text"] = task.get_localized_explanation_text()
 			primary_objectives += list(task_data)
 		data["primary_objectives"] = primary_objectives
 

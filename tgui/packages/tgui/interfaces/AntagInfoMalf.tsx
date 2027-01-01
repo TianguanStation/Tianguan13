@@ -108,7 +108,7 @@ function FlavorSection(props) {
                 System Integrity Report:
                 <br />
               </span>
-              &gt;{goal}
+              &gt;<span>{goal}</span>
             </Stack.Item>
             <Stack.Divider />
             <Stack.Item grow style={{ backgroundColor: 'black' }}>
@@ -116,7 +116,7 @@ function FlavorSection(props) {
                 Morality Core Report:
                 <br />
               </span>
-              &gt;{allies}
+              &gt;<span>{allies}</span>
             </Stack.Item>
             <Stack.Divider />
             <Stack.Item style={{ backgroundColor: 'black' }}>
