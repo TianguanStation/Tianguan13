@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Box,
   Button,
   Icon,
   NumberInput,
@@ -76,7 +77,9 @@ export function RecipeLibrary(props: ReagentsProps) {
       title={bookmarkMode ? 'Bookmarked recipes' : 'Possible recipes'}
       buttons={
         <>
-          Beaker: {`${linkedBeaker}  `}
+          <Box inline mr={1}>
+            Beaker: <span>{linkedBeaker}</span>
+          </Box>
           <Button
             icon="search"
             disabled={bookmarkMode}

@@ -39,6 +39,13 @@
 	TEST_ASSERT_EQUAL(length(lang_i18n_extract_runs("")), 0, "空串应零产出")
 	TEST_ASSERT_EQUAL(length(lang_i18n_extract_runs(null)), 0, "null 应零产出")
 
+	// ⑦ 超过 240 字节的超长连续英文 run 应在词边界裁剪并保留省略号（不得被 lang_log_miss 静默丢弃）
+	var/long_run_input = "Warning emergency containment breach detected across sector alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega please evacuate immediately via nearest escape pod before structural collapse occurs."
+	runs = lang_i18n_extract_runs(long_run_input)
+	TEST_ASSERT_EQUAL(length(runs), 1, "超长未译英文 run 必须被保留而非静默丢弃")
+	TEST_ASSERT(length(runs[1]) <= 240, "裁剪后的 run 字节长度不得超过 I18N_MISS_MAX_LENGTH (240): [length(runs[1])]")
+	TEST_ASSERT_EQUAL(copytext_char(runs[1], -1), "…", "裁剪后的 run 应以省略号结尾: [runs[1]]")
+
 /// 采集开着时落地缓存照常工作，缓存命中仍要计数（命中点按 i18n_miss_runs 补记）。从前采集一开就绕开缓存，
 /// 只能在单测里开；现在要能常开在生产服，两件事缺一不可：缓存真的被用上、次数不因命中而丢。
 /datum/unit_test/i18n_miss_log_cache

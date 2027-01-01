@@ -176,9 +176,14 @@ const LoginPage = () => {
                 }
                 disabled={!auth_card && !is_holding_id}
               >
-                {auth_card
-                  ? `${auth_card.id_owner} (${auth_card.id_rank})`
-                  : 'Insert ID'}
+                {auth_card ? (
+                  <>
+                    <span>{auth_card.id_owner}</span> (
+                    <span>{auth_card.id_rank}</span>)
+                  </>
+                ) : (
+                  'Insert ID'
+                )}
               </Button>
             </Flex.Item>
             <Flex.Item>
@@ -218,9 +223,14 @@ const IdCardPage = (props) => {
                 }
                 disabled={!modified_card && !is_holding_id}
               >
-                {modified_card
-                  ? `${modified_card.id_owner} (${modified_card.id_rank})`
-                  : 'Insert ID'}
+                {modified_card ? (
+                  <>
+                    <span>{modified_card.id_owner}</span> (
+                    <span>{modified_card.id_rank}</span>)
+                  </>
+                ) : (
+                  'Insert ID'
+                )}
               </Button>
             </Flex.Item>
             <Flex.Item>

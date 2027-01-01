@@ -138,7 +138,8 @@ const GasList = (props: GasListProps) => {
             label={
               <>
                 {labelPrefix}
-                {getGasLabel(gas.id)}:
+                <span>{getGasLabel(gas.id)}</span>
+                <span>:</span>
               </>
             }
           >
@@ -148,7 +149,7 @@ const GasList = (props: GasListProps) => {
               minValue={0}
               maxValue={minimumScale}
             >
-              {`${toFixed(gas.amount, 2)} moles`}
+              <span>{toFixed(gas.amount, 2)}</span> moles
             </ProgressBar>
           </LabeledList.Item>
         );

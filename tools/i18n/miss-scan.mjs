@@ -310,12 +310,71 @@ const isFrontendCovered = (text, sources, locations) =>
 
 const scopes = JSON.parse(fs.readFileSync(path.join(enDir, '..', 'scopes.json'), 'utf8'));
 const typeVars = JSON.parse(fs.readFileSync(path.join(enDir, '..', 'type_vars.json'), 'utf8'));
+const scopeToKey = new Map();
+for (const [key, list] of Object.entries(scopes)) {
+  if (!Array.isArray(list)) continue;
+  for (const entry of list) {
+    if (typeof entry === 'string' && !scopeToKey.has(entry)) scopeToKey.set(entry, key);
+  }
+}
+
+const paperTextsCatalog = (() => {
+  const p = path.join(enDir, '..', 'paper_texts.json');
+  if (!fs.existsSync(p)) return new Map();
+  const decoded = JSON.parse(fs.readFileSync(p, 'utf8'));
+  const zh = decoded?.['zh-Hans'];
+  if (!zh || typeof zh !== 'object') return new Map();
+  return new Map(
+    Object.entries(zh).filter(
+      ([source, target]) => typeof target === 'string' && target !== '' && target !== source,
+    ),
+  );
+})();
+
+const PAPER_PREVIEW_SUFFIX_RE = /… \[len=\d+, md5=[0-9a-f]{8}\]$/;
+function stripLongPreviewSuffix(text) {
+  return text.replace(PAPER_PREVIEW_SUFFIX_RE, '');
+}
+
+function normalizePaperPreview(text) {
+  return text
+    .replace(/<[^>]*>|&[#A-Za-z0-9]+;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const normalizedPaperTexts = new Map();
+for (const source of paperTextsCatalog.keys()) {
+  const norm = normalizePaperPreview(source);
+  if (norm && !normalizedPaperTexts.has(norm)) normalizedPaperTexts.set(norm, source);
+}
+
+function findPaperCatalogHit(text) {
+  if (paperTextsCatalog.has(text)) return { key: 'paper_texts.json', ns: 'paper_texts.json', translated: true, keep: false };
+  const stripped = stripLongPreviewSuffix(text);
+  if (stripped !== text) {
+    for (const norm of normalizedPaperTexts.keys()) {
+      if (norm.startsWith(stripped)) {
+        return { key: 'paper_texts.json', ns: 'paper_texts.json', translated: true, keep: false };
+      }
+    }
+  } else if (normalizedPaperTexts.has(stripped)) {
+    return { key: 'paper_texts.json', ns: 'paper_texts.json', translated: true, keep: false };
+  }
+  return null;
+}
 
 function resolveLocation(location) {
   const { source, origin } = location;
   if (origin.startsWith('TGUI ')) return location;
-  const key = origin.startsWith('/')
-    ? typeVars[source === 'desc' ? 'desc' : 'name']?.[origin] : origin;
+  let key;
+  if (source === 'paper' || source === 'book') {
+    key = scopeToKey.get(origin);
+  } else if (origin.startsWith('/')) {
+    key = typeVars[source === 'desc' ? 'desc' : 'name']?.[origin];
+  } else {
+    key = origin;
+  }
   return { ...location, ...(key ? { key } : {}), ...(scopes[key] ? { scopes: scopes[key] } : {}) };
 }
 
@@ -376,22 +435,25 @@ for (const [text, { count, sources, hints, locations }] of misses) {
     locations: [...locations.values()].map(resolveLocation),
     catalog: null,
   };
-  const hit = enValues.get(text) ?? visibleEnValues.get(text);
+  const isDocumentSource = sources.has('paper') || sources.has('book');
+  const strippedText = isDocumentSource ? stripLongPreviewSuffix(text) : text;
+  const hit = enValues.get(text) ?? visibleEnValues.get(text) ??
+    (isDocumentSource ? findPaperCatalogHit(text) : null);
   if (isFrontendCovered(text, sources, locations)) {
     if (hit) row.catalog = `${hit.ns}#${hit.key}`;
     buckets['前端已覆盖'].push(row);
   } else if (hit) {
-    row.catalog = `${hit.ns}#${hit.key}`;
+    row.catalog = hit.ns === hit.key ? hit.ns : `${hit.ns}#${hit.key}`;
     if (hit.keep) {
       buckets['有意保留英文'].push(row);
     } else {
       buckets[hit.translated ? '已译未接通' : '在目录未译'].push(row);
     }
-  } else if (poolWords.has(text.toLowerCase())) {
+  } else if (!isDocumentSource && poolWords.has(text.toLowerCase())) {
     buckets['词池保英文'].push(row);
-  } else if (isNoise(text)) {
+  } else if (!isDocumentSource && isNoise(text)) {
     buckets['噪音'].push(row);
-  } else if (text.length >= 8 && haystack.includes(text)) {
+  } else if (strippedText.length >= 8 && haystack.includes(strippedText)) {
     buckets['目录片段'].push(row);
   } else {
     buckets['没进目录'].push(row);
@@ -513,6 +575,42 @@ for (const [name, rows] of Object.entries(buckets)) {
     for (const [key, rows] of ordered) {
       console.log(`  ${String(rows.length).padStart(4)} 条  ${key}`);
       for (const row of rows.slice(0, 5)) console.log(`           · ${row.text}`);
+      if (rows.length > 5) console.log(`           … 另有 ${rows.length - 5} 条`);
+    }
+  }
+}
+// ---- 纸张/书籍正文漏翻按**类型**聚合 ----
+// `paper`/`book` 来源来自 lang_log_miss_long()，携带 `<type>#default_raw_text` 或 `<type>#starting_content`。
+// 单独聚合展示，避免被普通 UI 漏翻淹没：静态纸张/地图覆写补 strings/i18n/paper_texts.json，
+// 动态插值纸张改写为 LANG("manual....")，书籍补 strings/i18n/zh-Hans/obj.json。
+{
+  const byDocOrigin = new Map();
+  let docTotal = 0;
+  for (const rows of Object.values(buckets)) {
+    for (const row of rows) {
+      if (!/\b(paper|book)\b/.test(row.sources)) continue;
+      docTotal++;
+      const docOrigins = row.locations
+        .filter((loc) => loc.source === 'paper' || loc.source === 'book')
+        .map((loc) => loc.origin);
+      const origins = docOrigins.length ? docOrigins : ['(未知来源)'];
+      for (const origin of new Set(origins)) {
+        const list = byDocOrigin.get(origin) ?? [];
+        list.push(row);
+        byDocOrigin.set(origin, list);
+      }
+    }
+  }
+  if (docTotal) {
+    const ordered = [...byDocOrigin].sort((a, b) => b[1].length - a[1].length);
+    console.log(`\n=== 纸张/书籍正文漏翻按类型聚合（${docTotal} 条，${byDocOrigin.size} 个来源）===`);
+    console.log(
+      '    静态纸张与 .dmm 地图覆写补 strings/i18n/paper_texts.json；' +
+        '动态拼接纸张在 Initialize() 改用 LANG("manual....")；书籍补 obj.json。',
+    );
+    for (const [origin, rows] of ordered) {
+      console.log(`  ${String(rows.length).padStart(4)} 条  ${origin}`);
+      for (const row of rows.slice(0, 5)) console.log(`           · (${row.sources}) ${row.text}`);
       if (rows.length > 5) console.log(`           … 另有 ${rows.length - 5} 条`);
     }
   }

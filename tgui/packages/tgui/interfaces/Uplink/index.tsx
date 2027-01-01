@@ -13,6 +13,7 @@ import type { BooleanLike } from 'tgui-core/react';
 
 import { resolveAsset } from '../../assets';
 import { useBackend } from '../../backend';
+import { translateCurrent } from '../../i18n';
 import { Window } from '../../layouts';
 import { GenericUplink, type Item } from './GenericUplink';
 import { PrimaryObjectiveMenu } from './PrimaryObjectiveMenu';
@@ -205,10 +206,10 @@ export class Uplink extends Component<any, UplinkState> {
           </>
         ),
         cost: <Box>{item.cost_override_string || `${item.cost} TC`}</Box>,
-        population_tooltip:
-          'This item is not cleared for operations performed against stations crewed by fewer than ' +
-          item.population_minimum +
-          ' people.',
+        population_tooltip: translateCurrent(
+          'This item is not cleared for operations performed against stations crewed by fewer than {0} people.',
+          [item.population_minimum],
+        ),
         insufficient_population: !hasEnoughPop,
         disabled:
           !canBuy ||

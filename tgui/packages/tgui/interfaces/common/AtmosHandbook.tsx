@@ -375,7 +375,8 @@ function ReactionHandbook(props: ReactionHandbookProps) {
                                     style={{ borderBottom: 'dotted 2px' }}
                                     shrink
                                   >
-                                    {`${factor.factor_name}:`}
+                                    <span>{factor.factor_name}</span>
+                                    <span>:</span>
                                   </Stack.Item>
                                 </Stack>
                               </Tooltip>

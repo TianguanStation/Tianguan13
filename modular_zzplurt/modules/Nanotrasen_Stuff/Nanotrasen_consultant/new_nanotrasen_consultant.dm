@@ -431,9 +431,6 @@ GLOBAL_VAR_INIT(ntc_safe_combo, generate_safe_combo())
 
 	var/ntc_code = jointext(GLOB.ntc_safe_combo, "-")
 
-	default_raw_text = "<b><h1>Welcome to your new position upon one of our state-of-the-art research stations.<h2></b><br><br>You have been issued \
-		this card to defend some important dossier files.<br><br><b>Do NOT</b> forget this code, and <b>do NOT</b> let it get into enemy hands.<br><br>The \
-		combination is <i>[ntc_code]</i>.<br><br>The safe is located behind your desk next to your chair underneath the carpet. Good luck, \
-		Consultant, do not let us down."
+	default_raw_text = LANG("manual.w5_ntc_safe_code", list(ntc_code))
 	icon_state = "corppaperslip_words"
 	return ..()

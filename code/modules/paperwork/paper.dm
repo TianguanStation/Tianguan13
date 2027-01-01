@@ -76,7 +76,7 @@
 	pixel_y = base_pixel_y + rand(-8, 8)
 
 	if(default_raw_text)
-		add_raw_text(default_raw_text)
+		add_raw_text(lang_localize_paper_text(default_raw_text, "[type]#default_raw_text"))
 
 	update_appearance()
 

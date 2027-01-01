@@ -153,10 +153,33 @@ export const NtosCyborgRemoteMonitorContent = (props) => {
                       </Box>
                     </LabeledList.Item>
                     <LabeledList.Item label="Model">
-                      {cyborg.module}
+                      {typeof cyborg.module === 'string' &&
+                      cyborg.module.endsWith(' Model') ? (
+                        <>
+                          <span>
+                            {cyborg.module.slice(0, -' Model'.length)}
+                          </span>{' '}
+                          Model
+                        </>
+                      ) : (
+                        cyborg.module
+                      )}
                     </LabeledList.Item>
                     <LabeledList.Item label="Upgrades">
-                      {cyborg.upgrades}
+                      {typeof cyborg.upgrades === 'string' &&
+                      cyborg.upgrades.includes('[')
+                        ? cyborg.upgrades
+                            .trim()
+                            .split(/\]\s+\[/)
+                            .map((raw, idx) => {
+                              const name = raw.replace(/^\[|\]$/g, '');
+                              return (
+                                <span key={idx}>
+                                  {idx > 0 ? ' ' : ''}[<span>{name}</span>]
+                                </span>
+                              );
+                            })
+                        : cyborg.upgrades}
                     </LabeledList.Item>
                   </LabeledList>
                 </Section>

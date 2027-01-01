@@ -1,5 +1,6 @@
 import { useBackend } from 'tgui/backend';
 import { getGasColor, getGasLabel } from 'tgui/constants';
+import { translateCurrent } from 'tgui/i18n';
 import { Box, Button, Icon, Table, Tooltip } from 'tgui-core/components';
 
 import type { HypertorusData } from '.';
@@ -88,7 +89,9 @@ const recipe_effect_structure: Recipe[] = [
     override_base: 0.85,
     scale: 1.15,
     tooltip: (v, d) =>
-      `Maximum: ${(d.baseMaxTemperature * v).toExponential()} K`,
+      translateCurrent('Maximum: {0} K', [
+        (d.baseMaxTemperature * v).toExponential(),
+      ]),
   },
 ];
 

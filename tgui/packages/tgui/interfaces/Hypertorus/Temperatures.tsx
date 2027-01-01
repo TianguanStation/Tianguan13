@@ -158,7 +158,7 @@ export const HypertorusTemperatures = (props) => {
             name={icon}
           />
         )}
-        {`${to_exponential_if_big(value)} K`}
+        <span>{`${to_exponential_if_big(value)} K`}</span>
       </Box>
     );
     return (

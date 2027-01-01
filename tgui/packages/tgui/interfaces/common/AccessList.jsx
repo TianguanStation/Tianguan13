@@ -179,7 +179,8 @@ export const FormatWildcards = (props) => {
             selected={selectedWildcard === wildcard}
             onClick={() => setWildcardTab(wildcard)}
           >
-            {`${wildcard}:`}
+            <span>{wildcard}</span>
+            <span>:</span>
             <br />
             {wcLeftStr}
           </Tabs.Tab>
@@ -277,17 +278,13 @@ const RegionAccessList = (props) => {
         const disableButton =
           (wcAvail === 0 && wcAccess[id] !== selWildcard) ||
           (wcAvail > 0 && wcAccess[id] && wcAccess[id] !== selWildcard);
-        const entryName =
-          !wcAccess[id] && trimAccess.includes(id)
-            ? entry.desc
-            : `${entry.desc} (${accessFlagNames[accessFlags[id]]})`;
+        const isTrimOnly = !wcAccess[id] && trimAccess.includes(id);
         return (
           <Stack.Item key={entry.desc}>
             <Button.Checkbox
               ml={1}
               fluid
               ellipsis
-              content={entryName}
               disabled={disableButton}
               checked={selectedList.includes(entry.ref)}
               onClick={() =>
@@ -296,7 +293,16 @@ const RegionAccessList = (props) => {
                   selWildcard === 'None' ? null : selWildcard,
                 )
               }
-            />
+            >
+              {isTrimOnly ? (
+                entry.desc
+              ) : (
+                <>
+                  <span>{entry.desc}</span> (
+                  <span>{accessFlagNames[accessFlags[id]]}</span>)
+                </>
+              )}
+            </Button.Checkbox>
           </Stack.Item>
         );
       })}

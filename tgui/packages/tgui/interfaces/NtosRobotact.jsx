@@ -154,7 +154,10 @@ export const NtosRobotactContent = (props) => {
                     })
                   }
                 />
-                Lamp power usage: {formatPower(lampIntensity * lampConsumption)}
+                <Box>
+                  Lamp power usage:{' '}
+                  <span>{formatPower(lampIntensity * lampConsumption)}</span>
+                </Box>
               </Section>
             </Flex.Item>
             <Flex.Item width="50%" ml={1}>

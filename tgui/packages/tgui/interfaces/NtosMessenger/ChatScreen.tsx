@@ -378,7 +378,8 @@ export class ChatScreen extends Component<ChatScreenProps, ChatScreenState> {
               {!!(messages.length > 0 && canReply) && (
                 <>
                   <Stack.Item textAlign="center" fontSize={1}>
-                    This is the beginning of your chat with {recipient.name}.
+                    This is the beginning of your chat with{' '}
+                    <span>{recipient.name}</span>.
                   </Stack.Item>
                   <Stack.Divider />
                 </>

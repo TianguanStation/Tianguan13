@@ -40,11 +40,13 @@ export const AiAirlock = (props) => {
                 />
               }
             >
-              {data.power.main ? 'Online' : 'Offline'}{' '}
-              {((!data.wires.main_1 || !data.wires.main_2) &&
-                '[Wires have been cut!]') ||
-                (data.power.main_timeleft > 0 &&
-                  `[${data.power.main_timeleft}s]`)}
+              <span>{data.power.main ? 'Online' : 'Offline'}</span>{' '}
+              <span>
+                {((!data.wires.main_1 || !data.wires.main_2) &&
+                  '[Wires have been cut!]') ||
+                  (data.power.main_timeleft > 0 &&
+                    `[${data.power.main_timeleft}s]`)}
+              </span>
             </LabeledList.Item>
             <LabeledList.Item
               label="Backup"
@@ -58,11 +60,13 @@ export const AiAirlock = (props) => {
                 />
               }
             >
-              {data.power.backup ? 'Online' : 'Offline'}{' '}
-              {((!data.wires.backup_1 || !data.wires.backup_2) &&
-                '[Wires have been cut!]') ||
-                (data.power.backup_timeleft > 0 &&
-                  `[${data.power.backup_timeleft}s]`)}
+              <span>{data.power.backup ? 'Online' : 'Offline'}</span>{' '}
+              <span>
+                {((!data.wires.backup_1 || !data.wires.backup_2) &&
+                  '[Wires have been cut!]') ||
+                  (data.power.backup_timeleft > 0 &&
+                    `[${data.power.backup_timeleft}s]`)}
+              </span>
             </LabeledList.Item>
             <LabeledList.Item
               label="Electrify"
@@ -90,10 +94,12 @@ export const AiAirlock = (props) => {
                 </>
               }
             >
-              {data.shock === 2 ? 'Safe' : 'Electrified'}{' '}
-              {(!data.wires.shock && '[Wires have been cut!]') ||
-                (data.shock_timeleft > 0 && `[${data.shock_timeleft}s]`) ||
-                (data.shock_timeleft === -1 && '[Permanent]')}
+              <span>{data.shock === 2 ? 'Safe' : 'Electrified'}</span>{' '}
+              <span>
+                {(!data.wires.shock && '[Wires have been cut!]') ||
+                  (data.shock_timeleft > 0 && `[${data.shock_timeleft}s]`) ||
+                  (data.shock_timeleft === -1 && '[Permanent]')}
+              </span>
             </LabeledList.Item>
           </LabeledList>
         </Section>
@@ -202,9 +208,11 @@ export const AiAirlock = (props) => {
             >
               {!!(data.locked || data.welded) && (
                 <span>
-                  [Door is {data.locked ? 'bolted' : ''}
-                  {data.locked && data.welded ? ' and ' : ''}
-                  {data.welded ? 'welded' : ''}!]
+                  {data.locked && data.welded
+                    ? '[Door is bolted and welded!]'
+                    : data.locked
+                      ? '[Door is bolted!]'
+                      : '[Door is welded!]'}
                 </span>
               )}
             </LabeledList.Item>

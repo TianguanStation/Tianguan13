@@ -638,3 +638,71 @@
 	TEST_ASSERT_EQUAL(panel_labels["Reconnect"], "重连", "Chat Reconnect button must localize")
 	TEST_ASSERT_NULL(panel_labels["OOC"], "Chat CommandBar OOC mode must stay English")
 	TEST_ASSERT_NULL(panel_labels["LOOC"], "Chat LOOC label must stay English")
+
+	// 8. Wave-5: paper localization, long miss capture, and SI-unit miss filtering.
+	var/obj/item/paper/law_rack_tutorial/law_rack = allocate(/obj/item/paper/law_rack_tutorial)
+	TEST_ASSERT_EQUAL(LAZYLEN(law_rack.raw_text_inputs), 1, "Law rack tutorial paper must initialize with one text block")
+	var/law_rack_text = law_rack.raw_text_inputs[1].raw_text
+	TEST_ASSERT(lang_contains_cjk(law_rack_text) && findtext(law_rack_text, "广播模块架") && !findtext(law_rack_text, "brand new way to interact"), "Law rack tutorial paper must localize via obj.json reverse lookup: [law_rack_text]")
+	TEST_ASSERT_EQUAL(lang_localize_paper_text("\r\n[law_rack.default_raw_text]\r\n", "/obj/item/paper/law_rack_tutorial#default_raw_text"), "\r\n[law_rack_text]\r\n", "Paper localization must normalize CRLF and preserve outer whitespace")
+
+	var/obj/item/paper/guides/carnivorous_blood/blood_guide = allocate(/obj/item/paper/guides/carnivorous_blood)
+	var/blood_guide_text = blood_guide.raw_text_inputs[1].raw_text
+	TEST_ASSERT(lang_contains_cjk(blood_guide_text) && !findtext(blood_guide_text, "Carnivorous Blood"), "Carnivorous blood guide must localize despite bracket escapes and biohazard symbols: [blood_guide_text]")
+
+	var/obj/item/paper/lures_instructions/lures_guide = allocate(/obj/item/paper/lures_instructions)
+	var/lures_guide_text = lures_guide.raw_text_inputs[1].raw_text
+	TEST_ASSERT(lang_contains_cjk(lures_guide_text) && !findtext(lures_guide_text, "Thank you for buying this set"), "Fishing lures instructions must localize cleanly: [lures_guide_text]")
+
+	var/obj/item/paper/paperslip/corporate/fluff/spare_id_safe_code/spare_code_paper = allocate(/obj/item/paper/paperslip/corporate/fluff/spare_id_safe_code)
+	var/spare_code_text = spare_code_paper.raw_text_inputs[1].raw_text
+	TEST_ASSERT(lang_contains_cjk(spare_code_text) && !findtext(spare_code_text, "dedicated safe on the bridge"), "Dynamic Captain spare ID safe code paper must localize via LANG: [spare_code_text]")
+
+	// Player-written paper text added directly via add_raw_text must never be translated or logged as a miss.
+	var/w5_saved_log_misses = GLOB.i18n_log_misses
+	var/w5_saved_site_count = GLOB.i18n_miss_site_count
+	GLOB.i18n_log_misses = TRUE
+
+	var/obj/item/paper/player_note_paper = allocate(/obj/item/paper)
+	var/player_note_text = "Zxqv player handwritten memo about brig keys"
+	player_note_paper.add_raw_text(player_note_text)
+	TEST_ASSERT_EQUAL(player_note_paper.raw_text_inputs[1].raw_text, player_note_text, "Player-written paper text must stay verbatim")
+	TEST_ASSERT(isnull(GLOB.i18n_miss_counts[player_note_text]), "Player-written paper text must never be logged as a miss")
+
+	// Long untranslated game paper must be captured by lang_log_miss_long with clipped preview <= 240 bytes.
+	var/w5_long_paper = "<b>Zxqv Untranslated Paper Notice</b><br>This synthetic game-authored document exceeds two hundred forty bytes so that we verify lang_log_miss_long strips markup, flattens whitespace, appends original length and short md5 digest, and never gets silently dropped by the 240-byte cap."
+	var/w5_long_expected_prefix = "Zxqv Untranslated Paper Notice This synthetic game-authored document exceeds two hundred forty bytes so that we verify lang_log_miss_long strips markup, flattens whitespace, append"
+	var/w5_long_expected_key = "[w5_long_expected_prefix]… \[len=[length(w5_long_paper)], md5=[copytext(md5(w5_long_paper), 1, 9)]\]"
+	GLOB.i18n_miss_counts -= w5_long_expected_key
+	GLOB.i18n_miss_sites -= w5_long_expected_key
+	lang_localize_paper_text(w5_long_paper, "/obj/item/paper/w5_probe#default_raw_text")
+	TEST_ASSERT(length(w5_long_expected_key) <= 240, "Clipped long miss preview must fit within 240 bytes")
+	TEST_ASSERT_EQUAL(GLOB.i18n_miss_counts[w5_long_expected_key], 1, "Untranslated long paper must be captured by lang_log_miss_long")
+	GLOB.i18n_miss_counts -= w5_long_expected_key
+	GLOB.i18n_miss_sites -= w5_long_expected_key
+
+	// Already translated Chinese paper must not trigger lang_log_miss_long.
+	var/w5_zh_paper = "已翻译的测试纸张内容 Alpha Beta Gamma"
+	lang_log_miss_long(w5_zh_paper, "paper", "/obj/item/paper/w5_zh_probe#default_raw_text")
+	TEST_ASSERT(isnull(GLOB.i18n_miss_counts[w5_zh_paper]), "Already translated Chinese text must not log as a long miss")
+
+	// lang_log_miss_value must capture >240-byte non-freetext game values clipped, while skipping player freetext fields.
+	var/w5_long_desc = "Zxqv synthetic untranslated item description that stretches past two hundred forty bytes in length to ensure game-authored descriptions are clipped and recorded instead of being silently dropped while still skipping player free text fields cleanly."
+	var/w5_long_desc_key = "[copytext(w5_long_desc, 1, 216)]…"
+	GLOB.i18n_miss_counts -= w5_long_desc_key
+	GLOB.i18n_miss_sites -= w5_long_desc_key
+	lang_log_miss_value(w5_long_desc, "tgui", "TGUI Probe", null, "data.raw_text")
+	lang_log_miss_value(w5_long_desc, "tgui", "TGUI Probe", null, "static_data.flavor_text")
+	TEST_ASSERT(isnull(GLOB.i18n_miss_counts[w5_long_desc_key]), "Long player freetext fields must not be logged by lang_log_miss_value")
+	lang_log_miss_value(w5_long_desc, "desc", "/obj/item/w5_probe", null, "static_data.desc")
+	TEST_ASSERT_EQUAL(GLOB.i18n_miss_counts[w5_long_desc_key], 1, "Long non-freetext game values must be clipped and logged by lang_log_miss_value")
+	GLOB.i18n_miss_counts -= w5_long_desc_key
+	GLOB.i18n_miss_sites -= w5_long_desc_key
+	GLOB.i18n_miss_site_count = w5_saved_site_count
+	GLOB.i18n_log_misses = w5_saved_log_misses
+
+	// SI/game unit readouts and keypad masks must be filtered out of miss logging.
+	for(var/noise_readout in list("101.34 kPa", "747.416 MeV", "-3.386 MeV", "570 kW", "74.25 K", "0.00 moles", "0.50 x", "x2.5", "50 cr", "400 kJ", "{0} kPa", "CODE: *----", "TIME: 180--"))
+		TEST_ASSERT(!lang_miss_value_candidate(noise_readout), "SI/game readout or keypad mask must be rejected by miss filter: [noise_readout]")
+	TEST_ASSERT(lang_miss_value_candidate("20 melee hits"), "Counted gameplay UI phrase must still pass miss filter")
+	TEST_ASSERT(lang_miss_value_candidate("1.7 shots"), "Counted shot phrase must still pass miss filter")

@@ -283,9 +283,11 @@ const ModuleDetailsBasic = (props) => {
       )}
       {!!energy_per_use && (
         <LabeledList.Item label="Power Cost">
-          {`${formatPower(energy_per_use)}, ${
-            power_level ? toFixed(power_level / energy_per_use) : 0
-          } uses left`}
+          <span>{formatPower(energy_per_use)}</span>,{' '}
+          <span>
+            {power_level ? toFixed(power_level / energy_per_use) : 0}
+          </span>{' '}
+          uses left
         </LabeledList.Item>
       )}
       {!!equip_cooldown && (
@@ -408,13 +410,14 @@ const SnowflakeWeaponBallistic = (props) => {
         }
       >
         <ProgressBar value={projectiles / max_magazine}>
-          {`${projectiles} of ${max_magazine}`}
+          <span>{projectiles}</span> of <span>{max_magazine}</span>
         </ProgressBar>
       </LabeledList.Item>
       {!!projectiles_cache_max && (
         <LabeledList.Item label="Stored">
           <ProgressBar value={projectiles_cache / projectiles_cache_max}>
-            {`${projectiles_cache} of ${projectiles_cache_max}`}
+            <span>{projectiles_cache}</span> of{' '}
+            <span>{projectiles_cache_max}</span>
           </ProgressBar>
         </LabeledList.Item>
       )}
@@ -563,12 +566,12 @@ const SnowflakeSyringe = (props) => {
     <>
       <LabeledList.Item label="Syringes">
         <ProgressBar value={syringe / max_syringe}>
-          {`${syringe} of ${max_syringe}`}
+          <span>{syringe}</span> of <span>{max_syringe}</span>
         </ProgressBar>
       </LabeledList.Item>
       <LabeledList.Item label="Reagents">
         <ProgressBar value={reagents / total_reagents}>
-          {`${reagents} of ${total_reagents} units`}
+          <span>{reagents}</span> of <span>{total_reagents}</span> units
         </ProgressBar>
       </LabeledList.Item>
       <LabeledList.Item label="Mode">
@@ -980,7 +983,11 @@ const SnowflakeCargo = (props) => {
     <Box>
       <Section
         title="Contents"
-        buttons={`${cargo.length} of ${cargo_capacity}`}
+        buttons={
+          <>
+            <span>{cargo.length}</span> of <span>{cargo_capacity}</span>
+          </>
+        }
       >
         {!cargo.length ? (
           <NoticeBox info>Compartment is empty</NoticeBox>
@@ -1076,7 +1083,9 @@ const SnowflakeOreScanner = (props) => {
   return (
     <LabeledList.Item label="Vent Scanner">
       <NoticeBox info={cooldown <= 0}>
-        {cooldown / 10 > 0 ? 'Recharging...' : 'Ready to scan vents'}
+        <span>
+          {cooldown / 10 > 0 ? 'Recharging...' : 'Ready to scan vents'}
+        </span>
         <Button
           my={1}
           width="100%"
@@ -1175,7 +1184,7 @@ const SnowflakeArmor = (props) => {
   return (
     <LabeledList.Item label="Integrity">
       <ProgressBar value={armor_integrity / max_armor_integrity}>
-        {`${armor_integrity} of ${max_armor_integrity}`}
+        <span>{armor_integrity}</span> of <span>{max_armor_integrity}</span>
       </ProgressBar>
     </LabeledList.Item>
   );
