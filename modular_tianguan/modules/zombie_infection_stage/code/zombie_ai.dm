@@ -2,6 +2,7 @@
 
 #define ZOMBIE_RALLY_RANGE 10
 #define ZOMBIE_HORDE_DURATION (60 SECONDS)
+#define ZOMBIE_HORDE_ARRIVAL_DISTANCE 1
 #define ZOMBIE_CROWD_SCAN_RADIUS 3
 #define ZOMBIE_TARGET_SCAN_RANGE 9
 #define ZOMBIE_TARGET_LOSS_DISTANCE 16
@@ -19,6 +20,14 @@
 #define ZOMBIE_FIRE_ROLL_MIN_HEALTH_FRACTION 0.5
 #define ZOMBIE_BREAK_MAX_DEFLECTION 21
 #define ZOMBIE_BREAK_MAX_EFFECTIVE_HP 1200
+#define ZOMBIE_MECH_CLAW_DAMAGE 21
+#define ZOMBIE_MECH_PART_RIP_CHANCE 5
+#define ZOMBIE_MECH_PART_RIP_COOLDOWN (10 SECONDS)
+#define ZOMBIE_MECH_EXTERNAL_RIP_HEALTH_FRACTION 0.75
+#define ZOMBIE_MECH_INTERNAL_RIP_HEALTH_FRACTION 0.5
+#define ZOMBIE_MECH_TARGET_PRIORITY_PENALTY 9000
+#define ZOMBIE_MECH_RETALIATION_PRIORITY_BONUS 10000
+#define ZOMBIE_COMMAND_ASSAULT_LINGER (5 SECONDS)
 
 GLOBAL_LIST_INIT(zombie_breakable_obstacles, typecacheof(list(
 	/obj/structure/window,
@@ -84,14 +93,20 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 	return effective_hp <= ZOMBIE_BREAK_MAX_EFFECTIVE_HP
 
 /// Attackers with a valid target may path through destructible obstacles and smash the quickest route.
+/// Zombies under an active horde or command assault order likewise bulldoze obstacles toward their destination.
 /proc/zombie_is_breaking_path(mob/living/requester)
 	if(!zombie_is_mob(requester))
 		return FALSE
 	var/datum/ai_controller/zombie/controller = requester.ai_controller
 	if(!istype(controller))
 		return FALSE
-	var/mob/living/attack_target = controller.attack_target?.resolve()
-	return !isnull(attack_target) && zombie_can_target(requester, attack_target) && !requester.Adjacent(attack_target)
+	var/atom/attack_target = controller.attack_target?.resolve()
+	if(!isnull(attack_target) && zombie_can_target(requester, attack_target) && !requester.Adjacent(attack_target))
+		return TRUE
+	var/datum/status_effect/zombie_instinct/instinct = requester.has_status_effect(/datum/status_effect/zombie_instinct)
+	if(!istype(instinct) || !instinct.horde_destination || world.time > instinct.horde_expires_at || instinct.horde_destination.z != requester.z)
+		return FALSE
+	return get_dist(requester, instinct.horde_destination) > ZOMBIE_HORDE_ARRIVAL_DISTANCE
 
 /// Zombies in combat mode should not body-block one another, except when their destination tile is full.
 /mob/living/can_mobswap_with(mob/other)
@@ -148,17 +163,33 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 
 /// A healthy-or-wounded human or monkey, or a non-zombie lifeform that recently attacked a zombie.
 /// Stage-three infected are deliberately excluded: zombies escort them instead of attacking.
-/proc/zombie_can_target(mob/living/carbon/human/zombie, atom/target)
-	if(QDELETED(target) || !isliving(target) || target == zombie)
-		return FALSE
-	var/mob/living/living_target = target
-	if(living_target.stat == DEAD || living_target.z != zombie.z)
+/proc/zombie_is_attackable_prey(mob/living/carbon/human/zombie, mob/living/living_target)
+	if(QDELETED(living_target) || living_target == zombie || living_target.stat == DEAD)
 		return FALSE
 	if(zombie_is_mob(living_target) || zombie_is_stage_three_infected(living_target))
 		return FALSE
 	if(ishuman(living_target) || ismonkey(living_target))
 		return TRUE
 	return living_target.has_status_effect(/datum/status_effect/zombie_retaliation) ? TRUE : FALSE
+
+/// Prey includes occupied mechs whose occupants are valid targets.
+/proc/zombie_can_target(mob/living/carbon/human/zombie, atom/target)
+	if(QDELETED(target) || target == zombie)
+		return FALSE
+	if(ismecha(target))
+		var/obj/vehicle/sealed/mecha/mech = target
+		if(mech.z != zombie.z)
+			return FALSE
+		for(var/mob/living/occupant as anything in mech.occupants)
+			if(zombie_is_attackable_prey(zombie, occupant))
+				return TRUE
+		return FALSE
+	if(!isliving(target))
+		return FALSE
+	var/mob/living/living_target = target
+	if(living_target.z != zombie.z)
+		return FALSE
+	return zombie_is_attackable_prey(zombie, living_target)
 
 /// A stage-three infected who can be grabbed and towed to an infected gathering.
 /proc/zombie_can_drag(mob/living/carbon/human/zombie, atom/target)
@@ -185,7 +216,7 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 	return nearby_people
 
 /// Number of other zombies already assigned to this target.
-/proc/zombie_target_claim_count(mob/living/target, datum/ai_controller/zombie/requester = null)
+/proc/zombie_target_claim_count(atom/target, datum/ai_controller/zombie/requester = null)
 	var/assigned = 0
 	for(var/datum/ai_controller/zombie/other as anything in GLOB.zombie_ai_controllers)
 		if(other == requester || QDELETED(other))
@@ -195,18 +226,45 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 	return assigned
 
 /// Healthier prey is preferred, then crowded rooms; attackers get a small priority bump.
-/proc/zombie_target_score(mob/living/carbon/human/zombie, mob/living/candidate)
-	var/health_fraction = clamp(candidate.health / max(candidate.maxHealth, 1), 0, 1)
-	var/score = round(health_fraction * 10000) + zombie_crowd_density(candidate) * 100 - get_dist(zombie, candidate)
-	if(candidate.has_status_effect(/datum/status_effect/zombie_retaliation))
+/// Exposed crew is preferred over mechs unless the mech crew has retaliated.
+/proc/zombie_target_score(mob/living/carbon/human/zombie, atom/candidate)
+	if(ismecha(candidate))
+		var/obj/vehicle/sealed/mecha/mech = candidate
+		var/best_health_fraction = 0
+		var/retaliating = FALSE
+		for(var/mob/living/occupant as anything in mech.occupants)
+			if(!zombie_is_attackable_prey(zombie, occupant))
+				continue
+			best_health_fraction = max(best_health_fraction, clamp(occupant.health / max(occupant.maxHealth, 1), 0, 1))
+			if(occupant.has_status_effect(/datum/status_effect/zombie_retaliation))
+				retaliating = TRUE
+		var/turf/mech_turf = get_turf(mech)
+		var/mech_score = round(best_health_fraction * 10000) + (mech_turf ? zombie_crowd_density(mech_turf) * 100 : 0) - get_dist(zombie, mech) - ZOMBIE_MECH_TARGET_PRIORITY_PENALTY
+		if(retaliating)
+			mech_score += ZOMBIE_MECH_RETALIATION_PRIORITY_BONUS
+		return mech_score
+	var/mob/living/living_candidate = candidate
+	var/health_fraction = clamp(living_candidate.health / max(living_candidate.maxHealth, 1), 0, 1)
+	var/score = round(health_fraction * 10000) + zombie_crowd_density(living_candidate) * 100 - get_dist(zombie, living_candidate)
+	if(living_candidate.has_status_effect(/datum/status_effect/zombie_retaliation))
 		score += 2000
 	return score
 
 /// Picks the best visible attack target not already being handled by four other zombies.
 /proc/find_zombie_attack_target(mob/living/carbon/human/zombie, datum/ai_controller/zombie/requester = null)
-	var/mob/living/best_target
+	var/atom/best_target
 	var/best_score = -INFINITY
-	for(var/mob/living/candidate in oview(ZOMBIE_TARGET_SCAN_RANGE, zombie))
+	var/list/nearby_atoms = oview(ZOMBIE_TARGET_SCAN_RANGE, zombie)
+	for(var/obj/vehicle/sealed/mecha/mech in nearby_atoms)
+		if(!zombie_can_target(zombie, mech))
+			continue
+		if(zombie_target_claim_count(mech, requester) >= ZOMBIE_TARGET_CLAIM_LIMIT)
+			continue
+		var/mech_score = zombie_target_score(zombie, mech)
+		if(mech_score > best_score)
+			best_score = mech_score
+			best_target = mech
+	for(var/mob/living/candidate in nearby_atoms)
 		if(!zombie_can_target(zombie, candidate))
 			continue
 		if(zombie_target_claim_count(candidate, requester) >= ZOMBIE_TARGET_CLAIM_LIMIT)
@@ -451,19 +509,23 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 	if(try_zombie_stand_up(zombie))
 		return
 
-	var/mob/living/current_investigate_target = investigate_target?.resolve()
+	var/atom/current_investigate_target = investigate_target?.resolve()
 	if(!current_investigate_target || world.time > investigate_until || !zombie_can_target(zombie, current_investigate_target))
 		investigate_target = null
 		current_investigate_target = null
 
-	var/mob/living/current_attack_target = attack_target?.resolve()
+	var/atom/current_attack_target = attack_target?.resolve()
 	if(world.time >= next_target_scan || !zombie_attack_target_valid(zombie, current_attack_target))
 		next_target_scan = world.time + 1 SECONDS
-		var/mob/living/previous_target = current_attack_target
+		var/atom/previous_target = current_attack_target
 		current_attack_target = find_zombie_attack_target(zombie, src)
 		attack_target = current_attack_target ? WEAKREF(current_attack_target) : null
 		if(current_attack_target && current_attack_target != previous_target)
 			zombie_announce_attack_target(zombie, current_attack_target)
+
+	// A command assault only finishes after its followers have been idle at the destination.
+	if(current_attack_target && zombie_attack_target_valid(zombie, current_attack_target))
+		instinct.horde_arrived_at = 0
 
 	// Already in melee reach: never abandon biting an adjacent target just to spread tiles or smash furniture.
 	if(current_attack_target && zombie_attack_target_valid(zombie, current_attack_target) && zombie.Adjacent(current_attack_target))
@@ -490,11 +552,17 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 	// The horde call overrides following, dragging, and ordinary roaming.
 	if(instinct.horde_destination && world.time <= instinct.horde_expires_at && instinct.horde_destination.z == zombie.z)
 		release_escort()
-		if(get_dist(zombie, instinct.horde_destination) > 2)
+		if(get_dist(zombie, instinct.horde_destination) > ZOMBIE_HORDE_ARRIVAL_DISTANCE)
+			instinct.horde_arrived_at = 0
 			start_zombie_movement(zombie, instinct.horde_destination)
-			try_break_obstacles(zombie, instinct.horde_destination)
+			try_break_path_obstacles(zombie, instinct.horde_destination)
 		else
 			stop_zombie_movement()
+			if(instinct.horde_is_assault)
+				if(!instinct.horde_arrived_at)
+					instinct.horde_arrived_at = world.time
+				else if(world.time >= instinct.horde_arrived_at + ZOMBIE_COMMAND_ASSAULT_LINGER)
+					instinct.clear_horde_order()
 		return
 
 	if(try_zombie_escort(zombie))
@@ -511,11 +579,7 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 
 	var/mob/living/carbon/human/leader = instinct.follow_leader?.resolve()
 	if(leader && zombie_is_mob(leader) && leader.stat != DEAD && leader.z == zombie.z)
-		if(!zombie.Adjacent(leader))
-			start_zombie_movement(zombie, leader)
-			try_break_obstacles(zombie, leader)
-		else
-			stop_zombie_movement()
+		follow_zombie_leader(zombie, leader)
 		return
 	else if(instinct.follow_leader)
 		instinct.follow_leader = null
@@ -541,6 +605,24 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 	if(!destination)
 		return FALSE
 	start_zombie_movement(zombie, destination, 0)
+	return TRUE
+
+/// Follows a player zombie from an adjacent tile, leaving the leader's tile clear for movement and interaction.
+/datum/ai_controller/zombie/proc/follow_zombie_leader(mob/living/carbon/human/zombie, mob/living/carbon/human/leader)
+	release_escort()
+	var/turf/leader_turf = get_turf(leader)
+	var/turf/zombie_turf = get_turf(zombie)
+	if(!leader_turf || !zombie_turf || leader_turf.z != zombie_turf.z)
+		stop_zombie_movement()
+		return FALSE
+	if(leader_turf == zombie_turf)
+		stop_zombie_movement()
+		return TRUE
+	if(zombie.Adjacent(leader))
+		stop_zombie_movement()
+		return TRUE
+	start_zombie_movement(zombie, leader, 1)
+	try_break_obstacles(zombie, leader)
 	return TRUE
 
 /// Healthy zombies stop to roll out fires. Seriously injured zombies ignore the flames and keep attacking.
@@ -738,10 +820,10 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 	zombie_announce_attack_target(pawn, attacker)
 
 /// Another zombie calls this when it finds prey; join if a target slot is free.
-/datum/ai_controller/zombie/proc/hear_zombie_alert(mob/living/target)
+/datum/ai_controller/zombie/proc/hear_zombie_alert(atom/target)
 	if(!zombie_can_target(pawn, target))
 		return
-	var/mob/living/current_attack_target = attack_target?.resolve()
+	var/atom/current_attack_target = attack_target?.resolve()
 	if(current_attack_target && zombie_attack_target_valid(pawn, current_attack_target))
 		return
 	if(zombie_target_claim_count(target, src) >= ZOMBIE_TARGET_CLAIM_LIMIT)
@@ -769,11 +851,105 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 	current_min_distance = min_distance
 	ai_movement.start_moving_towards(src, target, min_distance)
 
-/datum/ai_controller/zombie/proc/try_attack_adjacent(mob/living/carbon/human/zombie, mob/living/target)
+/datum/ai_controller/zombie/proc/try_attack_adjacent(mob/living/carbon/human/zombie, atom/target)
 	if(world.time < next_attack_time)
 		return
 	next_attack_time = world.time + 0.6 SECONDS
+	if(ismecha(target))
+		var/obj/vehicle/sealed/mecha/mech = target
+		mech.zombie_attack_mecha(zombie)
+		return
 	INVOKE_ASYNC(src, TYPE_PROC_REF(/datum/ai_controller, ai_interact), target, TRUE)
+
+/// Zombies claw at mechs instead of harmlessly tapping their armor. Covers client-controlled zombies.
+/obj/vehicle/sealed/mecha/attack_hand(mob/living/user, list/modifiers)
+	if(zombie_is_mob(user) && user.combat_mode)
+		return zombie_attack_mecha(user)
+	return ..()
+
+/// Client-controlled zombies attack mechs with their claw item; intercept that chain so it uses the same claw logic.
+/obj/item/mutant_hand/zombie/pre_attack(atom/target, mob/living/user, list/modifiers, list/attack_modifiers)
+	if(ismecha(target) && zombie_is_mob(user))
+		var/obj/vehicle/sealed/mecha/mech = target
+		mech.zombie_attack_mecha(user, ZOMBIE_MECH_PART_RIP_CHANCE, src)
+		return TRUE
+	return ..()
+
+/// Performs one zombie claw attack against a mech. Parts are only torn when the strike actually lowers
+/// chassis integrity, so a Durand shield or a fully absorbing armor module cannot trigger a rip.
+/obj/vehicle/sealed/mecha/proc/zombie_attack_mecha(mob/living/carbon/human/zombie, rip_chance = ZOMBIE_MECH_PART_RIP_CHANCE, obj/item/claw_item = null)
+	if(QDELETED(zombie) || QDELETED(src) || !zombie_is_mob(zombie))
+		return 0
+	var/obj/item/claw = claw_item || zombie.get_active_held_item()
+	var/claw_damage = max(1, claw?.force || ZOMBIE_MECH_CLAW_DAMAGE)
+	var/claw_damage_type = claw?.damtype || BRUTE
+	zombie.changeNext_move(CLICK_CD_MELEE)
+	zombie.do_attack_animation(src, ATTACK_EFFECT_CLAW)
+	playsound(loc, claw?.hitsound || 'sound/effects/hallucinations/growl1.ogg', 60, TRUE)
+	zombie.visible_message(
+		span_danger(LANG("manual.zombie_mecha_claw", list(zombie, src))),
+		span_danger(LANG("manual.zombie_mecha_claw_self", list(src))),
+	)
+	log_combat(zombie, src, "clawed")
+	log_message("Attack by zombie. Attacker - [zombie].", LOG_MECHA, color="red")
+	var/integrity_before = atom_integrity
+	// The claw animation/cooldown above must be the only one; suppress the generic animation inside attack_generic.
+	var/damage_taken = attack_generic(zombie, claw_damage, claw_damage_type, MELEE, TRUE, 0, perform_animation = FALSE)
+	if(!QDELETED(src) && atom_integrity > 0 && atom_integrity < integrity_before && prob(rip_chance))
+		zombie_rip_mecha_part(zombie)
+	return damage_taken
+
+/// Tears a random removable module off a damaged mech. Internal parts require lower integrity or
+/// an opened/damaged panel, and each mech can lose at most one part per cooldown.
+/obj/vehicle/sealed/mecha/proc/zombie_rip_mecha_part(mob/living/carbon/human/zombie)
+	if(QDELETED(src) || QDELETED(zombie) || world.time < next_zombie_part_rip)
+		return null
+	var/turf/drop_turf = get_turf(src)
+	if(!drop_turf)
+		return null
+	// Operational armor plating must be broken through before any equipment can be torn off.
+	for(var/obj/item/mecha_parts/mecha_equipment/armor/mech_armor in flat_equipment)
+		if(mech_armor.armor_operational)
+			return null
+	var/integrity_fraction = max_integrity > 0 ? atom_integrity / max_integrity : 0
+	var/list/obj/item/mecha_parts/mecha_equipment/detachable_equipment = list()
+	for(var/obj/item/mecha_parts/mecha_equipment/equipment as anything in flat_equipment)
+		if(equipment.detachable)
+			detachable_equipment += equipment
+	if(length(detachable_equipment) && integrity_fraction < ZOMBIE_MECH_EXTERNAL_RIP_HEALTH_FRACTION)
+		var/obj/item/mecha_parts/mecha_equipment/ripped_equipment = pick(detachable_equipment)
+		ripped_equipment.detach(drop_turf)
+		next_zombie_part_rip = world.time + ZOMBIE_MECH_PART_RIP_COOLDOWN
+		zombie_rip_mecha_part_feedback(zombie, ripped_equipment, drop_turf)
+		return ripped_equipment
+	if(!(mecha_flags & PANEL_OPEN) && !internal_damage && integrity_fraction >= ZOMBIE_MECH_INTERNAL_RIP_HEALTH_FRACTION)
+		return null
+	var/list/obj/item/stock_parts/installed_parts = list()
+	if(cell)
+		installed_parts += cell
+	if(scanmod)
+		installed_parts += scanmod
+	if(capacitor)
+		installed_parts += capacitor
+	if(servo)
+		installed_parts += servo
+	if(!length(installed_parts))
+		return null
+	var/obj/item/stock_parts/ripped_part = pick(installed_parts)
+	ripped_part.forceMove(drop_turf)
+	locate_parts()
+	next_zombie_part_rip = world.time + ZOMBIE_MECH_PART_RIP_COOLDOWN
+	zombie_rip_mecha_part_feedback(zombie, ripped_part, drop_turf)
+	return ripped_part
+
+/obj/vehicle/sealed/mecha/proc/zombie_rip_mecha_part_feedback(mob/living/carbon/human/zombie, atom/movable/ripped, turf/drop_turf)
+	zombie.visible_message(
+		span_danger(LANG("manual.zombie_mecha_part_ripped", list(zombie, ripped, src))),
+		span_danger(LANG("manual.zombie_mecha_part_ripped_self", list(ripped, src))),
+	)
+	to_chat(occupants, span_userdanger(LANG("manual.zombie_mecha_part_ripped_pilot", list(zombie, ripped))))
+	playsound(drop_turf, 'sound/items/weapons/slash.ogg', 70, TRUE)
+	log_message("[zombie] tore [ripped] off [src].", LOG_MECHA, color="red")
 
 /datum/ai_controller/zombie/proc/release_escort()
 	var/mob/living/current_escort = escort_target?.resolve()
@@ -859,17 +1035,16 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 			return TRUE
 	return FALSE
 
-/// Chasing zombies may path through destructible obstacles and smash each blocker along that fastest route.
+/// Chasing or ordered zombies may path through destructible obstacles and smash each blocker along that fastest route.
 /datum/ai_controller/zombie/proc/try_break_path_obstacles(mob/living/carbon/human/zombie, atom/target)
 	if(world.time < next_obstacle_attack)
-		return
+		return FALSE
 	var/turf/zombie_turf = get_turf(zombie)
 	if(!zombie_turf)
-		return
+		return FALSE
 	var/datum/move_loop/has_target/jps/path_loop = GLOB.move_manager.processing_on(zombie, SSai_movement)
 	if(!istype(path_loop) || !length(path_loop.movement_path))
-		try_break_obstacles(zombie, target, break_any = TRUE)
-		return
+		return try_break_obstacles(zombie, target, break_any = TRUE)
 
 	var/turf/next_turf
 	for(var/turf/path_turf as anything in path_loop.movement_path)
@@ -878,15 +1053,14 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 		next_turf = path_turf
 		break
 	if(!next_turf)
-		try_break_obstacles(zombie, target, break_any = TRUE)
-		return
+		return try_break_obstacles(zombie, target, break_any = TRUE)
 	var/datum/can_pass_info/normal_info = new(zombie)
 	normal_info.zombie_breaking = FALSE
 	if(get_dist(zombie_turf, next_turf) <= 1 && !zombie_turf.LinkBlockedWithAccess(next_turf, normal_info))
-		return
+		return FALSE
 	var/direction = get_dir(zombie_turf, next_turf)
 	if(!direction)
-		return
+		return FALSE
 
 	var/list/directions = list(direction)
 	if(ISDIAGONALDIR(direction))
@@ -898,11 +1072,13 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 		var/obj/obstacle = find_zombie_breakable_blocker(zombie, zombie_turf, direction_to_check, break_any = TRUE)
 		if(obstacle)
 			attack_zombie_obstacle(obstacle)
-			return
+			return TRUE
 	if(ISDIAGONALDIR(direction))
 		var/obj/diagonal_obstacle = find_zombie_breakable_blocker(zombie, zombie_turf, direction, break_any = TRUE)
 		if(diagonal_obstacle)
 			attack_zombie_obstacle(diagonal_obstacle)
+			return TRUE
+	return FALSE
 
 /proc/find_zombie_escort_target(mob/living/carbon/human/zombie)
 	var/mob/living/best_target
@@ -917,7 +1093,7 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 	return best_target
 
 /// A nearby zombie spots prey and calls out; nearby zombies swarm to the same target.
-/proc/zombie_announce_attack_target(mob/living/carbon/human/zombie, mob/living/target)
+/proc/zombie_announce_attack_target(mob/living/carbon/human/zombie, atom/target)
 	playsound(get_turf(zombie), 'sound/effects/hallucinations/growl1.ogg', 50, TRUE, ZOMBIE_ALERT_RANGE)
 	for(var/mob/living/carbon/human/hearer in range(ZOMBIE_ALERT_RANGE, zombie))
 		if(hearer == zombie || hearer.client || !zombie_is_mob(hearer))
@@ -936,9 +1112,14 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 	var/datum/weakref/follow_leader
 	var/turf/horde_destination
 	var/horde_expires_at = 0
+	/// TRUE when the current destination came from Command Assault instead of Summon the Horde.
+	var/horde_is_assault = FALSE
+	/// World time at which a Command Assault follower first became idle at its destination.
+	var/horde_arrived_at = 0
 	var/datum/action/cooldown/zombie/rally/rally_action
 	var/datum/action/cooldown/zombie/horde/horde_action
 	var/datum/action/cooldown/zombie/dismiss/dismiss_action
+	var/datum/action/cooldown/zombie/command_assault/command_assault_action
 	var/atom/movable/screen/zombie_horde_arrow/horde_arrow
 	/// Whether this status effect attached `/datum/element/relay_attackers` to owner.
 	var/added_relay_attackers = FALSE
@@ -960,9 +1141,11 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 	rally_action = new(zombie)
 	horde_action = new(zombie)
 	dismiss_action = new(zombie)
+	command_assault_action = new(zombie)
 	rally_action.Grant(zombie)
 	horde_action.Grant(zombie)
 	dismiss_action.Grant(zombie)
+	command_assault_action.Grant(zombie)
 	return .
 
 /datum/status_effect/zombie_instinct/proc/ensure_zombie_ai_controller(mob/living/carbon/human/zombie)
@@ -989,6 +1172,7 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 	QDEL_NULL(rally_action)
 	QDEL_NULL(horde_action)
 	QDEL_NULL(dismiss_action)
+	QDEL_NULL(command_assault_action)
 	return ..()
 
 /datum/status_effect/zombie_instinct/proc/on_owner_logout(datum/source)
@@ -1014,13 +1198,17 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 	follow_leader = WEAKREF(leader)
 	clear_horde_order()
 
-/datum/status_effect/zombie_instinct/proc/set_horde_destination(turf/destination, duration)
+/datum/status_effect/zombie_instinct/proc/set_horde_destination(turf/destination, duration, is_assault = FALSE)
 	horde_destination = destination
 	horde_expires_at = world.time + duration
+	horde_is_assault = is_assault
+	horde_arrived_at = 0
 
 /datum/status_effect/zombie_instinct/proc/clear_horde_order()
 	horde_destination = null
 	horde_expires_at = 0
+	horde_is_assault = FALSE
+	horde_arrived_at = 0
 	update_horde_arrow(owner)
 
 /datum/status_effect/zombie_instinct/proc/on_owner_attacked(datum/source, mob/living/attacker, attack_flags, direction)
@@ -1169,6 +1357,55 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 	StartCooldown()
 	return TRUE
 
+/// Click-to-target order that sends only the casters current followers to the chosen location.
+/datum/action/cooldown/zombie/command_assault
+	name = "Command Assault"
+	desc = "Order the zombies following you to advance to a location you choose. Cooldown: 30 seconds."
+	button_icon = 'icons/mob/actions/actions_animal.dmi'
+	button_icon_state = "directive"
+	check_flags = AB_CHECK_CONSCIOUS
+	cooldown_time = 30 SECONDS
+	click_to_activate = TRUE
+	ranged_mousepointer = 'icons/effects/mouse_pointers/supplypod_target.dmi'
+
+/datum/action/cooldown/zombie/command_assault/New(Target)
+	name = LANG("manual.zombie_command_assault_name", null)
+	desc = LANG("manual.zombie_command_assault_desc", null)
+	return ..()
+
+/datum/action/cooldown/zombie/command_assault/set_click_ability(mob/on_who)
+	. = ..()
+	if(. && on_who)
+		on_who.balloon_alert(on_who, LANG("manual.zombie_command_assault_prompt", null))
+	return .
+
+/datum/action/cooldown/zombie/command_assault/Activate(atom/target)
+	if(!istype(owner, /mob/living/carbon/human))
+		return FALSE
+	var/mob/living/carbon/human/caster = owner
+	if(isnull(target))
+		return FALSE
+	var/turf/destination = get_turf(target)
+	if(!destination || destination.z != caster.z)
+		caster.balloon_alert(caster, LANG("manual.zombie_command_assault_invalid", null))
+		return FALSE
+	var/follower_count = 0
+	for(var/mob/living/carbon/human/zombie in GLOB.human_list)
+		if(zombie == caster || zombie.stat == DEAD || zombie.z != caster.z || !zombie_is_mob(zombie))
+			continue
+		var/datum/status_effect/zombie_instinct/instinct = zombie.has_status_effect(/datum/status_effect/zombie_instinct)
+		if(!instinct || instinct.follow_leader?.resolve() != caster)
+			continue
+		instinct.set_horde_destination(destination, ZOMBIE_HORDE_DURATION, TRUE)
+		follower_count++
+	if(!follower_count)
+		unset_click_ability(caster, refund_cooldown = TRUE)
+		caster.balloon_alert(caster, LANG("manual.zombie_command_assault_no_followers", null))
+		return FALSE
+	to_chat(caster, span_notice(LANG("manual.zombie_command_assault_feedback", null)))
+	StartCooldown()
+	return TRUE
+
 /// Gives a freshly risen stage-three casualty four seconds of baseline human speed.
 /datum/status_effect/zombie_reanimation_haste
 	id = "zombie_reanimation_haste"
@@ -1192,6 +1429,7 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 
 #undef ZOMBIE_RALLY_RANGE
 #undef ZOMBIE_HORDE_DURATION
+#undef ZOMBIE_HORDE_ARRIVAL_DISTANCE
 #undef ZOMBIE_CROWD_SCAN_RADIUS
 #undef ZOMBIE_TARGET_SCAN_RANGE
 #undef ZOMBIE_TARGET_LOSS_DISTANCE
@@ -1209,3 +1447,11 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 #undef ZOMBIE_FIRE_ROLL_MIN_HEALTH_FRACTION
 #undef ZOMBIE_BREAK_MAX_DEFLECTION
 #undef ZOMBIE_BREAK_MAX_EFFECTIVE_HP
+#undef ZOMBIE_MECH_CLAW_DAMAGE
+#undef ZOMBIE_MECH_PART_RIP_CHANCE
+#undef ZOMBIE_MECH_PART_RIP_COOLDOWN
+#undef ZOMBIE_MECH_EXTERNAL_RIP_HEALTH_FRACTION
+#undef ZOMBIE_MECH_INTERNAL_RIP_HEALTH_FRACTION
+#undef ZOMBIE_MECH_TARGET_PRIORITY_PENALTY
+#undef ZOMBIE_MECH_RETALIATION_PRIORITY_BONUS
+#undef ZOMBIE_COMMAND_ASSAULT_LINGER

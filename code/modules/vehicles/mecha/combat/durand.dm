@@ -126,11 +126,11 @@
 
 	addtimer(VARSET_CALLBACK(src, switching, FALSE), 0.7 SECONDS) // Shield animation length
 
-/obj/vehicle/sealed/mecha/durand/attack_generic(mob/user, damage_amount = 0, damage_type = BRUTE, damage_flag = 0, sound_effect = 1, armor_penetration = 0)
+/obj/vehicle/sealed/mecha/durand/attack_generic(mob/user, damage_amount = 0, damage_type = BRUTE, damage_flag = 0, sound_effect = 1, armor_penetration = 0, perform_animation = TRUE)
 	if(defense_check(get_turf(user)))
 		log_message("Attack absorbed by defense field. Attacker - [user].", LOG_MECHA, color="orange")
-		return shield.attack_generic(user, damage_amount, damage_type, damage_flag, sound_effect, armor_penetration)
-	return ..()
+		return shield.attack_generic(user, damage_amount, damage_type, damage_flag, sound_effect, armor_penetration, perform_animation)
+	return ..(user, damage_amount, damage_type, damage_flag, sound_effect, armor_penetration, perform_animation)
 
 /obj/vehicle/sealed/mecha/durand/blob_act(obj/structure/blob/blob)
 	if(!defense_check(get_turf(blob)))

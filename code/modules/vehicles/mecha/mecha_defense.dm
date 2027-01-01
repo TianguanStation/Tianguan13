@@ -204,7 +204,8 @@
 	if (. & EMP_PROTECT_SELF)
 		return
 
-	var/mecha_explodies_vulnerability = (severity * capacitor.rating) //The more severe the EMP, the worse the outcome. The higher the tier of the capacitor, the less severe the outcome.
+	var/capacitor_rating = (capacitor && !QDELETED(capacitor)) ? capacitor.rating : 1
+	var/mecha_explodies_vulnerability = max(severity * capacitor_rating, 1) //The more severe the EMP, the worse the outcome. A missing capacitor counts as rating 1.
 
 	if(get_charge())
 		use_energy(round((cell.maxcharge / 2) / mecha_explodies_vulnerability, 1))
@@ -396,8 +397,8 @@
 	log_message("Attacked by [user]. Item - [attacking_item], Damage - [damage_taken]", LOG_MECHA)
 	return damage_taken
 
-/obj/vehicle/sealed/mecha/attack_generic(mob/user, damage_amount, damage_type, damage_flag, effects, armor_penetration)
-	. = ..()
+/obj/vehicle/sealed/mecha/attack_generic(mob/user, damage_amount = 0, damage_type = BRUTE, damage_flag = 0, sound_effect = 1, armor_penetration = 0, perform_animation = TRUE)
+	. = ..(user, damage_amount, damage_type, damage_flag, sound_effect, armor_penetration, perform_animation)
 	if(.)
 		try_damage_component(., user.zone_selected)
 		diag_hud_set_mechhealth()

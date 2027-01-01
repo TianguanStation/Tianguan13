@@ -123,11 +123,14 @@
 /atom/proc/hulk_damage()
 	return 150 //the damage hulks do on punches to this atom, is affected by melee armor
 
-/atom/proc/attack_generic(mob/user, damage_amount = 0, damage_type = BRUTE, damage_flag = 0, sound_effect = 1, armor_penetration = 0) //used by attack_alien, attack_animal
+/// Performs a generic melee attack. Set perform_animation to FALSE when the caller already played its own
+/// attack animation and cooldown (for example, a zombie claw strike).
+/atom/proc/attack_generic(mob/user, damage_amount = 0, damage_type = BRUTE, damage_flag = 0, sound_effect = 1, armor_penetration = 0, perform_animation = TRUE) //used by attack_alien, attack_animal
 	if(!uses_integrity)
 		CRASH("unimplemented /atom/proc/attack_generic()!")
-	user.do_attack_animation(src)
-	user.changeNext_move(CLICK_CD_MELEE)
+	if(perform_animation)
+		user.do_attack_animation(src)
+		user.changeNext_move(CLICK_CD_MELEE)
 	return take_damage(damage_amount, damage_type, damage_flag, sound_effect, get_dir(src, user), armor_penetration)
 
 /// Called after the atom takes damage and integrity is below integrity_failure level

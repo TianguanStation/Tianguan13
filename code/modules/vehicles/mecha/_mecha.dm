@@ -148,6 +148,8 @@
 
 	/// Cooldown duration between melee punches
 	var/melee_cooldown = CLICK_CD_SLOW
+	/// World time at which zombies may next tear a part off this mech.
+	var/next_zombie_part_rip = 0
 
 	/// Time taken to leave the mech
 	var/exit_delay = 2 SECONDS
