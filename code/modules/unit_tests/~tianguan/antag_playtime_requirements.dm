@@ -3,6 +3,7 @@
 /// 2) 所有受限反派都出现在反派偏好选项列表中，未列出的反派保持不受限制；
 /// 3) 纯计算覆盖岗位时长、部门汇总时长、Living 游戏时长与缺失条件文本；
 /// 4) 缺失条件按配置顺序返回，提示文本按剩余分钟向上取整。
+/// 以上条件仅用于偏好解锁与初始候选筛选，不用于阻止局内邪教徒/异端转化。
 /datum/unit_test/tianguan_antag_playtime_requirements
 
 /datum/unit_test/tianguan_antag_playtime_requirements/Run()
@@ -15,6 +16,14 @@
 		list(
 			"name" = "侍僧/异端",
 			"roles" = list(ROLE_HERETIC),
+			"requirements" = list(
+				list(JOB_CHAPLAIN, 20 * 60),
+				list(EXP_TYPE_SECURITY, 25 * 60),
+			),
+		),
+		list(
+			"name" = "邪教徒",
+			"roles" = list(ROLE_CULTIST),
 			"requirements" = list(
 				list(JOB_CHAPLAIN, 20 * 60),
 				list(EXP_TYPE_SECURITY, 25 * 60),
@@ -65,6 +74,17 @@
 				list(EXP_TYPE_SECURITY, 15 * 60),
 				list(EXP_TYPE_ENGINEERING, 15 * 60),
 				list(EXP_TYPE_COMMAND, 15 * 60),
+			),
+		),
+		list(
+			"name" = "小丑核特工及其同类变体",
+			"roles" = list(ROLE_CLOWN_OPERATIVE, ROLE_CLOWN_OPERATIVE_MIDROUND),
+			"requirements" = list(
+				list(EXP_TYPE_MEDICAL, 15 * 60),
+				list(EXP_TYPE_SECURITY, 15 * 60),
+				list(EXP_TYPE_ENGINEERING, 15 * 60),
+				list(EXP_TYPE_COMMAND, 15 * 60),
+				list(JOB_CLOWN, 15 * 60),
 			),
 		),
 		list(
@@ -167,10 +187,7 @@
 				TEST_ASSERT(istext(requirement_text) && length(requirement_text), "[group_name]（[role]）缺失条件 [i] 应提供本地化提示文本")
 
 	var/list/unrestricted_roles = list(
-		ROLE_CLOWN_OPERATIVE,
-		ROLE_CLOWN_OPERATIVE_MIDROUND,
 		ROLE_MALF,
-		ROLE_CULTIST,
 		ROLE_BLOOD_WORM,
 		ROLE_FUGITIVE,
 		ROLE_REVENANT,
@@ -183,7 +200,7 @@
 		TEST_ASSERT_EQUAL(length(get_antag_playtime_requirements(role)), 0, "未列入本次要求的反派 [role] 不应新增时长限制")
 	TEST_ASSERT_EQUAL(length(get_antag_playtime_requirements(null)), 0, "空反派标记应返回空条件列表")
 	TEST_ASSERT_EQUAL(length(get_antag_playtime_requirements("Unknown Antagonist")), 0, "未知反派标记应返回空条件列表")
-	TEST_ASSERT(is_antag_playtime_eligible_from_exp(list(), ROLE_CLOWN_OPERATIVE), "没有配置时长要求的反派应始终视为可参与")
+	TEST_ASSERT(is_antag_playtime_eligible_from_exp(list(), ROLE_MORPH), "没有配置时长要求的反派应始终视为可参与")
 
 	var/list/traitor_exp = list(EXP_TYPE_LIVING = 1200)
 	var/list/traitor_missing = get_missing_antag_playtime_requirements_from_exp(traitor_exp, ROLE_SLEEPER_AGENT)
@@ -225,6 +242,11 @@
 	TEST_ASSERT_EQUAL(heretic_chaplain_missing[1]["required_playtime"], 600, "侍僧/异端 600 分钟牧师时长距 20 小时应还差 600 分钟")
 	TEST_ASSERT(findtext(heretic_chaplain_missing[1]["requirement_text"], lang_localize_job_title(JOB_CHAPLAIN)), "牧师条件文本应包含本地化岗位名")
 	TEST_ASSERT(is_antag_playtime_eligible_from_exp(list(JOB_CHAPLAIN = 1200, JOB_SECURITY_OFFICER = 1500), ROLE_HERETIC), "牧师 20 小时与安保部 25 小时均满足后侍僧/异端应解锁")
+	var/list/cultist_missing = get_missing_antag_playtime_requirements_from_exp(heretic_partial, ROLE_CULTIST)
+	TEST_ASSERT_EQUAL(length(cultist_missing), 1, "邪教徒应与异端同样按牧师与安保部条件检查")
+	TEST_ASSERT_EQUAL(cultist_missing[1]["experience_type"], EXP_TYPE_SECURITY, "邪教徒缺失条件应为安保部时长")
+	TEST_ASSERT_EQUAL(cultist_missing[1]["required_playtime"], 500, "邪教徒 1000 分钟安保部时长距 25 小时应还差 500 分钟")
+	TEST_ASSERT(is_antag_playtime_eligible_from_exp(list(JOB_CHAPLAIN = 1200, JOB_SECURITY_OFFICER = 1500), ROLE_CULTIST), "牧师 20 小时与安保部 25 小时均满足后邪教徒应解锁")
 
 	var/list/spy_partial = list(
 		EXP_TYPE_LIVING = 1800,
@@ -267,6 +289,22 @@
 	TEST_ASSERT_EQUAL(length(nuke_missing), 1, "核特工仅指挥部时长不足时应只返回指挥部条件")
 	TEST_ASSERT_EQUAL(nuke_missing[1]["experience_type"], EXP_TYPE_COMMAND, "核特工缺失条件应为指挥部时长")
 	TEST_ASSERT_EQUAL(nuke_missing[1]["required_playtime"], 1, "核特工 899 分钟指挥部时长距 15 小时应还差 1 分钟")
+
+	var/list/clownop_exp = list(
+		JOB_MEDICAL_DOCTOR = 900,
+		JOB_SECURITY_OFFICER = 900,
+		JOB_STATION_ENGINEER = 900,
+		JOB_CAPTAIN = 900,
+		JOB_CLOWN = 900,
+	)
+	TEST_ASSERT(is_antag_playtime_eligible_from_exp(clownop_exp, ROLE_CLOWN_OPERATIVE), "小丑核特工四部门与小丑时长全部满足时应解锁")
+	TEST_ASSERT(is_antag_playtime_eligible_from_exp(clownop_exp, ROLE_CLOWN_OPERATIVE_MIDROUND), "小丑核袭击者四部门与小丑时长全部满足时应解锁")
+	clownop_exp[JOB_CLOWN] = 899
+	var/list/clownop_missing = get_missing_antag_playtime_requirements_from_exp(clownop_exp, ROLE_CLOWN_OPERATIVE)
+	TEST_ASSERT_EQUAL(length(clownop_missing), 1, "小丑核特工仅小丑时长不足时应只返回小丑条件")
+	TEST_ASSERT_EQUAL(clownop_missing[1]["experience_type"], JOB_CLOWN, "小丑核特工缺失条件应为小丑时长")
+	TEST_ASSERT_EQUAL(clownop_missing[1]["required_playtime"], 1, "小丑核特工 899 分钟小丑时长距 15 小时应还差 1 分钟")
+	TEST_ASSERT(findtext(clownop_missing[1]["requirement_text"], lang_localize_job_title(JOB_CLOWN)), "小丑核特工缺失文本应包含本地化小丑岗位名")
 
 	var/list/ninja_satisfied = list(
 		JOB_ROBOTICIST = 600,

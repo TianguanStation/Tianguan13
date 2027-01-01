@@ -12,9 +12,13 @@
 //
 // Midround, latejoin and other preference variants of a restricted role share
 // the same requirements as the base role, so players cannot bypass a lock by
-// joining through a variant. Roles not listed here (Clown Operative/Clown
-// Ass-ailant, Morph, Slaughter Demon, Malf AI, Cultist, Blood Worm, Blob
-// Infection, etc.) intentionally have no playtime requirement.
+// joining through a variant. Roles not listed here (Morph, Slaughter Demon,
+// Malf AI, Blood Worm, Blob Infection, etc.) intentionally have no playtime
+// requirement.
+//
+// These conditions only gate initial antagonist preference selection and
+// candidate rolls. They must not be used to block in-round conversion or
+// recruitment (for example cult or heretic conversion of existing players).
 
 GLOBAL_LIST_INIT(antag_playtime_requirements, list(
 	// Traitor and its preference variants: latejoin Syndicate Infiltrator and
@@ -23,8 +27,12 @@ GLOBAL_LIST_INIT(antag_playtime_requirements, list(
 	ROLE_SYNDICATE_INFILTRATOR = list(list(EXP_TYPE_LIVING, 30 * 60)),
 	ROLE_SLEEPER_AGENT = list(list(EXP_TYPE_LIVING, 30 * 60)),
 
-	// Acolyte / Heretic.
+	// Acolyte / Heretic and Cultist share the same requirements.
 	ROLE_HERETIC = list(
+		list(JOB_CHAPLAIN, 20 * 60),
+		list(EXP_TYPE_SECURITY, 25 * 60),
+	),
+	ROLE_CULTIST = list(
 		list(JOB_CHAPLAIN, 20 * 60),
 		list(EXP_TYPE_SECURITY, 25 * 60),
 	),
@@ -88,6 +96,23 @@ GLOBAL_LIST_INIT(antag_playtime_requirements, list(
 		list(EXP_TYPE_SECURITY, 15 * 60),
 		list(EXP_TYPE_ENGINEERING, 15 * 60),
 		list(EXP_TYPE_COMMAND, 15 * 60),
+	),
+
+	// Clown Operative and its midround variant: the Nuclear Operative
+	// requirements plus 15 hours as Clown.
+	ROLE_CLOWN_OPERATIVE = list(
+		list(EXP_TYPE_MEDICAL, 15 * 60),
+		list(EXP_TYPE_SECURITY, 15 * 60),
+		list(EXP_TYPE_ENGINEERING, 15 * 60),
+		list(EXP_TYPE_COMMAND, 15 * 60),
+		list(JOB_CLOWN, 15 * 60),
+	),
+	ROLE_CLOWN_OPERATIVE_MIDROUND = list(
+		list(EXP_TYPE_MEDICAL, 15 * 60),
+		list(EXP_TYPE_SECURITY, 15 * 60),
+		list(EXP_TYPE_ENGINEERING, 15 * 60),
+		list(EXP_TYPE_COMMAND, 15 * 60),
+		list(JOB_CLOWN, 15 * 60),
 	),
 
 	// Abductor.
