@@ -1,7 +1,7 @@
 contact_links:
-  - name: Rebase Suggestions
-    url: https://github.com/SPLURT-Station/S.P.L.U.R.T-tg/discussions
-    about: Post suggestions or tweak requests for us to look through while the rebase process is ongoing. This section will be used until we officially rebase.
-  - name: Suggestions and Suggestion bounties
-    url: https://discord.gg/wynHVMzHzC
-    about: Post suggestions for us to apply onto our station, which could be considered for the suggestions bounty system.
+  - name: 天关13 Discord 社区
+    url: https://discord.gg/jb8Sdvh5kP
+    about: 加入天关13 Discord 交流玩法建议、反馈问题或参与开发讨论。
+  - name: 天关13 官方中文 Wiki
+    url: https://tianguanstation.miraheze.org/wiki/%E4%B8%BB%E9%A1%B5
+    about: 查阅世界观设定、职业指南、游戏规则与标准作业程序（SOP）。
