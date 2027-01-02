@@ -227,7 +227,10 @@ GLOBAL_LIST_INIT(achievements_unlocked, list())
 		if(!C?.credits)
 			C?.RollCredits()
 		if(COOLDOWN_FINISHED(GLOB, web_sound_cooldown))
-			C?.playtitlemusic(volume_multiplier = 0.5)
+			if(SSticker.round_end_music)
+				C?.playroundendmusic(volume_multiplier = 0.5)
+			else
+				C?.playtitlemusic(volume_multiplier = 0.5)
 		if(speed_round && was_forced != ADMIN_FORCE_END_ROUND)
 			C?.give_award(/datum/award/achievement/misc/speed_round, C?.mob)
 		C?.screen += reboot_hud

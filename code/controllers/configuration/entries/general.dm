@@ -51,6 +51,11 @@
 	integer = FALSE
 	min_val = 0
 
+/// Seconds between each client's round end music pre-transfer push (rate limits bandwidth to avoid spikes).
+/datum/config_entry/number/round_end_music_transfer_interval
+	default = 1
+	min_val = 0.1
+
 /// if the game appears on the hub or not
 /datum/config_entry/flag/hub
 

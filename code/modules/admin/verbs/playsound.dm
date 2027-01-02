@@ -174,17 +174,8 @@ ADMIN_VERB(play_web_sound, R_SOUND, "播放互联网音效", "Play a given inter
 	else
 		web_sound(user.mob, null)
 
-ADMIN_VERB(set_round_end_sound, R_SOUND, "设置回合结束音效", "Set the sound that plays on round end.", ADMIN_CATEGORY_FUN)
-	VERB_ARG(sound, VERB_ARG_TYPE_SOUND, VERB_ARG_SOURCE_INPUT)
-	var/volume = tgui_input_number(user, LANG("datum.c1f5f6f42daefae7", null), max_value = 100)
-	var/sound/admin_sound = sound(sound)
-	if(volume)
-		admin_sound.volume = volume
-	SSticker.SetRoundEndSound(sound)
-
-	log_admin("[key_name(user)] set the round end sound to [sound]")
-	message_admins("[key_name_admin(user)] set the round end sound to [sound]")
-	BLACKBOX_LOG_ADMIN_VERB("Set Round End Sound")
+ADMIN_VERB(round_end_sound_panel, R_SOUND, "设置回合结束音效", "打开回合结束音效设置面板。", ADMIN_CATEGORY_FUN)
+	tianguan_round_end_sound_open(user)
 
 ADMIN_VERB(stop_sounds, R_NONE, "停止所有正在播放的音效", "Stops all playing sounds for EVERYONE.", ADMIN_CATEGORY_DEBUG)
 	log_admin("[key_name(user)] stopped all currently playing sounds.")

@@ -25,6 +25,7 @@ SUBSYSTEM_DEF(ticker)
 
 	var/login_music //music played in pregame lobby
 	var/round_end_sound //music/jingle played when the world reboots
+	var/round_end_music //music played when the emergency shuttle arrives at its destination
 	var/round_end_sound_sent = TRUE //If all clients have loaded it
 
 	var/list/datum/mind/minds = list() //The characters in the game. Used for objective tracking.
@@ -719,6 +720,7 @@ SUBSYSTEM_DEF(ticker)
 
 	login_music = SSticker.login_music
 	round_end_sound = SSticker.round_end_sound
+	round_end_music = SSticker.round_end_music
 
 	minds = SSticker.minds
 
@@ -876,13 +878,30 @@ SUBSYSTEM_DEF(ticker)
 /datum/controller/subsystem/ticker/proc/SetRoundEndSound(the_sound)
 	set waitfor = FALSE
 	round_end_sound_sent = FALSE
-	round_end_sound = fcopy_rsc(the_sound)
+	var/sending_sound = fcopy_rsc(the_sound)
+	round_end_sound = sending_sound
 	for(var/thing in GLOB.clients)
 		var/client/C = thing
-		if (!C)
+		if(!C || round_end_sound != sending_sound)
 			continue
-		C.Export("##action=load_rsc", round_end_sound)
+		C.Export("##action=load_rsc", sending_sound)
+	if(round_end_sound == sending_sound)
+		round_end_sound_sent = TRUE
+
+/// Clears any custom round end sound, restoring the default random rotation.
+/datum/controller/subsystem/ticker/proc/ClearRoundEndSound()
+	round_end_sound = null
 	round_end_sound_sent = TRUE
+
+/// Sets the music played when the emergency shuttle arrives at its destination.
+/datum/controller/subsystem/ticker/proc/SetRoundEndMusic(the_music)
+	round_end_music = fcopy_rsc(the_music)
+	tianguan_round_end_music_transfer_controller().start()
+
+/// Clears the custom round end music, falling back to lobby music on round end.
+/datum/controller/subsystem/ticker/proc/ClearRoundEndMusic()
+	round_end_music = null
+	tianguan_round_end_music_transfer_controller().stop()
 
 /datum/controller/subsystem/ticker/proc/Reboot(reason, end_string, delay)
 	set waitfor = FALSE
