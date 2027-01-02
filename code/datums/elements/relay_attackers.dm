@@ -62,7 +62,7 @@
 	SIGNAL_HANDLER
 	if(!hit_projectile.is_hostile_projectile())
 		return
-	if(!ismob(hit_projectile.firer))
+	if(!ismob(hit_projectile.firer) && !ismecha(hit_projectile.firer))
 		return
 	relay_attacker(target, hit_projectile.firer, ATTACK_RANGED | hit_projectile.damage_type == STAMINA ? ATTACKER_STAMINA_ATTACK : ATTACKER_DAMAGING_ATTACK, get_dir(target, hit_projectile))
 

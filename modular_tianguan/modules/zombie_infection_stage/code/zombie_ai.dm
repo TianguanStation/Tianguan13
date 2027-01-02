@@ -807,8 +807,8 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 /datum/ai_controller/zombie/proc/zombie_attack_target_valid(mob/living/carbon/human/zombie, atom/target)
 	return zombie_can_target(zombie, target) && get_dist(zombie, target) <= ZOMBIE_TARGET_LOSS_DISTANCE
 
-/// Called when another living thing attacks the controlling zombie.
-/datum/ai_controller/zombie/proc/alert_to_attacker(mob/living/attacker)
+/// Called when another living thing or occupied mech attacks the controlling zombie.
+/datum/ai_controller/zombie/proc/alert_to_attacker(atom/attacker)
 	if(!zombie_can_target(pawn, attacker))
 		return
 	if(zombie_target_claim_count(attacker, src) >= ZOMBIE_TARGET_CLAIM_LIMIT)
@@ -1211,14 +1211,30 @@ GLOBAL_LIST_EMPTY(zombie_ai_controllers)
 	horde_arrived_at = 0
 	update_horde_arrow(owner)
 
-/datum/status_effect/zombie_instinct/proc/on_owner_attacked(datum/source, mob/living/attacker, attack_flags, direction)
+/datum/status_effect/zombie_instinct/proc/on_owner_attacked(datum/source, atom/attacker, attack_flags, direction)
 	SIGNAL_HANDLER
-	if(QDELETED(attacker) || !isliving(attacker) || attacker == owner || zombie_is_mob(attacker))
+	if(QDELETED(attacker) || attacker == owner)
 		return
-	attacker.apply_status_effect(/datum/status_effect/zombie_retaliation)
+	if(ismecha(attacker))
+		var/obj/vehicle/sealed/mecha/mech = attacker
+		var/applied_retaliation = FALSE
+		for(var/mob/living/occupant as anything in mech.occupants)
+			if(!zombie_is_attackable_prey(owner, occupant))
+				continue
+			occupant.apply_status_effect(/datum/status_effect/zombie_retaliation)
+			applied_retaliation = TRUE
+		if(applied_retaliation && istype(owner.ai_controller, /datum/ai_controller/zombie))
+			var/datum/ai_controller/zombie/zombie_controller = owner.ai_controller
+			zombie_controller.alert_to_attacker(mech)
+		return
+	if(!isliving(attacker) || zombie_is_mob(attacker))
+		return
+	var/mob/living/living_attacker = attacker
+	living_attacker.apply_status_effect(/datum/status_effect/zombie_retaliation)
 	if(istype(owner.ai_controller, /datum/ai_controller/zombie))
 		var/datum/ai_controller/zombie/zombie_controller = owner.ai_controller
-		zombie_controller.alert_to_attacker(attacker)
+		var/atom/alert_target = ismecha(living_attacker.loc) ? living_attacker.loc : living_attacker
+		zombie_controller.alert_to_attacker(alert_target)
 
 /datum/status_effect/zombie_instinct/proc/update_horde_arrow(mob/living/carbon/human/zombie)
 	if(!zombie.client)

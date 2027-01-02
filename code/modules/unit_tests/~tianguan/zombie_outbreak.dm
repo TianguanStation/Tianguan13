@@ -428,12 +428,32 @@
 	var/atom/found_target = find_zombie_attack_target(mech_zombie, mech_controller)
 	TEST_ASSERT_EQUAL(found_target, mech, "目标扫描应能找到载人机甲")
 
-	// 机甲目标基础降权：有暴露活人时先攻击人；驾驶员反击后才优先集火机甲。
+	// 机甲目标基础降权：有暴露活人时先攻击人；机甲真实近战或弹道攻击僵尸后，驾驶员获得反击状态并优先集火机甲。
 	var/mob/living/carbon/human/consistent/exposed_human = allocate(/mob/living/carbon/human/consistent, third)
 	cleanup += exposed_human
 	TEST_ASSERT_EQUAL(find_zombie_attack_target(mech_zombie, mech_controller), exposed_human, "有暴露活人时应优先于机甲")
-	pilot.apply_status_effect(/datum/status_effect/zombie_retaliation)
-	TEST_ASSERT_EQUAL(find_zombie_attack_target(mech_zombie, mech_controller), mech, "驾驶员反击后僵尸应优先集火机甲")
+
+	// 1) 机甲近战攻击（COMSIG_ATOM_ATTACK_MECH -> relay_attackers -> COMSIG_ATOM_WAS_ATTACKED）
+	mech_controller.attack_target = null
+	SEND_SIGNAL(mech_zombie, COMSIG_ATOM_ATTACK_MECH, mech, pilot)
+	TEST_ASSERT(pilot.has_status_effect(/datum/status_effect/zombie_retaliation), "机甲近战攻击僵尸后驾驶员应获得反击状态")
+	TEST_ASSERT_EQUAL(mech_controller.attack_target?.resolve(), mech, "机甲近战攻击僵尸后僵尸应锁定机甲")
+	TEST_ASSERT_EQUAL(find_zombie_attack_target(mech_zombie, mech_controller), mech, "机甲近战反击后目标扫描应优先于暴露活人")
+
+	// 2) 机甲武器弹道攻击（firer = mech -> COMSIG_PROJECTILE_PREHIT -> relay_attackers）
+	pilot.remove_status_effect(/datum/status_effect/zombie_retaliation)
+	mech_controller.attack_target = null
+	TEST_ASSERT_EQUAL(find_zombie_attack_target(mech_zombie, mech_controller), exposed_human, "移除反击状态后应恢复优先攻击暴露活人")
+	var/obj/projectile/beam/laser/mech_shot = allocate(/obj/projectile/beam/laser, origin)
+	cleanup += mech_shot
+	mech_shot.firer = mech
+	SEND_SIGNAL(mech_zombie, COMSIG_PROJECTILE_PREHIT, mech_shot)
+	TEST_ASSERT(pilot.has_status_effect(/datum/status_effect/zombie_retaliation), "机甲武器弹道命中僵尸后驾驶员应获得反击状态")
+	TEST_ASSERT_EQUAL(mech_controller.attack_target?.resolve(), mech, "机甲武器攻击僵尸后僵尸应锁定机甲")
+	TEST_ASSERT_EQUAL(find_zombie_attack_target(mech_zombie, mech_controller), mech, "机甲武器反击后目标扫描应优先于暴露活人")
+	qdel(mech_shot)
+	cleanup -= mech_shot
+
 	qdel(exposed_human)
 	cleanup -= exposed_human
 
