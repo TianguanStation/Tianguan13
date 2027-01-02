@@ -51,6 +51,7 @@ GLOBAL_LIST_INIT_TYPED(quirk_blacklist, /list/datum/quirk, list(
 	list(/datum/quirk/micro, /datum/quirk/micro/smaller, /datum/quirk/micro/smallest, /datum/quirk/oversized),
 	list(/datum/quirk/psionic_dampener, /datum/quirk/telepathic),
 	list(/datum/quirk/hemophage, /datum/quirk/prosthetic_organ, /datum/quirk/tin_man),
+	list(/datum/quirk/dnr, /datum/quirk/death_dnr_poll),
 	//BUBBER EDIT ADDITION END
 	//SPLURT EDIT ADDITION BEGIN
 

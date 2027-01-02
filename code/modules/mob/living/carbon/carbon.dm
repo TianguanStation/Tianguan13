@@ -797,7 +797,7 @@
 	if (IS_FAKE_KEY(key))
 		return DEFIB_NOGRAB_AGHOST
 
-	if (HAS_TRAIT(src, TRAIT_DEFIB_BLACKLISTED))
+	if (HAS_TRAIT(src, TRAIT_DEFIB_BLACKLISTED) || HAS_TRAIT(src, TRAIT_DNR))
 		return DEFIB_FAIL_BLACKLISTED
 
 	if ((get_brute_loss() >= MAX_REVIVE_BRUTE_DAMAGE) || (get_fire_loss() >= MAX_REVIVE_FIRE_DAMAGE))

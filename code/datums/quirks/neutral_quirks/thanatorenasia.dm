@@ -31,6 +31,9 @@
 /datum/quirk/death_dnr_poll/proc/mob_died(mob/living/source, mob/dead/observer/dnring)
 	SIGNAL_HANDLER
 
+	if(HAS_TRAIT(source, TRAIT_DNR))
+		return
+
 	var/whomst = source.real_name
 	var/workable_job = (source.mind && !is_unassigned_job(source.mind.assigned_role))
 	if(workable_job)
@@ -53,4 +56,4 @@
 	quirk_holder.log_message("has had their body taken over by a ghost due to the [name] quirk.", LOG_GAME, color = COLOR_PURPLE)
 	var/welcome_msg = boxed_message(span_notice("<b>[quirk_holder.real_name]</b> has <i>[name]</i> - you are [quirk_holder.p_their()] new owner.<br>\
 		If you choose to <b>\"Do Not Resuscitate\"</b> upon death, another ghost will take over the body once again."))
-	addtimer(CALLBACK(src, GLOBAL_PROC_REF(to_chat), quirk_holder, welcome_msg), 2 SECONDS)
+	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(to_chat), quirk_holder, welcome_msg), 2 SECONDS)

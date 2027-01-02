@@ -19,7 +19,9 @@
 /datum/element/orbit_twitcher/Detach(datum/source, ...)
 	. = ..()
 
-	twitchers.Remove(source)
+	twitchers -= source
+	if(!twitchers.len)
+		STOP_PROCESSING(SSdcs, src)
 	UnregisterSignal(source, list(COMSIG_ATOM_ORBIT_BEGIN, COMSIG_ATOM_ORBIT_STOP))
 
 /datum/element/orbit_twitcher/process(seconds_per_tick)
@@ -51,5 +53,5 @@
 		STOP_PROCESSING(SSdcs, src)
 
 /datum/element/orbit_twitcher/OnTargetDelete(datum/source)
-	twitchers.Remove(source)
+	twitchers -= source
 	return ..()

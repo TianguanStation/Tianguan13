@@ -672,40 +672,43 @@
 						need_mob_update += H.adjust_brute_loss((mobhealth - HALFWAYCRITDEATH) * (total_brute / overall_damage), updating_health = FALSE)
 					if(need_mob_update)
 						H.updatehealth() // Previous "adjust" procs don't update health, so we do it manually.
-					user.visible_message(span_notice(LANG("obj.93b16b253c03196c", list(req_defib ? "[defib]" : "[src]"))))
-					playsound(src, 'sound/machines/defib/defib_success.ogg', 50, FALSE)
 					H.set_heartattack(FALSE)
 					if(defib_result == DEFIB_POSSIBLE)
 						H.grab_ghost()
-					H.revive()
-					H.emote("gasp")
-					H.set_jitter_if_lower(200 SECONDS)
+					if(H.revive() && H.stat != DEAD)
+						user.visible_message(span_notice(LANG("obj.93b16b253c03196c", list(req_defib ? "[defib]" : "[src]"))))
+						playsound(src, 'sound/machines/defib/defib_success.ogg', 50, FALSE)
+						H.emote("gasp")
+						H.set_jitter_if_lower(200 SECONDS)
 
-					to_chat(H, "<span class='userdanger'>[CONFIG_GET(string/blackoutpolicy)]</span>") //SKYRAT EDIT ADDITION
+						to_chat(H, "<span class='userdanger'>[CONFIG_GET(string/blackoutpolicy)]</span>") //SKYRAT EDIT ADDITION
 
-					SEND_SIGNAL(H, COMSIG_LIVING_MINOR_SHOCK)
-					if(HAS_MIND_TRAIT(user, TRAIT_MORBID))
-						user.add_mood_event("morbid_saved_life", /datum/mood_event/morbid_saved_life)
+						SEND_SIGNAL(H, COMSIG_LIVING_MINOR_SHOCK)
+						if(HAS_MIND_TRAIT(user, TRAIT_MORBID))
+							user.add_mood_event("morbid_saved_life", /datum/mood_event/morbid_saved_life)
+						else
+							user.add_mood_event("saved_life", /datum/mood_event/saved_life)
+						log_combat(user, H, "revived", defib)
+
+						// SKYRAT EDIT ADDITION BEGIN - SYNTH REVIVAL
+						if (target_synthetic)
+							user.visible_message(span_boldwarning(LANG("obj.8dcfb9fc4a2d8a77", list(src, H))))
+							to_chat(H, span_userdanger(LANG("obj.bedf9c108da845b0", list(user))))
+							// You may ask, why not just call H.emp_act()?
+							// well my dear reader, that EMPs contents. I only want to EMP bodyparts and organs specifically
+							for (var/obj/item/bodypart/iterated_part as anything in H.bodyparts)
+								iterated_part.emp_act(EMP_LIGHT)
+							for (var/obj/item/organ/iterated_organ as anything in H.organs)
+								iterated_organ.emp_act(EMP_LIGHT)
+							var/obj/item/organ/brain/brain_organ = H.get_organ_slot(ORGAN_SLOT_BRAIN)
+							if (istype(brain_organ))
+								var/datum/brain_trauma/trauma = brain_organ.gain_trauma_type(SYNTH_DEFIBBED_TRAUMA_SEVERITY, TRAUMA_LIMIT_BASIC)
+								if (!QDELETED(trauma))
+									addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(remove_synth_defib_trauma), brain_organ, trauma), SYNTH_DEFIBBED_TRAUMA_DURATION)
+						// SKYRAT EDIT ADDITION END - SYNTH REVIVAL
 					else
-						user.add_mood_event("saved_life", /datum/mood_event/saved_life)
-					log_combat(user, H, "revived", defib)
-
-					// SKYRAT EDIT ADDITION BEGIN - SYNTH REVIVAL
-					if (target_synthetic)
-						user.visible_message(span_boldwarning(LANG("obj.8dcfb9fc4a2d8a77", list(src, H))))
-						to_chat(H, span_userdanger(LANG("obj.bedf9c108da845b0", list(user))))
-						// You may ask, why not just call H.emp_act()?
-						// well my dear reader, that EMPs contents. I only want to EMP bodyparts and organs specifically
-						for (var/obj/item/bodypart/iterated_part as anything in H.bodyparts)
-							iterated_part.emp_act(EMP_LIGHT)
-						for (var/obj/item/organ/iterated_organ as anything in H.organs)
-							iterated_organ.emp_act(EMP_LIGHT)
-						var/obj/item/organ/brain/brain_organ = H.get_organ_slot(ORGAN_SLOT_BRAIN)
-						if (istype(brain_organ))
-							var/datum/brain_trauma/trauma = brain_organ.gain_trauma_type(SYNTH_DEFIBBED_TRAUMA_SEVERITY, TRAUMA_LIMIT_BASIC)
-							if (!QDELETED(trauma))
-								addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(remove_synth_defib_trauma), brain_organ, trauma), SYNTH_DEFIBBED_TRAUMA_DURATION)
-					// SKYRAT EDIT ADDITION END - SYNTH REVIVAL
+						user.visible_message(span_warning(LANG("obj.90d4a7efb49fd29c", list(req_defib ? "[defib]" : "[src]"))))
+						playsound(src, 'sound/machines/defib/defib_failed.ogg', 50, FALSE)
 
 
 				do_success()

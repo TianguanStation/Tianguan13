@@ -1043,7 +1043,8 @@ GAME_VERB_PROC(/mob/living, mob_sleep, "睡眠", "IC")
 		get_up(TRUE)
 
 	// The signal is called after everything else so components can properly check the updated values
-	SEND_SIGNAL(src, COMSIG_LIVING_REVIVE, full_heal_flags)
+	if(stat != DEAD)
+		SEND_SIGNAL(src, COMSIG_LIVING_REVIVE, full_heal_flags)
 
 /**
  * Heals up the mob up to [heal_to] of the main damage types.
