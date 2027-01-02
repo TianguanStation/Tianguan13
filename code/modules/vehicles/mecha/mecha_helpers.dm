@@ -8,6 +8,8 @@
 	return cell?.charge
 
 /obj/vehicle/sealed/mecha/proc/use_energy(amount)
+	if(!cell)
+		return FALSE
 	var/output = cell.use(amount)
 	if (output)
 		diag_hud_set_mechcell()
