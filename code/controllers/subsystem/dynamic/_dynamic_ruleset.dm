@@ -284,6 +284,8 @@
 			continue
 		if(pref_flag && !(pref_flag in candidate_client.prefs.be_special))
 			continue
+		if(pref_flag && candidate_client.is_antag_playtime_locked(pref_flag))
+			continue
 		if(is_banned_from(candidate.ckey, list(ROLE_SYNDICATE, jobban_flag || pref_flag)))
 			continue
 		if(!is_valid_candidate(candidate, candidate_client))

@@ -55,6 +55,10 @@
 	var/exp_required_type_department = ""
 	/// Experience type granted by playing in this job.
 	var/exp_granted_type = ""
+	/// Optional list of playtime requirements, each list(experience_type, minutes).
+	/// When non-empty, these replace the legacy single exp_requirements/exp_required_type pair
+	/// (and any jobconfig.toml override of that single value).
+	var/list/playtime_requirements = list()
 
 	///How much money does this crew member make in a single paycheck? Note that passive paychecks are capped to PAYCHECK_CREW in regular gameplay after roundstart.
 	var/paycheck = PAYCHECK_CREW

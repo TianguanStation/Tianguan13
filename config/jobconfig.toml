@@ -17,10 +17,12 @@
 ## If you want to override the codebase values, add the value and then uncomment that line by removing the # from the job key's name.
 ## Ensure that the key is flush, do not introduce any whitespaces when you uncomment a key. For example:
 ## "# Total Positions" should always be changed to "Total Positions", no additional spacing.
+## Jobs with multi-role playtime requirements defined in code (see modular_tianguan/modules/job_playtime)
+## ignore their single "Playtime Requirements" value below; those legacy values are kept commented out.
 ## Best of luck editing!
 
 [AI]
-"Playtime Requirements" = 2400
+"# Playtime Requirements" = 2400
 "Required Account Age" = 30
 "# Required Character Age" = 0
 "Spawn Positions" = 1
@@ -149,7 +151,7 @@
 "Total Positions" = 2
 
 [CORRECTIONS_OFFICER]
-"Playtime Requirements" = 150
+"# Playtime Requirements" = 150
 "Required Account Age" = 7
 "# Required Character Age" = 0
 "Spawn Positions" = 1
@@ -184,7 +186,7 @@
 "# Total Positions" = 0
 
 [DETECTIVE]
-"Playtime Requirements" = 300
+"# Playtime Requirements" = 300
 "Required Account Age" = 7
 "# Required Character Age" = 0
 "Spawn Positions" = 2
@@ -328,14 +330,14 @@
 "Total Positions" = 5
 
 [SECURITY_MEDIC]
-"Playtime Requirements" = 180
+"# Playtime Requirements" = 180
 "Required Account Age" = 7
 "# Required Character Age" = 0
 "Spawn Positions" = 1
 "Total Positions" = 1
 
 [SECURITY_OFFICER]
-"Playtime Requirements" = 300
+"# Playtime Requirements" = 300
 "Required Account Age" = 7
 "# Required Character Age" = 0
 "Spawn Positions" = 6

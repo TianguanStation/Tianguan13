@@ -21,7 +21,7 @@
 	priority_announce(LANG("datum.b9fbc05e6341b7d6", list(station_name())), "Lifesign Alert")
 
 /datum/round_event/ghost_role/space_dragon/spawn_role()
-	var/mob/chosen_one = SSpolling.poll_ghost_candidates(check_jobban = ROLE_SPACE_DRAGON, role = ROLE_SPACE_DRAGON, alert_pic = /mob/living/basic/space_dragon, amount_to_pick = 1)
+	var/mob/chosen_one = SSpolling.poll_ghost_candidates(check_jobban = ROLE_SPACE_DRAGON, role = ROLE_SPACE_DRAGON, alert_pic = /mob/living/basic/space_dragon, amount_to_pick = 1, antag_playtime_role = ROLE_SPACE_DRAGON)
 	if(isnull(chosen_one))
 		return NOT_ENOUGH_PLAYERS
 	var/spawn_location = find_space_spawn()

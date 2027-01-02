@@ -90,6 +90,7 @@
 		announce_chosen = FALSE,
 		show_candidate_amount = FALSE,
 		ghost_role_poll = FALSE,
+		antag_playtime_role = role_flag,
 	)
 	return signed_up || list()
 

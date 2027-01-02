@@ -245,6 +245,11 @@ export type PreferencesMenuData = {
     {
       experience_type: string;
       required_playtime: number;
+      requirements?: {
+        experience_type: string;
+        required_playtime: number;
+        requirement_text?: string;
+      }[];
     }
   >;
   job_preferences: JobPreference[];
@@ -282,6 +287,13 @@ export type PreferencesMenuData = {
 
   antag_bans?: string[];
   antag_days_left?: Record<string, number>;
+  antag_playtime_locks?: Record<
+    string,
+    {
+      total_remaining: number;
+      unlock_text: string;
+    }
+  >;
   selected_antags: string[];
 
   active_slot: number;

@@ -165,6 +165,7 @@
 		alert_pic = /obj/structure/sign/poster/contraband/gorlex_recruitment,
 		role_name_text = "emergency syndicate reinforcement",
 		amount_to_pick = 1,
+		antag_playtime_role = ROLE_OPERATIVE,
 	)
 
 	if(isnull(chosen_one))

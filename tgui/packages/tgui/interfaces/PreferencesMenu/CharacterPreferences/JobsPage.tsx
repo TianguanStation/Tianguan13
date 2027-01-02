@@ -226,10 +226,27 @@ function JobRow(props: JobRowProps) {
   let rightSide: ReactNode;
 
   if (experienceNeeded) {
-    const { experience_type, required_playtime } = experienceNeeded;
+    const { experience_type, required_playtime, requirements } =
+      experienceNeeded;
     const hoursNeeded = Math.ceil(required_playtime / 60);
 
-    rightSide = (
+    rightSide = requirements?.length ? (
+      <Stack vertical pr={1}>
+        {requirements.map((requirement, index) => (
+          <Stack.Item
+            key={`${requirement.experience_type}-${index}`}
+            textAlign="right"
+          >
+            {requirement.requirement_text || (
+              <>
+                <b>{Math.ceil(requirement.required_playtime / 60)}h</b> as{' '}
+                {requirement.experience_type}
+              </>
+            )}
+          </Stack.Item>
+        ))}
+      </Stack>
+    ) : (
       <Stack pr={1}>
         <Stack.Item grow textAlign="right" height="stretch">
           <b>{hoursNeeded}h</b> as {experience_type}

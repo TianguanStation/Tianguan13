@@ -89,18 +89,26 @@ function AntagSelection(props: AntagSelectionProps) {
     });
   }
 
-  const antagonistKeys = props.antagonists.map((antagonist) => antagonist.key);
+  const allAntagonistKeys = props.antagonists.map(
+    (antagonist) => antagonist.key,
+  );
+  const enableableAntagonistKeys = props.antagonists
+    .filter((antagonist) => !data.antag_playtime_locks?.[antagonist.key])
+    .map((antagonist) => antagonist.key);
 
   return (
     <Section
       title={props.name}
       buttons={
         <>
-          <Button color="good" onClick={() => enableAntags(antagonistKeys)}>
+          <Button
+            color="good"
+            onClick={() => enableAntags(enableableAntagonistKeys)}
+          >
             Enable All
           </Button>
 
-          <Button color="bad" onClick={() => disableAntags(antagonistKeys)}>
+          <Button color="bad" onClick={() => disableAntags(allAntagonistKeys)}>
             Disable All
           </Button>
         </>
@@ -113,6 +121,10 @@ function AntagSelection(props: AntagSelectionProps) {
 
           const daysLeft = data.antag_days_left?.[antagonist.key] || 0;
 
+          const playtimeLock = data.antag_playtime_locks?.[antagonist.key];
+          const isPlaytimeLocked = !!playtimeLock;
+          const isSelected = predictedState.has(antagonist.key);
+
           return (
             <Flex.Item
               className={classes([
@@ -120,7 +132,7 @@ function AntagSelection(props: AntagSelectionProps) {
                 `${className}__antagonist--${
                   isBanned || daysLeft > 0
                     ? 'banned'
-                    : predictedState.has(antagonist.key)
+                    : isSelected && !isPlaytimeLocked
                       ? 'on'
                       : 'off'
                 }`,
@@ -144,28 +156,38 @@ function AntagSelection(props: AntagSelectionProps) {
                     content={
                       isBanned
                         ? `You are banned from ${antagonist.name}.`
-                        : antagonist.description.map((text, index) => {
-                            return (
-                              <div key={antagonist.key + index}>
-                                {text}
-                                {index !==
-                                  antagonist.description.length - 1 && (
-                                  <Divider />
-                                )}
-                              </div>
-                            );
-                          })
+                        : (
+                          <>
+                            {playtimeLock && (
+                              <>
+                                <div>{playtimeLock.unlock_text}</div>
+                                <Divider />
+                              </>
+                            )}
+                            {antagonist.description.map((text, index) => {
+                              return (
+                                <div key={antagonist.key + index}>
+                                  {text}
+                                  {index !==
+                                    antagonist.description.length - 1 && (
+                                    <Divider />
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </>
+                        )
                     }
                     position="bottom"
                   >
                     <Box
                       className={'antagonist-icon-parent'}
                       onClick={() => {
-                        if (isBanned) {
+                        if (isBanned || isPlaytimeLocked) {
                           return;
                         }
 
-                        if (predictedState.has(antagonist.key)) {
+                        if (isSelected) {
                           disableAntags([antagonist.key]);
                         } else {
                           enableAntags([antagonist.key]);
