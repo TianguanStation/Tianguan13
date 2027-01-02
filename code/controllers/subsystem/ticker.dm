@@ -878,17 +878,20 @@ SUBSYSTEM_DEF(ticker)
 /datum/controller/subsystem/ticker/proc/SetRoundEndSound(the_sound)
 	set waitfor = FALSE
 	round_end_sound_sent = FALSE
-	round_end_sound = fcopy_rsc(the_sound)
+	var/sending_sound = fcopy_rsc(the_sound)
+	round_end_sound = sending_sound
 	for(var/thing in GLOB.clients)
 		var/client/C = thing
-		if (!C)
+		if(!C || round_end_sound != sending_sound)
 			continue
-		C.Export("##action=load_rsc", round_end_sound)
-	round_end_sound_sent = TRUE
+		C.Export("##action=load_rsc", sending_sound)
+	if(round_end_sound == sending_sound)
+		round_end_sound_sent = TRUE
 
 /// Clears any custom round end sound, restoring the default random rotation.
 /datum/controller/subsystem/ticker/proc/ClearRoundEndSound()
 	round_end_sound = null
+	round_end_sound_sent = TRUE
 
 /// Sets the music played when the emergency shuttle arrives at its destination.
 /datum/controller/subsystem/ticker/proc/SetRoundEndMusic(the_music)
