@@ -287,13 +287,12 @@ export type PreferencesMenuData = {
 
   antag_bans?: string[];
   antag_days_left?: Record<string, number>;
-  antag_playtime_requirements?: Record<
+  antag_playtime_locks?: Record<
     string,
     {
-      experience_type: string;
-      required_playtime: number;
-      requirement_text?: string;
-    }[]
+      total_remaining: number;
+      unlock_text: string;
+    }
   >;
   selected_antags: string[];
 

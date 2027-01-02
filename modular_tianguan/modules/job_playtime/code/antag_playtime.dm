@@ -197,6 +197,26 @@ GLOBAL_LIST_INIT(antag_playtime_requirements, list(
 		))
 	return missing
 
+/// Returns the combined remaining minutes for every unmet requirement.
+/proc/get_antag_playtime_total_remaining_from_exp(list/exp_map, antag_role)
+	var/total_remaining = 0
+	for(var/list/requirement as anything in get_missing_antag_playtime_requirements_from_exp(exp_map, antag_role))
+		total_remaining += requirement["required_playtime"]
+	return total_remaining
+
+/// Returns the localized job/department names of all unmet requirements.
+/proc/get_antag_playtime_unlock_type_text(list/missing_requirements)
+	var/list/requirement_names = list()
+	for(var/list/requirement as anything in missing_requirements)
+		requirement_names += get_playtime_requirement_type_label(requirement["experience_type"])
+	return jointext(requirement_names, LANG("manual.antag_playtime_unlock_separator", null))
+
+/// Returns the localized unlock tooltip for a combined remaining playtime and its requirements.
+/proc/get_antag_playtime_unlock_text(total_remaining, list/missing_requirements)
+	if(total_remaining <= 0 || !length(missing_requirements))
+		return null
+	return LANG("manual.antag_playtime_unlock_total", list(ceil(total_remaining / 60), get_antag_playtime_unlock_type_text(missing_requirements)))
+
 /// Pure helper used by tests and callers that already have an experience map.
 /proc/is_antag_playtime_eligible_from_exp(list/exp_map, antag_role)
 	return !length(get_missing_antag_playtime_requirements_from_exp(exp_map, antag_role))

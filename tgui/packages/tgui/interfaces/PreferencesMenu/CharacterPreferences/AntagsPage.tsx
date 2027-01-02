@@ -51,12 +51,6 @@ type AntagSelectionProps = {
   name: string;
 };
 
-type AntagPlaytimeRequirement = {
-  experience_type: string;
-  required_playtime: number;
-  requirement_text?: string;
-};
-
 function AntagSelection(props: AntagSelectionProps) {
   const { act, data } = useBackend<PreferencesMenuData>();
   const className = 'PreferencesMenu__Antags__antagSelection';
@@ -99,10 +93,7 @@ function AntagSelection(props: AntagSelectionProps) {
     (antagonist) => antagonist.key,
   );
   const enableableAntagonistKeys = props.antagonists
-    .filter(
-      (antagonist) =>
-        !(data.antag_playtime_requirements?.[antagonist.key]?.length ?? 0),
-    )
+    .filter((antagonist) => !data.antag_playtime_locks?.[antagonist.key])
     .map((antagonist) => antagonist.key);
 
   return (
@@ -130,11 +121,9 @@ function AntagSelection(props: AntagSelectionProps) {
 
           const daysLeft = data.antag_days_left?.[antagonist.key] || 0;
 
-          const requirements: AntagPlaytimeRequirement[] =
-            data.antag_playtime_requirements?.[antagonist.key] || [];
-          const isPlaytimeLocked = requirements.length > 0;
+          const playtimeLock = data.antag_playtime_locks?.[antagonist.key];
+          const isPlaytimeLocked = !!playtimeLock;
           const isSelected = predictedState.has(antagonist.key);
-          const firstRequirement = requirements[0];
 
           return (
             <Flex.Item
@@ -143,11 +132,9 @@ function AntagSelection(props: AntagSelectionProps) {
                 `${className}__antagonist--${
                   isBanned || daysLeft > 0
                     ? 'banned'
-                    : isPlaytimeLocked
-                      ? 'playtime-locked'
-                      : isSelected
-                        ? 'on'
-                        : 'off'
+                    : isSelected && !isPlaytimeLocked
+                      ? 'on'
+                      : 'off'
                 }`,
               ])}
               key={antagonist.key}
@@ -171,17 +158,12 @@ function AntagSelection(props: AntagSelectionProps) {
                         ? `You are banned from ${antagonist.name}.`
                         : (
                           <>
-                            {requirements.map((requirement, index) => (
-                              <div
-                                key={`${antagonist.key}-requirement-${index}`}
-                              >
-                                {requirement.requirement_text ||
-                                  `${Math.ceil(
-                                    requirement.required_playtime / 60,
-                                  )}h as ${requirement.experience_type}`}
-                              </div>
-                            ))}
-                            {requirements.length > 0 && <Divider />}
+                            {playtimeLock && (
+                              <>
+                                <div>{playtimeLock.unlock_text}</div>
+                                <Divider />
+                              </>
+                            )}
                             {antagonist.description.map((text, index) => {
                               return (
                                 <div key={antagonist.key + index}>
@@ -201,11 +183,7 @@ function AntagSelection(props: AntagSelectionProps) {
                     <Box
                       className={'antagonist-icon-parent'}
                       onClick={() => {
-                        if (isBanned) {
-                          return;
-                        }
-
-                        if (isPlaytimeLocked && !isSelected) {
+                        if (isBanned || isPlaytimeLocked) {
                           return;
                         }
 
@@ -225,22 +203,6 @@ function AntagSelection(props: AntagSelectionProps) {
                       />
 
                       {isBanned && <Box className="antagonist-banned-slash" />}
-
-                      {isPlaytimeLocked && !isBanned && daysLeft <= 0 && (
-                        <Box className="antagonist-playtime-locked">
-                          <Box>
-                            {firstRequirement?.requirement_text ||
-                              (firstRequirement
-                                ? `${Math.ceil(
-                                    firstRequirement.required_playtime / 60,
-                                  )}h`
-                                : '')}
-                          </Box>
-                          {requirements.length > 1 && (
-                            <Box>+{requirements.length - 1}</Box>
-                          )}
-                        </Box>
-                      )}
 
                       {daysLeft > 0 && (
                         <Box className="antagonist-days-left">

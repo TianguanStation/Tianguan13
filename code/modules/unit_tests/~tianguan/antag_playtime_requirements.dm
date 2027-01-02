@@ -2,7 +2,8 @@
 /// 1) 各反派及其同类变体的条件清单、顺序与分钟数符合配置，且条件类型都能解析；
 /// 2) 所有受限反派都出现在反派偏好选项列表中，未列出的反派保持不受限制；
 /// 3) 纯计算覆盖岗位时长、部门汇总时长、Living 游戏时长与缺失条件文本；
-/// 4) 缺失条件按配置顺序返回，提示文本按剩余分钟向上取整。
+/// 4) 缺失条件按配置顺序返回，提示文本按剩余分钟向上取整；
+/// 5) 解锁提示将所有未满足条件的剩余分钟合计后，再向上取整为小时，并标明对应的岗位或部门。
 /// 以上条件仅用于偏好解锁与初始候选筛选，不用于阻止局内邪教徒/异端转化。
 /datum/unit_test/tianguan_antag_playtime_requirements
 
@@ -201,6 +202,8 @@
 	TEST_ASSERT_EQUAL(length(get_antag_playtime_requirements(null)), 0, "空反派标记应返回空条件列表")
 	TEST_ASSERT_EQUAL(length(get_antag_playtime_requirements("Unknown Antagonist")), 0, "未知反派标记应返回空条件列表")
 	TEST_ASSERT(is_antag_playtime_eligible_from_exp(list(), ROLE_MORPH), "没有配置时长要求的反派应始终视为可参与")
+	TEST_ASSERT_EQUAL(get_antag_playtime_total_remaining_from_exp(list(), ROLE_MORPH), 0, "没有配置时长要求的反派合计剩余应为 0")
+	TEST_ASSERT_EQUAL(get_antag_playtime_unlock_text(0, list()), null, "没有剩余时长时不应生成解锁提示")
 
 	var/list/traitor_exp = list(EXP_TYPE_LIVING = 1200)
 	var/list/traitor_missing = get_missing_antag_playtime_requirements_from_exp(traitor_exp, ROLE_SLEEPER_AGENT)
@@ -210,6 +213,9 @@
 	var/traitor_requirement_text = traitor_missing[1]["requirement_text"]
 	TEST_ASSERT(findtext(traitor_requirement_text, LANG("manual.job_playtime_type_living", null)), "游戏时长缺失文本应包含游戏时长标签：[traitor_requirement_text]")
 	TEST_ASSERT(findtext(traitor_requirement_text, "10"), "剩余 600 分钟应向上取整显示为 10 小时：[traitor_requirement_text]")
+	TEST_ASSERT_EQUAL(get_antag_playtime_total_remaining_from_exp(traitor_exp, ROLE_SLEEPER_AGENT), 600, "潜伏特工所有缺失条件合计应还差 600 分钟")
+	TEST_ASSERT_EQUAL(get_antag_playtime_unlock_text(600, traitor_missing), LANG("manual.antag_playtime_unlock_total", list(10, LANG("manual.job_playtime_type_living", null))), "600 分钟应显示为一共还需 10 小时解锁（游戏时长）")
+	TEST_ASSERT_EQUAL(get_antag_playtime_unlock_text(61, traitor_missing), LANG("manual.antag_playtime_unlock_total", list(2, LANG("manual.job_playtime_type_living", null))), "61 分钟应向上取整为 2 小时并保留对应类型")
 	TEST_ASSERT(!is_antag_playtime_eligible_from_exp(traitor_exp, ROLE_TRAITOR), "游戏时长不足时叛徒应不可参与")
 	TEST_ASSERT(is_antag_playtime_eligible_from_exp(list(EXP_TYPE_LIVING = 1800), ROLE_TRAITOR), "游戏时长达到 30 小时后叛徒应解锁")
 	TEST_ASSERT(is_antag_playtime_eligible_from_exp(list(EXP_TYPE_LIVING = 1800), ROLE_SYNDICATE_INFILTRATOR), "游戏时长达到 30 小时后辛迪加渗透舰应解锁")
@@ -267,6 +273,7 @@
 		JOB_CAPTAIN = 600,
 	)
 	TEST_ASSERT(is_antag_playtime_eligible_from_exp(wizard_satisfied, ROLE_WIZARD), "巫师四部门与舰长时长全部满足时应解锁")
+	TEST_ASSERT_EQUAL(get_antag_playtime_total_remaining_from_exp(wizard_satisfied, ROLE_WIZARD), 0, "巫师全部条件满足时合计剩余应为 0")
 	var/list/wizard_partial = wizard_satisfied.Copy()
 	wizard_partial[JOB_SECURITY_OFFICER] = 1200
 	wizard_partial[JOB_STATION_ENGINEER] = 840
@@ -276,6 +283,22 @@
 	TEST_ASSERT_EQUAL(wizard_missing[1]["required_playtime"], 300, "巫师 1500 分钟安保部时长距 30 小时应还差 300 分钟")
 	TEST_ASSERT_EQUAL(wizard_missing[2]["experience_type"], EXP_TYPE_ENGINEERING, "巫师第二个缺失条件应为工程部时长")
 	TEST_ASSERT_EQUAL(wizard_missing[2]["required_playtime"], 60, "巫师 840 分钟工程部时长距 15 小时应还差 60 分钟")
+	TEST_ASSERT_EQUAL(get_antag_playtime_total_remaining_from_exp(wizard_partial, ROLE_WIZARD_MIDROUND), 360, "巫师所有缺失条件合计应还差 360 分钟")
+	var/list/wizard_missing_types = list()
+	for(var/list/requirement as anything in wizard_missing)
+		wizard_missing_types += get_playtime_requirement_type_label(requirement["experience_type"])
+	var/wizard_unlock_text = get_antag_playtime_unlock_text(360, wizard_missing)
+	TEST_ASSERT_EQUAL(wizard_unlock_text, LANG("manual.antag_playtime_unlock_total", list(6, jointext(wizard_missing_types, LANG("manual.antag_playtime_unlock_separator", null)))), "巫师 300+60 分钟应合计显示为还需 6 小时解锁，并列出安保部与工程部")
+	TEST_ASSERT(findtext(wizard_unlock_text, get_playtime_requirement_type_label(EXP_TYPE_SECURITY)), "巫师解锁提示应标明安保部：[wizard_unlock_text]")
+	TEST_ASSERT(findtext(wizard_unlock_text, get_playtime_requirement_type_label(EXP_TYPE_ENGINEERING)), "巫师解锁提示应标明工程部：[wizard_unlock_text]")
+	TEST_ASSERT_EQUAL(get_antag_playtime_total_remaining_from_exp(list(), ROLE_WIZARD), 4200, "巫师全部条件未满足时应合计还差 4200 分钟")
+	var/list/wizard_all_missing = get_missing_antag_playtime_requirements_from_exp(list(), ROLE_WIZARD)
+	var/wizard_all_unlock_text = get_antag_playtime_unlock_text(4200, wizard_all_missing)
+	TEST_ASSERT(findtext(wizard_all_unlock_text, "70"), "巫师全部条件未满足时应合计显示为还需 70 小时解锁：[wizard_all_unlock_text]")
+	TEST_ASSERT(findtext(wizard_all_unlock_text, get_playtime_requirement_type_label(EXP_TYPE_SECURITY)), "巫师全部条件提示应标明安保部：[wizard_all_unlock_text]")
+	TEST_ASSERT(findtext(wizard_all_unlock_text, get_playtime_requirement_type_label(EXP_TYPE_ENGINEERING)), "巫师全部条件提示应标明工程部：[wizard_all_unlock_text]")
+	TEST_ASSERT(findtext(wizard_all_unlock_text, get_playtime_requirement_type_label(EXP_TYPE_MEDICAL)), "巫师全部条件提示应标明医疗部：[wizard_all_unlock_text]")
+	TEST_ASSERT(findtext(wizard_all_unlock_text, get_playtime_requirement_type_label(JOB_CAPTAIN)), "巫师全部条件提示应标明舰长：[wizard_all_unlock_text]")
 
 	var/list/nuke_satisfied = list(
 		JOB_MEDICAL_DOCTOR = 900,
@@ -305,6 +328,8 @@
 	TEST_ASSERT_EQUAL(clownop_missing[1]["experience_type"], JOB_CLOWN, "小丑核特工缺失条件应为小丑时长")
 	TEST_ASSERT_EQUAL(clownop_missing[1]["required_playtime"], 1, "小丑核特工 899 分钟小丑时长距 15 小时应还差 1 分钟")
 	TEST_ASSERT(findtext(clownop_missing[1]["requirement_text"], lang_localize_job_title(JOB_CLOWN)), "小丑核特工缺失文本应包含本地化小丑岗位名")
+	TEST_ASSERT_EQUAL(get_antag_playtime_total_remaining_from_exp(clownop_exp, ROLE_CLOWN_OPERATIVE), 1, "小丑核特工仅小丑时长不足时合计应还差 1 分钟")
+	TEST_ASSERT_EQUAL(get_antag_playtime_unlock_text(1, clownop_missing), LANG("manual.antag_playtime_unlock_total", list(1, get_playtime_requirement_type_label(JOB_CLOWN))), "剩余 1 分钟应显示为一共还需 1 小时解锁（小丑）")
 
 	var/list/ninja_satisfied = list(
 		JOB_ROBOTICIST = 600,
