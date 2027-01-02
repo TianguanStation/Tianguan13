@@ -70,7 +70,7 @@
 
 /obj/item/bodypart/leg/left/digitigrade/Initialize(mapload)
 	. = ..()
-	AddComponent(/datum/component/digitigrade_limb, SPECIES_LIZARD, initial(limb_id))
+	AddComponent(/datum/component/digitigrade_limb, base_limb_id, initial(limb_id))
 
 /obj/item/bodypart/leg/right/digitigrade
 	icon_greyscale = 'icons/mob/human/species/lizard/bodyparts.dmi'
@@ -83,6 +83,6 @@
 
 /obj/item/bodypart/leg/right/digitigrade/Initialize(mapload)
 	. = ..()
-	AddComponent(/datum/component/digitigrade_limb, SPECIES_LIZARD, initial(limb_id))
+	AddComponent(/datum/component/digitigrade_limb, base_limb_id, initial(limb_id))
 
 #undef LIZARD_ZOMBIE_COLOR

@@ -32,8 +32,8 @@
 
 	if(!ignore_digi && ((digitigrade_customization == DIGITIGRADE_OPTIONAL && human_who_gained_species.dna.features[FEATURE_LEGS] == DIGITIGRADE_LEGS) || digitigrade_customization == DIGITIGRADE_FORCED))
 		var/obj/item/bodypart/leg/right/r_leg = bodypart_overrides[BODY_ZONE_R_LEG]
-		if(r_leg)
+		if(r_leg && !(initial(r_leg.bodyshape) & BODYSHAPE_DIGITIGRADE) && initial(r_leg.digitigrade_type))
 			bodypart_overrides[BODY_ZONE_R_LEG] = initial(r_leg.digitigrade_type)
 		var/obj/item/bodypart/leg/left/l_leg = bodypart_overrides[BODY_ZONE_L_LEG]
-		if(l_leg)
+		if(l_leg && !(initial(l_leg.bodyshape) & BODYSHAPE_DIGITIGRADE) && initial(l_leg.digitigrade_type))
 			bodypart_overrides[BODY_ZONE_L_LEG] = initial(l_leg.digitigrade_type)

@@ -53,6 +53,8 @@
 
 /obj/item/bodypart/leg/left/digitigrade/lycan
 	icon_greyscale = BODYPART_ICON_LYCAN
+	base_limb_id = SPECIES_LYCAN
 
 /obj/item/bodypart/leg/right/digitigrade/lycan
 	icon_greyscale = BODYPART_ICON_LYCAN
+	base_limb_id = SPECIES_LYCAN

@@ -3,6 +3,7 @@
 	savefile_key = "digitigrade_legs"
 	savefile_identifier = PREFERENCE_CHARACTER
 	category = PREFERENCE_CATEGORY_CHARACTER_BASICS
+	priority = PREFERENCE_PRIORITY_BODYPARTS
 
 /datum/preference/choiced/digitigrade_legs/create_default_value()
 	return NORMAL_LEGS
@@ -30,7 +31,7 @@
 		return FALSE
 
 	var/old_value = target.dna.features[FEATURE_LEGS]
-	if(value == old_value)
+	if(value == old_value && ((value == DIGITIGRADE_LEGS) == !!(target.bodyshape & BODYSHAPE_DIGITIGRADE)))
 		return FALSE
 
 	target.dna.features[FEATURE_LEGS] = value
@@ -38,13 +39,15 @@
 	if(value == DIGITIGRADE_LEGS)
 		target.dna.species.try_make_digitigrade(target)
 	else
-		// This fucking sucks but initial doesnt do lists and we need to clear this out
-		var/datum/species/cursed_species_we_need_for_a_list
-		if(ispath(target.dna.species.type))
-			cursed_species_we_need_for_a_list = new target.dna.species.type
-		target.dna.species.bodypart_overrides = cursed_species_we_need_for_a_list.bodypart_overrides
+		var/datum/species/species_prototype = GLOB.species_prototypes[target.dna.species.type]
+		if(species_prototype)
+			target.dna.species.bodypart_overrides = species_prototype.bodypart_overrides.Copy()
+		else if(ispath(target.dna.species.type))
+			var/datum/species/cursed_species_we_need_for_a_list = new target.dna.species.type
+			target.dna.species.bodypart_overrides = cursed_species_we_need_for_a_list.bodypart_overrides.Copy()
+			qdel(cursed_species_we_need_for_a_list)
+	target.dna.species.replace_body(target, target.dna.species) // TODO: Replace this with something less stupidly expensive.
 	target.update_body()
-	target.dna.species.replace_body(target,target.dna.species) // TODO: Replace this with something less stupidly expensive.
 
 	// SPLURT EDIT START - Update underwear after leg type changes
 	target.update_underwear_on_bodytype_change()
