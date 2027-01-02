@@ -25,7 +25,7 @@
 	orders += span_boldbig("VÍTĚZSTVÍ ARMS EMERGENCY EXTRACTION ORDERS")
 	var/count = 1
 	for(var/datum/objective/contract in objectives)
-		orders += span_notice("<b>[lang_reverse_text("Objective")] #[count]</b>: [lang_reverse_text(contract.explanation_text)]") // ZH EDIT CHANGE - I18N
+		orders += span_notice("<b>[lang_reverse_text("Objective")] #[count]</b>: [contract.get_localized_explanation_text()]") // ZH EDIT CHANGE - I18N
 		count++
 	orders += span_warning("RULES OF ENGAGEMENT: Station personnel are clients and comrades. Use lethal force only against clear threats to the evacuation, the crew, or the shuttle.")
 	to_chat(owner.current, jointext(orders, "\n"))

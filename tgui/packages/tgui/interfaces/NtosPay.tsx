@@ -73,10 +73,15 @@ const Introduction = (props) => {
   return (
     <Section textAlign="center">
       <Table>
-        <Table.Row>Hi, {name}.</Table.Row>
-        <Table.Row>Your pay token is {owner_token}.</Table.Row>
         <Table.Row>
-          Account balance: {money} credit{money === 1 ? '' : 's'}
+          Hi, <span>{name}</span>.
+        </Table.Row>
+        <Table.Row>
+          Your pay token is <span>{owner_token}</span>.
+        </Table.Row>
+        <Table.Row>
+          Account balance: <span>{money}</span>{' '}
+          {money === 1 ? 'credit' : 'credits'}
         </Table.Row>
       </Table>
     </Section>
@@ -180,7 +185,21 @@ const TransactionHistory = (props) => {
                 {log.adjusted_money > 1 ? '+' : ''}
                 {log.adjusted_money}
               </Table.Cell>
-              <Table.Cell textAlign="center">{log.reason}</Table.Cell>
+              <Table.Cell textAlign="center">
+                {log.reason?.startsWith('Transfer: To ') ? (
+                  <>
+                    Transfer: To{' '}
+                    <span>{log.reason.slice('Transfer: To '.length)}</span>
+                  </>
+                ) : log.reason?.startsWith('Transfer: From ') ? (
+                  <>
+                    Transfer: From{' '}
+                    <span>{log.reason.slice('Transfer: From '.length)}</span>
+                  </>
+                ) : (
+                  log.reason
+                )}
+              </Table.Cell>
             </Table.Row>
           ))}
         </Table>

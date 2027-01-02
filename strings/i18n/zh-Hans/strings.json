@@ -3197,7 +3197,7 @@
 	"strings.f19409086ac4e9d9": "你感染了一种病毒。",
 	"strings.f194904db31b71fd": "脑寄生虫",
 	"strings.f194a9df7f2293d3": "公司要通知船员，近期在旋臂星区扩张的蓝空间炮台平台无需担忧——这些炮台旨在保护内部空间站和殖民地免受更大的威胁，并未授权用于攻击。",
-	"strings.f198ff1f4208b641": "确保@pick(department)在轮班结束时@pick(affected_location)。",
+	"strings.f198ff1f4208b641": "确保@pick(location)在轮班结束时@pick(affected)。",
 	"strings.f19a092df6bdf3c3": "货物技术员",
 	"strings.f1adc4dc9ad79fac": "作为律师，你是专注于角色扮演职业的最后堡垒。连策展人都弄到了一条鞭子去和人打架，那个叛徒！",
 	"strings.f1af32a24f809046": "大声",
@@ -3210,7 +3210,7 @@
 	"strings.f1fcddb690bc4abd": "混蛋",
 	"strings.f208b682c3fc7216": "PDA",
 	"strings.f211e5734711e81c": "自由、开朗、轻松些吧！好好享受！反正情况不会变好，习惯就好。",
-	"strings.f22184ec73274690": "确保@pick(department)在轮班结束时@pick(affected_location)。",
+	"strings.f22184ec73274690": "确保@pick(department)在轮班结束时@pick(affected)。",
 	"strings.f257bfe212abc9cc": "东西",
 	"strings.f2643b4784f483d9": "疯狂的",
 	"strings.f276370cdf4e630d": "开心",
@@ -3398,5 +3398,7 @@
 	"strings.ffdedad60faba677": "遗传学",
 	"strings.5c8d3cd3464890d9": "骨头先生",
 	"strings.27a71ceb0e0f799b": "维护通道救命",
-	"strings.8098f53d3b95f8d0": "救命"
+	"strings.8098f53d3b95f8d0": "救命",
+	"strings.df3f03c49d3eef85": "施法者",
+	"strings.f34733bc811abb68": "功能失效"
 }

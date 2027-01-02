@@ -45,7 +45,7 @@ const ObjectivePrintout = (props: any) => {
         {(!objectives && 'None!') ||
           objectives.map((objective) => (
             <Stack.Item key={objective.count}>
-              #{objective.count}: {objective.explanation}
+              #{objective.count}: <span>{objective.explanation}</span>
             </Stack.Item>
           ))}
       </Stack.Item>
@@ -211,7 +211,7 @@ const BloodsuckerClan = (props: any) => {
                     style={{ position: 'absolute' }}
                   />
                   <Stack.Item fontSize="20px" textAlign="center">
-                    You are part of the {ClanInfo.clan_name}
+                    You are part of the <span>{ClanInfo.clan_name}</span>
                   </Stack.Item>
                   <Stack.Item
                     fontSize="16px"

@@ -18,6 +18,7 @@
 // 界面上的单词标签正是这一面最主要的缺口。
 
 import { configAtom, store } from '../events/store';
+import policy from './policy.json';
 
 /** 单条最大长度：更长的多是玩家书写内容（纸张/记录），本就不该翻。 */
 const MAX_LENGTH = 240;
@@ -25,6 +26,12 @@ const MAX_LENGTH = 240;
 const FLUSH_DELAY = 2000;
 /** Reserve space for the serialized payload envelope and the BYOND topic headers. */
 const MAX_ENCODED_MISSES_LENGTH = 1600;
+
+const PAYLOAD_SKIP_INTERFACES = new Set<string>(policy.payload_skip_interfaces);
+const SI_UNIT_READOUT_RE =
+  /^(?:(?:\{0\})?[-+]?\d+(?:\.\d+)?|\{0\})\s*(?:kPa|Pa|MPa|K|°C|°F|mol|moles|MeV|keV|GeV|eV|kW|MW|GW|W|mJ|kJ|MJ|GJ|J|Hz|kHz|MHz|RPM|GQ|TB|GB|MB|KB|B|m|cm|mm|kg|g|u|cl|mL|L|cm3|s|ms|cr|x)$/;
+const MULTIPLIER_RE = /^x\d+(?:\.\d+)?$/;
+const KEYPAD_MASK_RE = /^(?:CODE|TIME):\s*[0-9*-]+$/;
 
 const seen = new Set<string>();
 let pending: string[] = [];
@@ -47,6 +54,14 @@ export function isMissCandidate(text: string): boolean {
   }
   // 全大写且无空格 = 常量/缩写（`SOUTH`/`APC`）。多词全大写标题仍然收。
   if (!/[a-z]/.test(text) && !text.includes(' ')) {
+    return false;
+  }
+  // 纯数值+SI/游戏单位读数、倍率与密码盘掩码：动态测量值不是漏翻文案。
+  if (
+    SI_UNIT_READOUT_RE.test(text) ||
+    MULTIPLIER_RE.test(text) ||
+    KEYPAD_MASK_RE.test(text)
+  ) {
     return false;
   }
   return true;
@@ -80,8 +95,12 @@ export function recordMiss(text: string): void {
   if (!config?.i18nLogMisses) {
     return;
   }
+  const interfaceName = config.interface?.name;
+  if (interfaceName && PAYLOAD_SKIP_INTERFACES.has(interfaceName)) {
+    return;
+  }
   const trimmed = text.trim();
-  const key = JSON.stringify([config.interface?.name, trimmed]);
+  const key = JSON.stringify([interfaceName, trimmed]);
   if (seen.has(key) || !isMissCandidate(trimmed)) {
     return;
   }

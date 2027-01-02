@@ -109,11 +109,13 @@ export const Telecomms = (props) => {
                           ml={2}
                         >
                           [
-                          {
-                            channels.find(
-                              (channel) => channel.freq === changefrequency,
-                            ).name
-                          }
+                          <span>
+                            {
+                              channels.find(
+                                (channel) => channel.freq === changefrequency,
+                              ).name
+                            }
+                          </span>
                           ]
                         </Box>
                       )}
@@ -190,10 +192,12 @@ export const Telecomms = (props) => {
                           ml={2}
                         >
                           [
-                          {
-                            channels.find((channel) => channel.freq === entry)
-                              .name
-                          }
+                          <span>
+                            {
+                              channels.find((channel) => channel.freq === entry)
+                                .name
+                            }
+                          </span>
                           ]
                         </Box>
                       )}
@@ -226,11 +230,13 @@ export const Telecomms = (props) => {
                           ml={2}
                         >
                           [
-                          {
-                            channels.find(
-                              (channel) => channel.freq === frequency,
-                            ).name
-                          }
+                          <span>
+                            {
+                              channels.find(
+                                (channel) => channel.freq === frequency,
+                              ).name
+                            }
+                          </span>
                           ]
                         </Box>
                       )}
@@ -274,7 +280,7 @@ export const Telecomms = (props) => {
                         <Flex.Item bold>{freq.frequency / 10} kHz</Flex.Item>
                         <Flex.Item>
                           <Box inline color={freq.color} ml={2}>
-                            [{freq.name}]
+                            [<span>{freq.name}</span>]
                           </Box>
                         </Flex.Item>
                         <Flex.Item>

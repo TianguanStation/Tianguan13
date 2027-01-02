@@ -38,7 +38,7 @@
 
 /// Ask ghosts if they want to make some noise
 /obj/structure/lock_tear/proc/poll_ghosts()
-	var/list/candidates = SSpolling.poll_ghost_candidates("Would you like to be a random [span_notice("eldritch monster")] attacking the crew?", check_jobban = ROLE_SENTIENCE, role = ROLE_SENTIENCE, poll_time = 10 SECONDS, ignore_category = POLL_IGNORE_HERETIC_MONSTER, alert_pic = src, role_name_text = "eldritch monster")
+	var/list/candidates = SSpolling.poll_ghost_candidates(LANG("manual.poll_heretic_eldritch_monster", null), check_jobban = ROLE_SENTIENCE, role = ROLE_SENTIENCE, poll_time = 10 SECONDS, ignore_category = POLL_IGNORE_HERETIC_MONSTER, alert_pic = src, role_name_text = "eldritch monster")
 	while(LAZYLEN(candidates))
 		var/mob/dead/observer/candidate = pick_n_take(candidates)
 		ghost_to_monster(candidate, should_ask = FALSE)
@@ -84,7 +84,7 @@
 		woohoo_free_antag.set_owner(ascendee)
 	var/datum/objective/kill_all_your_friends = new()
 	kill_all_your_friends.owner = monster.mind
-	kill_all_your_friends.explanation_text = "The station's crew must be culled."
+	kill_all_your_friends.explanation_text = LANG("manual.obj2_heretic_lock_cull", null)
 	kill_all_your_friends.completed = TRUE
 	woohoo_free_antag.objectives += kill_all_your_friends
 

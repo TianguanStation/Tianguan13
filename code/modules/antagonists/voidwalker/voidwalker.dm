@@ -35,14 +35,14 @@
 
 /datum/objective/voidwalker_objective/New()
 	var/list/explanation_texts = list(
-		"Show them the beauty of the void. Drag them into the cosmic abyss, then impart the truth of the void unto them. Seek to enlighten, not destroy.",
-		"They must see what you have seen. They must walk where you have walked. Bring them to the void and show them the truth. The dead cannot know what you know.",
-		"Recover what you have lost. Bring your children into the inky black and return them to your flock.",
+		LANG("manual.obj2_voidwalker_1", null),
+		LANG("manual.obj2_voidwalker_2", null),
+		LANG("manual.obj2_voidwalker_3", null),
 	)
 	explanation_text = pick(explanation_texts)
 
 	if(prob(5))
-		explanation_text = "Man I fucking love glass."
+		explanation_text = LANG("manual.obj2_voidwalker_glass", null)
 	..()
 
 /datum/objective/voidwalker_objective/check_completion()

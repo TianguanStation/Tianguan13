@@ -34,8 +34,8 @@
 
 //The cure.
 /obj/item/paper/fluff/shuttles/changeling_zombie_instructions/Initialize(mapload, ...)
-	. = ..()
-	default_raw_text = "<h1>NT-CZV-1 Cure Instructions</h1><br>To cure an infected crewmember who has not yet turned, let them have at least [CHANGELING_ZOMBIE_TOXINS_THRESHOLD_TO_CURE] units of toxins damage, then purge all those toxins quickly.<br>To cure an already turned crewmember, apply shotgun to head repeatedly."
+	default_raw_text = LANG("manual.w5_changeling_zombie_cure", list(CHANGELING_ZOMBIE_TOXINS_THRESHOLD_TO_CURE))
+	return ..()
 
 /obj/structure/closet/crate/medical/changeling_zombie_cure/PopulateContents()
 	new /obj/item/paper/fluff/shuttles/changeling_zombie_instructions(src)

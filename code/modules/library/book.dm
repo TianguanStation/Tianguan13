@@ -39,6 +39,8 @@
 	// 不动 starting_* 实例变量（read-tracking 仍用英文 starting_title 作键，跨 locale 一致）。
 	// lang_reverse_text 在 locale==en 时原样返回，零行为变化。
 	book_data = new(lang_reverse_text(starting_title), starting_author, lang_reverse_text(starting_content)) // ORIGINAL: book_data = new(starting_title, starting_author, starting_content)
+	if(GLOB.i18n_log_misses && GLOB.i18n_server_locale != DEFAULT_UI_LOCALE && istext(starting_content) && length(starting_content) && book_data.content == starting_content)
+		lang_log_miss_long(starting_content, "book", "[type]#starting_content")
 
 	AddElement(/datum/element/falling_hazard, damage = 5, wound_bonus = 0, hardhat_safety = TRUE, crushes = FALSE, impact_sound = drop_sound)
 	AddElement(/datum/element/burn_on_item_ignition)

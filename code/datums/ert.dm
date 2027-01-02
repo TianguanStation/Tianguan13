@@ -38,6 +38,34 @@
 	if (!polldesc)
 		polldesc = "a Code [code] Nanotrasen Emergency Response Team"
 
+/// Returns a player-facing localized poll description for ghost role recruitment.
+/datum/ert/proc/get_localized_polldesc()
+	if(!polldesc || GLOB.i18n_server_locale == DEFAULT_UI_LOCALE || !lang_runtime_is_ready())
+		return polldesc
+	if(code && polldesc == "a Code [code] Nanotrasen Emergency Response Team")
+		var/code_label
+		switch(lowertext(code))
+			if("green")
+				code_label = LANG("manual.poll_ert_code_green", null)
+			if("blue")
+				code_label = LANG("manual.poll_ert_code_blue", null)
+			if("amber")
+				code_label = LANG("manual.poll_ert_code_amber", null)
+			if("red")
+				code_label = LANG("manual.poll_ert_code_red", null)
+			if("delta")
+				code_label = LANG("manual.poll_ert_code_delta", null)
+			if("violet")
+				code_label = LANG("manual.poll_ert_code_violet", null)
+			if("crimson")
+				code_label = LANG("manual.poll_ert_code_crimson", null)
+			if("rainbow")
+				code_label = LANG("manual.poll_ert_code_rainbow", null)
+			else
+				code_label = lang_reverse_text(code)
+		return LANG("manual.poll_ert_code_team", list(code_label))
+	return lang_reverse_text(polldesc)
+
 /datum/ert/blue
 	opendoors = FALSE
 	code = "Blue"
@@ -77,7 +105,7 @@
 	leader_experience = FALSE
 
 /datum/ert/centcom_official/New()
-	mission = "Conduct a routine performance review of [station_name()] and its Captain."
+	mission = LANG("manual.obj_ert_official_review", list(station_name()))
 
 /datum/ert/inquisition
 	roles = list(/datum/antagonist/ert/chaplain/inquisitor, /datum/antagonist/ert/security/inquisitor, /datum/antagonist/ert/medic/inquisitor)

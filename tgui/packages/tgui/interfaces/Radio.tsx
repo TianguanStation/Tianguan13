@@ -86,7 +86,7 @@ export const Radio = (props) => {
               )}
               {tunedChannel && (
                 <Box inline color={tunedChannel.color} ml={2}>
-                  [{tunedChannel.name}]
+                  [<span>{tunedChannel.name}</span>]
                 </Box>
               )}
             </LabeledList.Item>

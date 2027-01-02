@@ -68,9 +68,9 @@
 /datum/antagonist/ert/official/greet()
 	. = ..()
 	if (ert_team)
-		to_chat(owner, LANG("datum.02d4edb6ca44fe63", list(station_name(), ert_team.mission.explanation_text)))
+		to_chat(owner, LANG("datum.02d4edb6ca44fe63", list(station_name(), ert_team.mission.get_localized_explanation_text())))
 	else
-		to_chat(owner, LANG("datum.02d4edb6ca44fe63", list(station_name(), mission.explanation_text)))
+		to_chat(owner, LANG("datum.02d4edb6ca44fe63", list(station_name(), mission.get_localized_explanation_text())))
 
 /datum/antagonist/ert/official/forge_objectives()
 	if (ert_team)
@@ -79,7 +79,7 @@
 		return
 	var/datum/objective/missionobj = new ()
 	missionobj.owner = owner
-	missionobj.explanation_text = "Conduct a routine performance review of [station_name()] and its Captain."
+	missionobj.explanation_text = LANG("manual.obj_ert_official_review", list(station_name()))
 	missionobj.completed = TRUE
 	mission = missionobj
 	objectives |= mission
@@ -283,7 +283,7 @@
 	if(!rip_and_tear)
 		missiondesc += " Avoid civilian casualties when possible."
 
-	missiondesc += "<span class='warningplain'><BR><B>Your Mission</B> : [ert_team.mission.explanation_text]</span>"
+	missiondesc += "<span class='warningplain'><BR>[LANG("manual.obj_ert_your_mission", list(ert_team.mission.get_localized_explanation_text()))]</span>"
 	to_chat(owner,missiondesc)
 
 /datum/antagonist/ert/marine

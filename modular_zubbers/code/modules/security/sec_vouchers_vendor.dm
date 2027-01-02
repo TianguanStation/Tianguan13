@@ -31,12 +31,12 @@
 			continue
 
 		steal_objective.steal_target = weapon_path
-		steal_objective.explanation_text = "Steal [objective_name], the head of security's service weapon."
+		steal_objective.explanation_text = LANG("manual.obj3_steal_hos_weapon", list(lang_reverse_text(objective_name)))
 
 		for(var/datum/mind/owner as anything in steal_objective.get_owners())
 			if(!owner.current)
 				continue
-			to_chat(owner.current, span_notice(LANG("_root.22ac75ef65d05dbb", list(steal_objective.explanation_text))))
+			to_chat(owner.current, span_notice(LANG("_root.22ac75ef65d05dbb", list(steal_objective.get_localized_explanation_text()))))
 			for(var/datum/antagonist/antag as anything in owner.antag_datums)
 				antag.update_static_data(owner.current)
 

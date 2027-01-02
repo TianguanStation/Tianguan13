@@ -133,7 +133,7 @@ const IntroductionSection = (props) => {
     >
       <Stack vertical fill>
         <Stack.Item fontSize="25px">
-          You are {true_name} from the
+          You are <span>{true_name}</span> from the
           <span style={hivestyle}> {hive_name}</span>.
         </Stack.Item>
         <Stack.Item>

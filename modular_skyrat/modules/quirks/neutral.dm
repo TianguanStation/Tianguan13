@@ -162,7 +162,7 @@ GLOBAL_VAR_INIT(DNR_trait_overlay, generate_DNR_trait_overlay())
 /obj/item/paper/joker/Initialize(mapload)
 	. = ..()
 	if(flipside_default_raw_text)
-		add_flipside_raw_text(flipside_default_raw_text)
+		add_flipside_raw_text(lang_localize_paper_text(flipside_default_raw_text, "[type]#flipside_default_raw_text"))
 
 
 /**

@@ -1213,6 +1213,101 @@ GLOBAL_LIST_EMPTY(i18n_scoped_tables)
 /proc/lang_skin_labels()
 	return lang_scoped_table("skin_labels.json")
 
+/// 预写纸张静态文本的显式作用域译表（scoped:paper_texts，收录未被抽取进 obj.json 的纸张正文与地图覆写）。
+/proc/lang_paper_texts()
+	return lang_scoped_table("paper_texts.json")
+
+/// 纸张键归一化：统一换行、剥离源码续行与转义、折叠连续空白，对齐 DM 编译态、.dmm 覆写与 JSON 键形态。
+/proc/lang_normalize_paper_key(text)
+	if(!istext(text) || !length(text))
+		return ""
+	var/normalized = text
+	if(findtext(normalized, "\r"))
+		normalized = replacetext(normalized, "\r\n", "\n")
+	if(findtext(normalized, "\\"))
+		var/static/regex/dm_continuation_re = regex(@"\\\n[ \t]*", "g")
+		normalized = dm_continuation_re.Replace(normalized, "")
+		normalized = lang_unescape_source(normalized)
+	var/static/regex/paper_ws_re = regex(@"[ \t\r\n]+", "g")
+	return trim(paper_ws_re.Replace(normalized, " "))
+
+/// locale -> list(paper_table, entry_count, normalized_alist)。随 paper_table 惰性重建。
+GLOBAL_LIST_EMPTY(i18n_paper_texts_norm)
+
+/proc/lang_paper_texts_norm()
+	var/locale = GLOB.i18n_server_locale || DEFAULT_UI_LOCALE
+	if(locale == DEFAULT_UI_LOCALE || !lang_runtime_can_build_indexes())
+		var/static/list/empty = list()
+		return empty
+	var/list/paper_table = lang_paper_texts()
+	if(!length(paper_table))
+		var/static/list/empty_table = list()
+		return empty_table
+	var/list/entry = GLOB.i18n_paper_texts_norm[locale]
+	if(islist(entry) && entry[1] == paper_table && entry[2] == length(paper_table))
+		return entry[3]
+	var/list/norm = alist()
+	for(var/en_text in paper_table)
+		var/translated = paper_table[en_text]
+		if(!istext(en_text) || !istext(translated) || translated == en_text)
+			continue
+		var/norm_key = lang_normalize_paper_key(en_text)
+		if(length(norm_key) && isnull(norm[norm_key]))
+			norm[norm_key] = lang_display_value(translated)
+	GLOB.i18n_paper_texts_norm[locale] = list(paper_table, length(paper_table), norm)
+	return norm
+
+/// 按原文首尾空白将译文拼回原格式（用于 trim 命中后保持段落前后空白）。
+/proc/lang_preserve_edge_whitespace(source, translated)
+	if(!istext(source) || !istext(translated))
+		return translated
+	var/text_length = length(source)
+	if(!text_length || (text2ascii(source, 1) > 32 && text2ascii(source, text_length) > 32))
+		return translated
+	var/start_index = 1
+	while(start_index <= text_length && text2ascii(source, start_index) <= 32)
+		start_index++
+	var/end_index = text_length
+	while(end_index >= start_index && text2ascii(source, end_index) <= 32)
+		end_index--
+	return copytext(source, 1, start_index) + translated + copytext(source, end_index + 1)
+
+/// 预写纸张（DM 子类型与 .dmm 地图覆写的 default_raw_text）本地化入口。
+/// 仅在纸张初始化消费游戏内预设文本时调用，绝不接入 ui_act 玩家手写路径。
+/proc/lang_localize_paper_text(text, origin)
+	if(GLOB.i18n_server_locale == DEFAULT_UI_LOCALE || !istext(text) || !length(text))
+		return text
+	var/list/paper_table = lang_paper_texts()
+	var/translated = paper_table?[text]
+	if(istext(translated) && translated != text)
+		return lang_display_value(translated)
+	var/lf_text = findtext(text, "\r") ? replacetext(text, "\r\n", "\n") : text
+	if(lf_text != text)
+		translated = paper_table?[lf_text]
+		if(istext(translated) && translated != lf_text)
+			return lang_display_value(translated)
+	var/trimmed = trim(lf_text)
+	if(trimmed != lf_text && length(trimmed))
+		translated = paper_table?[trimmed]
+		if(istext(translated) && translated != trimmed)
+			return lang_preserve_edge_whitespace(text, lang_display_value(translated))
+	var/list/paper_norm = lang_paper_texts_norm()
+	var/norm_key = lang_normalize_paper_key(lf_text)
+	if(length(norm_key))
+		translated = paper_norm?[norm_key]
+		if(istext(translated) && translated != lf_text)
+			return lang_preserve_edge_whitespace(text, translated)
+	translated = lang_reverse_text(lf_text)
+	if(translated != lf_text)
+		return translated
+	if(trimmed != lf_text && length(trimmed))
+		translated = lang_reverse_text(trimmed)
+		if(translated != trimmed)
+			return lang_preserve_edge_whitespace(text, translated)
+	if(GLOB.i18n_log_misses)
+		lang_log_miss_long(text, "paper", origin)
+	return text
+
 /// 按当前服务器语言通过 winset() 覆写右侧皮肤按钮显示文字，不改动底层 command 标识符。
 /proc/lang_apply_skin_labels(client/target)
 	if(!target)

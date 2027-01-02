@@ -72,7 +72,7 @@ GLOBAL_LIST_EMPTY(wizard_spellbook_purchases_by_key)
 	var/datum/objective/custom/custom_objective = new()
 	custom_objective.owner = owner
 	custom_objective.name = "Serve [wiz_team.master_wizard?.owner]"
-	custom_objective.explanation_text = "Serve [wiz_team.master_wizard?.owner]"
+	custom_objective.explanation_text = LANG("manual.obj2_wizard_serve", list(wiz_team.master_wizard?.owner))
 	objectives += custom_objective
 
 /datum/antagonist/wizard_minion/get_team()
@@ -249,7 +249,7 @@ GLOBAL_LIST_EMPTY(wizard_spellbook_purchases_by_key)
 	SIGNAL_HANDLER
 	var/datum/objective/custom/successful_ritual = new()
 	successful_ritual.owner = owner
-	successful_ritual.explanation_text = "Complete the Grand Ritual at least seven times."
+	successful_ritual.explanation_text = LANG("manual.obj2_wizard_grand_ritual", null)
 	successful_ritual.completed = TRUE
 	objectives = list(successful_ritual)
 	UnregisterSignal(ritual, COMSIG_GRAND_RITUAL_FINAL_COMPLETE)
@@ -329,7 +329,7 @@ GLOBAL_LIST_EMPTY(wizard_spellbook_purchases_by_key)
 	var/datum/objective/protect/new_objective = new /datum/objective/protect
 	new_objective.owner = owner
 	new_objective.target = master
-	new_objective.explanation_text = "Protect [master.current.real_name], the wizard."
+	new_objective.explanation_text = LANG("manual.obj2_wizard_apprentice_protect", list(master.current.real_name))
 	objectives += new_objective
 
 //Random event wizard
@@ -397,7 +397,7 @@ GLOBAL_LIST_EMPTY(wizard_spellbook_purchases_by_key)
 	exiled.implant(living_current)
 
 /datum/antagonist/wizard/academy/create_objectives()
-	var/datum/objective/new_objective = new("Protect Wizard Academy from the intruders")
+	var/datum/objective/new_objective = new(LANG("manual.obj2_wizard_academy_protect", null))
 	new_objective.owner = owner
 	objectives += new_objective
 
@@ -414,7 +414,7 @@ GLOBAL_LIST_EMPTY(wizard_spellbook_purchases_by_key)
 	for(var/datum/objective/objective in objectives)
 		if(!objective.check_completion())
 			wizardwin = FALSE
-		parts += "<B>[lang_reverse_text("Objective")] #[count]</B>: [lang_reverse_text(objective.explanation_text)] [objective.get_roundend_success_suffix()]" // ZH EDIT - I18N - reverse non-interpolated full-sentence objectives
+		parts += "<B>[lang_reverse_text("Objective")] #[count]</B>: [objective.get_localized_explanation_text()] [objective.get_roundend_success_suffix()]" // ZH EDIT - I18N
 		count++
 
 	if(wizardwin)

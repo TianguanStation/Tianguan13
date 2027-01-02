@@ -106,6 +106,17 @@ GLOBAL_LIST_EMPTY(objectives) //SKYRAT EDIT ADDITION
 		return "" // Just print the objective with no success/fail evaluation, as it has no mechanical backing
 	return check_completion() ? span_greentext(lang_reverse_text("Success!")) : span_redtext(lang_reverse_text("Fail.")) // ZH EDIT - I18N
 
+/// Returns explanation_text localized for player display.
+/// Dynamic objectives already call LANG() in update_explanation_text();
+/// static type-level explanation_text defaults and admin/custom strings
+/// are localized via lang_fallback_apply() when the server locale is non-English.
+/datum/objective/proc/get_localized_explanation_text()
+	if(!explanation_text || GLOB.i18n_server_locale == DEFAULT_UI_LOCALE || !lang_runtime_is_ready())
+		return explanation_text
+	if(lang_contains_cjk(explanation_text))
+		return explanation_text
+	return lang_fallback_apply(explanation_text)
+
 /datum/objective/proc/is_unique_objective(possible_target, dupe_search_range)
 	if(!islist(dupe_search_range))
 		stack_trace("Non-list passed as duplicate objective search range")
@@ -242,9 +253,9 @@ GLOBAL_LIST_EMPTY(objectives) //SKYRAT EDIT ADDITION
 /datum/objective/assassinate/update_explanation_text()
 	..()
 	if(target?.current)
-		explanation_text = "Assassinate [target.name], the [!target_role_type ? target.assigned_role.title : english_list(target.get_special_roles())] ONCE." // BUBBER EDIT ADDITION - Add ONCE
+		explanation_text = LANG("manual.obj_assassinate", list(target.name, !target_role_type ? lang_localize_job_title(target.assigned_role?.title) : lang_english_list(target.get_special_roles()))) // BUBBER EDIT ADDITION - Add ONCE
 	else
-		explanation_text = "Free objective."
+		explanation_text = LANG("manual.obj_free", null)
 
 /datum/objective/assassinate/admin_edit(mob/admin)
 	admin_simple_target_pick(admin)
@@ -292,9 +303,9 @@ GLOBAL_LIST_EMPTY(objectives) //SKYRAT EDIT ADDITION
 /datum/objective/mutiny/update_explanation_text()
 	..()
 	if(target?.current)
-		explanation_text = "Assassinate or exile [target.name], the [!target_role_type ? target.assigned_role.title : english_list(target.get_special_roles())]."
+		explanation_text = LANG("manual.obj_mutiny", list(target.name, !target_role_type ? lang_localize_job_title(target.assigned_role?.title) : lang_english_list(target.get_special_roles())))
 	else
-		explanation_text = "Free objective."
+		explanation_text = LANG("manual.obj_free", null)
 
 /datum/objective/maroon
 	name = "maroon"
@@ -314,9 +325,9 @@ GLOBAL_LIST_EMPTY(objectives) //SKYRAT EDIT ADDITION
 
 /datum/objective/maroon/update_explanation_text()
 	if(target?.current)
-		explanation_text = "Prevent [target.name], the [!target_role_type ? target.assigned_role.title : english_list(target.get_special_roles())], from escaping alive."
+		explanation_text = LANG("manual.obj_maroon", list(target.name, !target_role_type ? lang_localize_job_title(target.assigned_role?.title) : lang_english_list(target.get_special_roles())))
 	else
-		explanation_text = "Free objective."
+		explanation_text = LANG("manual.obj_free", null)
 
 /datum/objective/maroon/admin_edit(mob/admin)
 	admin_simple_target_pick(admin)
@@ -345,9 +356,9 @@ GLOBAL_LIST_EMPTY(objectives) //SKYRAT EDIT ADDITION
 /datum/objective/debrain/update_explanation_text()
 	..()
 	if(target?.current)
-		explanation_text = "Steal the brain of [target.name], the [!target_role_type ? target.assigned_role.title : english_list(target.get_special_roles())]."
+		explanation_text = LANG("manual.obj_debrain", list(target.name, !target_role_type ? lang_localize_job_title(target.assigned_role?.title) : lang_english_list(target.get_special_roles())))
 	else
-		explanation_text = "Free objective."
+		explanation_text = LANG("manual.obj_free", null)
 
 /datum/objective/debrain/admin_edit(mob/admin)
 	admin_simple_target_pick(admin)
@@ -371,9 +382,9 @@ GLOBAL_LIST_EMPTY(objectives) //SKYRAT EDIT ADDITION
 /datum/objective/protect/update_explanation_text()
 	..()
 	if(target?.current)
-		explanation_text = "Protect [target.name], the [!target_role_type ? target.assigned_role.title : english_list(target.get_special_roles())]."
+		explanation_text = LANG("manual.obj_protect", list(target.name, !target_role_type ? lang_localize_job_title(target.assigned_role?.title) : lang_english_list(target.get_special_roles())))
 	else
-		explanation_text = "Free objective."
+		explanation_text = LANG("manual.obj_free", null)
 
 /datum/objective/protect/admin_edit(mob/admin)
 	admin_simple_target_pick(admin)
@@ -396,9 +407,9 @@ GLOBAL_LIST_EMPTY(objectives) //SKYRAT EDIT ADDITION
 /datum/objective/jailbreak/update_explanation_text()
 	..()
 	if(target?.current)
-		explanation_text = "Ensure that [target.name], the [!target_role_type ? target.assigned_role.title : english_list(target.get_special_roles())] escapes alive and out of custody."
+		explanation_text = LANG("manual.obj_jailbreak", list(target.name, !target_role_type ? lang_localize_job_title(target.assigned_role?.title) : lang_english_list(target.get_special_roles())))
 	else
-		explanation_text = "Free objective."
+		explanation_text = LANG("manual.obj_free", null)
 
 /datum/objective/jailbreak/admin_edit(mob/admin)
 	admin_simple_target_pick(admin)
@@ -412,9 +423,9 @@ GLOBAL_LIST_EMPTY(objectives) //SKYRAT EDIT ADDITION
 /datum/objective/jailbreak/detain/update_explanation_text()
 	..()
 	if(target?.current)
-		explanation_text = "Ensure that [target.name], the [!target_role_type ? target.assigned_role.title : english_list(target.get_special_roles())] is delivered to Nanotrasen alive and in custody."
+		explanation_text = LANG("manual.obj_detain", list(target.name, !target_role_type ? lang_localize_job_title(target.assigned_role?.title) : lang_english_list(target.get_special_roles())))
 	else
-		explanation_text = "Free objective."
+		explanation_text = LANG("manual.obj_free", null)
 
 /datum/objective/hijack
 	name = "hijack"
@@ -539,18 +550,18 @@ GLOBAL_LIST_EMPTY(objectives) //SKYRAT EDIT ADDITION
 /datum/objective/escape/escape_with_identity/update_explanation_text()
 	if(target?.current)
 		target_real_name = target.current.real_name
-		explanation_text = "Escape on the shuttle or an escape pod with the identity of [target_real_name], the [target.assigned_role.title]"
+		var/target_role = lang_localize_job_title(target.assigned_role?.title)
 		var/mob/living/carbon/human/H
 		if(ishuman(target.current))
 			H = target.current
 		if(H && H.get_id_name() != target_real_name)
 			target_missing_id = 1
+			explanation_text = LANG("manual.obj_escape_with_identity", list(target_real_name, target_role))
 		else
-			explanation_text += " while wearing their identification card"
-		explanation_text += "." //Proper punctuation is important!
+			explanation_text = LANG("manual.obj_escape_with_identity_id", list(target_real_name, target_role))
 
 	else
-		explanation_text = "Escape on the shuttle or an escape pod alive and without being in custody."
+		explanation_text = LANG("manual.obj_escape", null)
 
 /datum/objective/escape/escape_with_identity/check_completion()
 	var/list/datum/mind/owners = get_owners()
@@ -661,11 +672,11 @@ GLOBAL_LIST_EMPTY(possible_items)
 	if(item)
 		targetinfo = item
 		steal_target = targetinfo.targetitem
-		explanation_text = "Steal [targetinfo.name]."
+		explanation_text = LANG("manual.obj_steal", list(lang_reverse_text(targetinfo.name)))
 		give_special_equipment(targetinfo.special_equipment)
 		return steal_target
 	else
-		explanation_text = "Free objective."
+		explanation_text = LANG("manual.obj_free", null)
 		return
 
 /datum/objective/steal/admin_edit(mob/admin)
@@ -684,7 +695,7 @@ GLOBAL_LIST_EMPTY(possible_items)
 		if (!custom_name)
 			return
 		steal_target = custom_target
-		explanation_text = "Steal [custom_name]."
+		explanation_text = LANG("manual.obj_steal", list(lang_reverse_text(custom_name)))
 
 	else
 		set_target(new_target)
@@ -725,7 +736,10 @@ GLOBAL_LIST_EMPTY(possible_items)
 
 /datum/objective/capture/update_explanation_text()
 	. = ..()
-	explanation_text = "Capture [target_amount] lifeform\s with an energy net. Live, rare specimens are worth more."
+	if(target_amount == 1)
+		explanation_text = LANG("manual.obj_capture_one", null)
+	else
+		explanation_text = LANG("manual.obj_capture", list(target_amount))
 
 /datum/objective/capture/check_completion()//Basically runs through all the mobs in the area to determine how much they are worth.
 	var/captured_amount = 0
@@ -774,9 +788,9 @@ GLOBAL_LIST_EMPTY(possible_items)
 /datum/objective/protect_object/update_explanation_text()
 	. = ..()
 	if(protect_target)
-		explanation_text = "Protect \the [protect_target] at all costs."
+		explanation_text = LANG("manual.obj_protect_object", list(protect_target))
 	else
-		explanation_text = "Free objective."
+		explanation_text = LANG("manual.obj_free", null)
 
 /datum/objective/protect_object/check_completion()
 	return !isnull(protect_target)
@@ -811,7 +825,10 @@ GLOBAL_LIST_EMPTY(possible_items)
 
 /datum/objective/absorb/update_explanation_text()
 	. = ..()
-	explanation_text = "Extract [target_amount] compatible genome\s."
+	if(target_amount == 1)
+		explanation_text = LANG("manual.obj_absorb_one", null)
+	else
+		explanation_text = LANG("manual.obj_absorb", list(target_amount))
 
 /datum/objective/absorb/admin_edit(mob/admin)
 	var/count = input(admin,LANG("datum.dc90ede28eed22c5", null),LANG("datum.e7d38b6ba3708ce6", null),target_amount) as num|null
@@ -894,9 +911,9 @@ GLOBAL_LIST_EMPTY(possible_items)
 /datum/objective/destroy/update_explanation_text()
 	..()
 	if(target?.current)
-		explanation_text = "Destroy [target.name], the experimental AI."
+		explanation_text = LANG("manual.obj_destroy_ai", list(target.name))
 	else
-		explanation_text = "Free objective."
+		explanation_text = LANG("manual.obj_free", null)
 
 /datum/objective/destroy/admin_edit(mob/admin)
 	var/list/possible_targets = active_ais(1)

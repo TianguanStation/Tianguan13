@@ -246,8 +246,7 @@
 	for(var/area/possible_area as anything in dragon_owner.chosen_rift_areas)
 		converted_names += possible_area.get_original_area_name()
 
-	explanation_text = initial(explanation_text)
-	explanation_text += " Your possible rift locations are: [english_list(converted_names)]"
+	explanation_text = LANG("manual.obj2_dragon_summon_carp", list(lang_english_list(converted_names)))
 
 /datum/antagonist/space_dragon/roundend_report()
 	var/list/parts = list()

@@ -20,7 +20,7 @@
 	var/mob/living/new_mob = new spawn_type (null)
 	ADD_TRAIT(new_mob, TRAIT_STASIS, type)
 	post_spawn(new_mob)
-	var/mob/chosen_one = SSpolling.poll_ghost_candidates(ghost_alert_string + " (Warning: you will not be able to return to your body!)", check_jobban = role_type, poll_time = 10 SECONDS, alert_pic = new_mob, role_name_text = "shot at shuttle", amount_to_pick = 1)
+	var/mob/chosen_one = SSpolling.poll_ghost_candidates("[lang_reverse_text(ghost_alert_string)][LANG("manual.poll_no_return_warning", null)]", check_jobban = role_type, poll_time = 10 SECONDS, alert_pic = new_mob, role_name_text = "shot at shuttle", amount_to_pick = 1)
 	if(isnull(chosen_one) && !spawn_anyway_if_no_player || !isdead(chosen_one)) //we can get sniped if there's multiple spawns, so check if dead
 		qdel(new_mob)
 		return

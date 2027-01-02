@@ -87,11 +87,14 @@ const WireArea = () => {
       <Button fluid icon="chevron-left" onClick={() => act('view_legend')}>
         Back
       </Button>
-      <Box bold>{wires_name} wires:</Box>
+      <Box bold>
+        <span>{wires_name}</span> <span>wires:</span>
+      </Box>
       {wire_data.map((wire) => (
         <Box ml={1} m={1} key={wire.message}>
-          <span style={{ color: wire.color }}>{wire.color}</span>:{' '}
-          {wire.message}
+          <span style={{ color: wire.color }}>{wire.color}</span>
+          <span>: </span>
+          <span>{wire.message}</span>
         </Box>
       ))}
     </Section>
@@ -122,7 +125,19 @@ const MainMenu = () => {
       </Box>
       <Divider />
       <Box bold m={1.5} textAlign="center">
-        {area_notice}
+        {area_notice?.startsWith('You are now in the ') ? (
+          <>
+            You are now in the{' '}
+            <span>{area_notice.slice('You are now in the '.length)}</span>
+          </>
+        ) : area_notice?.startsWith('You are now in ') ? (
+          <>
+            You are now in{' '}
+            <span>{area_notice.slice('You are now in '.length)}</span>
+          </>
+        ) : (
+          area_notice
+        )}
       </Box>
       <Stack fill vertical>
         <Stack.Item>
@@ -169,7 +184,7 @@ const MainMenu = () => {
                   act(viewing ? 'hide_blueprints' : 'view_blueprints')
                 }
               >
-                {viewing ? 'Hide' : 'View'} structural data
+                {viewing ? 'Hide structural data' : 'View structural data'}
               </Button>
             </Stack.Item>
             {!!viewing && (

@@ -185,7 +185,65 @@ GLOBAL_VAR_INIT(i18n_miss_tag_regex, regex(@"<[^>]*>|&[#A-Za-z0-9]+;", "g"))
 	if(word_count < 3 && !(word_count == 2 && has_lower_start))
 		return
 	var/list/trimmed = run_tokens.Copy(1, last_word_index + 1)
-	runs += jointext(trimmed, " ")
+	var/joined = jointext(trimmed, " ")
+	if(length(joined) > I18N_MISS_MAX_LENGTH)
+		joined = lang_miss_clip_words(joined, 220)
+	runs += joined
+
+/// 在词边界处将超长纯 ASCII 英文片段裁剪到 `<= max_bytes` 字节并附加省略号（结果恒 ≤ I18N_MISS_MAX_LENGTH）。
+/proc/lang_miss_clip_words(text, max_bytes = 220)
+	var/limit = min(max_bytes, I18N_MISS_MAX_LENGTH - 3)
+	var/clipped = copytext(text, 1, limit + 2)
+	var/space = findlasttext(clipped, " ")
+	if(space > 1)
+		clipped = copytext(clipped, 1, space)
+	else
+		clipped = copytext(text, 1, limit + 1)
+	return "[trim(clipped)]…"
+
+/// 超长游戏内静态文本（纸张/书籍正文等）的漏翻采集：剥标签并压平空白后截取可读预览，
+/// 附带原长与短 md5 保证不超过 I18N_MISS_MAX_LENGTH（240 字节）而不被 lang_log_miss 静默丢弃。
+/proc/lang_log_miss_long(text, source, origin)
+	if(!GLOB.i18n_log_misses || !lang_runtime_is_ready() || !istext(text) || !length(text))
+		return
+	if(lang_contains_cjk(text))
+		return
+	var/static/regex/ascii_letter_re = regex(@"[A-Za-z]")
+	if(!ascii_letter_re.Find(text))
+		return
+	var/regex/tag_re = GLOB.i18n_miss_tag_regex
+	var/clean = tag_re.Replace(text, " ")
+	var/static/regex/ws_re = regex(@"\s+", "g")
+	clean = trim(ws_re.Replace(clean, " "))
+	if(!length(clean) || !ascii_letter_re.Find(clean))
+		return
+	var/preview = clean
+	if(length(clean) > 180)
+		var/suffix = "… \[len=[length(text)], md5=[copytext(md5(text), 1, 9)]\]"
+		var/max_bytes = I18N_MISS_MAX_LENGTH - length(suffix)
+		var/clipped = copytext_char(clean, 1, 181)
+		while(length(clipped) > max_bytes && length_char(clipped) > 1)
+			clipped = copytext_char(clipped, 1, length_char(clipped))
+		preview = "[clipped][suffix]"
+	lang_log_miss(preview, source, null, origin, null, null)
+
+/// 玩家自由输入长文本字段名：超长时视为玩家书写内容，不进 lang_log_miss_value 截断采集。
+GLOBAL_LIST_INIT(i18n_miss_freetext_fields, list(
+	"raw_text" = TRUE,
+	"body" = TRUE,
+	"comment" = TRUE,
+	"note" = TRUE,
+	"message" = TRUE,
+	"flavor_text" = TRUE,
+	"flavour_text" = TRUE,
+))
+
+/proc/lang_miss_is_freetext_field(field)
+	if(!istext(field) || !length(field))
+		return FALSE
+	var/dot = findlasttext(field, ".")
+	var/leaf = dot ? copytext(field, dot + 1) : field
+	return !!GLOB.i18n_miss_freetext_fields[leaf]
 
 /// **定点边界**的漏翻采集：与 lang_log_miss_scan 相对。
 ///
@@ -207,18 +265,31 @@ GLOBAL_VAR_INIT(i18n_miss_tag_regex, regex(@"<[^>]*>|&[#A-Za-z0-9]+;", "g"))
 /proc/lang_log_miss_value(text, source, origin, slot, field)
 	if(!GLOB.i18n_log_misses || !lang_runtime_is_ready() || !istext(text))
 		return
-	if(!isnull(GLOB.i18n_miss_counts[text]))
-		lang_log_miss(text, source, null, origin, slot, field)
+	var/length_of_text = length(text)
+	if(length_of_text < 2)
+		return
+	var/logged_text = text
+	if(length_of_text > I18N_MISS_MAX_LENGTH)
+		if(lang_miss_is_freetext_field(field))
+			return
+		for(var/i in 1 to length_of_text)
+			if(text2ascii(text, i) > 127)
+				return
+		var/prefix = copytext(text, 1, 221)
+		if(!lang_miss_value_candidate(prefix))
+			return
+		logged_text = "[copytext(text, 1, 216)]…"
+	if(!isnull(GLOB.i18n_miss_counts[logged_text]))
+		lang_log_miss(logged_text, source, null, origin, slot, field)
 		return
 	var/static/list/rejected = alist()
-	if(rejected[text])
+	if(rejected[logged_text])
 		return
-	var/length_of_text = length(text)
-	if(length_of_text < 2 || length_of_text > I18N_MISS_MAX_LENGTH || !lang_miss_value_candidate(text))
+	if(logged_text == text && !lang_miss_value_candidate(text))
 		if(length(rejected) < I18N_MISS_SCAN_MEMO_MAX)
 			rejected[text] = TRUE
 		return
-	lang_log_miss(text, source, null, origin, slot, field)
+	lang_log_miss(logged_text, source, null, origin, slot, field)
 
 /// 「这个值有没有可能是玩家可见文案」的形态判据。见 lang_log_miss_value。
 /proc/lang_miss_value_candidate(text)
@@ -253,6 +324,14 @@ GLOBAL_VAR_INIT(i18n_miss_tag_regex, regex(@"<[^>]*>|&[#A-Za-z0-9]+;", "g"))
 		return FALSE
 	var/static/regex/protocol_token = regex(@"^(?::[a-z]{1,3}|(?:Shift|Ctrl|Alt)[A-Z0-9])$")
 	if(protocol_token.Find(text))
+		return FALSE
+	// 纯数值+SI/游戏计量单位读数（如 `101.34 kPa`、`747.416 MeV`、`570 kW`、`0.00 moles`、`0.50 x`、`50 cr`）
+	var/static/regex/si_unit_re = regex(@"^\s*(?:(?:\{0\})?[-+]?[0-9]+(?:\.[0-9]+)?|\{0\})\s*(?:kPa|Pa|MPa|K|mol|moles|MeV|keV|GeV|eV|kW|MW|GW|W|mJ|kJ|MJ|GJ|J|Hz|kHz|MHz|RPM|GQ|TB|GB|MB|KB|B|m|cm|mm|kg|g|u|cl|mL|L|cm3|s|ms|cr|x)\s*$")
+	if(si_unit_re.Find(text))
+		return FALSE
+	// 倍率读数（`x2.5`）与密码盘/定时掩码（`CODE: *----`、`TIME: 180--`）
+	var/static/regex/multiplier_or_keypad_re = regex(@"^\s*(?:x[0-9]+(?:\.[0-9]+)?|(?:CODE|TIME):\s*[0-9*-]+)\s*$")
+	if(multiplier_or_keypad_re.Find(text))
 		return FALSE
 	return TRUE
 

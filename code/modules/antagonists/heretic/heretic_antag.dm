@@ -799,9 +799,9 @@
 			/*
 			if(!objective.check_completion())
 				succeeded = FALSE
-			parts += "<b>[lang_reverse_text("Objective")] #[count]</b>: [lang_reverse_text(objective.explanation_text)] [objective.get_roundend_success_suffix()]" // ZH EDIT - I18N - reverse non-interpolated full-sentence objectives (interpolated ones miss and still hit the to_chat boundary engine)
+			parts += "<b>[lang_reverse_text("Objective")] #[count]</b>: [objective.get_localized_explanation_text()] [objective.get_roundend_success_suffix()]" // ZH EDIT - I18N
 			*/
-			parts += "<b>[lang_reverse_text("Objective")] #[count]</b>: [lang_reverse_text(objective.explanation_text)]" // ZH EDIT - I18N - reverse non-interpolated full-sentence objectives (interpolated ones miss and still hit the to_chat boundary engine)
+			parts += "<b>[lang_reverse_text("Objective")] #[count]</b>: [objective.get_localized_explanation_text()]" // ZH EDIT - I18N
 			// SKYRAT EDIT END - No greentext
 			count++
 
@@ -1156,7 +1156,7 @@
 
 /datum/objective/minor_sacrifice/update_explanation_text()
 	. = ..()
-	explanation_text = "Sacrifice at least [target_amount] crewmembers."
+	explanation_text = LANG("manual.obj2_heretic_minor_sacrifice", list(target_amount))
 
 /datum/objective/minor_sacrifice/check_completion()
 	var/datum/antagonist/heretic/heretic_datum = owner?.has_antag_datum(/datum/antagonist/heretic)
@@ -1198,7 +1198,7 @@
 
 /datum/objective/heretic_research/update_explanation_text()
 	. = ..()
-	explanation_text = "Research at least [target_amount] knowledge from the Mansus. You start with [length(GLOB.heretic_start_knowledge)] researched."
+	explanation_text = LANG("manual.obj2_heretic_research", list(target_amount, length(GLOB.heretic_start_knowledge)))
 
 /datum/objective/heretic_research/check_completion()
 	var/datum/antagonist/heretic/heretic_datum = owner?.has_antag_datum(/datum/antagonist/heretic)

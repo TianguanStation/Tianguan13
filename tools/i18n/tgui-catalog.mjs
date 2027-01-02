@@ -1210,10 +1210,12 @@ const COMPONENT_PROP_LABELS = [
     component: 'SingleLoadout',
     props: ['name', 'blurb'],
   },
-  // 反派「改写目标」按钮：6 个反派界面各传一个 `button_title`，组件内部渲染成
+  // 反派「改写目标」按钮：8 个反派界面各传一个 `button_title`，组件内部渲染成
   // `content={button_title}`（`content` 是可翻 prop，渲染期照常本地化），缺的只有抽取。
   ...[
     'AntagInfoChangeling',
+    'AntagInfoHeretic',
+    'AntagInfoHereticV2',
     'AntagInfoMalf',
     'AntagInfoNinja',
     'AntagInfoSpy',

@@ -49,7 +49,7 @@
 	missiondesc += "<BR> <B>5.</B> Protect, ensure, and uphold the rights of Pan-Slavic Commonwealth's, Kingdom of Agurkrral's and Free Teshari League's citizens on board [station_name()]. TerraGov citizens' wellbeing is up to your discretion."
 	missiondesc += "<BR> <B>6.</B> Attempt to subvert the station's crew in order to shift the station's territory under control of Pan-Slavic Commonwealth."
 
-	missiondesc += span_warning("<BR><B>Your Mission</B>: [ert_team.mission.explanation_text]")
+	missiondesc += span_warning("<BR>[LANG("manual.obj_ert_your_mission", list(ert_team.mission.get_localized_explanation_text()))]")
 	to_chat(owner,missiondesc)
 
 /datum/antagonist/ert/nri/commander

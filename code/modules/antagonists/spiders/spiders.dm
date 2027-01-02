@@ -27,7 +27,7 @@
 /datum/objective/spider/New(directive)
 	..()
 	if(directive)
-		explanation_text = "Your queen has given you a directive! Follow it at all costs: [directive]"
+		explanation_text = LANG("manual.obj2_spider_directive", list(directive))
 
 /datum/objective/spider/check_completion()
 	return owner.current && owner.current.stat != DEAD
@@ -44,7 +44,7 @@
 /datum/antagonist/spider/flesh/forge_objectives()
 	var/datum/objective/custom/destroy = new()
 	destroy.owner = owner
-	destroy.explanation_text = "Wreak havoc and consume living flesh."
+	destroy.explanation_text = LANG("manual.obj2_spider_flesh", null)
 	objectives += destroy
 
 	var/datum/objective/survive/dont_die = new()

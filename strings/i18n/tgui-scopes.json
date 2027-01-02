@@ -770,7 +770,7 @@
     "tgui:CargoRequests",
     "tgui:UsersScreen"
   ],
-  "Account balance: {0} credit{1}": [
+  "Account balance: {0} {1}": [
     "tgui:NtosPay"
   ],
   "Account made": [
@@ -3177,7 +3177,7 @@
   "Beaker:": [
     "tgui:ChemSeparator"
   ],
-  "Beaker: {0}{1}{2}{3}{4}{5}": [
+  "Beaker: {0}": [
     "tgui:RecipeLibrary"
   ],
   "Beanie (Colorable)": [
@@ -5229,6 +5229,9 @@
   ],
   "CKey": [
     "tgui:AdminVerbPanel"
+  ],
+  "CODE: {0}": [
+    "tgui:NuclearBomb"
   ],
   "COMMS": [
     "tgui:TramController"
@@ -12731,7 +12734,8 @@
     "tgui:AntagInfoRevolution"
   ],
   "Find your own path.": [
-    "tgui:AntagInfoHereticV2"
+    "tgui:AntagInfoHereticV2",
+    "tgui:constants"
   ],
   "Fine": [
     "tgui:CrimeWatcher",
@@ -15438,7 +15442,6 @@
     "dm:labels"
   ],
   "Hide": [
-    "tgui:Blueprints",
     "tgui:Color"
   ],
   "Hide Categories": [
@@ -15458,6 +15461,9 @@
   ],
   "Hide offline/paused": [
     "tgui:index"
+  ],
+  "Hide structural data": [
+    "tgui:Blueprints"
   ],
   "Hide the round's splashscreen and show the default splashscreen instead.": [
     "tgui:splashscreen"
@@ -17823,6 +17829,9 @@
   "Lamp Power": [
     "tgui:NtosRobotact"
   ],
+  "Lamp power usage: {0}": [
+    "tgui:NtosRobotact"
+  ],
   "Land": [
     "tgui:constants"
   ],
@@ -18609,6 +18618,9 @@
   ],
   "Loading columns...": [
     "tgui:AdminTicketStats"
+  ],
+  "Loading research techweb...": [
+    "tgui:Start"
   ],
   "Loading...": [
     "tgui:StationVoiceConsole",
@@ -27910,6 +27922,9 @@
   "Reject": [
     "tgui:TtsVoiceReview"
   ],
+  "Reject Ascension": [
+    "tgui:constants"
+  ],
   "Reject incoming call(s)": [
     "tgui:Holopad"
   ],
@@ -32379,6 +32394,9 @@
   "Specific Target": [
     "tgui:constants"
   ],
+  "Specify Own Objectives": [
+    "tgui:constants"
+  ],
   "Specimen": [
     "tgui:Specimen"
   ],
@@ -34076,6 +34094,9 @@
   ],
   "THIS CHANNEL IS PASSWORD PROTECTED": [
     "tgui:NtosNetChat"
+  ],
+  "TIME: {0}": [
+    "tgui:NuclearBomb"
   ],
   "TMC Coat": [
     "dm:labels"
@@ -36545,6 +36566,12 @@
   "Transfer ownership": [
     "tgui:HilbertsHotelRoomControl"
   ],
+  "Transfer: From {0}": [
+    "tgui:NtosPay"
+  ],
+  "Transfer: To {0}": [
+    "tgui:NtosPay"
+  ],
   "Transform": [
     "tgui:AntagInfoChangeling",
     "tgui:PlayerPanel"
@@ -36822,7 +36849,8 @@
     "tgui:AntagInfoRevolution"
   ],
   "Turn your back on the Mansus to accomplish a task of your choosing. Selecting this option will prevent you from ascending!": [
-    "tgui:AntagInfoHeretic"
+    "tgui:AntagInfoHeretic",
+    "tgui:constants"
   ],
   "Turret Control": [
     "tgui:AuxBaseConsole"
@@ -37710,7 +37738,6 @@
     "dm:labels"
   ],
   "View": [
-    "tgui:Blueprints",
     "tgui:DeathmatchPanel",
     "tgui:Modify",
     "tgui:NtosRobotact",
@@ -37789,6 +37816,9 @@
   ],
   "View playtime for this player": [
     "tgui:PlayerPlaytimes"
+  ],
+  "View structural data": [
+    "tgui:Blueprints"
   ],
   "View wire color legend": [
     "tgui:Blueprints"
@@ -39560,6 +39590,12 @@
   "You are not on a shuttle frame.": [
     "tgui:ShuttleBlueprints"
   ],
+  "You are now in the {0}": [
+    "tgui:Blueprints"
+  ],
+  "You are now in {0}": [
+    "tgui:Blueprints"
+  ],
   "You are part of the fleshmind, this means any fleshmind entities, structures, mobs are your ally. You must not attack them. You must roleplay that you are part of the fleshmind. Your number one goal is converting other hosts and spreading the flesh.": [
     "dm:antagonists",
     "tgui:AntagInfoWirePriest"
@@ -39596,6 +39632,7 @@
   ],
   "You are the {0}!": [
     "tgui:AntagInfoBrother",
+    "tgui:AntagInfoClock",
     "tgui:AntagInfoGeneric"
   ],
   "You are the {0}.": [
@@ -39957,7 +39994,7 @@
     "tgui:FoodPreferences"
   ],
   "Your current objectives": [
-    "tgui:Objectives"
+    "tgui:constants"
   ],
   "Your current objectives:": [
     "tgui:AntagInfoBloodsucker"
@@ -40124,7 +40161,13 @@
   "[Department x {0}]": [
     "tgui:CargoCart"
   ],
-  "[Door is {0}{1}{2}!]": [
+  "[Door is bolted and welded!]": [
+    "tgui:AiAirlock"
+  ],
+  "[Door is bolted!]": [
+    "tgui:AiAirlock"
+  ],
+  "[Door is welded!]": [
     "tgui:AiAirlock"
   ],
   "[MAXXED]": [
@@ -40253,7 +40296,6 @@
     "dm:labels"
   ],
   "and": [
-    "tgui:AiAirlock",
     "tgui:BubberChangelog",
     "tgui:Changelog"
   ],
@@ -40373,9 +40415,6 @@
   ],
   "blur": [
     "dm:labels"
-  ],
-  "bolted": [
-    "tgui:AiAirlock"
   ],
   "bone": [
     "dm:labels"
@@ -40831,11 +40870,15 @@
   "creator name": [
     "tgui:PaintingAdminPanel"
   ],
+  "credit": [
+    "tgui:NtosPay"
+  ],
   "credit value": [
     "tgui:PaintingAdminPanel"
   ],
   "credits": [
-    "tgui:CargoExpress"
+    "tgui:CargoExpress",
+    "tgui:NtosPay"
   ],
   "crown medal": [
     "dm:labels"
@@ -41869,7 +41912,6 @@
     "tgui:JobsPage",
     "tgui:NaniteChamberControl",
     "tgui:NaniteCloudControl",
-    "tgui:NtosPay",
     "tgui:Puzzgrid",
     "tgui:VotePanel",
     "tgui:constants",
@@ -42269,9 +42311,6 @@
   "ways": [
     "tgui:AntagInfoHereticV2"
   ],
-  "welded": [
-    "tgui:AiAirlock"
-  ],
   "while {0}.LIFE != {1}DEAD": [
     "tgui:AntagInfoGlitch"
   ],
@@ -42280,6 +42319,9 @@
   ],
   "width": [
     "tgui:PaintingAdminPanel"
+  ],
+  "wires:": [
+    "tgui:Blueprints"
   ],
   "wood": [
     "dm:labels"
@@ -42461,6 +42503,9 @@
   "{0} Loadout Preset": [
     "tgui:index"
   ],
+  "{0} Model": [
+    "tgui:NtosCyborgRemoteMonitor"
+  ],
   "{0} Moles": [
     "tgui:Supermatter"
   ],
@@ -42631,8 +42676,15 @@
   "{0} member{1}": [
     "tgui:CTFPanel"
   ],
+  "{0} moles": [
+    "tgui:Gases"
+  ],
+  "{0} of {1}": [
+    "tgui:ModulesPane"
+  ],
   "{0} of {1} units": [
-    "tgui:Biogenerator"
+    "tgui:Biogenerator",
+    "tgui:ModulesPane"
   ],
   "{0} organic life at any cost.": [
     "tgui:AntagInfoGlitch"
@@ -42685,9 +42737,6 @@
   "{0} storyteller": [
     "tgui:ZubbersStoryteller"
   ],
-  "{0} structural data": [
-    "tgui:Blueprints"
-  ],
   "{0} the control panel.": [
     "tgui:SimpleBot"
   ],
@@ -42719,9 +42768,6 @@
   ],
   "{0} until next update": [
     "tgui:MatMarket"
-  ],
-  "{0} wires:": [
-    "tgui:Blueprints"
   ],
   "{0} wishes for {1}.": [
     "tgui:ReligiousTool"
@@ -42768,6 +42814,9 @@
   ],
   "{0}'s particles": [
     "tgui:index"
+  ],
+  "{0}, {1} uses left": [
+    "tgui:ModulesPane"
   ],
   "{0}.prg downloaded": [
     "tgui:NtosNetDownloader"
@@ -42825,9 +42874,6 @@
   ],
   "{0}Injection control:": [
     "tgui:Gases"
-  ],
-  "{0}Lamp power usage: {1}": [
-    "tgui:NtosRobotact"
   ],
   "{0}MP": [
     "tgui:NtosArcade"

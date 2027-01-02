@@ -122,7 +122,7 @@
 		parts += "<b>The cultists' objectives were:</b>"
 		var/count = 1
 		for(var/datum/objective/objective in objectives)
-			parts += "<b>[lang_reverse_text("Objective")] #[count]</b>: [lang_reverse_text(objective.explanation_text)] [objective.get_roundend_success_suffix()]" // ZH EDIT - I18N - reverse non-interpolated full-sentence objectives (interpolated ones miss and still hit the to_chat boundary engine)
+			parts += "<b>[lang_reverse_text("Objective")] #[count]</b>: [objective.get_localized_explanation_text()] [objective.get_roundend_success_suffix()]" // ZH EDIT - I18N
 			count++
 
 	if(members.len)

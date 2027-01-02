@@ -198,36 +198,32 @@
 
 /obj/item/paper/triage/Initialize(mapload)
 	name = "\"[severity]\" [name]"
-	default_raw_text = {"
-		<center>
-			<h2>TAG - TRIAGE</h2>
-		</center>
-		<b>Name:</b><br>
-		\[______________________________\]<br>
-		<center>
-			<h3>- [uppertext(severity)] -<h3>
-			<h4>[severity_to_subtitle()]</h4>
-		</center>
-		<b>Injuries:</b><br>
-		\[________________________________________\]<br>
-		\[________________________________________\]<br>
-		\[________________________________________\]<br>
-		\[________________________________________\]<br>
-		\[________________________________________\]<br>
-	"}
+	default_raw_text = LANG("manual.w5_triage_card_body", list(severity_to_label(), severity_to_subtitle()))
 	return ..()
+
+/obj/item/paper/triage/proc/severity_to_label()
+	switch(severity)
+		if(SEVERITY_DEAD)
+			return LANG("manual.w5_triage_sev_dead", null)
+		if(SEVERITY_IMMEDIATE)
+			return LANG("manual.w5_triage_sev_immediate", null)
+		if(SEVERITY_DELAYED)
+			return LANG("manual.w5_triage_sev_delayed", null)
+		if(SEVERITY_MINIMAL)
+			return LANG("manual.w5_triage_sev_minimal", null)
+	return uppertext(severity)
 
 /obj/item/paper/triage/proc/severity_to_subtitle()
 	switch(severity)
 		if(SEVERITY_DEAD)
-			return "NO RESPIRATION"
+			return LANG("manual.w5_triage_sub_dead", null)
 		if(SEVERITY_IMMEDIATE)
-			return "LIFE THREATENING"
+			return LANG("manual.w5_triage_sub_immediate", null)
 		if(SEVERITY_DELAYED)
-			return "SERIOUS INJURIES - NOT LIFE THREATENING"
+			return LANG("manual.w5_triage_sub_delayed", null)
 		if(SEVERITY_MINIMAL)
-			return "MINOR INJURIES - WALKING WOUNDED"
-	return "UNKNOWN"
+			return LANG("manual.w5_triage_sub_minimal", null)
+	return LANG("manual.w5_triage_sub_unknown", null)
 
 /obj/item/paper/triage/examine(mob/user)
 	. = ..()

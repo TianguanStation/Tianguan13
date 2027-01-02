@@ -184,6 +184,7 @@ export function startChatStateMigration(state: StoredChatSettings): void {
   const parsed = storedSettingsSchema.safeParse(state);
   if (!parsed.success) {
     console.error('Failed to parse stored chat settings:', parsed.error);
+    chatRenderer.changePage(mainPage);
     return;
   }
   const { settings: loaded, dirty: wasInconsistent } = normalizeChatSettings(

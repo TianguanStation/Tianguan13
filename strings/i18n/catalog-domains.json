@@ -81,6 +81,7 @@
 		"map_vote_hud_labels.json": { "domain": "scoped:map_vote_hud_labels", "owner": "manual" },
 		"radial_menu_labels.json": { "domain": "scoped:radial_menu_labels", "owner": "manual" },
 		"examine_key_hints.json": { "domain": "scoped:examine_key_hints", "owner": "manual" },
+		"paper_texts.json": { "domain": "scoped:paper_texts", "owner": "manual" },
 		"pipe_recipe_labels.json": { "domain": "scoped:pipe_recipe_labels", "owner": "manual" },
 		"phobia_words.json": { "domain": "scoped:phobia_words", "owner": "manual" },
 		"dream_nouns.json": { "domain": "scoped:dream_nouns", "owner": "manual" },

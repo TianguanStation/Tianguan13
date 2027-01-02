@@ -103,7 +103,7 @@
 		for(var/datum/objective/objective as anything in all_objectives)
 			if(!objective) //nulls? in my objective list? it's more likely than you think.
 				continue
-			changeling.antag_memory += " [lang_reverse_text("Objective")] #[obj_count++]: [lang_reverse_text(objective.explanation_text)]." // ZH EDIT - I18N - reverse non-interpolated full-sentence objectives (interpolated ones miss and still hit the to_chat boundary engine)
+			changeling.antag_memory += " [lang_reverse_text("Objective")] #[obj_count++]: [objective.get_localized_explanation_text()]." // ZH EDIT - I18N
 			var/list/datum/mind/other_owners = objective.get_owners() - suckedbrain
 			if(!other_owners.len)
 				continue

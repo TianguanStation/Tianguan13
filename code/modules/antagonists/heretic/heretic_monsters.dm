@@ -43,7 +43,7 @@
 
 	var/datum/objective/master_obj = new()
 	master_obj.owner = owner
-	master_obj.explanation_text = "Assist your master."
+	master_obj.explanation_text = LANG("manual.obj2_heretic_monster_assist", null)
 	master_obj.completed = TRUE
 
 	objectives += master_obj

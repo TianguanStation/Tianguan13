@@ -120,10 +120,16 @@ const UplinkSection = (props) => {
             <Stack.Item bold>
               {uplink_intro}
               <br />
-              {code && <span style={goalstyle}>Code: {code}</span>}
+              {code && (
+                <span style={goalstyle}>
+                  Code: <span>{code}</span>
+                </span>
+              )}
               <br />
               {failsafe_code && (
-                <span style={badstyle}>Failsafe: {failsafe_code}</span>
+                <span style={badstyle}>
+                  Failsafe: <span>{failsafe_code}</span>
+                </span>
               )}
             </Stack.Item>
             <Stack.Divider />

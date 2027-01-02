@@ -73,10 +73,10 @@ export const ShuttleManipulatorStatus = (props) => {
             <Table.Cell>{shuttle.id}</Table.Cell>
             <Table.Cell>{shuttle.status}</Table.Cell>
             <Table.Cell>
-              {shuttle.mode}
+              <span>{shuttle.mode}</span>
               {!!shuttle.timer && (
                 <>
-                  ({shuttle.timeleft})
+                  <span>({shuttle.timeleft})</span>
                   <Button
                     content="Fast Travel"
                     key={shuttle.id}
@@ -212,8 +212,10 @@ export const ShuttleManipulatorModification = (props) => {
                     />
                   }
                 >
-                  {existingShuttle.status}
-                  {!!existingShuttle.timer && <>({existingShuttle.timeleft})</>}
+                  <span>{existingShuttle.status}</span>
+                  {!!existingShuttle.timer && (
+                    <span>({existingShuttle.timeleft})</span>
+                  )}
                 </LabeledList.Item>
               </LabeledList>
             </Section>

@@ -17,10 +17,27 @@
 
 /obj/effect/mob_spawn/ghost_role/human/prisoner_transport/Initialize(mapload)
 	. = ..()
-	var/list/crimes = list("murder", "larceny", "embezzlement", "unionization", "dereliction of duty", "kidnapping", "gross incompetence", "grand theft", "collaboration with the Syndicate", \
-	"worship of a forbidden deity", "interspecies relations", "mutiny")
-	flavour_text += "[pick(crimes)]. but regardless of that, it seems like your crime doesn't matter now. You don't know where you are, but you know that it's out to kill you, and you're not going \
-	to lose this opportunity. Find a way to get out of this mess and back to where you rightfully belong - your [pick("house", "apartment", "spaceship", "station")]."
+	var/list/crimes = list(
+		LANG("manual.spawner_prisoner_crime_murder", null),
+		LANG("manual.spawner_prisoner_crime_larceny", null),
+		LANG("manual.spawner_prisoner_crime_embezzlement", null),
+		LANG("manual.spawner_prisoner_crime_unionization", null),
+		LANG("manual.spawner_prisoner_crime_dereliction", null),
+		LANG("manual.spawner_prisoner_crime_kidnapping", null),
+		LANG("manual.spawner_prisoner_crime_incompetence", null),
+		LANG("manual.spawner_prisoner_crime_grand_theft", null),
+		LANG("manual.spawner_prisoner_crime_syndicate", null),
+		LANG("manual.spawner_prisoner_crime_heresy", null),
+		LANG("manual.spawner_prisoner_crime_interspecies", null),
+		LANG("manual.spawner_prisoner_crime_mutiny", null),
+	)
+	var/home = pick(
+		LANG("manual.spawner_prisoner_home_house", null),
+		LANG("manual.spawner_prisoner_home_apartment", null),
+		LANG("manual.spawner_prisoner_home_spaceship", null),
+		LANG("manual.spawner_prisoner_home_station", null),
+	)
+	flavour_text = LANG("manual.spawner_prisoner_backstory", list(pick(crimes), home))
 
 /obj/effect/mob_spawn/ghost_role/human/prisoner_transport/Destroy()
 	new /obj/structure/fluff/empty_sleeper/syndicate(get_turf(src))

@@ -638,3 +638,163 @@
 	TEST_ASSERT_EQUAL(panel_labels["Reconnect"], "重连", "Chat Reconnect button must localize")
 	TEST_ASSERT_NULL(panel_labels["OOC"], "Chat CommandBar OOC mode must stay English")
 	TEST_ASSERT_NULL(panel_labels["LOOC"], "Chat LOOC label must stay English")
+
+	// 8. Wave-5: paper localization, long miss capture, and SI-unit miss filtering.
+	var/obj/item/paper/law_rack_tutorial/law_rack = allocate(/obj/item/paper/law_rack_tutorial)
+	TEST_ASSERT_EQUAL(LAZYLEN(law_rack.raw_text_inputs), 1, "Law rack tutorial paper must initialize with one text block")
+	var/law_rack_text = law_rack.raw_text_inputs[1].raw_text
+	TEST_ASSERT(lang_contains_cjk(law_rack_text) && findtext(law_rack_text, "广播模块架") && !findtext(law_rack_text, "brand new way to interact"), "Law rack tutorial paper must localize via obj.json reverse lookup: [law_rack_text]")
+	TEST_ASSERT_EQUAL(lang_localize_paper_text("\r\n[law_rack.default_raw_text]\r\n", "/obj/item/paper/law_rack_tutorial#default_raw_text"), "\r\n[law_rack_text]\r\n", "Paper localization must normalize CRLF and preserve outer whitespace")
+
+	var/obj/item/paper/guides/carnivorous_blood/blood_guide = allocate(/obj/item/paper/guides/carnivorous_blood)
+	var/blood_guide_text = blood_guide.raw_text_inputs[1].raw_text
+	TEST_ASSERT(lang_contains_cjk(blood_guide_text) && !findtext(blood_guide_text, "Carnivorous Blood"), "Carnivorous blood guide must localize despite bracket escapes and biohazard symbols: [blood_guide_text]")
+
+	var/obj/item/paper/lures_instructions/lures_guide = allocate(/obj/item/paper/lures_instructions)
+	var/lures_guide_text = lures_guide.raw_text_inputs[1].raw_text
+	TEST_ASSERT(lang_contains_cjk(lures_guide_text) && !findtext(lures_guide_text, "Thank you for buying this set"), "Fishing lures instructions must localize cleanly: [lures_guide_text]")
+
+	var/obj/item/paper/paperslip/corporate/fluff/spare_id_safe_code/spare_code_paper = allocate(/obj/item/paper/paperslip/corporate/fluff/spare_id_safe_code)
+	var/spare_code_text = spare_code_paper.raw_text_inputs[1].raw_text
+	TEST_ASSERT(lang_contains_cjk(spare_code_text) && !findtext(spare_code_text, "dedicated safe on the bridge"), "Dynamic Captain spare ID safe code paper must localize via LANG: [spare_code_text]")
+
+	// Player-written paper text added directly via add_raw_text must never be translated or logged as a miss.
+	var/w5_saved_log_misses = GLOB.i18n_log_misses
+	var/w5_saved_site_count = GLOB.i18n_miss_site_count
+	GLOB.i18n_log_misses = TRUE
+
+	var/obj/item/paper/player_note_paper = allocate(/obj/item/paper)
+	var/player_note_text = "Zxqv player handwritten memo about brig keys"
+	player_note_paper.add_raw_text(player_note_text)
+	TEST_ASSERT_EQUAL(player_note_paper.raw_text_inputs[1].raw_text, player_note_text, "Player-written paper text must stay verbatim")
+	TEST_ASSERT(isnull(GLOB.i18n_miss_counts[player_note_text]), "Player-written paper text must never be logged as a miss")
+
+	// Long untranslated game paper must be captured by lang_log_miss_long with clipped preview <= 240 bytes.
+	var/w5_long_paper = "<b>Zxqv Untranslated Paper Notice</b><br>This synthetic game-authored document exceeds two hundred forty bytes so that we verify lang_log_miss_long strips markup, flattens whitespace, appends original length and short md5 digest, and never gets silently dropped by the 240-byte cap."
+	var/w5_long_expected_prefix = "Zxqv Untranslated Paper Notice This synthetic game-authored document exceeds two hundred forty bytes so that we verify lang_log_miss_long strips markup, flattens whitespace, append"
+	var/w5_long_expected_key = "[w5_long_expected_prefix]… \[len=[length(w5_long_paper)], md5=[copytext(md5(w5_long_paper), 1, 9)]\]"
+	GLOB.i18n_miss_counts -= w5_long_expected_key
+	GLOB.i18n_miss_sites -= w5_long_expected_key
+	lang_localize_paper_text(w5_long_paper, "/obj/item/paper/w5_probe#default_raw_text")
+	TEST_ASSERT(length(w5_long_expected_key) <= 240, "Clipped long miss preview must fit within 240 bytes")
+	TEST_ASSERT_EQUAL(GLOB.i18n_miss_counts[w5_long_expected_key], 1, "Untranslated long paper must be captured by lang_log_miss_long")
+	GLOB.i18n_miss_counts -= w5_long_expected_key
+	GLOB.i18n_miss_sites -= w5_long_expected_key
+
+	// Already translated Chinese paper must not trigger lang_log_miss_long.
+	var/w5_zh_paper = "已翻译的测试纸张内容 Alpha Beta Gamma"
+	lang_log_miss_long(w5_zh_paper, "paper", "/obj/item/paper/w5_zh_probe#default_raw_text")
+	TEST_ASSERT(isnull(GLOB.i18n_miss_counts[w5_zh_paper]), "Already translated Chinese text must not log as a long miss")
+
+	// lang_log_miss_value must capture >240-byte non-freetext game values clipped, while skipping player freetext fields.
+	var/w5_long_desc = "Zxqv synthetic untranslated item description that stretches past two hundred forty bytes in length to ensure game-authored descriptions are clipped and recorded instead of being silently dropped while still skipping player free text fields cleanly."
+	var/w5_long_desc_key = "[copytext(w5_long_desc, 1, 216)]…"
+	GLOB.i18n_miss_counts -= w5_long_desc_key
+	GLOB.i18n_miss_sites -= w5_long_desc_key
+	lang_log_miss_value(w5_long_desc, "tgui", "TGUI Probe", null, "data.raw_text")
+	lang_log_miss_value(w5_long_desc, "tgui", "TGUI Probe", null, "static_data.flavor_text")
+	TEST_ASSERT(isnull(GLOB.i18n_miss_counts[w5_long_desc_key]), "Long player freetext fields must not be logged by lang_log_miss_value")
+	lang_log_miss_value(w5_long_desc, "desc", "/obj/item/w5_probe", null, "static_data.desc")
+	TEST_ASSERT_EQUAL(GLOB.i18n_miss_counts[w5_long_desc_key], 1, "Long non-freetext game values must be clipped and logged by lang_log_miss_value")
+	GLOB.i18n_miss_counts -= w5_long_desc_key
+	GLOB.i18n_miss_sites -= w5_long_desc_key
+	GLOB.i18n_miss_site_count = w5_saved_site_count
+	GLOB.i18n_log_misses = w5_saved_log_misses
+
+	// SI/game unit readouts and keypad masks must be filtered out of miss logging.
+	for(var/noise_readout in list("101.34 kPa", "747.416 MeV", "-3.386 MeV", "570 kW", "74.25 K", "0.00 moles", "0.50 x", "x2.5", "50 cr", "400 kJ", "{0} kPa", "CODE: *----", "TIME: 180--"))
+		TEST_ASSERT(!lang_miss_value_candidate(noise_readout), "SI/game readout or keypad mask must be rejected by miss filter: [noise_readout]")
+	TEST_ASSERT(lang_miss_value_candidate("20 melee hits"), "Counted gameplay UI phrase must still pass miss filter")
+	TEST_ASSERT(lang_miss_value_candidate("1.7 shots"), "Counted shot phrase must still pass miss filter")
+
+	// 9. Antagonist objectives: static get_localized_explanation_text(), dynamic LANG() objectives, and manual.obj_* templates.
+	var/datum/objective/hijack/obj_hijack = allocate(/datum/objective/hijack)
+	var/hijack_zh = obj_hijack.get_localized_explanation_text()
+	TEST_ASSERT(lang_contains_cjk(hijack_zh) && !findtext(hijack_zh, "Hijack the emergency shuttle"), "Static hijack objective must localize via get_localized_explanation_text(): [hijack_zh]")
+
+	var/datum/objective/survive/obj_survive = allocate(/datum/objective/survive)
+	var/survive_zh = obj_survive.get_localized_explanation_text()
+	TEST_ASSERT(lang_contains_cjk(survive_zh) && !findtext(survive_zh, "Stay alive"), "Static survive objective must localize via get_localized_explanation_text(): [survive_zh]")
+
+	var/datum/objective/escape/obj_escape = allocate(/datum/objective/escape)
+	var/escape_zh = obj_escape.get_localized_explanation_text()
+	TEST_ASSERT(lang_contains_cjk(escape_zh) && !findtext(escape_zh, "Escape on the shuttle"), "Static escape objective must localize via get_localized_explanation_text(): [escape_zh]")
+
+	var/mob/living/carbon/human/obj_target_mob = allocate(/mob/living/carbon/human/consistent)
+	obj_target_mob.fully_replace_character_name(null, "Zxqv Qwrp")
+	obj_target_mob.mind_initialize()
+	obj_target_mob.mind.name = "Zxqv Qwrp"
+	obj_target_mob.mind.set_assigned_role(SSjob.get_job_type(/datum/job/chief_engineer))
+
+	var/datum/objective/assassinate/obj_assassinate = allocate(/datum/objective/assassinate)
+	obj_assassinate.target = obj_target_mob.mind
+	obj_assassinate.update_explanation_text()
+	var/assassinate_zh = obj_assassinate.get_localized_explanation_text()
+	TEST_ASSERT(lang_contains_cjk(assassinate_zh) && findtext(assassinate_zh, "总工程师") && findtext(assassinate_zh, "Zxqv Qwrp") && !findtext(assassinate_zh, "{") && !findtext(assassinate_zh, "\\") && !findtext(assassinate_zh, "Assassinate"), "Dynamic assassinate objective must localize job title and phrasing cleanly: [assassinate_zh]")
+
+	var/datum/objective/protect/obj_protect = allocate(/datum/objective/protect)
+	obj_protect.target = obj_target_mob.mind
+	obj_protect.update_explanation_text()
+	var/protect_zh = obj_protect.get_localized_explanation_text()
+	TEST_ASSERT(lang_contains_cjk(protect_zh) && findtext(protect_zh, "总工程师") && findtext(protect_zh, "Zxqv Qwrp") && !findtext(protect_zh, "{") && !findtext(protect_zh, "\\") && !findtext(protect_zh, "Protect"), "Dynamic protect objective must localize cleanly: [protect_zh]")
+
+	var/datum/objective/maroon/obj_maroon = allocate(/datum/objective/maroon)
+	obj_maroon.target = obj_target_mob.mind
+	obj_maroon.update_explanation_text()
+	var/maroon_zh = obj_maroon.get_localized_explanation_text()
+	TEST_ASSERT(lang_contains_cjk(maroon_zh) && findtext(maroon_zh, "总工程师") && findtext(maroon_zh, "Zxqv Qwrp") && !findtext(maroon_zh, "{") && !findtext(maroon_zh, "\\") && !findtext(maroon_zh, "Prevent"), "Dynamic maroon objective must localize cleanly: [maroon_zh]")
+
+	var/datum/objective_item/test_steal_item = allocate(/datum/objective_item)
+	test_steal_item.name = "the chief engineer's belt"
+	var/datum/objective/steal/obj_steal = allocate(/datum/objective/steal)
+	obj_steal.owner = obj_target_mob.mind
+	obj_steal.set_target(test_steal_item)
+	var/steal_zh = obj_steal.get_localized_explanation_text()
+	TEST_ASSERT(lang_contains_cjk(steal_zh) && findtext(steal_zh, "总工程师的工具腰带") && !findtext(steal_zh, "{") && !findtext(steal_zh, "\\") && !findtext(steal_zh, "Steal"), "Dynamic steal objective must localize steal item name cleanly: [steal_zh]")
+
+	// Verify manual.obj_* templates render cleanly with zero placeholder or escape leaks.
+	var/list/obj_template_checks = list(
+		LANG("manual.obj_free", null),
+		LANG("manual.obj_uplink_directive", list("ALPHA")),
+		LANG("manual.obj_ert_your_mission", list("协助空间站。")),
+		LANG("manual.obj_ert_official_review", list("NSV Test")),
+		LANG("manual.obj_capture", list(5)),
+		LANG("manual.obj_absorb", list(4)),
+		LANG("manual.obj_destroy_ai", list("HAL-9000")),
+	)
+	for(var/rendered_obj in obj_template_checks)
+		TEST_ASSERT(lang_contains_cjk(rendered_obj) && !findtext(rendered_obj, "{") && !findtext(rendered_obj, "\\"), "manual.obj_* template must render cleanly in zh-Hans: [rendered_obj]")
+
+	// 10. Ghost spawners: dynamic Initialize() flavour_text (hermit, prisoner_transport) & static spawner texts.
+	var/obj/effect/mob_spawn/ghost_role/human/hermit/test_hermit = allocate(/obj/effect/mob_spawn/ghost_role/human/hermit)
+	TEST_ASSERT(lang_contains_cjk(test_hermit.flavour_text) && !findtext(test_hermit.flavour_text, "Each day you barely scrape by") && !findtext(test_hermit.flavour_text, "you're an exile") && !findtext(test_hermit.flavour_text, "you were"), "Hermit ghost spawner flavour_text must localize both prefix and random backstory: [test_hermit.flavour_text]")
+
+	var/obj/effect/mob_spawn/ghost_role/human/hermit/icemoon/test_icemoon_hermit = allocate(/obj/effect/mob_spawn/ghost_role/human/hermit/icemoon)
+	TEST_ASSERT(lang_contains_cjk(test_icemoon_hermit.flavour_text) && !findtext(test_icemoon_hermit.flavour_text, "hunting polar bears") && !findtext(test_icemoon_hermit.flavour_text, "you were"), "Icemoon hermit ghost spawner flavour_text must localize both prefix and random backstory: [test_icemoon_hermit.flavour_text]")
+
+	var/obj/effect/mob_spawn/ghost_role/human/prisoner_transport/test_prisoner = allocate(/obj/effect/mob_spawn/ghost_role/human/prisoner_transport)
+	TEST_ASSERT(lang_contains_cjk(test_prisoner.flavour_text) && !findtext(test_prisoner.flavour_text, "your ship crashed") && !findtext(test_prisoner.flavour_text, "regardless of that"), "Prisoner transport spawner flavour_text must localize cleanly: [test_prisoner.flavour_text]")
+
+	TEST_ASSERT(lang_contains_cjk(lang_reverse_text("You are a syndicate science technician, employed in a top secret research facility developing biological weapons.")), "Lavaland syndicate ghost spawner you_are_text must localize via _ui_misc")
+	TEST_ASSERT(lang_contains_cjk(lang_reverse_text("Light - Your body emits a glowing light")), "Spacevine venus_flavor_text must localize via _ui_misc")
+
+	// 11. ERT polldesc & ghost poll prompts.
+	var/datum/ert/red/ert_red = new
+	var/ert_red_zh = ert_red.get_localized_polldesc()
+	TEST_ASSERT(lang_contains_cjk(ert_red_zh) && findtext(ert_red_zh, "红色警戒") && !findtext(ert_red_zh, "Code Red"), "Code Red ERT polldesc must localize cleanly: [ert_red_zh]")
+	var/datum/ert/blue/ert_blue = new
+	TEST_ASSERT(lang_contains_cjk(ert_blue.get_localized_polldesc()) && !findtext(ert_blue.get_localized_polldesc(), "Code Blue"), "Code Blue ERT polldesc must localize cleanly")
+	var/datum/ert/deathsquad/ert_ds = new
+	TEST_ASSERT(lang_contains_cjk(ert_ds.get_localized_polldesc()) && !findtext(ert_ds.get_localized_polldesc(), "Strike Team"), "Static ERT polldesc must localize via _poll.json: [ert_ds.get_localized_polldesc()]")
+	var/ert_poll_q = LANG("manual.poll_ert_question", list(span_notice(ert_red_zh)))
+	TEST_ASSERT(lang_contains_cjk(ert_poll_q) && findtext(ert_poll_q, "红色警戒") && !findtext(ert_poll_q, "Code Red") && !findtext(ert_poll_q, "{"), "ERT ghost poll question must render cleanly: [ert_poll_q]")
+	for(var/poll_rendered in list(
+		LANG("manual.poll_ert_drone", null),
+		LANG("manual.poll_heretic_eldritch_monster", null),
+		LANG("manual.poll_santa", null),
+		LANG("manual.poll_imposter_wizard", null),
+		LANG("manual.poll_battlecruiser_crew", null),
+		LANG("manual.poll_no_return_warning", null),
+		LANG("manual.poll_imaginary_friend", list(span_notice("Test Crew"))),
+	))
+		TEST_ASSERT(lang_contains_cjk(poll_rendered) && !findtext(poll_rendered, "{") && !findtext(poll_rendered, "\\"), "manual.poll_* template must render cleanly: [poll_rendered]")

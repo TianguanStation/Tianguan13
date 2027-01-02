@@ -47,7 +47,7 @@
 	var/total_infections = 0
 
 /datum/objective/changeling_zombie_infect/update_explanation_text()
-	explanation_text = "Infect at least [required_infections] other victims."
+	explanation_text = LANG("manual.obj3_changeling_zombie_infect", list(required_infections))
 
 /datum/objective/changeling_zombie_infect/check_completion()
 	return total_infections >= required_infections

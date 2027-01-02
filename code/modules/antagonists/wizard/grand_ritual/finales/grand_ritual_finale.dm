@@ -58,7 +58,7 @@
 	var/datum/objective/assassinate/wizard_murder = new
 	wizard_murder.owner = aggrieved_crewmate
 	wizard_murder.target = wizard
-	wizard_murder.explanation_text = "Kill [wizard.current.name], the one who did this."
+	wizard_murder.explanation_text = LANG("manual.obj2_wizard_vendetta", list(wizard.current.name))
 	antag_datum.objectives += wizard_murder
 
 	to_chat(aggrieved_crewmate.current, span_warning(LANG("datum.9736bd84f6b3ae8b", null)))

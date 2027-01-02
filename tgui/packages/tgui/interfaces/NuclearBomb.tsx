@@ -70,7 +70,19 @@ export function NuclearBomb(props) {
           </Box>
           <Stack mb={1.5}>
             <Stack.Item grow>
-              <Box className="NuclearBomb__displayBox">{status2}</Box>
+              <Box className="NuclearBomb__displayBox">
+                {status2?.startsWith('CODE: ') ? (
+                  <>
+                    CODE: <span>{status2.slice('CODE: '.length)}</span>
+                  </>
+                ) : status2?.startsWith('TIME: ') ? (
+                  <>
+                    TIME: <span>{status2.slice('TIME: '.length)}</span>
+                  </>
+                ) : (
+                  status2
+                )}
+              </Box>
             </Stack.Item>
             <Stack.Item>
               <Button

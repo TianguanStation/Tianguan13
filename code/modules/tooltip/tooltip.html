@@ -16,7 +16,8 @@
         position: absolute;
         top: 0;
         left: 0;
-        max-width: 298px;
+        width: max-content;
+        max-width: 340px;
         border: 2px solid #1b2967;
       }
 
@@ -226,7 +227,9 @@
         },
         hide: function () {
           window.location =
-            "byond://winset?id=" + tooltip.control + ";is-visible=false";
+            "byond://winset?id=" +
+            tooltip.control +
+            ";is-visible=false;size=999x999";
         },
         updateCallback: function (map) {
           if (typeof map === "undefined" || !map) {
@@ -385,9 +388,15 @@
           var docWidth = Math.floor($wrap.outerWidth() * pixelRatio),
             docHeight = Math.floor($wrap.outerHeight() * pixelRatio);
 
+          if (posX + docWidth > map.size.x) {
+            posX = Math.max(0, map.size.x - docWidth - tooltip.padding);
+          }
           if (posY + docHeight > map.size.y) {
             //Is the bottom edge below the window? Snap it up if so
             posY = posY - docHeight - realIconSizeY - tooltip.padding;
+          }
+          if (posY < 0) {
+            posY = 0;
           }
 
           //Actually size, move and show the tooltip box
@@ -416,6 +425,12 @@
           tooltip.text = text;
           tooltip.theme = theme;
           tooltip.special = special;
+
+          //Reset size before winget so async browser bridges apply 999x999 before updateCallback measures
+          window.location =
+            "byond://winset?id=" +
+            tooltip.control +
+            ";anchor1=0,0;size=999x999";
 
           //Go get the map details
           window.location =

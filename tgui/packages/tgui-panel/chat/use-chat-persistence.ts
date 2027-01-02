@@ -3,7 +3,7 @@ import DOMPurify from 'dompurify';
 import { useAtom, useAtomValue } from 'jotai';
 import { useEffect } from 'react';
 import { settingsLoadedAtom } from '../settings/atoms';
-import { chatLoadedAtom, versionAtom } from './atom';
+import { chatLoadedAtom, mainPage, versionAtom } from './atom';
 import { MESSAGE_SAVE_INTERVAL } from './constants';
 import { saveChatToStorage } from './helpers';
 import { startChatStateMigration } from './migration';
@@ -28,10 +28,17 @@ export function useChatPersistence() {
     if (!loaded && settingsLoaded) {
       async function fetchChat(): Promise<void> {
         console.log('Initializing chat');
-        await loadChatFromStorage();
-
-        setLoaded(true);
-        chatRenderer.onStateLoaded();
+        try {
+          await loadChatFromStorage();
+        } catch (err) {
+          console.error('Failed to load chat from storage:', err);
+        } finally {
+          if (!chatRenderer.page) {
+            chatRenderer.changePage(mainPage);
+          }
+          setLoaded(true);
+          chatRenderer.onStateLoaded();
+        }
       }
 
       fetchChat();
@@ -64,12 +71,14 @@ export function useChatPersistence() {
     // Empty settings, set defaults
     if (!state) {
       console.log('Initialized chat with default settings');
+      chatRenderer.changePage(mainPage);
     } else if (state && 'version' in state && state.version === version) {
       console.log('Loaded chat state from storage:', state);
       startChatStateMigration(state);
     } else {
       // Discard incompatible versions
       console.log('Discarded incompatible chat state from storage:', state);
+      chatRenderer.changePage(mainPage);
     }
   }
 

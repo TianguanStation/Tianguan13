@@ -82,9 +82,9 @@
 /datum/objective/lunatic/update_explanation_text()
 	. = ..()
 	if(is_master)
-		explanation_text = "Lead your lunatics to further your own goals!"
+		explanation_text = LANG("manual.obj2_lunatic_lead", null)
 		return
-	explanation_text = "Assist your ringleader [master], do not harm fellow lunatics"
+	explanation_text = LANG("manual.obj2_lunatic_assist", list(master))
 
 // Lunatic master
 /datum/antagonist/lunatic/master

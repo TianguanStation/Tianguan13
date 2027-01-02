@@ -21,7 +21,7 @@
 /datum/objective/maints_benos
 
 /datum/objective/maints_benos/New()
-	explanation_text = "Escape your cell and survive. You remember nothing of time before you came here. You've been here for god knows how long-- A decade? A century? This place has changed you. Be it the time, the environment, or the bioscramblers. You are not what you once were."
+	explanation_text = LANG("manual.obj2_maints_xeno", null)
 
 /obj/effect/mob_spawn/ghost_role/beno
 	name = "Comatose Xenomorph"

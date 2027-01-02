@@ -132,7 +132,7 @@
 		var/count = 1
 		for(var/o in objectives)
 			var/datum/objective/objective = o
-			var/localized_explanation = lang_reverse_text(objective.explanation_text)
+			var/localized_explanation = objective.get_localized_explanation_text()
 			if(objective.check_completion())
 				parts += LANG("manual.heretic_roundend_objective_success", list(count, localized_explanation))
 				completed++

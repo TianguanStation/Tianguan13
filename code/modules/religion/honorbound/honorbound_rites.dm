@@ -75,33 +75,7 @@
 /obj/item/paper/holy_writ/Initialize(mapload)
 	add_filter("holy_outline", 9, list("type" = "outline", "color" = "#fdff6c"))
 	name = "[GLOB.deity]'s honorbound rules"
-	default_raw_text = {"[GLOB.deity]'s honorbound rules:
-	<br>
-	1.) Thou shalt not attack the unready!<br>
-	Those who are not ready for battle should not be wrought low. The evil of this world must lose
-	in a fair battle if you are to conquer them completely. Lesser creatures are given the benefit of
-	being unready, keep that in mind.
-	<br>
-	<br>
-	2.) Thou shalt not attack the just!<br>
-	Those who fight for justice and good must not be harmed. Security is uncorruptable and must
-	be respected. Healers are mostly uncorruptable, and if you are truly sure medical has fallen
-	to the scourge of evil, use a declaration of evil.
-	<br>
-	<br>
-	3.) Thou shalt not attack the innocent!<br>
-	There is no honor on a pre-emptive strike, unless they are truly evil vermin.
-	Those who are guilty will either lay a hand on you first, or you may declare their evil. Mindless, lesser
-	creatures cannot be considered innocent, nor evil. They are beings of passion and function, and
-	may be dispatched as such if their passions misalign with the pursuits of a better world.
-	<br>
-	<br>
-	4.) Thou shalt not use profane magicks!<br>
-	You are not a warlock, you are an honorable warrior. There is nothing more corruptive than
-	the vile magicks used by witches, warlocks, and necromancers. There are exceptions to this rule.<br>
-	You may use holy magic, and (if you recruit one) a mime may use holy mimery. Restoration has also
-	been allowed as it is a school focused on the light and mending of this world.
-	"}
+	default_raw_text = LANG("manual.w5_honorbound_holy_writ", list(GLOB.deity))
 	return ..()
 
 /// how much favor is gained when someone is deaconized

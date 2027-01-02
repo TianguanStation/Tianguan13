@@ -40,15 +40,22 @@ export const ObjectivePrintout = (props: ObjectivePrintoutProps) => {
     titleMessage,
   } = props;
 
+  const displayTitle = titleMessage || 'Your current objectives';
+  const hasTrailingColon =
+    displayTitle.endsWith(':') || displayTitle.endsWith('：');
+
   return (
     <Stack fill={fill} vertical>
-      <Stack.Item bold>{titleMessage || `Your current objectives`}:</Stack.Item>
+      <Stack.Item bold>
+        <span>{displayTitle}</span>
+        {!hasTrailingColon && ':'}
+      </Stack.Item>
       <Stack.Item>
         {(objectives.length === 0 && 'None!') ||
           objectives.map((objective) => (
             <Stack.Item fontSize={objectiveTextSize} key={objective.count}>
               {objectivePrefix || '#'}
-              {objective.count}: {objective.explanation}
+              {objective.count}: <span>{objective.explanation}</span>
             </Stack.Item>
           ))}
       </Stack.Item>
